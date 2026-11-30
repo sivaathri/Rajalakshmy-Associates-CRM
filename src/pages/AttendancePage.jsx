@@ -219,6 +219,19 @@ export const AttendancePage = ({ initialTab }) => {
     return leaves.filter(l => l.employeeId === currentUser.id);
   }, [leaves, currentUser]);
 
+  // Approved leave days for current user in the current month
+  const myMonthApprovedLeaveDays = useMemo(() => {
+    if (!currentUser) return 0;
+    const currentMonthIso = todayIso.slice(0, 7); // e.g. "2026-11"
+    return myLeaves
+      .filter(l => l.status === 'Approved' && (
+        l.startDate?.startsWith(currentMonthIso) ||
+        l.endDate?.startsWith(currentMonthIso) ||
+        l.requestedAt?.startsWith(currentMonthIso)
+      ))
+      .reduce((acc, c) => acc + (Number(c.daysCount) || 1), 0);
+  }, [myLeaves, todayIso, currentUser]);
+
   // Admin view: all employee leaves across all roles
   const filteredAdminLeaves = useMemo(() => {
     return leaves.filter(l => {
@@ -416,18 +429,18 @@ export const AttendancePage = ({ initialTab }) => {
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
               <div className="absolute top-0 left-0 h-1 w-full bg-purple-500" />
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-500 tracking-wide">Approved Leaves</span>
+                <span className="text-xs font-bold text-slate-500 tracking-wide">Approved Leaves (This Month)</span>
                 <span className="p-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
                   <CalendarCheck className="w-4 h-4 text-purple-600" />
                 </span>
               </div>
               <div className="mt-3">
                 <div className="text-2xl font-extrabold text-purple-900 font-mono flex items-baseline gap-1.5">
-                  {myLeaves.filter(l => l.status === 'Approved').reduce((acc, c) => acc + (c.daysCount || 1), 0)}
+                  {myMonthApprovedLeaveDays}
                   <span className="text-xs font-bold text-slate-400 font-sans uppercase">Days Taken</span>
                 </div>
                 <p className="text-xs text-slate-500 mt-1.5">
-                  Authorized leave taken this year
+                  Authorized leave approved for this month
                 </p>
               </div>
             </div>
@@ -450,7 +463,7 @@ export const AttendancePage = ({ initialTab }) => {
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    Recorded at <strong className="font-mono text-emerald-900">{userTodayPunch.inTime}</strong> on <strong className="font-mono">{userTodayPunch.date}</strong> • Mode: <span className="font-medium text-slate-700">{userTodayPunch.punchMode || 'Web In-Punch'}</span>
+                    Recorded at <strong className="font-mono text-emerald-900">{userTodayPunch.inTime}</strong> on <strong className="font-mono">{userTodayPunch.date}</strong>
                   </p>
                 </div>
               </div>
@@ -580,13 +593,12 @@ export const AttendancePage = ({ initialTab }) => {
                       <th className="px-4 py-3">Role</th>
                       <th className="px-4 py-3 font-mono">In Time</th>
                       <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Punch Mode</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {paginatedRecords.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-400 italic">
+                        <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-400 italic">
                           No personal attendance punch records found matching your filters.
                         </td>
                       </tr>
@@ -619,9 +631,6 @@ export const AttendancePage = ({ initialTab }) => {
                               <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                               <span>{item.status || 'Present'}</span>
                             </span>
-                          </td>
-                          <td className="px-4 py-3 text-slate-500 font-medium text-[11px]">
-                            {item.punchMode || 'Web In-Punch'}
                           </td>
                         </tr>
                       ))
