@@ -1930,7 +1930,6 @@ export const AttendancePage = ({ initialTab }) => {
                             <th className="px-4 py-3">Sl.No</th>
                             <th className="px-4 py-3">Missed Date</th>
                             <th className="px-4 py-3">Employee Details</th>
-                            <th className="px-4 py-3 font-mono">In-Time</th>
                             <th className="px-4 py-3">Reason &amp; Details</th>
                             <th className="px-4 py-3">Status</th>
                             <th className="px-4 py-3 text-right">Admin Action</th>
@@ -1939,7 +1938,7 @@ export const AttendancePage = ({ initialTab }) => {
                         <tbody className="divide-y divide-slate-100">
                           {filteredAdminRegularizations.length === 0 ? (
                             <tr>
-                              <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-400 italic">
+                              <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-400 italic">
                                 No attendance regularization requests found matching your filter criteria.
                               </td>
                             </tr>
@@ -1960,12 +1959,6 @@ export const AttendancePage = ({ initialTab }) => {
                                       <span>{reg.employeeId}</span>
                                       <span>•</span>
                                       <span className="font-semibold text-slate-600">{reg.employeeRole}</span>
-                                    </div>
-                                  </td>
-                                  <td className="px-4 py-3 font-mono font-bold text-slate-800">
-                                    <div className="flex items-center gap-1 text-slate-700">
-                                      <Clock className="w-3.5 h-3.5 text-slate-400" />
-                                      <span>{reg.expectedInTime || '09:30 AM'}</span>
                                     </div>
                                   </td>
                                   <td className="px-4 py-3">
@@ -2088,7 +2081,6 @@ export const AttendancePage = ({ initialTab }) => {
                           <tr>
                             <th className="px-4 py-3">Sl.No</th>
                             <th className="px-4 py-3">Missed Date</th>
-                            <th className="px-4 py-3 font-mono">In-Time</th>
                             <th className="px-4 py-3">Reason &amp; Explanation</th>
                             <th className="px-4 py-3">Status</th>
                             <th className="px-4 py-3">Admin Response</th>
@@ -2097,7 +2089,7 @@ export const AttendancePage = ({ initialTab }) => {
                         <tbody className="divide-y divide-slate-100">
                           {filteredMyRegularizations.length === 0 ? (
                             <tr>
-                              <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-400 italic">
+                              <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-400 italic">
                                 No attendance regularization requests found. Click "+ Regularize Missed Day" to request regularizing a missed punch.
                               </td>
                             </tr>
@@ -2109,12 +2101,6 @@ export const AttendancePage = ({ initialTab }) => {
                                 </td>
                                 <td className="px-4 py-3 font-mono font-bold text-slate-900 bg-amber-50/40">
                                   {reg.formattedDate || reg.missedDate}
-                                </td>
-                                <td className="px-4 py-3 font-mono font-bold text-slate-800">
-                                  <div className="flex items-center gap-1 text-slate-700">
-                                    <Clock className="w-3.5 h-3.5 text-slate-400" />
-                                    <span>{reg.expectedInTime || '09:30 AM'}</span>
-                                  </div>
                                 </td>
                                 <td className="px-4 py-3">
                                   <div className="font-bold text-slate-900 flex items-center gap-1.5">
@@ -2534,7 +2520,7 @@ export const AttendancePage = ({ initialTab }) => {
              
                
 
-              {/* Form Grid */}
+              {/* Form Grid: Missed Date & Reason for Missed Punch */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Missed Date */}
                 <div>
@@ -2577,43 +2563,26 @@ export const AttendancePage = ({ initialTab }) => {
                   )}
                 </div>
 
-                {/* Expected In-Time */}
+                {/* Reason for Missed Punch */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Expected / Shift In-Time *
+                    Reason for Missed Punch *
                   </label>
                   <select
-                    value={regExpectedInTime}
-                    onChange={(e) => setRegExpectedInTime(e.target.value)}
-                    className="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-amber-600 bg-white cursor-pointer font-mono"
+                    value={regReason}
+                    onChange={(e) => setRegReason(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-amber-600 bg-white cursor-pointer"
                   >
-                    <option value="09:00 AM">09:00 AM (Early Shift)</option>
-                    <option value="09:30 AM">09:30 AM (Standard Shift)</option>
-                    <option value="10:00 AM">10:00 AM (Morning Shift)</option>
-                    <option value="10:30 AM">10:30 AM (Field Departure)</option>
+                    <option value="Whole Day Field Visit">Whole Day Field Visit</option>
+                    <option value="Power Cut / Office Blackout">Power Cut / Office Blackout</option>
+                    <option value="Client Site Inspection & Verification">Client Site Inspection & Verification</option>
+                    <option value="Network / Internet Connection Outage">Network / Internet Connection Outage</option>
+                    <option value="Official Travel / Off-site Duty">Official Travel / Off-site Duty</option>
+                    <option value="Client Meeting at External Location">Client Meeting at External Location</option>
+                    <option value="Biometric / Device Technical Error">Biometric / Device Technical Error</option>
+                    <option value="Other Official Duty">Other Official Duty</option>
                   </select>
                 </div>
-              </div>
-
-              {/* Reason for Missed Punch */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Reason for Missed Punch *
-                </label>
-                <select
-                  value={regReason}
-                  onChange={(e) => setRegReason(e.target.value)}
-                  className="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-amber-600 bg-white cursor-pointer"
-                >
-                  <option value="Whole Day Field Visit">Whole Day Field Visit</option>
-                  <option value="Power Cut / Office Blackout">Power Cut / Office Blackout</option>
-                  <option value="Client Site Inspection & Verification">Client Site Inspection & Verification</option>
-                  <option value="Network / Internet Connection Outage">Network / Internet Connection Outage</option>
-                  <option value="Official Travel / Off-site Duty">Official Travel / Off-site Duty</option>
-                  <option value="Client Meeting at External Location">Client Meeting at External Location</option>
-                  <option value="Biometric / Device Technical Error">Biometric / Device Technical Error</option>
-                  <option value="Other Official Duty">Other Official Duty</option>
-                </select>
               </div>
 
               {/* Detailed Remarks / Explanation */}
@@ -2679,7 +2648,7 @@ export const AttendancePage = ({ initialTab }) => {
                   {approvingReg.employeeName} ({approvingReg.employeeRole})
                 </div>
                 <div>
-                  Missed Date: <strong className="font-mono">{approvingReg.formattedDate || approvingReg.missedDate}</strong> ({approvingReg.expectedInTime || '09:30 AM'})
+                  Missed Date: <strong className="font-mono">{approvingReg.formattedDate || approvingReg.missedDate}</strong>
                 </div>
                 <div>
                   Reason: <strong>{approvingReg.reason}</strong>

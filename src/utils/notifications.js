@@ -221,7 +221,7 @@ export const getSystemNotifications = ({
           type: 'approval',
           category: 'Attendance Regularization',
           title: `Regularization Request: ${r.employeeName}`,
-          message: `${r.formattedDate || r.missedDate} (${r.expectedInTime || '09:30 AM'}) • ${r.reason}${r.remarks ? ` — "${r.remarks}"` : ''}`,
+          message: `${r.formattedDate || r.missedDate} • ${r.reason}${r.remarks ? ` — "${r.remarks}"` : ''}`,
           time: r.formattedDate || r.missedDate || 'Pending',
           link: '/approve-leaves',
           priority: 'high',
