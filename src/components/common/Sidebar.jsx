@@ -156,7 +156,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
     );
 
     return (
-    <>
+    <>                  
       {/* Brand Header */}
       <div className={`flex h-16 shrink-0 items-center ${isExpanded ? 'justify-between px-3' : 'justify-center px-1'} border-b border-white/10 bg-[#4c0210]/40`}>
         {isExpanded ? (

@@ -159,7 +159,7 @@ export const AdvanceAmountPage = () => {
           <h2 className="text-xl md:text-2xl font-extrabold text-white mt-1 font-corporate">
             {canReview ? 'Advance Amount Requests & Approvals' : 'Advance Amount Management'}
           </h2>
-         
+
         </div>
 
         <div className="flex items-center gap-3">
@@ -239,18 +239,16 @@ export const AdvanceAmountPage = () => {
                     setStatusFilter(label);
                     setCurrentPage(1);
                   }}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                    statusFilter === label
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${statusFilter === label
                       ? label === 'Pending'
                         ? 'bg-amber-500 text-amber-950 font-black shadow-xs ring-2 ring-amber-400/40'
                         : 'bg-burgundy-900 text-white shadow-xs'
                       : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
-                  }`}
+                    }`}
                 >
                   <span>{label}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                    statusFilter === label ? 'bg-black/15 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${statusFilter === label ? 'bg-black/15 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}>
                     {count}
                   </span>
                 </button>
@@ -343,7 +341,7 @@ export const AdvanceAmountPage = () => {
                     <div className="text-sm font-semibold text-slate-700">No Advance Requests Found</div>
                     <div className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
                       {hasActiveFilters
-                        ? 'No advance applications match your active filter criteria. Try resetting filters.'
+                        ? 'No advance applications match your active filter criteria. Try resettings filters.'
                         : 'No salary advance requisitions have been recorded yet.'}
                     </div>
                   </td>

@@ -855,7 +855,7 @@ export const CRMProvider = ({ children }) => {
   // ----------------------------------------------------
   // CUSTOMER MANAGEMENT
   // ----------------------------------------------------
-  const addCustomer = (customerData) => {
+  const addCustomer = async (customerData) => {
     const isOfficialCustomer = Boolean(customerData.isCustomer);
     let newId = customerData.id;
 
@@ -880,7 +880,7 @@ export const CRMProvider = ({ children }) => {
     const isSalesMgr = currentUser?.role === 'Sales Manager' || customerData.submittedBy === 'EMP005';
     const resolvedDatabaseType = isSalesMgr ? 'new' : (customerData.databaseType || 'new');
 
-    const newCustomer = normalizeRecordContacts({
+    let newCustomer = normalizeRecordContacts({
       id: newId,
       isCustomer: isOfficialCustomer,
       customerId: isOfficialCustomer ? (customerData.customerId || newId) : '',
@@ -909,6 +909,17 @@ export const CRMProvider = ({ children }) => {
     });
 
     setCustomers(prev => [newCustomer, ...prev]);
+
+    // Persist Customer to MySQL Backend
+    try {
+      const res = await api.customers.create(newCustomer);
+      if (res && res.success && res.data) {
+        newCustomer = { ...newCustomer, ...res.data };
+        setCustomers(prev => [newCustomer, ...prev.filter(c => c.id !== res.data.id && c.id !== newCustomer.id)]);
+      }
+    } catch (err) {
+      console.warn('[CRM Context] Failed to persist customer to MySQL:', err.message);
+    }
 
     if (!customerData._skipAudit) {
       recordLifecycleEvent({
@@ -963,16 +974,26 @@ export const CRMProvider = ({ children }) => {
     return newCustomer;
   };
 
-  const updateCustomer = (id, updatedFields) => {
+  const updateCustomer = async (id, updatedFields) => {
     if (!checkCanEditOrDelete('edit customer records')) return;
     const normalizedFields = normalizeRecordContacts(updatedFields);
     setCustomers(prev => prev.map(c => c.id === id ? { ...c, ...normalizedFields } : c));
+    try {
+      await api.customers.update(id, normalizedFields);
+    } catch (err) {
+      console.warn('[CRM Context] Failed to update customer in MySQL:', err.message);
+    }
     showToast('Customer record updated successfully', 'success');
   };
 
-  const deleteCustomer = (id) => {
+  const deleteCustomer = async (id) => {
     if (!checkCanEditOrDelete('delete customer records')) return;
     setCustomers(prev => prev.filter(c => c.id !== id));
+    try {
+      await api.customers.delete(id);
+    } catch (err) {
+      console.warn('[CRM Context] Failed to delete customer in MySQL:', err.message);
+    }
     showToast('Customer record removed', 'info');
   };
 
@@ -1424,7 +1445,7 @@ export const CRMProvider = ({ children }) => {
   // ----------------------------------------------------
   // DAILY ACTIVITIES & BULK EXCEL UPLOAD
   // ----------------------------------------------------
-  const addDailyActivity = (activity) => {
+  const addDailyActivity = async (activity) => {
     const cleanMobile = String(activity.mobile || '').replace(/\D/g, '').slice(-10);
     if (cleanMobile.length === 10) {
       const existingCust = customers.find(
@@ -1451,7 +1472,7 @@ export const CRMProvider = ({ children }) => {
     const resolvedReference = (activity.source === 'Reference' || activity.source === 'Bills') ? (activity.referenceFrom || '') : '';
     const resolvedCity = activity.city || activity.location || '';
 
-    const newActivity = normalizeRecordContacts({
+    let newActivity = normalizeRecordContacts({
       id: `ACT-${Date.now().toString().slice(-4)}`,
       customerName: isKnown ? (activity.customerName || 'Customer') : 'Unknown / Lead',
       mobile: activity.mobile,
@@ -1472,8 +1493,19 @@ export const CRMProvider = ({ children }) => {
 
     setActivities(prev => [newActivity, ...prev]);
 
+    // Persist Daily Activity to MySQL Backend
+    try {
+      const res = await api.dailyActivities.create(newActivity);
+      if (res && res.success && res.data) {
+        newActivity = { ...newActivity, ...res.data };
+        setActivities(prev => [newActivity, ...prev.filter(a => a.id !== res.data.id && a.id !== newActivity.id)]);
+      }
+    } catch (err) {
+      console.warn('[CRM Context] Failed to persist daily activity to MySQL:', err.message);
+    }
+
     // Also auto-add to New Database as fresh unassigned number
-    addCustomer({
+    await addCustomer({
       name: newActivity.customerName,
       mobile: newActivity.mobile,
       business: newActivity.business,

@@ -18,6 +18,7 @@ export const DailyActivityForm = () => {
   const [source, setSource] = useState(''); // '' | 'Bills' | 'Open Source' | 'Reference' | 'Activities'
   const [referenceFrom, setReferenceFrom] = useState('');
   const [location, setLocation] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Bulk Excel Upload state for Open Source
   const fileInputRef = useRef(null);
@@ -133,7 +134,7 @@ export const DailyActivityForm = () => {
     return null;
   })();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!mobile.trim() || cleanEnteredMobile.length < 10) {
@@ -168,27 +169,34 @@ export const DailyActivityForm = () => {
 
     const formattedMobile = `+91 ${cleanEnteredMobile}`;
 
-    const saved = addDailyActivity({
-      customerName: customerType === 'known' ? customerName : 'Unknown / Lead',
-      mobile: formattedMobile,
-      business: business.trim(),
-      customerType,
-      state: '',
-      city: source === 'Activities' ? location.trim() : '',
-      location: source === 'Activities' ? location.trim() : '',
-      source,
-      referenceFrom: (source === 'Reference' || source === 'Bills') ? referenceFrom.trim() : ''
-    });
+    setIsSubmitting(true);
+    try {
+      const saved = await addDailyActivity({
+        customerName: customerType === 'known' ? customerName : 'Unknown / Lead',
+        mobile: formattedMobile,
+        business: business.trim(),
+        customerType,
+        state: '',
+        city: source === 'Activities' ? location.trim() : '',
+        location: source === 'Activities' ? location.trim() : '',
+        source,
+        referenceFrom: (source === 'Reference' || source === 'Bills') ? referenceFrom.trim() : ''
+      });
 
-    if (!saved) return;
+      if (!saved) return;
 
-    // Reset form
-    setCustomerName('');
-    setMobile('');
-    setBusiness('');
-    setSource('');
-    setReferenceFrom('');
-    setLocation('');
+      // Reset form
+      setCustomerName('');
+      setMobile('');
+      setBusiness('');
+      setSource('');
+      setReferenceFrom('');
+      setLocation('');
+    } catch (err) {
+      console.error('Error submitting activity:', err);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -458,10 +466,11 @@ export const DailyActivityForm = () => {
         <div className="flex items-center justify-end pt-3 border-t border-slate-100">
           <button
             type="submit"
-            className="flex items-center gap-2 rounded-xl bg-burgundy-900 px-6 py-2.5 text-xs font-bold text-white shadow-md hover:bg-burgundy-800 transition"
+            disabled={isSubmitting}
+            className="flex items-center gap-2 rounded-xl bg-burgundy-900 px-6 py-2.5 text-xs font-bold text-white shadow-md hover:bg-burgundy-800 transition disabled:opacity-60"
           >
             <PlusCircle className="w-4 h-4 text-gold-400" />
-            <span>Submit Daily Field Activity</span>
+            <span>{isSubmitting ? 'Saving to Database...' : 'Submit Daily Field Activity'}</span>
           </button>
         </div>
       </form>

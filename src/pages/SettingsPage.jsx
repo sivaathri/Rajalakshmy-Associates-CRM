@@ -42,7 +42,7 @@ const resizeImageToDataUrl = (file, maxSize = 600) =>
     reader.readAsDataURL(file);
   });
 
-export const SettingsPage = () => {
+export const settingssPage = () => {
   const { employees, updateEmployee } = useCRM();
   const { currentUser, updateCurrentUser, showToast } = useAuth();
 
@@ -105,7 +105,7 @@ export const SettingsPage = () => {
     e.target.value = '';
   };
 
-  const handleSaveProfileSettings = async (e) => {
+  const handleSaveProfilesettingss = async (e) => {
     e.preventDefault();
     if (!profileForm.name.trim()) {
       alert('Please enter your Name');
@@ -141,7 +141,7 @@ export const SettingsPage = () => {
         await updateCurrentUser(updatedPayload);
         setIsEditing(false);
         setShowPassword(false);
-        showToast('Profile image & settings saved to database successfully', 'success');
+        showToast('Profile image & settingss saved to database successfully', 'success');
       } catch (err) {
         showToast('Failed to save to database: ' + (err.message || 'Error'), 'error');
       } finally {
@@ -162,7 +162,7 @@ export const SettingsPage = () => {
       <div className="rounded-2xl bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 p-6 text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-extrabold text-white mt-1 font-corporate">
-            Setting
+            settings
           </h2>
         </div>
         <div className="flex items-center gap-2 text-xs bg-white/10 border border-white/20 rounded-xl px-3.5 py-2">
@@ -173,9 +173,9 @@ export const SettingsPage = () => {
         </div>
       </div>
 
-      {/* User Profile & Settings Form (Visible to All Roles) */}
+      {/* User Profile & settingss Form (Visible to All Roles) */}
       <form
-        onSubmit={handleSaveProfileSettings}
+        onSubmit={handleSaveProfilesettingss}
         className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-6"
       >
         {/* Profile Image Header Row */}
@@ -247,11 +247,10 @@ export const SettingsPage = () => {
               placeholder="Enter full name"
               value={profileForm.name}
               onChange={(e) => setProfileForm(prev => ({ ...prev, name: e.target.value }))}
-              className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-semibold text-slate-900 transition ${
-                isEditing
+              className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-semibold text-slate-900 transition ${isEditing
                   ? 'border-slate-300 bg-white focus:border-burgundy-800'
                   : 'border-slate-200 bg-slate-50/90 text-slate-700 cursor-default'
-              }`}
+                }`}
             />
           </div>
 
@@ -293,11 +292,10 @@ export const SettingsPage = () => {
               placeholder="+91 9876543210"
               value={profileForm.mobile}
               onChange={(e) => setProfileForm(prev => ({ ...prev, mobile: e.target.value }))}
-              className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-mono font-semibold text-slate-900 transition ${
-                isEditing
+              className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-mono font-semibold text-slate-900 transition ${isEditing
                   ? 'border-slate-300 bg-white focus:border-burgundy-800'
                   : 'border-slate-200 bg-slate-50/90 text-slate-700 cursor-default'
-              }`}
+                }`}
             />
           </div>
 
@@ -312,11 +310,10 @@ export const SettingsPage = () => {
               disabled={!isEditing}
               value={profileForm.dob}
               onChange={(e) => setProfileForm(prev => ({ ...prev, dob: e.target.value }))}
-              className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none text-slate-900 transition ${
-                isEditing
+              className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none text-slate-900 transition ${isEditing
                   ? 'border-slate-300 bg-white focus:border-burgundy-800'
                   : 'border-slate-200 bg-slate-50/90 text-slate-700 cursor-default'
-              }`}
+                }`}
             />
           </div>
 
@@ -363,11 +360,10 @@ export const SettingsPage = () => {
                 placeholder="Enter password"
                 value={profileForm.password}
                 onChange={(e) => setProfileForm(prev => ({ ...prev, password: e.target.value }))}
-                className={`w-full text-xs rounded-xl border py-2.5 pl-3 pr-9 focus:outline-none font-mono text-slate-900 transition ${
-                  isEditing
+                className={`w-full text-xs rounded-xl border py-2.5 pl-3 pr-9 focus:outline-none font-mono text-slate-900 transition ${isEditing
                     ? 'border-slate-300 bg-white focus:border-burgundy-800'
                     : 'border-slate-200 bg-slate-50/90 text-slate-700 cursor-default'
-                }`}
+                  }`}
               />
               <button
                 type="button"
@@ -392,11 +388,10 @@ export const SettingsPage = () => {
               placeholder={isEditing ? 'Enter residential or branch address' : 'Not set'}
               value={profileForm.address}
               onChange={(e) => setProfileForm(prev => ({ ...prev, address: e.target.value }))}
-              className={`w-full text-xs rounded-xl border p-3 focus:outline-none text-slate-900 transition ${
-                isEditing
+              className={`w-full text-xs rounded-xl border p-3 focus:outline-none text-slate-900 transition ${isEditing
                   ? 'border-slate-300 bg-white focus:border-burgundy-800'
                   : 'border-slate-200 bg-slate-50/90 text-slate-700 cursor-default'
-              }`}
+                }`}
             />
           </div>
         </div>
@@ -424,12 +419,11 @@ export const SettingsPage = () => {
               <button
                 type="submit"
                 disabled={saving}
-                className={`inline-flex items-center gap-2 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 px-6 py-2.5 text-xs font-bold text-white shadow-md transition ${
-                  saving ? 'opacity-70 cursor-not-allowed' : ''
-                }`}
+                className={`inline-flex items-center gap-2 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 px-6 py-2.5 text-xs font-bold text-white shadow-md transition ${saving ? 'opacity-70 cursor-not-allowed' : ''
+                  }`}
               >
                 <CheckCircle className="w-4 h-4 text-gold-300" />
-                <span>{saving ? 'Saving...' : 'Save Profile Settings'}</span>
+                <span>{saving ? 'Saving...' : 'Save Profile settingss'}</span>
               </button>
             </>
           )}

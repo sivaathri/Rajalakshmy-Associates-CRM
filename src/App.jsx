@@ -24,7 +24,7 @@ import { BankLoginPage } from './pages/BankLoginPage';
 import { AssignLeadsPage } from './pages/AssignLeadsPage';
 import { StatementPage } from './pages/StatementPage';
 import { ReportsPage } from './pages/ReportsPage';
-import { SettingsPage } from './pages/SettingsPage';
+import { settingssPage } from './pages/settingsPage';
 import { UserManagementPage } from './pages/UserManagementPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 
@@ -66,7 +66,7 @@ const ProtectedLayout = ({ children, requiredRoute }) => {
     if (path.startsWith('/approve-leaves')) return 'Employee Leave Approvals & Requisitions';
     if (path.startsWith('/reports')) return 'Intelligence Reports & Leaderboards';
     if (path.startsWith('/users') || path.startsWith('/user-management')) return 'User Management & Personnel Directory';
-    if (path.startsWith('/settings')) return 'Setting';
+    if (path.startsWith('/settingss')) return 'settings';
     return 'Rajalakshmy Associates CRM';
   };
 
@@ -294,10 +294,10 @@ export function App() {
             />
 
             <Route
-              path="/settings"
+              path="/settingss"
               element={
-                <ProtectedLayout requiredRoute="settings">
-                  <SettingsPage />
+                <ProtectedLayout requiredRoute="settingss">
+                  <settingssPage />
                 </ProtectedLayout>
               }
             />

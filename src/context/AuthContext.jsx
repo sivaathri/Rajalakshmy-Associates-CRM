@@ -55,7 +55,7 @@ export const AuthProvider = ({ children }) => {
           localStorage.setItem('rajalakshmy_employees_v2', JSON.stringify(res.data));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const showToast = (message, type = 'success') => {
@@ -248,7 +248,7 @@ export const AuthProvider = ({ children }) => {
         return ['Admin', 'Manager', 'Sales Manager', 'Sales Executive'].includes(role);
       case 'reports':
         return ['Admin', 'Manager', 'Ops', 'Sales Manager', 'RM'].includes(role);
-      case 'settings':
+      case 'settingss':
         return true;
       case 'users':
       case 'user-management':

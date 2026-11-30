@@ -64,7 +64,7 @@ The standalone desktop application includes an integrated automatic background u
 - Every single machine (whether 1, 10, or 100+ employee PCs) that has your CRM installed will automatically check your GitHub repository.
 - As soon as you publish a new version, **every client computer will receive and prompt for the update automatically**.
 - **What if a client PC is offline?** No problem. As soon as the machine connects to the internet and opens the CRM, it immediately detects the update and downloads it.
-- **Is client data safe?** **100% Yes.** All client database records, leads, telecalling logs, and settings stored in LocalStorage are preserved safely across all updates.
+- **Is client data safe?** **100% Yes.** All client database records, leads, telecalling logs, and settingss stored in LocalStorage are preserved safely across all updates.
 
 ---
 
@@ -102,8 +102,8 @@ The standalone desktop application includes an integrated automatic background u
 
 To allow `electron-builder` to automatically upload releases to your GitHub repository from your terminal, configure your **GitHub Personal Access Token (`GH_TOKEN`)** once on your computer:
 
-1. Go to GitHub: **Settings** -> **Developer settings** -> **Personal access tokens** -> **Tokens (classic)**.
-   *(Direct URL: https://github.com/settings/tokens)*
+1. Go to GitHub: **settingss** -> **Developer settingss** -> **Personal access tokens** -> **Tokens (classic)**.
+   *(Direct URL: https://github.com/settingss/tokens)*
 2. Click **Generate new token (classic)**.
 3. Name it (e.g., `CRM-Releases`) and check the **`repo`** scope (full control of private repositories).
 4. Copy the generated token (starts with `ghp_...`).
@@ -315,7 +315,7 @@ rajalakshmy-associates-crm/
 │   │   ├── PerformancePage.jsx           # Case disposition & approval pipeline
 │   │   ├── ReportsPage.jsx               # Comprehensive reports & leaderboard
 │   │   ├── ResignationPage.jsx           # Resignation workflows
-│   │   ├── SettingsPage.jsx              # Ops lead distributor & employee directory
+│   │   ├── settingssPage.jsx              # Ops lead distributor & employee directory
 │   │   └── TelecallingPage.jsx           # RM focused telecalling & calling queue
 │   ├── utils/
 │   │   └── formatters.js                 # INR currency, strict DD-MM-YYYY dates, CSV helpers
@@ -334,7 +334,7 @@ rajalakshmy-associates-crm/
 
 | Role | Employee ID | Name | Department | Permissions |
 | :--- | :--- | :--- | :--- | :--- |
-| **Admin** | `EMP001` | Rajesh Kannan | Executive Management | Full system access, approvals, settings |
+| **Admin** | `EMP001` | Rajesh Kannan | Executive Management | Full system access, approvals, settingss |
 | **Manager** | `EMP002` | Priya Swaminathan | Branch Operations | Review team performance, approve cases & leaves |
 | **Ops** | `EMP003` | Karthik Sundaram | CRM Operations | Manage database, distribute contacts to RMs |
 | **RM** | `EMP004` | Ananya Subramanian | Client Telecalling | Assigned calling queue, lead owner, punch in |
