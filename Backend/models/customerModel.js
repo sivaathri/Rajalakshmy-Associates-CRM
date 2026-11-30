@@ -95,16 +95,22 @@ const customerModel = {
   },
 
   async getById(id) {
-    const rows = await query(`SELECT * FROM customers WHERE id = ? OR customerId = ? LIMIT 1`, [id, id]);
-    if (!rows[0]) return null;
+    let rows = await query(`SELECT * FROM customers WHERE id = ? OR customerId = ? LIMIT 1`, [id, id]);
+    if (!rows || rows.length === 0) {
+      rows = await query(`SELECT * FROM new_database WHERE id = ? LIMIT 1`, [id]);
+    }
+    if (!rows || rows.length === 0) {
+      rows = await query(`SELECT * FROM old_database WHERE id = ? OR customerId = ? LIMIT 1`, [id, id]);
+    }
+    if (!rows || !rows[0]) return null;
     const c = rows[0];
-    const documents = await query(`SELECT * FROM customer_documents WHERE customerId = ?`, [c.id]);
-    const services = await query(`SELECT * FROM customer_services WHERE customerId = ?`, [c.id]);
+    const documents = await query(`SELECT * FROM customer_documents WHERE customerId = ?`, [c.id]).catch(() => []);
+    const services = await query(`SELECT * FROM customer_services WHERE customerId = ?`, [c.id]).catch(() => []);
     return {
       ...c,
       isCustomer: Boolean(c.isCustomer),
-      documents,
-      services
+      documents: documents || [],
+      services: services || []
     };
   },
 

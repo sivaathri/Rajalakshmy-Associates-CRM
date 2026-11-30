@@ -367,8 +367,12 @@ export const CRMProvider = ({ children }) => {
         }
         if (combined.length > 0) {
           setCustomers(prev => {
-            const map = new Map(prev.map(c => [c.id, c]));
-            combined.forEach(c => map.set(c.id, { ...(map.get(c.id) || {}), ...c }));
+            const map = new Map((prev || []).filter(c => c && c.id).map(c => [c.id, c]));
+            combined.forEach(c => {
+              if (c && c.id) {
+                map.set(c.id, { ...(map.get(c.id) || {}), ...c });
+              }
+            });
             return Array.from(map.values());
           });
         }
@@ -404,7 +408,7 @@ export const CRMProvider = ({ children }) => {
           api.customers.getAll().catch(() => null)
         ]);
         if (attRes && attRes.success && Array.isArray(attRes.data)) {
-          setAttendance(attRes.data.filter(a => !isSundayDate(a.date)));
+          setAttendance(attRes.data.filter(a => a && !isSundayDate(a.date)));
         }
         if (custRes && custRes.success && Array.isArray(custRes.data)) {
           setCustomers(ensureUniqueCustomerIds(custRes.data));
@@ -428,96 +432,126 @@ export const CRMProvider = ({ children }) => {
 
     if (socket) {
       socket.on('customer:created', (newCust) => {
-        setCustomers(prev => [newCust, ...prev.filter(c => c.id !== newCust.id)]);
+        if (!newCust || !newCust.id) return;
+        setCustomers(prev => [newCust, ...(prev || []).filter(c => c && c.id !== newCust.id)]);
       });
       socket.on('customer:updated', (updatedCust) => {
-        setCustomers(prev => prev.map(c => c.id === updatedCust.id ? updatedCust : c));
+        if (!updatedCust || !updatedCust.id) return;
+        setCustomers(prev => (prev || []).map(c => (c && c.id === updatedCust.id) ? updatedCust : c));
       });
-      socket.on('customer:deleted', ({ id }) => {
-        setCustomers(prev => prev.filter(c => c.id !== id && c.customerId !== id));
+      socket.on('customer:deleted', (data) => {
+        if (!data || !data.id) return;
+        const { id } = data;
+        setCustomers(prev => (prev || []).filter(c => c && c.id !== id && c.customerId !== id));
       });
-      socket.on('customer:doc_added', ({ customerId, document }) => {
-        setCustomers(prev => prev.map(c => {
-          if (c.id === customerId) {
+      socket.on('customer:doc_added', (payload) => {
+        if (!payload || !payload.customerId || !payload.document) return;
+        const { customerId, document } = payload;
+        setCustomers(prev => (prev || []).map(c => {
+          if (c && c.id === customerId) {
             const docs = c.documents || [];
-            return { ...c, documents: [...docs.filter(d => d.id !== document.id), document] };
+            return { ...c, documents: [...docs.filter(d => d && d.id !== document.id), document] };
           }
           return c;
         }));
       });
-      socket.on('customer:doc_deleted', ({ customerId, docId }) => {
-        setCustomers(prev => prev.map(c => {
-          if (c.id === customerId) {
-            return { ...c, documents: (c.documents || []).filter(d => d.id !== docId) };
+      socket.on('customer:doc_deleted', (payload) => {
+        if (!payload || !payload.customerId || !payload.docId) return;
+        const { customerId, docId } = payload;
+        setCustomers(prev => (prev || []).map(c => {
+          if (c && c.id === customerId) {
+            return { ...c, documents: (c.documents || []).filter(d => d && d.id !== docId) };
           }
           return c;
         }));
       });
       socket.on('bankLogin:created', (item) => {
-        setBankLogins(prev => [item, ...prev.filter(b => b.id !== item.id)]);
+        if (!item || !item.id) return;
+        setBankLogins(prev => [item, ...(prev || []).filter(b => b && b.id !== item.id)]);
       });
       socket.on('bankLogin:updated', (item) => {
-        setBankLogins(prev => prev.map(b => b.id === item.id ? item : b));
+        if (!item || !item.id) return;
+        setBankLogins(prev => (prev || []).map(b => (b && b.id === item.id) ? item : b));
       });
-      socket.on('bankLogin:deleted', ({ id }) => {
-        setBankLogins(prev => prev.filter(b => b.id !== id));
+      socket.on('bankLogin:deleted', (data) => {
+        if (!data || !data.id) return;
+        setBankLogins(prev => (prev || []).filter(b => b && b.id !== data.id));
       });
       socket.on('lead:created', (item) => {
-        setLeads(prev => [item, ...prev.filter(l => l.id !== item.id)]);
+        if (!item || !item.id) return;
+        setLeads(prev => [item, ...(prev || []).filter(l => l && l.id !== item.id)]);
       });
       socket.on('lead:updated', (item) => {
-        setLeads(prev => prev.map(l => l.id === item.id ? item : l));
+        if (!item || !item.id) return;
+        setLeads(prev => (prev || []).map(l => (l && l.id === item.id) ? item : l));
       });
-      socket.on('lead:deleted', ({ id }) => {
-        setLeads(prev => prev.filter(l => l.id !== id));
+      socket.on('lead:deleted', (data) => {
+        if (!data || !data.id) return;
+        setLeads(prev => (prev || []).filter(l => l && l.id !== data.id));
       });
       socket.on('call:logged', (item) => {
-        setCalls(prev => [item, ...prev]);
+        if (!item) return;
+        setCalls(prev => [item, ...(prev || [])]);
       });
       socket.on('activity:created', (item) => {
-        setActivities(prev => [item, ...prev]);
+        if (!item) return;
+        setActivities(prev => [item, ...(prev || [])]);
       });
       socket.on('attendance:punched', (item) => {
-        setAttendance(prev => [item, ...prev.filter(a => !(a.employeeId === item.employeeId && a.date === item.date))]);
+        if (!item || !item.employeeId) return;
+        setAttendance(prev => [item, ...(prev || []).filter(a => a && !(a.employeeId === item.employeeId && a.date === item.date))]);
       });
       socket.on('leave:applied', (item) => {
-        setLeaves(prev => [item, ...prev.filter(l => l.id !== item.id)]);
+        if (!item || !item.id) return;
+        setLeaves(prev => [item, ...(prev || []).filter(l => l && l.id !== item.id)]);
       });
       socket.on('leave:status_updated', (item) => {
-        setLeaves(prev => prev.map(l => l.id === item.id ? item : l));
+        if (!item || !item.id) return;
+        setLeaves(prev => (prev || []).map(l => (l && l.id === item.id) ? item : l));
       });
       socket.on('regularization:requested', (item) => {
-        setRegularizations(prev => [item, ...prev.filter(r => r.id !== item.id)]);
+        if (!item || !item.id) return;
+        setRegularizations(prev => [item, ...(prev || []).filter(r => r && r.id !== item.id)]);
       });
       socket.on('regularization:status_updated', (item) => {
-        setRegularizations(prev => prev.map(r => r.id === item.id ? item : r));
+        if (!item || !item.id) return;
+        setRegularizations(prev => (prev || []).map(r => (r && r.id === item.id) ? item : r));
       });
       socket.on('advance:requested', (item) => {
-        setAdvanceAmounts(prev => [item, ...prev.filter(a => a.id !== item.id)]);
+        if (!item || !item.id) return;
+        setAdvanceAmounts(prev => [item, ...(prev || []).filter(a => a && a.id !== item.id)]);
       });
       socket.on('advance:status_updated', (item) => {
-        setAdvanceAmounts(prev => prev.map(a => a.id === item.id ? item : a));
+        if (!item || !item.id) return;
+        setAdvanceAmounts(prev => (prev || []).map(a => (a && a.id === item.id) ? item : a));
       });
       socket.on('resignation:submitted', (item) => {
-        setResignations(prev => [item, ...prev.filter(r => r.id !== item.id)]);
+        if (!item || !item.id) return;
+        setResignations(prev => [item, ...(prev || []).filter(r => r && r.id !== item.id)]);
       });
       socket.on('resignation:status_updated', (item) => {
-        setResignations(prev => prev.map(r => r.id === item.id ? item : r));
+        if (!item || !item.id) return;
+        setResignations(prev => (prev || []).map(r => (r && r.id === item.id) ? item : r));
       });
       socket.on('performance:created', (item) => {
-        setPerformanceCases(prev => [item, ...prev.filter(p => p.id !== item.id)]);
+        if (!item || !item.id) return;
+        setPerformanceCases(prev => [item, ...(prev || []).filter(p => p && p.id !== item.id)]);
       });
       socket.on('performance:status_updated', (item) => {
-        setPerformanceCases(prev => prev.map(p => p.id === item.id ? item : p));
+        if (!item || !item.id) return;
+        setPerformanceCases(prev => (prev || []).map(p => (p && p.id === item.id) ? item : p));
       });
       socket.on('holiday:published', (item) => {
-        setHolidays(prev => [item, ...prev.filter(h => h.id !== item.id)]);
+        if (!item || !item.id) return;
+        setHolidays(prev => [item, ...(prev || []).filter(h => h && h.id !== item.id)]);
       });
       socket.on('user:created', (item) => {
-        setEmployees(prev => [item, ...prev.filter(e => e.id !== item.id)]);
+        if (!item || !item.id) return;
+        setEmployees(prev => [item, ...(prev || []).filter(e => e && e.id !== item.id)]);
       });
       socket.on('user:updated', (item) => {
-        setEmployees(prev => prev.map(e => e.id === item.id ? item : e));
+        if (!item || !item.id) return;
+        setEmployees(prev => (prev || []).map(e => (e && e.id === item.id) ? item : e));
       });
     }
   }, [currentUser]);

@@ -47,7 +47,9 @@ const customerController = {
   async update(req, res) {
     try {
       const customer = await customerModel.update(req.params.id, req.body);
-      emitEvent('customer:updated', customer);
+      if (customer && customer.id) {
+        emitEvent('customer:updated', customer);
+      }
       return res.json({ success: true, message: 'Customer updated successfully', data: customer });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
