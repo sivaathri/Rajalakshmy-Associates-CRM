@@ -322,33 +322,102 @@ export const CRMProvider = ({ children }) => {
     }
   }, [currentUser?.id]);
 
-  // Live MySQL Database Hydration & Refresh (hits backend API to get most recent data)
-  const refreshData = React.useCallback(async () => {
+  // Modular Menu-Specific MySQL API Hydration (hits only the selected sidebar menu API)
+  const refreshMenuData = React.useCallback(async (pathname = '') => {
+    const rawPath = pathname || (typeof window !== 'undefined' ? (window.location.hash.replace('#', '') || window.location.pathname) : '');
+    const path = rawPath.toLowerCase();
+
     try {
-      const res = await api.init.getInitialState();
-      if (res && res.success && res.data) {
-        const d = res.data;
-        setCustomers(Array.isArray(d.customers) ? ensureUniqueCustomerIds(d.customers) : []);
-        setBankLogins(Array.isArray(d.bankLogins) ? d.bankLogins : []);
-        setLeads(Array.isArray(d.leads) ? d.leads : []);
-        setCalls(Array.isArray(d.calls) ? d.calls : []);
-        setActivities(Array.isArray(d.dailyActivities) ? d.dailyActivities : []);
-        setAttendance(Array.isArray(d.attendance) ? d.attendance.filter(a => !isSundayDate(a.date)) : []);
-        setLeaves(Array.isArray(d.leaves) ? d.leaves : []);
-        setRegularizations(Array.isArray(d.regularizations) ? d.regularizations : []);
-        setAdvanceAmounts(Array.isArray(d.advanceAmounts) ? d.advanceAmounts : []);
-        setResignations(Array.isArray(d.resignations) ? d.resignations : []);
-        setPerformanceCases(Array.isArray(d.performanceCases) ? d.performanceCases : []);
-        if (Array.isArray(d.holidays) && d.holidays.length > 0) setHolidays(d.holidays);
-        if (Array.isArray(d.employees) && d.employees.length > 0) setEmployees(d.employees);
-        console.log('[CRM Context] Loaded real-time collections from MySQL server.');
+      if (path.startsWith('/daily-activities')) {
+        const res = await api.dailyActivities.getAll();
+        if (res && res.success && Array.isArray(res.data)) {
+          setActivities(res.data);
+        }
+      } else if (path.startsWith('/attendance')) {
+        const [attRes, levRes, regRes] = await Promise.all([
+          api.attendance.getAll().catch(() => null),
+          api.leaves.getAll().catch(() => null),
+          api.regularizations.getAll().catch(() => null)
+        ]);
+        if (attRes && attRes.success && Array.isArray(attRes.data)) {
+          setAttendance(attRes.data.filter(a => !isSundayDate(a.date)));
+        }
+        if (levRes && levRes.success && Array.isArray(levRes.data)) {
+          setLeaves(levRes.data);
+        }
+        if (regRes && regRes.success && Array.isArray(regRes.data)) {
+          setRegularizations(regRes.data);
+        }
+      } else if (path.startsWith('/customers') || path.startsWith('/telecalling')) {
+        const res = await api.customers.getAll();
+        if (res && res.success && Array.isArray(res.data)) {
+          setCustomers(ensureUniqueCustomerIds(res.data));
+        }
+      } else if (path.startsWith('/database') || path.startsWith('/customer-database')) {
+        const [newRes, oldRes] = await Promise.all([
+          api.database.getNew().catch(() => null),
+          api.database.getOld().catch(() => null)
+        ]);
+        const combined = [];
+        if (newRes && newRes.success && Array.isArray(newRes.data)) {
+          combined.push(...newRes.data.map(d => ({ ...d, databaseType: 'new' })));
+        }
+        if (oldRes && oldRes.success && Array.isArray(oldRes.data)) {
+          combined.push(...oldRes.data.map(d => ({ ...d, databaseType: 'old' })));
+        }
+        if (combined.length > 0) {
+          setCustomers(prev => {
+            const map = new Map(prev.map(c => [c.id, c]));
+            combined.forEach(c => map.set(c.id, { ...(map.get(c.id) || {}), ...c }));
+            return Array.from(map.values());
+          });
+        }
+      } else if (path.startsWith('/bank-logins') || path.startsWith('/logins')) {
+        const res = await api.bankLogins.getAll();
+        if (res && res.success && Array.isArray(res.data)) {
+          setBankLogins(res.data);
+        }
+      } else if (path.startsWith('/assigned-leads') || path.startsWith('/leads')) {
+        const res = await api.leads.getAll();
+        if (res && res.success && Array.isArray(res.data)) {
+          setLeads(res.data);
+        }
+      } else if (path.startsWith('/performance')) {
+        const res = await api.performance.getAll();
+        if (res && res.success && Array.isArray(res.data)) {
+          setPerformanceCases(res.data);
+        }
+      } else if (path.startsWith('/resignation')) {
+        const res = await api.resignations.getAll();
+        if (res && res.success && Array.isArray(res.data)) {
+          setResignations(res.data);
+        }
+      } else if (path.startsWith('/advance')) {
+        const res = await api.advances.getAll();
+        if (res && res.success && Array.isArray(res.data)) {
+          setAdvanceAmounts(res.data);
+        }
+      } else if (path.startsWith('/dashboard') || path === '/' || path === '') {
+        // Lightweight dashboard fetch: attendance for punch status & active customers
+        const [attRes, custRes] = await Promise.all([
+          api.attendance.getAll().catch(() => null),
+          api.customers.getAll().catch(() => null)
+        ]);
+        if (attRes && attRes.success && Array.isArray(attRes.data)) {
+          setAttendance(attRes.data.filter(a => !isSundayDate(a.date)));
+        }
+        if (custRes && custRes.success && Array.isArray(custRes.data)) {
+          setCustomers(ensureUniqueCustomerIds(custRes.data));
+        }
       }
     } catch (err) {
-      console.warn('[CRM Context] Backend API offline:', err.message);
+      console.warn(`[CRM Context] Failed to fetch data for menu "${path}":`, err.message);
     } finally {
       setIsInitialLoadDone(true);
     }
   }, []);
+
+  const refreshData = refreshMenuData;
 
   // Live MySQL Database & Socket.io Real-Time Synchronization Engine
   useEffect(() => {
@@ -2707,6 +2776,7 @@ export const CRMProvider = ({ children }) => {
         refreshCallLock,
         isLockedByOther,
         refreshData,
+        refreshMenuData,
         isInitialLoadDone
       }}
     >

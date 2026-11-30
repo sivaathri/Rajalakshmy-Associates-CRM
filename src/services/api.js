@@ -8,8 +8,14 @@ const API_BASE_URL = getApiBaseUrl();
 
 async function request(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint}`;
+  let token = null;
+  try {
+    token = localStorage.getItem('rajalakshmy_token') || sessionStorage.getItem('rajalakshmy_token');
+  } catch (e) {}
+
   const headers = {
     'Content-Type': 'application/json',
+    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
     ...(options.headers || {})
   };
 

@@ -35,10 +35,10 @@ const ProtectedLayout = ({ children, requiredRoute }) => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const location = useLocation();
 
-  // Hit backend API on every sidebar navigation/route change to display most recent MySQL data
+  // Hit selected sidebar menu API on route change/refresh to display most recent MySQL data
   React.useEffect(() => {
     if (currentUser && typeof refreshData === 'function') {
-      refreshData();
+      refreshData(location.pathname);
     }
   }, [location.pathname]);
 

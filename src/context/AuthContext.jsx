@@ -42,20 +42,33 @@ export const AuthProvider = ({ children }) => {
       initSocketClient(currentUser);
       joinUserRoom(currentUser.id);
       joinRoleRoom(currentUser.role);
+
+      // Ensure valid JWT token is stored for currentUser
+      if (!localStorage.getItem('rajalakshmy_token')) {
+        api.auth.getCurrentUser(currentUser.id).then(res => {
+          if (res && res.token) {
+            localStorage.setItem('rajalakshmy_token', res.token);
+          }
+        }).catch(() => {});
+      }
     } else {
       localStorage.removeItem(STORAGE_KEY_AUTH);
+      localStorage.removeItem('rajalakshmy_token');
     }
   }, [currentUser]);
 
-  // Sync users from MySQL backend on startup
+  // Sync users from MySQL backend only on initial setup if not cached
   useEffect(() => {
-    api.users.getAll()
-      .then(res => {
-        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-          localStorage.setItem('rajalakshmy_employees_v2', JSON.stringify(res.data));
-        }
-      })
-      .catch(() => { });
+    const existing = localStorage.getItem('rajalakshmy_employees_v2');
+    if (!existing) {
+      api.users.getAll()
+        .then(res => {
+          if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+            localStorage.setItem('rajalakshmy_employees_v2', JSON.stringify(res.data));
+          }
+        })
+        .catch(() => { });
+    }
   }, []);
 
   const showToast = (message, type = 'success') => {
@@ -83,6 +96,9 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await api.auth.login(employeeId, password);
       if (res.success && res.user) {
+        if (res.token) {
+          localStorage.setItem('rajalakshmy_token', res.token);
+        }
         const employee = normalizeUserContact(res.user);
         setCurrentUser(employee);
         setLoginSessionNonce(n => n + 1);
@@ -152,11 +168,17 @@ export const AuthProvider = ({ children }) => {
     return null;
   };
 
-  const switchUser = (userObj) => {
+  const switchUser = async (userObj) => {
     if (userObj) {
       const normalized = normalizeUserContact(userObj);
       setCurrentUser(normalized);
       setLoginSessionNonce(n => n + 1);
+      try {
+        const res = await api.auth.login(normalized.id, normalized.password || 'password123');
+        if (res && res.token) {
+          localStorage.setItem('rajalakshmy_token', res.token);
+        }
+      } catch (e) {}
       if (['RM', 'Sales Manager', 'Ops'].includes(normalized.role)) {
         setShowFollowUpModal(true);
       }
@@ -188,6 +210,10 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    localStorage.removeItem('rajalakshmy_token');
+    try {
+      sessionStorage.clear();
+    } catch (e) {}
     setCurrentUser(null);
     setShowFollowUpModal(false);
     showToast('Logged out successfully', 'info');

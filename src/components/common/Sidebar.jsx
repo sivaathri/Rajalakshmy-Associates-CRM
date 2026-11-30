@@ -140,9 +140,6 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
   const NavContent = ({ isExpanded = true, isMobile = false }) => {
     const handleNavClick = () => {
       if (isMobile) setIsOpen(false);
-      if (typeof refreshData === 'function') {
-        refreshData();
-      }
     };
 
     const dailyActivitiesMenu = canAccessRoute('daily-activities') && currentUser?.role !== 'Admin' && (
