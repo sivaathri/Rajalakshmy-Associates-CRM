@@ -468,7 +468,7 @@ export const AttendancePage = ({ initialTab }) => {
                 </div>
               </div>
               <div className="text-xs text-slate-500 flex sm:flex-col sm:items-end justify-between font-mono">
-                <span>Terminal: Rajalakshmy CRM</span>
+            
                 <span className="font-bold text-slate-700">{currentUser?.id}</span>
               </div>
             </div>
@@ -502,21 +502,14 @@ export const AttendancePage = ({ initialTab }) => {
 
           {/* Personal Attendance History Table Section */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-            {/* Table Header & Controls */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <span className="p-2 rounded-lg bg-burgundy-50 text-burgundy-900">
-                  <History className="w-4 h-4" />
-                </span>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 font-corporate">
-                    My Attendance In-Time History
-                  </h3>
-                
-                </div>
-              </div>
-
-           
+            {/* Table Header */}
+            <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+              <span className="p-2 rounded-lg bg-burgundy-50 text-burgundy-900">
+                <History className="w-4 h-4" />
+              </span>
+              <h3 className="text-base font-bold text-slate-900 font-corporate">
+                My Attendance In-Time History
+              </h3>
             </div>
 
             {/* Filter Bar with Search and Calendar Date Range Picker */}
