@@ -198,6 +198,7 @@ export const CRMProvider = ({ children }) => {
   const [holidays, setHolidays] = useState(INITIAL_HOLIDAYS);
   const [regularizations, setRegularizations] = useState([]);
   const [auditTrail, setAuditTrail] = useState([]);
+  const [isInitialLoadDone, setIsInitialLoadDone] = useState(false);
 
   const recordLifecycleEvent = (eventData = {}) => {
     const now = new Date();
@@ -344,6 +345,8 @@ export const CRMProvider = ({ children }) => {
       }
     } catch (err) {
       console.warn('[CRM Context] Backend API offline:', err.message);
+    } finally {
+      setIsInitialLoadDone(true);
     }
   }, []);
 
@@ -1539,9 +1542,16 @@ export const CRMProvider = ({ children }) => {
     });
 
     if (recentPunch) {
+      try {
+        sessionStorage.setItem(`rajalakshmy_punched_${currentUser.id}`, todayDate);
+      } catch (e) {}
       showToast(`Already Punched In (${recentPunch.date} at ${recentPunch.inTime})`, 'info');
       return { success: false, alreadyPunched: true, record: recentPunch };
     }
+
+    try {
+      sessionStorage.setItem(`rajalakshmy_punched_${currentUser.id}`, todayDate);
+    } catch (e) {}
 
     let savedRecord = {
       id: `ATT-${currentUser.id}-${todayDate}`,
@@ -2699,7 +2709,8 @@ export const CRMProvider = ({ children }) => {
         releaseCallLock,
         refreshCallLock,
         isLockedByOther,
-        refreshData
+        refreshData,
+        isInitialLoadDone
       }}
     >
       {children}

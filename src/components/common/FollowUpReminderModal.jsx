@@ -66,7 +66,8 @@ export const FollowUpReminderModal = () => {
     disburseLogin,
     rejectLogin,
     attendance = [],
-    punchIn
+    punchIn,
+    isInitialLoadDone
   } = useCRM();
 
   // Per-contact selected outcome state
@@ -176,6 +177,21 @@ export const FollowUpReminderModal = () => {
   // Determine 24-hour Punch-In status for ANY logged-in user (Admin accounts are strictly exempted)
   const punchStatus = useMemo(() => {
     if (!currentUser || isAdmin) return { isPunchDue: false, lastPunch: null };
+
+    // Check session storage first - if user already punched today, do not show punch prompt
+    const todayFormatted = formatDateDDMMYYYY(new Date(nowMs));
+    try {
+      const sessionPunched = sessionStorage.getItem(`rajalakshmy_punched_${currentUser.id}`);
+      if (sessionPunched === todayFormatted) {
+        return { isPunchDue: false, lastPunch: null };
+      }
+    } catch (e) {}
+
+    // If initial MySQL load has not completed yet, suppress punch due check to prevent 1-second popup flash
+    if (!isInitialLoadDone) {
+      return { isPunchDue: false, lastPunch: null };
+    }
+
     const userPunches = (attendance || [])
       .filter(a => a.employeeId === currentUser.id)
       .map(rec => ({ rec, ts: parseAttendanceTimestamp(rec) }))
@@ -187,11 +203,17 @@ export const FollowUpReminderModal = () => {
       return { isPunchDue: true, lastPunch: null };
     }
     const elapsed = nowMs - latest.ts;
+    const isDue = elapsed >= TWENTY_FOUR_HOURS_MS;
+    if (!isDue) {
+      try {
+        sessionStorage.setItem(`rajalakshmy_punched_${currentUser.id}`, todayFormatted);
+      } catch (e) {}
+    }
     return {
-      isPunchDue: elapsed >= TWENTY_FOUR_HOURS_MS,
+      isPunchDue: isDue,
       lastPunch: latest.rec
     };
-  }, [attendance, currentUser, nowMs, isAdmin]);
+  }, [attendance, currentUser, nowMs, isAdmin, isInitialLoadDone]);
 
   const totalPendingFollowUps = myReminders.length + myDueBankLogins.length;
   const isPunchDueForUser = Boolean(currentUser && !isAdmin && punchStatus.isPunchDue);
@@ -205,7 +227,7 @@ export const FollowUpReminderModal = () => {
   const shouldForceOpen = Boolean(currentUser && !isAdmin && (isPunchDueForUser || (showFollowUpModal && hasMandatoryFollowUps)));
   const shouldOpen = shouldForceOpen || (showFollowUpModal && totalPendingFollowUps > 0);
 
-  if (!currentUser || isAdmin || !shouldOpen) return null;
+  if (!currentUser || isAdmin || !isInitialLoadDone || !shouldOpen) return null;
 
   // Step mode: for RM/Sales Manager/Ops follow-ups come first; for other roles show follow-ups only if manually opened, otherwise mandatory Punch In
   const currentStep = hasMandatoryFollowUps || (showFollowUpModal && hasVisibleFollowUps && !isPunchDueForUser)
@@ -383,6 +405,10 @@ export const FollowUpReminderModal = () => {
   const handleMandatoryPunchIn = async () => {
     const res = await punchIn();
     if (res?.success || res?.alreadyPunched) {
+      try {
+        const todayFormatted = formatDateDDMMYYYY(new Date());
+        sessionStorage.setItem(`rajalakshmy_punched_${currentUser?.id}`, todayFormatted);
+      } catch (e) {}
       setNowMs(Date.now());
       setShowFollowUpModal(false);
     }
