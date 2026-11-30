@@ -1047,9 +1047,7 @@ export const AttendancePage = ({ initialTab }) => {
                     <h3 className="text-base font-bold text-slate-900 font-corporate">
                       My Personal Leave Applications
                     </h3>
-                    <p className="text-xs text-slate-500">
-                      Track the approval progress of your leave requests submitted to management
-                    </p>
+                   
                   </div>
                 </div>
 
@@ -1059,7 +1057,7 @@ export const AttendancePage = ({ initialTab }) => {
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-burgundy-900 hover:bg-burgundy-950 text-white text-xs font-bold transition"
                 >
                   <Plus className="w-3.5 h-3.5 text-gold-300" />
-                  <span>+ New Leave Request</span>
+                  <span>New Leave Request</span>
                 </button>
               </div>
 
