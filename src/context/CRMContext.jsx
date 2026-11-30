@@ -756,7 +756,10 @@ export const CRMProvider = ({ children }) => {
   };
 
   const updateCustomer = async (id, updatedFields) => {
-    if (!checkCanEditOrDelete('edit customer records')) return;
+    const isTelecallingUpdate = Object.keys(updatedFields).every(k =>
+      ['callingStatus', 'reminderDate', 'reminderRemark', 'lastCallDate', 'lastCalledDate', 'assignedTo', 'assignedName', 'lastActionedBy', 'lastActionedByName'].includes(k)
+    );
+    if (!isTelecallingUpdate && !checkCanEditOrDelete('edit customer records')) return;
     const normalizedFields = normalizeRecordContacts(updatedFields);
     setCustomers(prev => prev.map(c => c.id === id ? { ...c, ...normalizedFields } : c));
     try {
@@ -943,7 +946,7 @@ export const CRMProvider = ({ children }) => {
   // ----------------------------------------------------
   // TELECALLING & CALL OUTCOMES
   // ----------------------------------------------------
-  const logCall = ({
+  const logCall = async ({
     customerId,
     outcome,
     duration = '1m 30s',
@@ -1057,6 +1060,28 @@ export const CRMProvider = ({ children }) => {
     setCustomers(prev => prev.map(c => c.id === customerId ? { ...c, ...customerUpdates } : c));
     releaseCallLock(customerId);
 
+    // Persist call log and customer updates directly into MySQL Backend Database
+    try {
+      await api.telecalling.logCall({
+        id: newCall.id,
+        customerId: customer.id,
+        customerName: customer.name,
+        mobile: customer.mobile,
+        type: 'Outgoing',
+        outcome,
+        remarks: remarks || '',
+        reminderDate: (outcome === 'Reminder' || outcome === 'Field Visit') ? reminderDate : null,
+        reminderRemark: remarks || null,
+        duration,
+        calledAt: now.toISOString(),
+        callerId: actionUser.id,
+        callerName: actionUser.name
+      });
+      await api.customers.update(customerId, customerUpdates);
+    } catch (err) {
+      console.warn('[CRM Context] Failed to persist telecalling action to MySQL:', err.message);
+    }
+
     // Automatic conversion into Lead when OK or Field Visit is selected
     if (outcome === 'OK' || outcome === 'Field Visit') {
       const leadStatus = outcome === 'Field Visit' ? 'Field Visit Scheduled' : 'Discussion in Progress';
@@ -1155,6 +1180,10 @@ export const CRMProvider = ({ children }) => {
             remarks: currentLeadRemarks,
             ...assignmentLeadFields
           };
+          // Persist converted lead to MySQL backend
+          api.leads.create(newLead).catch(err => {
+            console.warn('[CRM Context] Failed to persist converted lead to MySQL:', err.message);
+          });
           return [newLead, ...prevLeads];
         }
       });
