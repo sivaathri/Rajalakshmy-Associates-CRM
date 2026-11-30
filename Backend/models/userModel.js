@@ -86,7 +86,7 @@ const userModel = {
       avatarDataUrl,
       avatarBuffer,
       avatarBuffer ? avatarMime : null,
-      user.password || 'password123'
+      user.password || 'admin123'
     ]);
     return this.getById(user.id);
   },
@@ -147,6 +147,21 @@ const userModel = {
   async delete(id) {
     await query(`DELETE FROM users WHERE id = ?`, [id]);
     return true;
+  },
+
+  async ensureDefaultAdmin() {
+    try {
+      const rows = await query(`SELECT id FROM users LIMIT 1`);
+      if (!rows || rows.length === 0) {
+        await query(
+          `INSERT INTO users (id, name, role, title, department, email, mobile, location, status, password)
+           VALUES ('admin', 'Admin', 'Admin', 'System Administrator', 'Administration', 'admin@rajalakshmy.com', '+91 9840111001', 'Chennai Head Office', 'Active', 'admin123')`
+        );
+        console.log('[Database] Auto-created default admin user (id: "admin", role: "Admin")');
+      }
+    } catch (err) {
+      console.warn('[Database] ensureDefaultAdmin warning:', err.message);
+    }
   }
 };
 

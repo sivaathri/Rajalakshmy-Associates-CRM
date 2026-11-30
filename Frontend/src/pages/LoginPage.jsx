@@ -14,8 +14,8 @@ import {
 
 export const LoginPage = () => {
   const { login, loginAsRole, showToast } = useAuth();
-  const [username, setUsername] = useState('EMP001');
-  const [password, setPassword] = useState('password123');
+  const [username, setUsername] = useState('admin');
+  const [password, setPassword] = useState('admin123');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
@@ -49,11 +49,7 @@ export const LoginPage = () => {
   };
 
   const demoAccounts = [
-    { role: 'Admin', name: 'Rajesh Kannan', id: 'EMP001', tag: 'Full Privileges' },
-    { role: 'Manager', name: 'Priya Swaminathan', id: 'EMP002', tag: 'Branch Review' },
-    { role: 'Ops', name: 'Karthik Sundaram', id: 'EMP003', tag: 'Database Ops' },
-    { role: 'RM', name: 'Ananya Subramanian', id: 'EMP004', tag: 'Telecalling RM' },
-    { role: 'Sales Manager', name: 'Murugan Velu', id: 'EMP005', tag: 'Field Sourcing' }
+    { role: 'Admin', name: 'Admin', id: 'admin', tag: 'Full Privileges' }
   ];
 
   return (

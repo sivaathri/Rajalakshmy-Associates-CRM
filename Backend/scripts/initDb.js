@@ -12,59 +12,16 @@ const DB_PORT = parseInt(process.env.DB_PORT || '3306', 10);
 
 const CORE_USERS = [
   {
-    id: "EMP001",
-    name: "Rajesh Kannan",
+    id: "admin",
+    name: "Admin",
     role: "Admin",
-    title: "Managing Director & Principal Partner",
-    department: "Executive Management",
-    email: "rajesh.kannan@rajalakshmy.com",
+    title: "System Administrator",
+    department: "Administration",
+    email: "admin@rajalakshmy.com",
     mobile: "+91 9840111001",
     location: "Chennai Head Office",
-    status: "Active"
-  },
-  {
-    id: "EMP002",
-    name: "Priya Swaminathan",
-    role: "Manager",
-    title: "General Operations Manager",
-    department: "Operations & Administration",
-    email: "priya.s@rajalakshmy.com",
-    mobile: "+91 9840222002",
-    location: "Chennai Head Office",
-    status: "Active"
-  },
-  {
-    id: "EMP003",
-    name: "Karthik Sundaram",
-    role: "Ops",
-    title: "CRM Database & Ops Executive",
-    department: "CRM Operations",
-    email: "karthik.s@rajalakshmy.com",
-    mobile: "+91 9840333003",
-    location: "Chennai Central",
-    status: "Active"
-  },
-  {
-    id: "EMP004",
-    name: "Ananya Subramanian",
-    role: "RM",
-    title: "Senior Relationship Manager",
-    department: "Telecalling & Client Relations",
-    email: "ananya.sub@rajalakshmy.com",
-    mobile: "+91 9840444004",
-    location: "Chennai Branch",
-    status: "Active"
-  },
-  {
-    id: "EMP005",
-    name: "Murugan Velu",
-    role: "Sales Manager",
-    title: "Field Sales Manager (TN & PY)",
-    department: "Business Development",
-    email: "murugan.v@rajalakshmy.com",
-    mobile: "+91 9840555005",
-    location: "Coimbatore Hub",
-    status: "Active"
+    status: "Active",
+    password: "admin123"
   }
 ];
 
@@ -487,7 +444,7 @@ async function init() {
     for (const emp of CORE_USERS) {
       await pool.query(
         `INSERT IGNORE INTO users (id, name, role, title, department, email, mobile, location, status, password)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'password123')`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'admin123')`,
         [
           emp.id,
           emp.name,

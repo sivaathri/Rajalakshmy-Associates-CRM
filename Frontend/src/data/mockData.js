@@ -4,64 +4,17 @@
 
 export const INITIAL_EMPLOYEES = [
   {
-    id: "EMP001",
-    name: "Rajesh Kannan",
+    id: "admin",
+    name: "Admin",
     role: "Admin",
-    title: "Managing Director & Principal Partner",
-    department: "Executive Management",
-    email: "rajesh.kannan@rajalakshmy.com",
+    title: "System Administrator",
+    department: "Administration",
+    email: "admin@rajalakshmy.com",
     mobile: "+91 9840111001",
     location: "Chennai Head Office",
     status: "Active",
-    avatar: ""
-  },
-  {
-    id: "EMP002",
-    name: "Priya Swaminathan",
-    role: "Manager",
-    title: "General Operations Manager",
-    department: "Operations & Administration",
-    email: "priya.s@rajalakshmy.com",
-    mobile: "+91 9840222002",
-    location: "Chennai Head Office",
-    status: "Active",
-    avatar: ""
-  },
-  {
-    id: "EMP003",
-    name: "Karthik Sundaram",
-    role: "Ops",
-    title: "CRM Database & Ops Executive",
-    department: "CRM Operations",
-    email: "karthik.s@rajalakshmy.com",
-    mobile: "+91 9840333003",
-    location: "Chennai Central",
-    status: "Active",
-    avatar: ""
-  },
-  {
-    id: "EMP004",
-    name: "Ananya Subramanian",
-    role: "RM",
-    title: "Senior Relationship Manager",
-    department: "Telecalling & Client Relations",
-    email: "ananya.sub@rajalakshmy.com",
-    mobile: "+91 9840444004",
-    location: "Chennai Branch",
-    status: "Active",
-    avatar: ""
-  },
-  {
-    id: "EMP005",
-    name: "Murugan Velu",
-    role: "Sales Manager",
-    title: "Field Sales Manager (TN & PY)",
-    department: "Business Development",
-    email: "murugan.v@rajalakshmy.com",
-    mobile: "+91 9840555005",
-    location: "Coimbatore Hub",
-    status: "Active",
-    avatar: ""
+    avatar: "",
+    password: "admin123"
   }
 ];
 

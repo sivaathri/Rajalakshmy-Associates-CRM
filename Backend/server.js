@@ -8,6 +8,7 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 
 const { testConnection } = require('./config/db');
 const { initSocket } = require('./socket/socketHandler');
+const userModel = require('./models/userModel');
 
 // Import modular routes
 const authRoutes = require('./routes/authRoutes');
@@ -151,6 +152,7 @@ app.use((err, req, res, next) => {
 // Start Server
 const startServer = async () => {
   await testConnection();
+  await userModel.ensureDefaultAdmin();
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`\n========================================================`);
     console.log(`  RAJALAKSHMY CRM BACKEND SERVER LISTENING ON PORT ${PORT}`);

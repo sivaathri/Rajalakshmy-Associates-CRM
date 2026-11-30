@@ -57,18 +57,15 @@ export const AuthProvider = ({ children }) => {
     }
   }, [currentUser]);
 
-  // Sync users from MySQL backend only on initial setup if not cached
+  // Sync users directly from MySQL backend
   useEffect(() => {
-    const existing = localStorage.getItem('rajalakshmy_employees_v2');
-    if (!existing) {
-      api.users.getAll()
-        .then(res => {
-          if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-            localStorage.setItem('rajalakshmy_employees_v2', JSON.stringify(res.data));
-          }
-        })
-        .catch(() => { });
-    }
+    api.users.getAll()
+      .then(res => {
+        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+          localStorage.setItem('rajalakshmy_employees_v2', JSON.stringify(res.data));
+        }
+      })
+      .catch(() => { });
   }, []);
 
   const showToast = (message, type = 'success') => {
@@ -129,7 +126,7 @@ export const AuthProvider = ({ children }) => {
           message: `User account ${employee.id} (${employee.name}) is Inactive. Please contact Admin.`
         };
       }
-      const expectedPassword = employee.password || 'password123';
+      const expectedPassword = employee.password || 'admin123';
       if (password !== undefined && password !== '' && password !== expectedPassword) {
         return {
           success: false,

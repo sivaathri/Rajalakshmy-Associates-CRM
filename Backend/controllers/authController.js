@@ -19,7 +19,7 @@ const authController = {
       }
 
       // Default password check
-      const expectedPassword = user.password || 'password123';
+      const expectedPassword = user.password || 'admin123';
       if (password && password !== expectedPassword) {
         return res.status(401).json({ success: false, message: 'Incorrect password. Please try again.' });
       }
