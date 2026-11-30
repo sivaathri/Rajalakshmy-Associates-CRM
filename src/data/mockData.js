@@ -1,4 +1,4 @@
-// Mock data for Rajalakshmy Associates Corporate CRM
+// Mock data for Rajalakshmy Associates CRM
 // All names, locations, and data tailored for Tamil Nadu & Puducherry
 
 export const INITIAL_EMPLOYEES = [

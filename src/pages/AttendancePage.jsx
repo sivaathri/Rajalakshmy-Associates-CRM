@@ -157,28 +157,33 @@ export const AttendancePage = ({ initialTab }) => {
 
   // Request Leave Form Inputs
   const [leaveType, setLeaveType] = useState('Casual Leave (CL)');
+  const [isHalfDay, setIsHalfDay] = useState(false);
+  const [halfDaySession, setHalfDaySession] = useState('First Half'); // 'First Half' | 'Second Half'
   const [leaveStartDate, setLeaveStartDate] = useState(todayIso);
   const [leaveEndDate, setLeaveEndDate] = useState(todayIso);
   const [leaveDaysCount, setLeaveDaysCount] = useState(1);
   const [leaveReason, setLeaveReason] = useState('');
 
-  // Auto-calculate days count between start and end date
-  const handleStartDateChange = (val) => {
-    setLeaveStartDate(val);
-    if (leaveEndDate < val) {
-      setLeaveEndDate(val);
-      setLeaveDaysCount(1);
+  // Auto-calculate days count reactively whenever dates or half-day toggle change
+  useEffect(() => {
+    if (isHalfDay) {
+      setLeaveDaysCount(0.5);
+      if (leaveStartDate) {
+        setLeaveEndDate(leaveStartDate);
+      }
     } else {
-      const diff = Math.max(1, Math.round((new Date(leaveEndDate) - new Date(val)) / (1000 * 60 * 60 * 24)) + 1);
-      setLeaveDaysCount(isNaN(diff) ? 1 : diff);
+      if (!leaveStartDate) return;
+      if (!leaveEndDate || leaveEndDate < leaveStartDate) {
+        setLeaveEndDate(leaveStartDate);
+        setLeaveDaysCount(1);
+      } else {
+        const s = new Date(leaveStartDate + 'T00:00:00');
+        const e = new Date(leaveEndDate + 'T00:00:00');
+        const diffDays = Math.round((e - s) / (1000 * 60 * 60 * 24)) + 1;
+        setLeaveDaysCount(diffDays > 0 ? diffDays : 1);
+      }
     }
-  };
-
-  const handleEndDateChange = (val) => {
-    setLeaveEndDate(val);
-    const diff = Math.max(1, Math.round((new Date(val) - new Date(leaveStartDate)) / (1000 * 60 * 60 * 24)) + 1);
-    setLeaveDaysCount(isNaN(diff) ? 1 : diff);
-  };
+  }, [leaveStartDate, leaveEndDate, isHalfDay]);
 
   // Submit Leave Requisition
   const handleSubmitLeaveRequest = (e) => {
@@ -188,17 +193,26 @@ export const AttendancePage = ({ initialTab }) => {
       return;
     }
 
+    const calculatedDays = isHalfDay ? 0.5 : leaveDaysCount;
+
     requestLeave({
       leaveType,
       startDate: leaveStartDate,
-      endDate: leaveEndDate,
-      daysCount: leaveDaysCount,
+      endDate: isHalfDay ? leaveStartDate : leaveEndDate,
+      daysCount: calculatedDays,
+      isHalfDay,
+      halfDaySession: isHalfDay ? halfDaySession : undefined,
       reason: leaveReason
     });
 
     setShowRequestModal(false);
     setLeaveReason('');
     setLeaveType('Casual Leave (CL)');
+    setIsHalfDay(false);
+    setHalfDaySession('First Half');
+    setLeaveStartDate(todayIso);
+    setLeaveEndDate(todayIso);
+    setLeaveDaysCount(1);
   };
 
   // Leave filters (Default to current month)
@@ -549,7 +563,7 @@ export const AttendancePage = ({ initialTab }) => {
                 <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search by In-Time, Date, Status, or Mode..."
+                  placeholder="Search by In-Time, Date, or Status..."
                   value={searchQuery}
                   onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
                   className="w-full text-xs rounded-xl border border-slate-300 py-2 pl-8 pr-8 focus:outline-none focus:border-burgundy-800 bg-white"
@@ -733,7 +747,7 @@ export const AttendancePage = ({ initialTab }) => {
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-sm">
                 <span className="text-[10px] uppercase font-bold text-emerald-800 block">My Approved Days</span>
                 <span className="text-2xl font-black text-emerald-900">
-                  {myLeaves.filter(l => l.status === 'Approved').reduce((acc, c) => acc + (c.daysCount || 1), 0)}
+                  {myLeaves.filter(l => l.status === 'Approved').reduce((acc, c) => acc + (Number(c.daysCount) || 1), 0)}
                 </span>
                 <span className="text-[10px] text-emerald-700 block mt-1 font-semibold">Days sanctioned</span>
               </div>
@@ -984,10 +998,18 @@ export const AttendancePage = ({ initialTab }) => {
                               {/* Duration & Dates */}
                               <td className="px-4 py-3">
                                 <div className="font-mono font-bold text-slate-900">
-                                  {formatDate(leave.startDate)} {leave.endDate !== leave.startDate ? `to ${formatDate(leave.endDate)}` : ''}
+                                  {formatDate(leave.startDate)} {leave.endDate && leave.endDate !== leave.startDate ? `to ${formatDate(leave.endDate)}` : ''}
                                 </div>
-                                <div className="text-[11px] font-bold text-emerald-800 mt-0.5">
-                                  {leave.daysCount} Day{leave.daysCount > 1 ? 's' : ''}
+                                <div className="mt-0.5">
+                                  {leave.isHalfDay || leave.daysCount === 0.5 ? (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                                      0.5 Day (Half Day{leave.halfDaySession ? ` • ${leave.halfDaySession}` : ''})
+                                    </span>
+                                  ) : (
+                                    <span className="text-[11px] font-bold text-emerald-800">
+                                      {leave.daysCount} Day{leave.daysCount > 1 ? 's' : ''}
+                                    </span>
+                                  )}
                                 </div>
                               </td>
 
@@ -1152,12 +1174,20 @@ export const AttendancePage = ({ initialTab }) => {
                               {leave.leaveType}
                             </td>
                             <td className="px-4 py-3">
-                              <div className="font-mono text-slate-900">
+                              <div className="font-mono text-slate-900 font-semibold">
                                 {formatDate(leave.startDate)} {leave.endDate !== leave.startDate ? `to ${formatDate(leave.endDate)}` : ''}
                               </div>
-                              <span className="text-[10px] font-bold text-emerald-800">
-                                {leave.daysCount} Day{leave.daysCount > 1 ? 's' : ''}
-                              </span>
+                              <div className="mt-0.5">
+                                {leave.isHalfDay || leave.daysCount === 0.5 ? (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                                    0.5 Day (Half Day{leave.halfDaySession ? ` • ${leave.halfDaySession}` : ''})
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-bold text-emerald-800">
+                                    {leave.daysCount} Day{leave.daysCount > 1 ? 's' : ''}
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className="px-4 py-3 text-slate-700 max-w-xs">
                               {leave.reason}
@@ -1227,7 +1257,7 @@ export const AttendancePage = ({ initialTab }) => {
                 </div>
               </div>
 
-              {/* Row 1: Leave Type & Total Leave Days */}
+              {/* Row 1: Leave Type & Leave Duration Mode (Full Day vs Half Day) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Leave Type */}
                 <div>
@@ -1237,7 +1267,7 @@ export const AttendancePage = ({ initialTab }) => {
                   <select
                     value={leaveType}
                     onChange={(e) => setLeaveType(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 bg-white"
+                    className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 bg-white font-medium"
                   >
                     <option value="Casual Leave (CL)">Casual Leave (CL)</option>
                     <option value="Sick Leave (SL)">Sick Leave (SL)</option>
@@ -1248,49 +1278,123 @@ export const AttendancePage = ({ initialTab }) => {
                   </select>
                 </div>
 
-                {/* Number of Days */}
+                {/* Leave Duration Option: Full Day vs Half Day */}
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                    Total Leave Days *
+                    Leave Duration Option *
                   </label>
-                  <input
-                    type="number"
-                    min="0.5"
-                    step="0.5"
-                    required
-                    value={leaveDaysCount}
-                    onChange={(e) => setLeaveDaysCount(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 font-bold"
-                  />
+                  <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setIsHalfDay(false)}
+                      className={`py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                        !isHalfDay
+                          ? 'bg-white text-burgundy-900 shadow-sm border border-slate-200'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <span>Full Day</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsHalfDay(true)}
+                      className={`py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                        isHalfDay
+                          ? 'bg-white text-burgundy-900 shadow-sm border border-slate-200'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <span>Half Day (0.5)</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Row 2: Dates Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                    Start Date *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={leaveStartDate}
-                    onChange={(e) => handleStartDateChange(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer"
-                  />
-                </div>
+              {/* Row 2: Dates Selection */}
+              {!isHalfDay ? (
+                /* Full Day: Start Date & End Date */
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                      Start Date *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={leaveStartDate}
+                      onChange={(e) => setLeaveStartDate(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer font-mono text-xs"
+                    />
+                  </div>
 
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                      End Date *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      min={leaveStartDate}
+                      value={leaveEndDate}
+                      onChange={(e) => setLeaveEndDate(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer font-mono text-xs"
+                    />
+                  </div>
+                </div>
+              ) : (
+                /* Half Day: Leave Date & Session (First Half / Second Half) */
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                      Leave Date *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={leaveStartDate}
+                      onChange={(e) => {
+                        setLeaveStartDate(e.target.value);
+                        setLeaveEndDate(e.target.value);
+                      }}
+                      className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer font-mono text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                      Half Day Session *
+                    </label>
+                    <select
+                      value={halfDaySession}
+                      onChange={(e) => setHalfDaySession(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 bg-white font-medium text-xs"
+                    >
+                      <option value="First Half">First Half (Morning Session)</option>
+                      <option value="Second Half">Second Half (Afternoon Session)</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {/* Row 3: Automatically Calculated & Displayed Total Leave Days */}
+              <div className="p-4 bg-gradient-to-r from-amber-50/60 via-[#FAF6EF] to-amber-50/40 rounded-xl border border-amber-200/80 flex items-center justify-between shadow-xs">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                    End Date *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={leaveEndDate}
-                    onChange={(e) => handleEndDateChange(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer"
-                  />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                    <CalendarCheck className="w-4 h-4 text-burgundy-800" />
+                    <span>Total Leave Days *</span>
+                  </span>
+                  <span className="text-xs text-slate-600 mt-1 block">
+                    {isHalfDay ? (
+                      <span>Session: <strong className="text-burgundy-900">{halfDaySession}</strong> on <strong className="font-mono text-slate-900">{formatDate(leaveStartDate)}</strong></span>
+                    ) : (
+                      <span>Duration: <strong className="font-mono text-slate-900">{formatDate(leaveStartDate)}</strong> to <strong className="font-mono text-slate-900">{formatDate(leaveEndDate)}</strong></span>
+                    )}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="inline-flex items-center gap-1 text-base font-extrabold font-mono text-burgundy-950 bg-white px-3.5 py-1.5 rounded-xl border border-amber-300 shadow-sm">
+                    {isHalfDay ? '0.5 Day (Half Day)' : `${leaveDaysCount} Day${leaveDaysCount > 1 ? 's' : ''}`}
+                  </span>
                 </div>
               </div>
 

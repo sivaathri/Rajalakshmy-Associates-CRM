@@ -1,4 +1,4 @@
-# Rajalakshmy Associates – Corporate CRM Platform
+# Rajalakshmy Associates – CRM Platform
 
 A modern, high-performance, unified financial CRM platform built for **Rajalakshmy Associates**. Operates seamlessly both as an **Executive Web Application** and as a **Standalone Native Windows Desktop Application (Electron)** from a single, unified codebase.
 

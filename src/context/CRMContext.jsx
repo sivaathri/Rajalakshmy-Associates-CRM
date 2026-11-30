@@ -1616,6 +1616,8 @@ export const CRMProvider = ({ children }) => {
       startDate: leaveData.startDate,
       endDate: leaveData.endDate || leaveData.startDate,
       daysCount: Number(leaveData.daysCount) || 1,
+      isHalfDay: !!leaveData.isHalfDay,
+      halfDaySession: leaveData.halfDaySession || '',
       reason: leaveData.reason || '',
       status: 'Pending Approval',
       requestedAt: todayStr,
@@ -1625,7 +1627,7 @@ export const CRMProvider = ({ children }) => {
     };
 
     setLeaves(prev => [newLeave, ...prev]);
-    showToast(`Leave application submitted for ${newLeave.daysCount} day(s)! Waiting for Admin approval.`, 'success');
+    showToast(`Leave application submitted for ${newLeave.daysCount} day(s)${newLeave.isHalfDay ? ` (${newLeave.halfDaySession || 'Half Day'})` : ''}! Waiting for Admin approval.`, 'success');
     return newLeave;
   };
 

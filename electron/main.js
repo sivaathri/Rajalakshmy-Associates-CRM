@@ -31,7 +31,7 @@ function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 700,
-    title: 'Rajalakshmy Associates - Corporate CRM',
+    title: 'Rajalakshmy Associates - CRM',
     icon: iconPath,
     backgroundColor: '#FAF6EF',
     autoHideMenuBar: true,

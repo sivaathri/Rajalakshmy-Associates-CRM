@@ -2,7 +2,7 @@
   "name": "rajalakshmy-associates-crm",
   "private": true,
   "version": "1.0.0",
-  "description": "Rajalakshmy Associates Corporate CRM Desktop Application",
+  "description": "Rajalakshmy Associates CRM Desktop Application",
   "author": "Rajalakshmy Associates",
   "type": "module",
   "main": "electron/main.js",
