@@ -52,6 +52,57 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 const authMiddleware = require('./middleware/authMiddleware');
 app.use(authMiddleware);
 
+// Detailed API Request & Response Logger Middleware
+app.use((req, res, next) => {
+  const startTime = Date.now();
+  const timestamp = new Date().toLocaleTimeString('en-IN', { hour12: false });
+  const method = req.method;
+  const url = req.originalUrl || req.url;
+
+  // Intercept json response to capture message/status
+  const originalJson = res.json.bind(res);
+  let capturedBody = null;
+
+  res.json = (body) => {
+    capturedBody = body;
+    return originalJson(body);
+  };
+
+  res.on('finish', () => {
+    const duration = Date.now() - startTime;
+    const statusCode = res.statusCode;
+    const userTag = req.user ? `👤 [${req.user.name || req.user.employeeId || req.user.role}]` : '';
+
+    if (statusCode >= 500) {
+      console.error(`\x1b[31m[${timestamp}] ❌ ${method} ${url} → ${statusCode} (${duration}ms) ${userTag}\x1b[0m`);
+      if (capturedBody) {
+        console.error(`\x1b[31m   ↳ Error Response:\x1b[0m`, capturedBody.message || capturedBody);
+      }
+    } else if (statusCode >= 400) {
+      console.warn(`\x1b[33m[${timestamp}] ⚠️ ${method} ${url} → ${statusCode} (${duration}ms) ${userTag}\x1b[0m`);
+      if (capturedBody) {
+        console.warn(`\x1b[33m   ↳ Warning:\x1b[0m`, capturedBody.message || capturedBody);
+      }
+    } else {
+      console.log(`\x1b[32m[${timestamp}] ✔️ ${method} ${url} → ${statusCode} (${duration}ms) ${userTag}\x1b[0m`);
+      if (capturedBody && typeof capturedBody === 'object') {
+        let info = '';
+        if (capturedBody.message) info = `message: "${capturedBody.message}"`;
+        if (Array.isArray(capturedBody.data)) {
+          info += (info ? ', ' : '') + `records: ${capturedBody.data.length}`;
+        } else if (capturedBody.data && typeof capturedBody.data === 'object' && capturedBody.data.id) {
+          info += (info ? ', ' : '') + `id: "${capturedBody.data.id}"`;
+        }
+        if (info) {
+          console.log(`\x1b[90m   ↳ Response: { ${info} }\x1b[0m`);
+        }
+      }
+    }
+  });
+
+  next();
+});
+
 // Health Check Endpoint
 app.get('/api/health', (req, res) => {
   res.json({
@@ -88,8 +139,13 @@ app.use((req, res) => {
 
 // Error Handler
 app.use((err, req, res, next) => {
-  console.error('[Unhandled Server Error]', err);
-  res.status(500).json({ success: false, message: err.message || 'Internal Server Error' });
+  const timestamp = new Date().toLocaleTimeString('en-IN', { hour12: false });
+  console.error(`\x1b[41m\x1b[37m[ERROR ${timestamp}] Unhandled Server Error on ${req.method} ${req.originalUrl}\x1b[0m`);
+  console.error(`\x1b[31mMessage:\x1b[0m ${err.message}`);
+  if (err.stack) {
+    console.error(`\x1b[31mStack Trace:\x1b[0m\n${err.stack}`);
+  }
+  res.status(err.status || 500).json({ success: false, message: err.message || 'Internal Server Error' });
 });
 
 // Start Server
