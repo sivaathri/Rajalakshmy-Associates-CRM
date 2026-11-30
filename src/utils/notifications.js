@@ -172,12 +172,15 @@ export const getSystemNotifications = ({
     }
   });
 
-  // 3. Attendance Alert (if not punched in today)
+  // 3. Attendance Alert (if not punched in today - employees only, skip for Admin and non-working days)
+  const isAdmin = roleLower === 'admin';
+  const isSunday = new Date().getDay() === 0;
+  const isDeclaredHoliday = (holidays || []).some(h => h.date === todayIso);
   const userTodayPunched = (attendance || []).some(
     a => a.employeeId === currentUser.id && a.date === todayFormatted
   );
 
-  if (!userTodayPunched) {
+  if (!isAdmin && !isSunday && !isDeclaredHoliday && !userTodayPunched) {
     notifications.push({
       id: `notif-att-${todayFormatted}`,
       type: 'attendance',

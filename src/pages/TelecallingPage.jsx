@@ -459,6 +459,13 @@ export const TelecallingPage = () => {
     };
   }, []);
 
+  // Enforce sequence: Classification cannot be selected without selecting Database first
+  useEffect(() => {
+    if (!selectedDb && selectedType) {
+      setSelectedType(null);
+    }
+  }, [selectedDb, selectedType]);
+
   // Release selection if user switches accounts, leaves Focused tab, or changes DB/classification
   useEffect(() => {
     setSelectedContactId(null);
@@ -739,7 +746,9 @@ export const TelecallingPage = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedDb(selectedDb === 'old' ? null : 'old');
+                  const nextDb = selectedDb === 'old' ? null : 'old';
+                  setSelectedDb(nextDb);
+                  if (!nextDb) setSelectedType(null);
                   clearSelectedContact();
                 }}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
@@ -761,7 +770,9 @@ export const TelecallingPage = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedDb(selectedDb === 'new' ? null : 'new');
+                  const nextDb = selectedDb === 'new' ? null : 'new';
+                  setSelectedDb(nextDb);
+                  if (!nextDb) setSelectedType(null);
                   clearSelectedContact();
                 }}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
@@ -787,66 +798,94 @@ export const TelecallingPage = () => {
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                 <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-                  selectedType ? 'bg-gold-500 text-amber-950' : 'bg-slate-300 text-slate-600'
+                  selectedType
+                    ? 'bg-gold-500 text-amber-950'
+                    : selectedDb
+                    ? 'bg-slate-300 text-slate-600'
+                    : 'bg-slate-200 text-slate-400'
                 }`}>2</span>
-                <span>Select Classification</span>
+                <span className={!selectedDb ? 'text-slate-400' : 'text-slate-800'}>Select Classification</span>
                 {activeTab === 'focused' && <span className="text-rose-500">*</span>}
               </label>
               {selectedType ? (
                 <span className="text-[11px] font-bold text-emerald-700">
                   Selected: {selectedType === 'known' ? 'Known' : 'Unknown'}
                 </span>
+              ) : !selectedDb ? (
+                <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded font-semibold">
+                  Select Database First
+                </span>
               ) : (
-                (activeTab === 'queue' || activeTab === 'my-numbers') ? (
-                  <span className="text-[10px] text-slate-400 font-semibold">(All Classifications)</span>
-                ) : (
-                  <span className="text-[10px] text-slate-400 font-semibold">(Pick Step 1 first)</span>
-                )
+                <span className="text-[10px] text-slate-500 font-semibold">(Pick Known or Unknown)</span>
               )}
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
+                disabled={!selectedDb}
                 onClick={() => {
+                  if (!selectedDb) {
+                    showToast('Please select a Database first.', 'info');
+                    return;
+                  }
                   setSelectedType(selectedType === 'known' ? null : 'known');
                   clearSelectedContact();
                 }}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
-                  selectedType === 'known'
-                    ? 'border-gold-600 bg-gold-50/90 text-amber-950 ring-2 ring-gold-600/20 shadow-sm'
-                    : 'border-slate-200 hover:border-gold-400 hover:bg-slate-50 text-slate-700'
+                  !selectedDb
+                    ? 'border-slate-200 bg-slate-50/70 text-slate-400 opacity-60 cursor-not-allowed select-none'
+                    : selectedType === 'known'
+                    ? 'border-gold-600 bg-gold-50/90 text-amber-950 ring-2 ring-gold-600/20 shadow-sm cursor-pointer'
+                    : 'border-slate-200 hover:border-gold-400 hover:bg-slate-50 text-slate-700 cursor-pointer'
                 }`}
+                title={!selectedDb ? 'Select Database (Step 1) before choosing Classification' : ''}
               >
                 <div className="flex items-center gap-2">
-                  <User className={`w-4 h-4 shrink-0 ${selectedType === 'known' ? 'text-amber-800' : 'text-slate-400'}`} />
+                  <User className={`w-4 h-4 shrink-0 ${!selectedDb ? 'text-slate-300' : selectedType === 'known' ? 'text-amber-800' : 'text-slate-400'}`} />
                   <span className="text-xs font-extrabold">Known Customers</span>
                 </div>
                 <div className="text-[10px] text-slate-500 mt-1">Verified Enterprise Profiles</div>
-                <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 inline-block self-start">
-                  {selectedDb ? (selectedDb === 'old' ? oldKnownCount : newKnownCount) : (oldKnownCount + newKnownCount)} Fresh Numbers
+                <span className={`mt-2 text-[10px] font-bold px-2 py-0.5 rounded border inline-block self-start ${
+                  !selectedDb
+                    ? 'bg-slate-100 border-slate-200 text-slate-400'
+                    : 'bg-white border-slate-200 text-slate-700'
+                }`}>
+                  {selectedDb ? (selectedDb === 'old' ? `${oldKnownCount} Fresh Numbers` : `${newKnownCount} Fresh Numbers`) : 'Select DB First'}
                 </span>
               </button>
 
               <button
                 type="button"
+                disabled={!selectedDb}
                 onClick={() => {
+                  if (!selectedDb) {
+                    showToast('Please select a Database first.', 'info');
+                    return;
+                  }
                   setSelectedType(selectedType === 'unknown' ? null : 'unknown');
                   clearSelectedContact();
                 }}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
-                  selectedType === 'unknown'
-                    ? 'border-gold-600 bg-gold-50/90 text-amber-950 ring-2 ring-gold-600/20 shadow-sm'
-                    : 'border-slate-200 hover:border-gold-400 hover:bg-slate-50 text-slate-700'
+                  !selectedDb
+                    ? 'border-slate-200 bg-slate-50/70 text-slate-400 opacity-60 cursor-not-allowed select-none'
+                    : selectedType === 'unknown'
+                    ? 'border-gold-600 bg-gold-50/90 text-amber-950 ring-2 ring-gold-600/20 shadow-sm cursor-pointer'
+                    : 'border-slate-200 hover:border-gold-400 hover:bg-slate-50 text-slate-700 cursor-pointer'
                 }`}
+                title={!selectedDb ? 'Select Database (Step 1) before choosing Classification' : ''}
               >
                 <div className="flex items-center gap-2">
-                  <UserCheck className={`w-4 h-4 shrink-0 ${selectedType === 'unknown' ? 'text-amber-800' : 'text-slate-400'}`} />
+                  <UserCheck className={`w-4 h-4 shrink-0 ${!selectedDb ? 'text-slate-300' : selectedType === 'unknown' ? 'text-amber-800' : 'text-slate-400'}`} />
                   <span className="text-xs font-extrabold">Unknown Leads</span>
                 </div>
                 <div className="text-[10px] text-slate-500 mt-1">Field Direct Mobile Contacts</div>
-                <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 inline-block self-start">
-                  {selectedDb ? (selectedDb === 'old' ? oldUnknownCount : newUnknownCount) : (oldUnknownCount + newUnknownCount)} Fresh Numbers
+                <span className={`mt-2 text-[10px] font-bold px-2 py-0.5 rounded border inline-block self-start ${
+                  !selectedDb
+                    ? 'bg-slate-100 border-slate-200 text-slate-400'
+                    : 'bg-white border-slate-200 text-slate-700'
+                }`}>
+                  {selectedDb ? (selectedDb === 'old' ? `${oldUnknownCount} Fresh Numbers` : `${newUnknownCount} Fresh Numbers`) : 'Select DB First'}
                 </span>
               </button>
             </div>
