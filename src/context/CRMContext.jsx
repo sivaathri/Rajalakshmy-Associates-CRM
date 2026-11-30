@@ -1493,7 +1493,7 @@ export const CRMProvider = ({ children }) => {
 
     setActivities(prev => [newActivity, ...prev]);
 
-    // Persist Daily Activity to MySQL Backend
+    // Persist Daily Activity to MySQL Backend (saves directly into new_database table, NOT customers table)
     try {
       const res = await api.dailyActivities.create(newActivity);
       if (res && res.success && res.data) {
@@ -1504,26 +1504,32 @@ export const CRMProvider = ({ children }) => {
       console.warn('[CRM Context] Failed to persist daily activity to MySQL:', err.message);
     }
 
-    // Also auto-add to New Database as fresh unassigned number
-    await addCustomer({
+    // Keep in-memory database view updated for CustomerDatabasePage (as raw contact, NOT official customer)
+    const newDbContact = {
+      id: newActivity.id,
+      customerId: newActivity.id,
+      isCustomer: false,
       name: newActivity.customerName,
       mobile: newActivity.mobile,
       business: newActivity.business,
       city: resolvedCity,
-      state: newActivity.state,
-      databaseType: 'new',
+      location: resolvedCity,
+      state: newActivity.state || 'Tamil Nadu',
       customerType: activity.customerType,
+      contactType: isKnown ? 'Known Contact' : 'Unknown Contact',
+      databaseType: 'new',
       source: activity.source,
       referenceFrom: resolvedReference,
       submittedBy: newActivity.submittedBy,
       submittedByName: newActivity.submittedByName,
-      assignedTo: currentUser?.role === 'RM' ? currentUser.id : '',
-      assignedName: currentUser?.role === 'RM' ? currentUser.name : '',
+      submissionDate: dateStr,
+      submissionTime: timeStr,
       callingStatus: 'Pending',
-      _fromActivity: true
-    });
+      createdAt: dateStr
+    };
+    setCustomers(prev => [newDbContact, ...prev.filter(c => c.id !== newDbContact.id)]);
 
-    showToast(`Activity saved & classified into ${classification}`, 'success');
+    showToast(`Activity saved to New Database (${isKnown ? 'Known' : 'Unknown'})`, 'success');
     return newActivity;
   };
 

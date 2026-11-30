@@ -51,6 +51,14 @@ export const api = {
     addService: (id, service) => request(`/customers/${id}/services`, { method: 'POST', body: JSON.stringify(service) })
   },
 
+  // Partitioned Database Tables (New Database & Old Database)
+  database: {
+    getNew: () => request('/database/new'),
+    createNew: (data) => request('/database/new', { method: 'POST', body: JSON.stringify(data) }),
+    getOld: () => request('/database/old'),
+    createOld: (data) => request('/database/old', { method: 'POST', body: JSON.stringify(data) })
+  },
+
   // Bank Logins
   bankLogins: {
     getAll: () => request('/bank-logins'),
