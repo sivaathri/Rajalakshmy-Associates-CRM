@@ -15,6 +15,7 @@ import {
   Filter,
   Search,
   UserCheck,
+  Sparkles,
   Trash2
 } from 'lucide-react';
 
@@ -63,7 +64,8 @@ export const NotificationsPage = () => {
       advanceAmounts: crm.advanceAmounts,
       resignations: crm.resignations,
       performanceCases: crm.performanceCases,
-      attendance: crm.attendance
+      attendance: crm.attendance,
+      holidays: crm.holidays
     });
   }, [currentUser, crm]);
 
@@ -138,6 +140,8 @@ export const NotificationsPage = () => {
         return <UserCheck className="w-5 h-5 text-burgundy-700" />;
       case 'attendance':
         return <Clock className="w-5 h-5 text-rose-600" />;
+      case 'holiday':
+        return <Sparkles className="w-5 h-5 text-amber-600" />;
       case 'approval':
         return <AlertCircle className="w-5 h-5 text-blue-600" />;
       default:
@@ -187,6 +191,7 @@ export const NotificationsPage = () => {
             { id: 'Assign Lead', label: 'Assign Leads' },
             { id: 'Bank File', label: 'Bank 2-Day Due' },
             { id: 'Attendance', label: 'Attendance' },
+            { id: 'Company Holiday', label: 'Company Holidays' },
             ...(currentUser?.role === 'Admin' || currentUser?.role === 'Manager' ? [{ id: 'Leave Approval', label: 'Approvals' }] : [])
           ].map(btn => (
             <button

@@ -1721,7 +1721,12 @@ export const CRMProvider = ({ children }) => {
       const filtered = prev.filter(h => h.date !== newHoliday.date);
       return [...filtered, newHoliday].sort((a, b) => a.date.localeCompare(b.date));
     });
-    showToast(`Holiday "${newHoliday.name}" declared for ${formatDateDDMMYYYY(newHoliday.date)}!`, 'success');
+    showToast(`Holiday "${newHoliday.name}" declared for ${formatDateDDMMYYYY(newHoliday.date)}! Notification sent to all users.`, 'success');
+    try {
+      window.dispatchEvent(new Event('notifications-read-updated'));
+    } catch {
+      // ignore
+    }
     return newHoliday;
   };
 
@@ -1732,6 +1737,11 @@ export const CRMProvider = ({ children }) => {
     }
     setHolidays(prev => prev.filter(h => h.id !== holidayId));
     showToast('Company holiday removed.', 'info');
+    try {
+      window.dispatchEvent(new Event('notifications-read-updated'));
+    } catch {
+      // ignore
+    }
   };
 
   // ----------------------------------------------------

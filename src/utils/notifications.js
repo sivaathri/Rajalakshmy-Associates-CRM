@@ -9,7 +9,8 @@ export const getSystemNotifications = ({
   advanceAmounts = [],
   resignations = [],
   performanceCases = [],
-  attendance = []
+  attendance = [],
+  holidays = []
 }) => {
   if (!currentUser) return [];
 
@@ -279,6 +280,24 @@ export const getSystemNotifications = ({
         });
       });
   }
+
+  // 5. Company Declared Holidays Notification for ALL USERS
+  (holidays || [])
+    .slice()
+    .sort((a, b) => String(b.createdAt || b.date).localeCompare(String(a.createdAt || a.date)))
+    .forEach(h => {
+      notifications.push({
+        id: `notif-holiday-${h.id}`,
+        type: 'holiday',
+        category: 'Company Holiday',
+        title: `Official Holiday Declared: ${h.name}`,
+        message: `${formatDateDDMMYYYY(h.date)} (${h.type}) • Declared by ${h.declaredBy || 'Admin'}${h.notes ? ` — ${h.notes}` : ''} • Office closed`,
+        time: formatDateDDMMYYYY(h.date),
+        link: '/attendance',
+        priority: 'high',
+        createdAt: h.createdAt || h.date || todayIso
+      });
+    });
 
   return notifications;
 };

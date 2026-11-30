@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ExternalLink,
   UserCheck,
+  Sparkles,
   X
 } from 'lucide-react';
 
@@ -64,7 +65,8 @@ export const NotificationsMenu = () => {
       advanceAmounts: crm.advanceAmounts,
       resignations: crm.resignations,
       performanceCases: crm.performanceCases,
-      attendance: crm.attendance
+      attendance: crm.attendance,
+      holidays: crm.holidays
     });
   }, [currentUser, crm]);
 
@@ -141,6 +143,8 @@ export const NotificationsMenu = () => {
         return <UserCheck className="w-4 h-4 text-burgundy-700" />;
       case 'attendance':
         return <Clock className="w-4 h-4 text-rose-600" />;
+      case 'holiday':
+        return <Sparkles className="w-4 h-4 text-amber-600" />;
       case 'approval':
         return <AlertCircle className="w-4 h-4 text-blue-600" />;
       default:
