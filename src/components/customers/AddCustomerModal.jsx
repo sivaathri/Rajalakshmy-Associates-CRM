@@ -14,7 +14,8 @@ import {
   FileText,
   Trash2,
   CheckCircle,
-  Plus
+  Plus,
+  Lock
 } from 'lucide-react';
 
 export const DOCUMENT_NAME_OPTIONS = [
@@ -284,31 +285,28 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                 Customer ID <span className="text-emerald-700 font-bold">(Unique ID)</span>
               </label>
               <div className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  required
-                  value={customerId}
-                  onChange={(e) => setCustomerId(e.target.value.toUpperCase())}
-                  placeholder="e.g. RA-CUST-1051"
-                  className={`w-full text-xs font-mono font-bold rounded-xl border py-2 px-3 shadow-sm transition focus:outline-none ${
-                    isIdUnique
-                      ? 'text-burgundy-900 border-slate-300 bg-white focus:border-burgundy-800'
-                      : 'text-rose-900 border-rose-400 bg-rose-50/50 focus:border-rose-600'
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setCustomerId(nextCustomerId)}
-                  title="Click to reset to Next Auto Unique ID"
-                  className={`text-[10px] font-bold px-2 py-2 rounded-lg border shrink-0 transition ${
-                    isIdUnique
-                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
-                      : 'text-rose-700 bg-rose-50 border-rose-200 hover:bg-rose-100'
-                  }`}
+                <div className="relative flex-1">
+                  <input
+                    type="text"
+                    required
+                    readOnly
+                    value={customerId}
+                    placeholder="e.g. RA-CUST-1051"
+                    className="w-full text-xs font-mono font-bold rounded-xl border py-2 pl-8 pr-3 shadow-sm border-slate-300 bg-slate-100 text-slate-700 cursor-not-allowed select-none focus:outline-none"
+                    title="System auto-generated unique ID (Read-only, cannot be edited)"
+                  />
+                  <Lock className="w-3.5 h-3.5 text-amber-600 absolute left-2.5 top-2.5" />
+                </div>
+                <span
+                  title="System Auto-Generated Unique ID"
+                  className="text-[10px] font-bold px-2 py-2 rounded-lg border shrink-0 text-emerald-800 bg-emerald-50 border-emerald-200 flex items-center gap-1 select-none"
                 >
-                  {isIdUnique ? '✓ Unique' : '✗ In Use'}
-                </button>
+                  ✓ Auto ID
+                </span>
               </div>
+              <p className="text-[10px] text-slate-400 font-medium mt-1">
+                Unique ID is system generated and locked against editing.
+              </p>
             </div>
 
             {customerType === 'known' ? (

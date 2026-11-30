@@ -18,16 +18,20 @@ import {
   CalendarCheck,
   Edit3,
   Trash2,
-  X
+  X,
+  Upload,
+  FileCheck,
+  Paperclip,
+  Lock
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { formatDate, exportToCSV, getStatusBadgeClass, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
-import { AddCustomerModal } from '../components/customers/AddCustomerModal';
+import { AddCustomerModal, DOCUMENT_NAME_OPTIONS } from '../components/customers/AddCustomerModal';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { Pagination } from '../components/common/Pagination';
 
 export const CustomerManagementPage = () => {
-  const { customers, updateCustomer, deleteCustomer } = useCRM();
+  const { customers, updateCustomer, deleteCustomer, addCustomerDocument, deleteCustomerDocument } = useCRM();
   const { currentUser, canEditOrDelete, showToast } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -46,6 +50,17 @@ export const CustomerManagementPage = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [editingCustomer, setEditingCustomer] = useState(null);
+  const [editModalTab, setEditModalTab] = useState('profile'); // 'profile' | 'documents'
+  const [editDocCategory, setEditDocCategory] = useState('KYC 1');
+  const [editDocName, setEditDocName] = useState('Aadhaar Card');
+  const [editDocCustomName, setEditDocCustomName] = useState('');
+  const [editDocFile, setEditDocFile] = useState(null);
+
+  const liveEditingCustomer = useMemo(() => {
+    if (!editingCustomer) return null;
+    return customers.find(c => c.id === editingCustomer.id) || editingCustomer;
+  }, [editingCustomer, customers]);
+
   const [editForm, setEditForm] = useState({
     name: '',
     mobile: '',
@@ -64,6 +79,11 @@ export const CustomerManagementPage = () => {
       return;
     }
     if (!c) return;
+    setEditModalTab('profile');
+    setEditDocCategory('KYC 1');
+    setEditDocName('Aadhaar Card');
+    setEditDocCustomName('');
+    setEditDocFile(null);
     let normalizedDob = c.dob || c.dateOfBirth || '';
     if (normalizedDob && /^\d{2}[/-]\d{2}[/-]\d{4}$/.test(normalizedDob)) {
       const [dd, mm, yyyy] = normalizedDob.split(/[/-]/);
@@ -81,6 +101,48 @@ export const CustomerManagementPage = () => {
       address: c.address || ''
     });
     setEditingCustomer(c);
+  };
+
+  const handleUploadDocInEditModal = (e) => {
+    e.preventDefault();
+    if (!liveEditingCustomer) return;
+    const resolvedDocName = editDocName === 'Others'
+      ? editDocCustomName.trim()
+      : editDocName;
+
+    if (!resolvedDocName) {
+      showToast('Please specify a valid document name', 'error');
+      return;
+    }
+
+    const fileName = editDocFile
+      ? editDocFile.name
+      : `${resolvedDocName.replace(/[^\w.-]/g, '_')}.pdf`;
+
+    const sizeStr = editDocFile
+      ? (editDocFile.size > 1024 * 1024
+          ? `${(editDocFile.size / (1024 * 1024)).toFixed(1)} MB`
+          : `${(editDocFile.size / 1024).toFixed(1)} KB`)
+      : '1.2 MB';
+
+    addCustomerDocument(liveEditingCustomer.id, {
+      category: editDocCategory,
+      name: fileName,
+      docTitle: resolvedDocName,
+      size: sizeStr,
+      uploadDate: new Date().toISOString().split('T')[0]
+    });
+
+    setEditDocName('Aadhaar Card');
+    setEditDocCustomName('');
+    setEditDocFile(null);
+  };
+
+  const handleDeleteDocInEditModal = (docId, docTitle) => {
+    if (!liveEditingCustomer) return;
+    if (window.confirm(`Delete document "${docTitle || 'Document'}" from customer profile?`)) {
+      deleteCustomerDocument(liveEditingCustomer.id, docId);
+    }
   };
 
   const handleDeleteCustomer = (c) => {
@@ -415,16 +477,17 @@ export const CustomerManagementPage = () => {
         />
       )}
 
-      {/* Edit Customer Profile Modal (Admin & Ops Roles) */}
-      {editingCustomer && canEditOrDelete && createPortal(
+      {/* Edit Customer Profile & Documents Modal (Admin & Ops Roles) */}
+      {editingCustomer && canEditOrDelete && liveEditingCustomer && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 px-6 py-4 text-white flex items-center justify-between">
+          <div className="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+            {/* Modal Header */}
+            <div className="bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 px-6 py-4 text-white flex items-center justify-between shrink-0">
               <div>
                 <span className="text-[10px] uppercase tracking-wider font-bold text-gold-300 block">
-                  {editingCustomer.customerId || editingCustomer.id} • Admin &amp; Ops Edit
+                  {liveEditingCustomer.customerId || liveEditingCustomer.id} • Admin &amp; Ops Edit
                 </span>
-                <h3 className="text-base font-bold text-white">Edit Customer Profile</h3>
+                <h3 className="text-base font-bold text-white">Edit Customer Profile &amp; Documents</h3>
               </div>
               <button
                 type="button"
@@ -435,137 +498,384 @@ export const CustomerManagementPage = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSaveCustomerEdit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Customer Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editForm.name}
-                    onChange={(e) => setEditForm(prev => ({ ...prev, name: e.target.value }))}
-                    className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Mobile Number <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editForm.mobile}
-                    onChange={(e) => setEditForm(prev => ({ ...prev, mobile: e.target.value }))}
-                    className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 font-mono focus:outline-none focus:border-burgundy-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Alternate Mobile
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Optional"
-                    value={editForm.altMobile}
-                    onChange={(e) => setEditForm(prev => ({ ...prev, altMobile: e.target.value }))}
-                    className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 font-mono focus:outline-none focus:border-burgundy-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Date of Birth
-                  </label>
-                  <input
-                    type="date"
-                    value={editForm.dob}
-                    onChange={(e) => setEditForm(prev => ({ ...prev, dob: e.target.value }))}
-                    className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    PAN Card Number
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={10}
-                    placeholder="e.g. ABCDE1234F"
-                    value={editForm.panNumber}
-                    onChange={(e) =>
-                      setEditForm(prev => ({
-                        ...prev,
-                        panNumber: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10)
-                      }))
-                    }
-                    className="w-full text-xs font-mono font-bold uppercase rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Business / Enterprise
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.business}
-                    onChange={(e) => setEditForm(prev => ({ ...prev, business: e.target.value }))}
-                    className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Location / City
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.city}
-                    onChange={(e) => setEditForm(prev => ({ ...prev, city: e.target.value }))}
-                    className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    State
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.state}
-                    onChange={(e) => setEditForm(prev => ({ ...prev, state: e.target.value }))}
-                    className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
-                  />
-                </div>
-              </div>
+            {/* Tab Switcher: Profile Information vs KYC Documents */}
+            <div className="flex border-b border-slate-200 bg-slate-50 px-6 pt-3 gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setEditModalTab('profile')}
+                className={`flex items-center gap-2 pb-2.5 px-3 text-xs font-bold border-b-2 transition ${
+                  editModalTab === 'profile'
+                    ? 'border-burgundy-900 text-burgundy-900'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Profile Details</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditModalTab('documents')}
+                className={`flex items-center gap-2 pb-2.5 px-3 text-xs font-bold border-b-2 transition ${
+                  editModalTab === 'documents'
+                    ? 'border-burgundy-900 text-burgundy-900'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>KYC Documents &amp; Uploads</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  (liveEditingCustomer.documents || []).length > 0
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-slate-200 text-slate-600'
+                }`}>
+                  {(liveEditingCustomer.documents || []).length}
+                </span>
+              </button>
+            </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Registered Address
-                </label>
-                <textarea
-                  rows={2}
-                  value={editForm.address}
-                  onChange={(e) => setEditForm(prev => ({ ...prev, address: e.target.value }))}
-                  className="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800"
-                />
-              </div>
+            {/* TAB 1: Profile Details Form */}
+            {editModalTab === 'profile' && (
+              <form onSubmit={handleSaveCustomerEdit} className="p-6 space-y-4 overflow-y-auto flex-1">
+                {/* Customer ID Notice (Read-only) */}
+                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                  <div className="flex items-center gap-2">
+                    <Lock className="w-3.5 h-3.5 text-amber-600" />
+                    <span className="font-semibold text-slate-600">Customer Unique ID:</span>
+                    <span className="font-mono font-bold text-burgundy-900 bg-white px-2 py-0.5 rounded border border-slate-200">
+                      {liveEditingCustomer.customerId || liveEditingCustomer.id}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditModalTab('documents')}
+                    className="flex items-center gap-1 text-[11px] font-bold text-burgundy-800 hover:underline"
+                  >
+                    <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>{(liveEditingCustomer.documents || []).length} Documents Attached &rarr;</span>
+                  </button>
+                </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setEditingCustomer(null)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 text-xs font-bold text-white bg-burgundy-900 hover:bg-burgundy-800 rounded-xl shadow-md transition flex items-center gap-1.5"
-                >
-                  <CheckCircle className="w-4 h-4 text-gold-300" />
-                  <span>Save Changes</span>
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Customer Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editForm.name}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, name: e.target.value }))}
+                      className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Mobile Number <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editForm.mobile}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, mobile: e.target.value }))}
+                      className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 font-mono focus:outline-none focus:border-burgundy-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Alternate Mobile
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Optional"
+                      value={editForm.altMobile}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, altMobile: e.target.value }))}
+                      className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 font-mono focus:outline-none focus:border-burgundy-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Date of Birth
+                    </label>
+                    <input
+                      type="date"
+                      value={editForm.dob}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, dob: e.target.value }))}
+                      className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      PAN Card Number
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={10}
+                      placeholder="e.g. ABCDE1234F"
+                      value={editForm.panNumber}
+                      onChange={(e) =>
+                        setEditForm(prev => ({
+                          ...prev,
+                          panNumber: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10)
+                        }))
+                      }
+                      className="w-full text-xs font-mono font-bold uppercase rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Business / Enterprise
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.business}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, business: e.target.value }))}
+                      className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Location / City
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.city}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, city: e.target.value }))}
+                      className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      State
+                    </label>
+                    <input
+                      type="text"
+                      value={editForm.state}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, state: e.target.value }))}
+                      className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Registered Address
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={editForm.address}
+                    onChange={(e) => setEditForm(prev => ({ ...prev, address: e.target.value }))}
+                    className="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setEditModalTab('documents')}
+                    className="flex items-center gap-1 text-xs font-bold text-burgundy-900 hover:text-burgundy-700"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-gold-500" />
+                    <span>Upload Documents &rarr;</span>
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingCustomer(null)}
+                      className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 text-xs font-bold text-white bg-burgundy-900 hover:bg-burgundy-800 rounded-xl shadow-md transition flex items-center gap-1.5"
+                    >
+                      <CheckCircle className="w-4 h-4 text-gold-300" />
+                      <span>Save Profile Changes</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            {/* TAB 2: Documents & Uploads */}
+            {editModalTab === 'documents' && (
+              <div className="p-6 space-y-5 overflow-y-auto flex-1">
+                {/* Upload New Document Section */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <Upload className="w-3.5 h-3.5 text-burgundy-900" />
+                      <span>Upload New KYC / Supporting Document</span>
+                    </h4>
+                    <span className="text-[10px] font-bold text-slate-500">PDF, PNG, JPG, DOCX (Max 10MB)</span>
+                  </div>
+
+                  <form onSubmit={handleUploadDocInEditModal} className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Category <span className="text-rose-500">*</span>
+                        </label>
+                        <select
+                          value={editDocCategory}
+                          onChange={(e) => setEditDocCategory(e.target.value)}
+                          className="w-full text-xs rounded-xl border border-slate-300 bg-white py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                        >
+                          <option value="KYC 1">KYC 1 (Identity Proof)</option>
+                          <option value="KYC 2">KYC 2 (PAN / Tax ID)</option>
+                          <option value="KYC 3">KYC 3 (Business Proof)</option>
+                          <option value="Other">Other / Additional</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Document Type <span className="text-rose-500">*</span>
+                        </label>
+                        <select
+                          value={editDocName}
+                          onChange={(e) => setEditDocName(e.target.value)}
+                          className="w-full text-xs rounded-xl border border-slate-300 bg-white py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                        >
+                          {DOCUMENT_NAME_OPTIONS.map((nameOpt) => (
+                            <option key={nameOpt} value={nameOpt}>
+                              {nameOpt}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {editDocName === 'Others' && (
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Custom Document Title <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Memorandum of Understanding, Rental Receipt"
+                          value={editDocCustomName}
+                          onChange={(e) => setEditDocCustomName(e.target.value)}
+                          className="w-full text-xs rounded-xl border border-slate-300 bg-white py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                      <div className="flex items-center gap-2">
+                        <label className="cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition shadow-sm">
+                          <Paperclip className="w-3.5 h-3.5 text-slate-500" />
+                          <span>{editDocFile ? editDocFile.name : 'Choose File...'}</span>
+                          <input
+                            type="file"
+                            accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"
+                            onChange={(e) => {
+                              if (e.target.files && e.target.files[0]) {
+                                setEditDocFile(e.target.files[0]);
+                              }
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        {editDocFile && (
+                          <span className="text-[10px] text-slate-500 font-mono">
+                            {(editDocFile.size / (1024 * 1024)).toFixed(1)} MB
+                          </span>
+                        )}
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="px-4 py-2 text-xs font-bold text-white bg-burgundy-900 hover:bg-burgundy-800 rounded-xl shadow transition flex items-center justify-center gap-1.5"
+                      >
+                        <Upload className="w-3.5 h-3.5 text-gold-300" />
+                        <span>Upload Document</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* Existing Customer Documents List */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Attached Customer Documents</span>
+                    </h4>
+                    <span className="text-[11px] font-bold text-slate-500">
+                      {(liveEditingCustomer.documents || []).length} Document{(liveEditingCustomer.documents || []).length !== 1 ? 's' : ''}
+                    </span>
+                  </div>
+
+                  {(liveEditingCustomer.documents || []).length === 0 ? (
+                    <div className="py-8 text-center rounded-xl border border-dashed border-slate-300 bg-slate-50">
+                      <FileText className="w-8 h-8 text-slate-300 mx-auto mb-1.5" />
+                      <p className="text-xs font-bold text-slate-600">No Documents Uploaded Yet</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">Use the upload box above to attach Aadhaar, PAN, GST, or Bank statements.</p>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
+                      {(liveEditingCustomer.documents || []).map((doc, idx) => (
+                        <div
+                          key={doc.id || idx}
+                          className="p-3 flex items-center justify-between gap-3 hover:bg-slate-50 transition"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-burgundy-50 border border-burgundy-100 text-burgundy-900">
+                              <FileText className="w-4 h-4 text-burgundy-800" />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <h5 className="text-xs font-bold text-slate-900 truncate">
+                                  {doc.docTitle || doc.name}
+                                </h5>
+                                <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+                                  {doc.category || 'KYC'}
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-slate-400 font-mono truncate mt-0.5">
+                                {doc.name} • {doc.size || '1.2 MB'} • {doc.uploadDate || 'Uploaded'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDocInEditModal(doc.id, doc.docTitle || doc.name)}
+                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg border border-rose-200 transition"
+                              title="Delete this document"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Bottom navigation */}
+                <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setEditModalTab('profile')}
+                    className="flex items-center gap-1 text-xs font-bold text-burgundy-900 hover:text-burgundy-700"
+                  >
+                    &larr; Back to Profile Details
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingCustomer(null)}
+                    className="px-5 py-2 text-xs font-bold text-white bg-burgundy-900 hover:bg-burgundy-800 rounded-xl shadow-md transition"
+                  >
+                    Done &amp; Close
+                  </button>
+                </div>
               </div>
-            </form>
+            )}
           </div>
         </div>,
         document.body
