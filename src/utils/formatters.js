@@ -96,6 +96,31 @@ export const getStatusBadgeClass = (status) => {
   }
 };
 
+// Check if a date string (DD-MM-YYYY or YYYY-MM-DD or Date object) falls on a Sunday
+export const isSundayDate = (dateInput) => {
+  if (!dateInput) return false;
+  if (dateInput instanceof Date) {
+    return dateInput.getDay() === 0;
+  }
+  const str = String(dateInput).trim();
+  const parts = str.split('-');
+  if (parts.length !== 3) return false;
+  let d, m, y;
+  if (parts[0].length === 2 && parts[2].length === 4) {
+    d = parseInt(parts[0], 10);
+    m = parseInt(parts[1], 10) - 1;
+    y = parseInt(parts[2], 10);
+  } else if (parts[0].length === 4) {
+    y = parseInt(parts[0], 10);
+    m = parseInt(parts[1], 10) - 1;
+    d = parseInt(parts[2], 10);
+  } else {
+    return false;
+  }
+  const dateObj = new Date(y, m, d);
+  return dateObj.getDay() === 0;
+};
+
 // CSV Export Utility
 export const exportToCSV = (data, filename = 'export.csv') => {
   if (!data || !data.length) return;

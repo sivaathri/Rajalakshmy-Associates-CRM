@@ -14,7 +14,7 @@ import {
   INITIAL_LEAVES
 } from '../data/mockData';
 import { useAuth } from './AuthContext';
-import { formatDateDDMMYYYY, formatMobileNumber } from '../utils/formatters';
+import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate } from '../utils/formatters';
 
 const normalizeRecordContacts = (item) => {
   if (!item || typeof item !== 'object') return item;
@@ -229,11 +229,17 @@ export const CRMProvider = ({ children }) => {
     return [];
   });
 
-  // Daily Employee Attendance Records (Punch In Only)
+  // Daily Employee Attendance Records (Punch In Only) - Sundays are always holidays
   const [attendance, setAttendance] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.ATTENDANCE);
-      return saved ? JSON.parse(saved) : [];
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(a => !isSundayDate(a.date));
+        }
+      }
+      return [];
     } catch {
       return [];
     }
@@ -1548,6 +1554,10 @@ export const CRMProvider = ({ children }) => {
   // Date format strictly: DD-MM-YYYY
   const punchIn = () => {
     if (!currentUser) return { success: false, message: 'Please log in to punch attendance' };
+    if (new Date().getDay() === 0) {
+      showToast('Today is Sunday (Weekly Holiday). Attendance punch is not required.', 'info');
+      return { success: false, message: 'Today is Sunday (Weekly Holiday).' };
+    }
     if (currentUser?.role === 'Admin') {
       showToast('Admin accounts are exempted from attendance in-punch.', 'info');
       return { success: false, message: 'Admin accounts are exempted from attendance in-punch.' };

@@ -1979,13 +1979,13 @@ export const INITIAL_ATTENDANCE = [
     punchMode: "Terminal In-Punch"
   },
 
-  // Past Punches (15-11-2026)
+  // Past Punches (14-11-2026 - Saturday)
   {
     id: "ATT-081",
     employeeId: "EMP004",
     employeeName: "Ananya Subramanian",
     role: "RM",
-    date: "15-11-2026",
+    date: "14-11-2026",
     inTime: "09:10:45 AM",
     status: "Present",
     punchMode: "Terminal In-Punch"
@@ -1995,7 +1995,7 @@ export const INITIAL_ATTENDANCE = [
     employeeId: "EMP001",
     employeeName: "Rajesh Kannan",
     role: "Admin",
-    date: "15-11-2026",
+    date: "14-11-2026",
     inTime: "08:58:12 AM",
     status: "Present",
     punchMode: "Terminal In-Punch"
@@ -2005,7 +2005,7 @@ export const INITIAL_ATTENDANCE = [
     employeeId: "EMP005",
     employeeName: "Murugan Velu",
     role: "Sales Manager",
-    date: "15-11-2026",
+    date: "14-11-2026",
     inTime: "09:14:02 AM",
     status: "Present",
     punchMode: "Mobile In-Punch"
@@ -2015,7 +2015,7 @@ export const INITIAL_ATTENDANCE = [
     employeeId: "EMP008",
     employeeName: "Vigneshwaran R",
     role: "Sales Executive",
-    date: "15-11-2026",
+    date: "14-11-2026",
     inTime: "09:22:15 AM",
     status: "Present",
     punchMode: "Mobile In-Punch"

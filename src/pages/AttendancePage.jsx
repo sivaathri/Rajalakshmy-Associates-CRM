@@ -23,7 +23,7 @@ import {
   Users,
   RotateCcw
 } from 'lucide-react';
-import { formatDateDDMMYYYY, formatDate, exportToCSV } from '../utils/formatters';
+import { formatDateDDMMYYYY, formatDate, exportToCSV, isSundayDate } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
 
 export const AttendancePage = ({ initialTab }) => {
@@ -61,6 +61,7 @@ export const AttendancePage = ({ initialTab }) => {
   // Today's formatted date strictly in DD-MM-YYYY
   const todayFormatted = useMemo(() => formatDateDDMMYYYY(currentTime), [currentTime]);
   const todayIso = new Date().toISOString().split('T')[0];
+  const isTodaySunday = currentTime.getDay() === 0;
 
   // Check if logged-in user has punched in for today
   const userTodayPunch = useMemo(() => {
@@ -87,11 +88,16 @@ export const AttendancePage = ({ initialTab }) => {
 
   const isCurrentMonthActive = dateRangeStart === defaultMonthStart && dateRangeEnd === defaultMonthEnd;
 
-  // Filtered Personal Attendance Dataset (STRICTLY logged-in user only; other users' records excluded)
+  // Filtered Personal Attendance Dataset (STRICTLY logged-in user only; Sundays excluded as weekly holiday)
   const myAttendanceRecords = useMemo(() => {
     if (!currentUser) return [];
     return attendance.filter(item => {
       if (item.employeeId !== currentUser.id) {
+        return false;
+      }
+
+      // Sundays are always holidays — do not calculate or include Sundays
+      if (isSundayDate(item.date)) {
         return false;
       }
       
@@ -127,17 +133,34 @@ export const AttendancePage = ({ initialTab }) => {
     });
   }, [attendance, dateRangeStart, dateRangeEnd, searchQuery, currentUser]);
 
-  // Personal statistics
+  // Personal statistics (Sundays excluded as company weekly holiday)
   const myTotalPunchesCount = useMemo(() => {
     if (!currentUser) return 0;
-    return attendance.filter(a => a.employeeId === currentUser.id).length;
+    return attendance.filter(a => a.employeeId === currentUser.id && !isSundayDate(a.date)).length;
   }, [attendance, currentUser]);
 
   const myMonthPunchesCount = useMemo(() => {
     if (!currentUser) return 0;
     const currentMonthYear = todayFormatted.slice(3); // e.g. "11-2026"
-    return attendance.filter(a => a.employeeId === currentUser.id && a.date.endsWith(currentMonthYear)).length;
+    return attendance.filter(a => a.employeeId === currentUser.id && a.date.endsWith(currentMonthYear) && !isSundayDate(a.date)).length;
   }, [attendance, currentUser, todayFormatted]);
+
+  // Total working days in current calendar month (Sundays excluded as weekly holiday)
+  const totalWorkingDaysInCurrentMonth = useMemo(() => {
+    const parts = todayFormatted.split('-');
+    if (parts.length !== 3) return 26;
+    const m = parseInt(parts[1], 10);
+    const y = parseInt(parts[2], 10);
+    const daysInMonth = new Date(y, m, 0).getDate();
+    let workingDays = 0;
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(y, m - 1, day);
+      if (d.getDay() !== 0) { // Not Sunday
+        workingDays++;
+      }
+    }
+    return workingDays;
+  }, [todayFormatted]);
 
   // Pagination calculation
   const totalPages = Math.ceil(myAttendanceRecords.length / itemsPerPage) || 1;
@@ -164,7 +187,7 @@ export const AttendancePage = ({ initialTab }) => {
   const [leaveDaysCount, setLeaveDaysCount] = useState(1);
   const [leaveReason, setLeaveReason] = useState('');
 
-  // Auto-calculate days count reactively whenever dates or half-day toggle change
+  // Auto-calculate days count reactively whenever dates or half-day toggle change (Sundays excluded as weekly holiday)
   useEffect(() => {
     if (isHalfDay) {
       setLeaveDaysCount(0.5);
@@ -175,12 +198,19 @@ export const AttendancePage = ({ initialTab }) => {
       if (!leaveStartDate) return;
       if (!leaveEndDate || leaveEndDate < leaveStartDate) {
         setLeaveEndDate(leaveStartDate);
-        setLeaveDaysCount(1);
+        setLeaveDaysCount(isSundayDate(leaveStartDate) ? 0 : 1);
       } else {
         const s = new Date(leaveStartDate + 'T00:00:00');
         const e = new Date(leaveEndDate + 'T00:00:00');
-        const diffDays = Math.round((e - s) / (1000 * 60 * 60 * 24)) + 1;
-        setLeaveDaysCount(diffDays > 0 ? diffDays : 1);
+        let workingDaysCount = 0;
+        const cur = new Date(s);
+        while (cur <= e) {
+          if (cur.getDay() !== 0) { // Sunday is always holiday
+            workingDaysCount++;
+          }
+          cur.setDate(cur.getDate() + 1);
+        }
+        setLeaveDaysCount(workingDaysCount);
       }
     }
   }, [leaveStartDate, leaveEndDate, isHalfDay]);
@@ -421,30 +451,45 @@ export const AttendancePage = ({ initialTab }) => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {/* Card 1: Today's Status */}
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
-              <div className={`absolute top-0 left-0 h-1 w-full ${userTodayPunch ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              <div className={`absolute top-0 left-0 h-1 w-full ${isTodaySunday ? 'bg-indigo-500' : userTodayPunch ? 'bg-emerald-500' : 'bg-amber-500'}`} />
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-500 tracking-wide">Today's Attendance</span>
-                <span className={`p-2 rounded-xl ${userTodayPunch ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
-                  {userTodayPunch ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Clock className="w-4 h-4 text-amber-600" />}
+                <span className={`p-2 rounded-xl ${
+                  isTodaySunday
+                    ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                    : userTodayPunch
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-amber-50 text-amber-700 border border-amber-200'
+                }`}>
+                  {isTodaySunday ? <Calendar className="w-4 h-4 text-indigo-600" /> : userTodayPunch ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Clock className="w-4 h-4 text-amber-600" />}
                 </span>
               </div>
               <div className="mt-3">
                 <div className="flex items-center gap-2">
                   <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
-                    userTodayPunch 
+                    isTodaySunday
+                      ? 'bg-indigo-100 text-indigo-800 border border-indigo-300'
+                      : userTodayPunch 
                       ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
                       : 'bg-amber-100 text-amber-800 border border-amber-300'
                   }`}>
-                    <span className={`w-2 h-2 rounded-full ${userTodayPunch ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
-                    {userTodayPunch ? 'Present (In-Time)' : 'Not Punched In'}
+                    <span className={`w-2 h-2 rounded-full ${isTodaySunday ? 'bg-indigo-500' : userTodayPunch ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                    {isTodaySunday ? 'Sunday (Weekly Holiday)' : userTodayPunch ? 'Present (In-Time)' : 'Not Punched In'}
                   </span>
                 </div>
                 <p className="text-xs font-medium text-slate-600 mt-2 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-slate-400" />
-                  {userTodayPunch ? (
-                    <span>In-Time: <strong className="font-mono text-slate-900">{userTodayPunch.inTime}</strong></span>
+                  {isTodaySunday ? (
+                    <span className="text-indigo-700 font-semibold">Weekly Holiday • Office Closed</span>
+                  ) : userTodayPunch ? (
+                    <>
+                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <span>In-Time: <strong className="font-mono text-slate-900">{userTodayPunch.inTime}</strong></span>
+                    </>
                   ) : (
-                    <span className="text-slate-500">Punch required for today</span>
+                    <>
+                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <span className="text-slate-500">Punch required for today</span>
+                    </>
                   )}
                 </p>
               </div>
@@ -462,10 +507,13 @@ export const AttendancePage = ({ initialTab }) => {
               <div className="mt-3">
                 <div className="text-2xl font-extrabold text-slate-900 font-mono flex items-baseline gap-1.5">
                   {myMonthPunchesCount}
-                  <span className="text-xs font-bold text-slate-400 font-sans uppercase">Days Present</span>
+                  <span className="text-xs font-bold text-slate-400 font-sans uppercase">
+                    / {totalWorkingDaysInCurrentMonth} Working Days
+                  </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-1.5">
-                  Marked for current calendar month
+                <p className="text-xs text-slate-500 mt-1.5 flex items-center gap-1">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span>Sundays excluded (Weekly Holiday)</span>
                 </p>
               </div>
             </div>
@@ -492,7 +540,31 @@ export const AttendancePage = ({ initialTab }) => {
           </div>
 
           {/* 2. Today's Punch Action Banner / Status */}
-          {userTodayPunch ? (
+          {isTodaySunday ? (
+            <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-purple-50/40 to-indigo-50/80 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+                  <Calendar className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-indigo-950 uppercase tracking-wide">
+                      Sunday — Weekly Holiday
+                    </span>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white shadow-xs">
+                      Office Closed
+                    </span>
+                  </div>
+                  <p className="text-xs text-indigo-900/80 mt-0.5">
+                    Sundays are always holidays. Attendance punch is not required today (<strong className="font-mono">{todayFormatted}</strong>).
+                  </p>
+                </div>
+              </div>
+              <div className="text-xs text-indigo-700 font-bold bg-white px-3.5 py-1.5 rounded-xl border border-indigo-200 shadow-2xs font-mono self-start sm:self-auto">
+                Weekly Off
+              </div>
+            </div>
+          ) : userTodayPunch ? (
             <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-teal-50/40 to-emerald-50 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3.5">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
@@ -548,13 +620,20 @@ export const AttendancePage = ({ initialTab }) => {
           {/* Personal Attendance History Table Section */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
             {/* Table Header */}
-            <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-              <span className="p-2 rounded-lg bg-burgundy-50 text-burgundy-900">
-                <History className="w-4 h-4" />
-              </span>
-              <h3 className="text-base font-bold text-slate-900 font-corporate">
-                My Attendance In-Time History
-              </h3>
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-lg bg-burgundy-50 text-burgundy-900">
+                  <History className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 font-corporate">
+                    My Attendance In-Time History
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Sundays are always holidays and excluded from monthly calculations
+                  </p>
+                </div>
+              </div>
             </div>
 
             {/* Filter Bar with Search and Calendar Date Range Picker */}
@@ -1249,13 +1328,7 @@ export const AttendancePage = ({ initialTab }) => {
             </div>
 
             <form onSubmit={handleSubmitLeaveRequest} className="p-6 space-y-5 text-xs">
-              <div className="p-3.5 bg-amber-50 rounded-xl border border-amber-200 text-amber-900 leading-relaxed flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-bold block text-xs">Leave Policy Notice</span>
-                  <span className="text-[11px] text-amber-800">Your application will be marked as <strong>Waiting for Admin Approval</strong>. You will receive real-time notification once approved.</span>
-                </div>
-              </div>
+              
 
               {/* Row 1: Leave Type & Leave Duration Mode (Full Day vs Half Day) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1387,13 +1460,13 @@ export const AttendancePage = ({ initialTab }) => {
                     {isHalfDay ? (
                       <span>Session: <strong className="text-burgundy-900">{halfDaySession}</strong> on <strong className="font-mono text-slate-900">{formatDate(leaveStartDate)}</strong></span>
                     ) : (
-                      <span>Duration: <strong className="font-mono text-slate-900">{formatDate(leaveStartDate)}</strong> to <strong className="font-mono text-slate-900">{formatDate(leaveEndDate)}</strong></span>
+                      <span>Duration: <strong className="font-mono text-slate-900">{formatDate(leaveStartDate)}</strong> to <strong className="font-mono text-slate-900">{formatDate(leaveEndDate)}</strong> <span className="text-amber-800 font-semibold">• Sundays excluded as weekly holiday</span></span>
                     )}
                   </span>
                 </div>
                 <div className="text-right">
                   <span className="inline-flex items-center gap-1 text-base font-extrabold font-mono text-burgundy-950 bg-white px-3.5 py-1.5 rounded-xl border border-amber-300 shadow-sm">
-                    {isHalfDay ? '0.5 Day (Half Day)' : `${leaveDaysCount} Day${leaveDaysCount > 1 ? 's' : ''}`}
+                    {isHalfDay ? '0.5 Day (Half Day)' : leaveDaysCount === 0 ? '0 Days (Sunday Holiday)' : `${leaveDaysCount} Day${leaveDaysCount > 1 ? 's' : ''}`}
                   </span>
                 </div>
               </div>
