@@ -176,13 +176,13 @@ export const CustomerDatabasePage = () => {
         const matchesName = c.name && c.name.toLowerCase().includes(q);
         const matchesMobile = matchesMobileSearch(c.mobile, searchTerm);
         const matchesBusiness = c.business && c.business.toLowerCase().includes(q);
-        const matchesCity = c.city && c.city.toLowerCase().includes(q);
-        if (!matchesName && !matchesMobile && !matchesBusiness && !matchesCity) return false;
+        const matchesLocation = (c.location && c.location.toLowerCase().includes(q)) || (c.city && c.city.toLowerCase().includes(q));
+        if (!matchesName && !matchesMobile && !matchesBusiness && !matchesLocation) return false;
       }
 
       // 6. Sub-filters
       if (selectedState !== 'All' && c.state !== selectedState) return false;
-      if (selectedCallingStatus !== 'All' && c.callingStatus !== selectedCallingStatus) return false;
+      if (selectedCallingStatus !== 'All' && c.databaseType !== 'new' && c.callingStatus !== selectedCallingStatus) return false;
       if (selectedSource !== 'All' && c.source !== selectedSource) return false;
 
       return true;
@@ -204,11 +204,11 @@ export const CustomerDatabasePage = () => {
       "Mobile Number": formatMobileNumber(c.mobile),
       "Alt Mobile": c.altMobile ? formatMobileNumber(c.altMobile) : '-',
       "Business / Enterprise": c.business || '-',
-      "City": c.city || '-',
+      "Location": c.location || c.city || '-',
       "State": c.state || '-',
       "Database Type": c.databaseType === 'old' ? 'Old Database' : 'New Database',
       "Classification": c.customerType === 'known' ? 'Known' : 'Unknown',
-      "Calling Status": c.callingStatus || 'Pending',
+      "Calling Status": c.databaseType === 'new' ? '-' : (c.callingStatus || 'Pending'),
       "Lead Source": c.source || '-',
       "Created Date": c.createdAt ? formatDateDDMMYYYY(c.createdAt) : '-',
       "Last Call Date": c.lastCallDate ? formatDateDDMMYYYY(c.lastCallDate) : '-',
@@ -714,29 +714,31 @@ export const CustomerDatabasePage = () => {
             <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Search by contact name, phone, business, city..."
+              placeholder="Search by contact name, phone, business, location..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full text-xs rounded-xl border border-slate-300 py-2 pl-9 pr-3 focus:outline-none focus:border-burgundy-800"
             />
           </div>
 
-          {/* Calling Status Filter */}
-          <div>
-            <select
-              value={selectedCallingStatus}
-              onChange={(e) => setSelectedCallingStatus(e.target.value)}
-              className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 bg-white"
-            >
-              <option value="All">All Calling Statuses</option>
-              <option value="Pending">Pending (Fresh)</option>
-              <option value="OK">OK (Positive Lead)</option>
-              <option value="Reminder">Reminder</option>
-              <option value="Field Visit">Field Visit</option>
-              <option value="Not Attend">Not Attend</option>
-              <option value="No Need">No Need</option>
-            </select>
-          </div>
+          {/* Calling Status Filter (Only applicable for Old DB / Master view) */}
+          {selectedDb !== 'new' && (
+            <div>
+              <select
+                value={selectedCallingStatus}
+                onChange={(e) => setSelectedCallingStatus(e.target.value)}
+                className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 bg-white"
+              >
+                <option value="All">All Calling Statuses</option>
+                <option value="Pending">Pending (Fresh)</option>
+                <option value="OK">OK (Positive Lead)</option>
+                <option value="Reminder">Reminder</option>
+                <option value="Field Visit">Field Visit</option>
+                <option value="Not Attend">Not Attend</option>
+                <option value="No Need">No Need</option>
+              </select>
+            </div>
+          )}
 
           {/* Source Filter */}
           <div>
@@ -816,7 +818,7 @@ export const CustomerDatabasePage = () => {
                 <th className="px-4 py-3.5">Business / Enterprise</th>
                 <th className="px-4 py-3.5">Location</th>
                 <th className="px-4 py-3.5">Partition &amp; Type</th>
-                <th className="px-4 py-3.5">Calling Status</th>
+                {selectedDb !== 'new' && <th className="px-4 py-3.5">Calling Status</th>}
                 <th className="px-4 py-3.5">Date</th>
                 <th className="px-4 py-3.5 text-right">Action</th>
               </tr>
@@ -824,7 +826,7 @@ export const CustomerDatabasePage = () => {
             <tbody className="divide-y divide-slate-100">
               {paginatedData.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-16 text-center text-slate-400">
+                  <td colSpan={selectedDb === 'new' ? 8 : 9} className="py-16 text-center text-slate-400">
                     <Database className="w-10 h-10 mx-auto text-slate-300 mb-2" />
                     <p className="font-bold text-slate-700 text-sm">No Matching Database Records Found</p>
                     <p className="text-xs text-slate-400 mt-0.5">
@@ -858,8 +860,8 @@ export const CustomerDatabasePage = () => {
                       </td>
 
                       <td className="px-4 py-3">
-                        <div className="text-slate-800 font-medium">{cust.city || 'Tamil Nadu'}</div>
-                        <div className="text-[10px] text-slate-400">{cust.state}</div>
+                        <div className="text-slate-800 font-medium">{cust.location || cust.city || '-'}</div>
+                        {cust.state && <div className="text-[10px] text-slate-400">{cust.state}</div>}
                       </td>
 
                       <td className="px-4 py-3">
@@ -881,11 +883,17 @@ export const CustomerDatabasePage = () => {
                         </div>
                       </td>
 
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(cust.callingStatus)}`}>
-                          {cust.callingStatus || 'Pending'}
-                        </span>
-                      </td>
+                      {selectedDb !== 'new' && (
+                        <td className="px-4 py-3">
+                          {cust.databaseType === 'new' ? (
+                            <span className="text-[10px] text-slate-400 font-mono italic">-</span>
+                          ) : (
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(cust.callingStatus)}`}>
+                              {cust.callingStatus || 'Pending'}
+                            </span>
+                          )}
+                        </td>
+                      )}
 
                       <td className="px-4 py-3 text-[11px] text-slate-600 font-mono">
                         {cust.createdAt ? formatDateDDMMYYYY(cust.createdAt) : (cust.lastCallDate ? formatDateDDMMYYYY(cust.lastCallDate) : '-')}

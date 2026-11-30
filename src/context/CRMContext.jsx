@@ -1224,9 +1224,7 @@ export const CRMProvider = ({ children }) => {
       name: newActivity.customerName,
       mobile: newActivity.mobile,
       business: newActivity.business,
-      city: resolvedCity,
       location: resolvedCity,
-      state: newActivity.state || 'Tamil Nadu',
       customerType: activity.customerType,
       contactType: isKnown ? 'Known Contact' : 'Unknown Contact',
       databaseType: 'new',
@@ -1236,7 +1234,6 @@ export const CRMProvider = ({ children }) => {
       submittedByName: newActivity.submittedByName,
       submissionDate: dateStr,
       submissionTime: timeStr,
-      callingStatus: 'Pending',
       createdAt: dateStr
     };
     setCustomers(prev => [newDbContact, ...prev.filter(c => c.id !== newDbContact.id)]);

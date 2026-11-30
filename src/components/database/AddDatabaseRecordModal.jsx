@@ -76,10 +76,7 @@ export const AddDatabaseRecordModal = ({
       customerType,
       source,
       referenceFrom: source === 'Reference' ? referenceFrom.trim() : '',
-      city: city.trim(),
-      state: state.trim(),
       isCustomer: false, // Explicitly not a verified customer profile (database lead only)
-      callingStatus: 'Pending',
       submittedBy: currentUser?.id,
       submittedByName: currentUser?.name,
       assignedTo: currentUser?.role === 'RM' ? currentUser.id : '',
