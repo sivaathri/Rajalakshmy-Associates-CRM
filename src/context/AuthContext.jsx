@@ -164,12 +164,27 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const updateCurrentUser = (updatedFields) => {
+  const updateCurrentUser = async (updatedFields) => {
     if (!updatedFields || typeof updatedFields !== 'object') return;
+    const normalized = normalizeUserContact(updatedFields);
     setCurrentUser(prev => {
       if (!prev) return prev;
-      return normalizeUserContact({ ...prev, ...updatedFields });
+      const updated = { ...prev, ...normalized };
+      try {
+        localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(updated));
+      } catch (e) {
+        console.warn('Failed saving user to storage:', e);
+      }
+      return updated;
     });
+
+    if (currentUser?.id) {
+      try {
+        await api.users.update(currentUser.id, updatedFields);
+      } catch (err) {
+        console.warn('[AuthContext] Sync user to backend:', err.message);
+      }
+    }
   };
 
   const logout = () => {

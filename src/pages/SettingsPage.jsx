@@ -18,8 +18,8 @@ import {
   EyeOff
 } from 'lucide-react';
 
-// Resize uploaded profile image cleanly to avoid exceeding localStorage quota
-const resizeImageToDataUrl = (file, maxSize = 280) =>
+// Resize uploaded profile image cleanly into high-quality base64 for binary DB storage
+const resizeImageToDataUrl = (file, maxSize = 600) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -33,7 +33,7 @@ const resizeImageToDataUrl = (file, maxSize = 280) =>
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.85));
+        resolve(canvas.toDataURL(file.type || 'image/jpeg', 0.90));
       };
       img.onerror = () => resolve(reader.result);
       img.src = reader.result;
@@ -50,6 +50,7 @@ export const SettingsPage = () => {
   const liveEmployee = (employees || []).find(e => e.id === currentUser?.id) || currentUser || {};
   const [isEditing, setIsEditing] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const buildFormFromEmployee = (emp = {}) => ({
     name: emp.name || '',
@@ -104,7 +105,7 @@ export const SettingsPage = () => {
     e.target.value = '';
   };
 
-  const handleSaveProfileSettings = (e) => {
+  const handleSaveProfileSettings = async (e) => {
     e.preventDefault();
     if (!profileForm.name.trim()) {
       alert('Please enter your Name');
@@ -134,10 +135,18 @@ export const SettingsPage = () => {
     };
 
     if (currentUser?.id) {
-      updateEmployee(currentUser.id, updatedPayload);
-      updateCurrentUser(updatedPayload);
-      setIsEditing(false);
-      setShowPassword(false);
+      setSaving(true);
+      try {
+        await updateEmployee(currentUser.id, updatedPayload);
+        await updateCurrentUser(updatedPayload);
+        setIsEditing(false);
+        setShowPassword(false);
+        showToast('Profile image & settings saved to database successfully', 'success');
+      } catch (err) {
+        showToast('Failed to save to database: ' + (err.message || 'Error'), 'error');
+      } finally {
+        setSaving(false);
+      }
     }
   };
 
@@ -414,10 +423,13 @@ export const SettingsPage = () => {
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 px-6 py-2.5 text-xs font-bold text-white shadow-md transition"
+                disabled={saving}
+                className={`inline-flex items-center gap-2 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 px-6 py-2.5 text-xs font-bold text-white shadow-md transition ${
+                  saving ? 'opacity-70 cursor-not-allowed' : ''
+                }`}
               >
                 <CheckCircle className="w-4 h-4 text-gold-300" />
-                <span>Save Profile Settings</span>
+                <span>{saving ? 'Saving...' : 'Save Profile Settings'}</span>
               </button>
             </>
           )}

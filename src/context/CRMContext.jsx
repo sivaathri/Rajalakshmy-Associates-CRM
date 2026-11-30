@@ -1088,8 +1088,9 @@ export const CRMProvider = ({ children }) => {
     return { success: true, employee: newEmp };
   };
 
-  const updateEmployee = (id, updatedFields) => {
-    if (!checkCanEditOrDelete('edit staff profiles')) return false;
+  const updateEmployee = async (id, updatedFields) => {
+    const isOwnProfile = currentUser?.id === id;
+    if (!isOwnProfile && !checkCanEditOrDelete('edit staff profiles')) return false;
     const normalizedFields = normalizeRecordContacts(updatedFields);
     setEmployees(prev => prev.map(e => {
       if (e.id === id) {
@@ -1097,6 +1098,16 @@ export const CRMProvider = ({ children }) => {
       }
       return e;
     }));
+
+    try {
+      const res = await api.users.update(id, updatedFields);
+      if (res && res.data) {
+        setEmployees(prev => prev.map(e => e.id === id ? { ...e, ...res.data } : e));
+      }
+    } catch (err) {
+      console.warn('[CRM Context] Failed to persist user update to database:', err.message);
+    }
+
     showToast(`User ${id} profile updated`, 'success');
     return true;
   };
@@ -1743,7 +1754,7 @@ export const CRMProvider = ({ children }) => {
 
   // Punch In Action (Punch Only for In Time, tracked with 24-hour timestamp)
   // Date format strictly: DD-MM-YYYY
-  const punchIn = () => {
+  const punchIn = async () => {
     if (!currentUser) return { success: false, message: 'Please log in to punch attendance' };
     if (new Date().getDay() === 0) {
       showToast('Today is Sunday (Weekly Holiday). Attendance punch is not required.', 'info');
@@ -1761,7 +1772,7 @@ export const CRMProvider = ({ children }) => {
     }
 
     const nowMs = Date.now();
-    const todayDate = formatDateDDMMYYYY(new Date(nowMs)); // e.g. "17-11-2026"
+    const todayDate = formatDateDDMMYYYY(new Date(nowMs)); // e.g. "30-11-2026"
     const nowTime = new Date(nowMs).toLocaleTimeString('en-IN', {
       hour: '2-digit',
       minute: '2-digit',
@@ -1773,8 +1784,9 @@ export const CRMProvider = ({ children }) => {
     const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
     const recentPunch = attendance.find(a => {
       if (a.employeeId !== currentUser.id) return false;
-      if (typeof a.punchedAt === 'number') {
-        return (nowMs - a.punchedAt) < TWENTY_FOUR_HOURS_MS;
+      const punchTime = typeof a.punchedAt === 'number' ? a.punchedAt : (typeof a.inTimestamp === 'number' ? a.inTimestamp : null);
+      if (punchTime !== null) {
+        return (nowMs - punchTime) < TWENTY_FOUR_HOURS_MS;
       }
       return a.date === todayDate;
     });
@@ -1784,22 +1796,46 @@ export const CRMProvider = ({ children }) => {
       return { success: false, alreadyPunched: true, record: recentPunch };
     }
 
-    const newRecord = {
-      id: `ATT-${nowMs.toString().slice(-6)}`,
+    let savedRecord = {
+      id: `ATT-${currentUser.id}-${todayDate}`,
       employeeId: currentUser.id,
       employeeName: currentUser.name,
+      employeeRole: currentUser.role,
       role: currentUser.role,
       date: todayDate, // Format strictly DD-MM-YYYY
       inTime: nowTime,
+      inTimestamp: nowMs,
       punchedAt: nowMs,
       punchedAtIso: new Date(nowMs).toISOString(),
       status: 'Present',
-      punchMode: 'Direct Web In-Punch'
+      punchMode: 'Direct Web In-Punch',
+      remarks: 'Punch In Completed'
     };
 
-    setAttendance(prev => [newRecord, ...prev]);
+    // Optimistically update React state
+    setAttendance(prev => [savedRecord, ...prev.filter(a => !(a.employeeId === currentUser.id && a.date === todayDate))]);
+
+    // Persist to MySQL Backend Database
+    try {
+      const res = await api.attendance.punchIn({
+        employeeId: currentUser.id,
+        employeeName: currentUser.name,
+        employeeRole: currentUser.role,
+        date: todayDate,
+        inTime: nowTime,
+        inTimestamp: nowMs,
+        remarks: 'Punch In Completed'
+      });
+      if (res && res.success && res.data) {
+        savedRecord = { ...savedRecord, ...res.data };
+        setAttendance(prev => [savedRecord, ...prev.filter(a => a.id !== res.data.id && !(a.employeeId === currentUser.id && a.date === todayDate))]);
+      }
+    } catch (err) {
+      console.warn('[CRM Context] Failed to persist attendance punch to MySQL:', err.message);
+    }
+
     showToast(`Punch In Successful at ${nowTime} (${todayDate})`, 'success');
-    return { success: true, record: newRecord };
+    return { success: true, record: savedRecord };
   };
 
   // ----------------------------------------------------

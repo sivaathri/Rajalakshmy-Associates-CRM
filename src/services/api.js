@@ -147,6 +147,8 @@ export const api = {
     getById: (id) => request(`/users/${id}`),
     create: (data) => request('/users', { method: 'POST', body: JSON.stringify(data) }),
     update: (id, data) => request(`/users/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    updateAvatar: (id, avatar) => request(`/users/${id}/avatar`, { method: 'PUT', body: JSON.stringify({ avatar }) }),
+    getAvatarUrl: (id) => `${API_BASE_URL}/users/${id}/avatar`,
     delete: (id) => request(`/users/${id}`, { method: 'DELETE' })
   }
 };

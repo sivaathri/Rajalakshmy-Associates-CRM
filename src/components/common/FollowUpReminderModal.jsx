@@ -28,6 +28,7 @@ const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 const parseAttendanceTimestamp = (rec) => {
   if (!rec) return null;
   if (typeof rec.punchedAt === 'number' && !isNaN(rec.punchedAt)) return rec.punchedAt;
+  if (typeof rec.inTimestamp === 'number' && !isNaN(rec.inTimestamp)) return rec.inTimestamp;
   if (rec.punchedAtIso) {
     const t = new Date(rec.punchedAtIso).getTime();
     if (!isNaN(t)) return t;
@@ -379,8 +380,8 @@ export const FollowUpReminderModal = () => {
     }
   };
 
-  const handleMandatoryPunchIn = () => {
-    const res = punchIn();
+  const handleMandatoryPunchIn = async () => {
+    const res = await punchIn();
     if (res?.success || res?.alreadyPunched) {
       setNowMs(Date.now());
       setShowFollowUpModal(false);
