@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { CRMProvider } from './context/CRMContext';
+import { CRMProvider, useCRM } from './context/CRMContext';
 import { Navbar } from './components/common/Navbar';
 import { Sidebar } from './components/common/Sidebar';
 import { FollowUpReminderModal } from './components/common/FollowUpReminderModal';
