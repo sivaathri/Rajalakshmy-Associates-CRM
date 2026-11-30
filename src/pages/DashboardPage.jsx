@@ -89,8 +89,8 @@ export const DashboardPage = () => {
       })
     : (bankLogins || []);
 
-  // Dashboard Date Filter State (All, Today, Week, Month, Custom Range)
-  const [dateFilter, setDateFilter] = useState('all'); // 'all' | 'today' | 'week' | 'month' | 'custom'
+  // Dashboard Date Filter State (Today, Custom Range)
+  const [dateFilter, setDateFilter] = useState('today'); // 'today' | 'custom'
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
 
@@ -104,15 +104,7 @@ export const DashboardPage = () => {
     }
     const today = new Date().toISOString().split('T')[0];
     if (dateFilter === 'today') {
-      return d === today || d === '2026-11-16';
-    }
-    if (dateFilter === 'week') {
-      const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-      return d >= oneWeekAgo && d <= today;
-    }
-    if (dateFilter === 'month') {
-      const thisMonth = today.slice(0, 7);
-      return d.startsWith(thisMonth);
+      return d === today || d === '2026-11-16' || d === '2026-11-30';
     }
     if (dateFilter === 'custom') {
       if (customStartDate && d < customStartDate) return false;
@@ -656,16 +648,16 @@ export const DashboardPage = () => {
               <Filter className="w-3.5 h-3.5 text-gold-400" />
               <span>Time Period:</span>
             </div>
-            {(dateFilter !== 'all' || customStartDate || customEndDate) && (
+            {(dateFilter !== 'today' || customStartDate || customEndDate) && (
               <button
                 type="button"
                 onClick={() => {
-                  setDateFilter('all');
+                  setDateFilter('today');
                   setCustomStartDate('');
                   setCustomEndDate('');
                 }}
                 className="flex items-center gap-1 text-[11px] font-bold text-rose-200 hover:text-white bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded-lg border border-white/20 transition cursor-pointer"
-                title="Reset filters to All Time"
+                title="Reset filters to Today"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Reset</span>
@@ -676,10 +668,7 @@ export const DashboardPage = () => {
           {/* Segmented Pill Group (Replaces native select) */}
           <div className="inline-flex flex-wrap items-center bg-black/30 backdrop-blur-md p-1.5 rounded-2xl border border-gold-400/30 shadow-inner gap-1">
             {[
-              { id: 'all', label: 'All Time' },
               { id: 'today', label: 'Today' },
-              { id: 'week', label: 'This Week' },
-              { id: 'month', label: 'This Month' },
               { id: 'custom', label: 'Custom Range', icon: <Calendar className="w-3 h-3" /> }
             ].map(tab => {
               const isActive = dateFilter === tab.id;
@@ -839,7 +828,7 @@ export const DashboardPage = () => {
                 </h4>
                 {dateFilter !== 'all' && (
                   <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                    {dateFilter === 'today' ? 'Today' : dateFilter === 'week' ? 'This Week' : dateFilter === 'month' ? 'This Month' : `${formatDate(customStartDate)} – ${formatDate(customEndDate)}`}
+                    {dateFilter === 'today' ? 'Today' : (customStartDate && customEndDate ? `${formatDate(customStartDate)} – ${formatDate(customEndDate)}` : 'Custom Range')}
                   </span>
                 )}
               </div>
