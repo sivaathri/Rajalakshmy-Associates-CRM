@@ -70,12 +70,22 @@ export const AttendancePage = ({ initialTab }) => {
     );
   }, [attendance, currentUser, todayFormatted]);
 
-  // Filters State - Strictly personal to logged-in user
+  // Default to current calendar month boundaries (YYYY-MM-DD)
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonthNum = String(now.getMonth() + 1).padStart(2, '0');
+  const defaultMonthStart = `${currentYear}-${currentMonthNum}-01`;
+  const lastDayOfMonth = new Date(currentYear, now.getMonth() + 1, 0).getDate();
+  const defaultMonthEnd = `${currentYear}-${currentMonthNum}-${String(lastDayOfMonth).padStart(2, '0')}`;
+
+  // Filters State - Strictly personal to logged-in user (Always defaults to current month)
   const [searchQuery, setSearchQuery] = useState('');
-  const [dateRangeStart, setDateRangeStart] = useState('');
-  const [dateRangeEnd, setDateRangeEnd] = useState('');
+  const [dateRangeStart, setDateRangeStart] = useState(defaultMonthStart);
+  const [dateRangeEnd, setDateRangeEnd] = useState(defaultMonthEnd);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
+
+  const isCurrentMonthActive = dateRangeStart === defaultMonthStart && dateRangeEnd === defaultMonthEnd;
 
   // Filtered Personal Attendance Dataset (STRICTLY logged-in user only; other users' records excluded)
   const myAttendanceRecords = useMemo(() => {
@@ -520,6 +530,41 @@ export const AttendancePage = ({ initialTab }) => {
 
               {/* Custom Date Range in Calendar */}
               <div className="flex flex-wrap items-center gap-2">
+                {/* Presets: Current Month vs All History */}
+                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateRangeStart(defaultMonthStart);
+                      setDateRangeEnd(defaultMonthEnd);
+                      setCurrentPage(1);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      isCurrentMonthActive
+                        ? 'bg-burgundy-900 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    This Month
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateRangeStart('');
+                      setDateRangeEnd('');
+                      setCurrentPage(1);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      !dateRangeStart && !dateRangeEnd
+                        ? 'bg-burgundy-900 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    All History
+                  </button>
+                </div>
+
+                {/* Calendar Date Range Pickers */}
                 <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-xs">
                   <Calendar className="w-3.5 h-3.5 text-burgundy-800 shrink-0" />
                   <span className="text-[11px] font-bold text-slate-600">From:</span>
@@ -538,20 +583,20 @@ export const AttendancePage = ({ initialTab }) => {
                   />
                 </div>
 
-                {(dateRangeStart || dateRangeEnd || searchQuery) && (
+                {(!isCurrentMonthActive || searchQuery) && (
                   <button
                     type="button"
                     onClick={() => {
-                      setDateRangeStart('');
-                      setDateRangeEnd('');
+                      setDateRangeStart(defaultMonthStart);
+                      setDateRangeEnd(defaultMonthEnd);
                       setSearchQuery('');
                       setCurrentPage(1);
                     }}
                     className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition cursor-pointer"
-                    title="Clear filters"
+                    title="Reset to current month"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Clear</span>
+                    <span>Reset</span>
                   </button>
                 )}
               </div>
