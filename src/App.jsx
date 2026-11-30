@@ -31,8 +31,16 @@ import { NotificationsPage } from './pages/NotificationsPage';
 // Protected Route Guard with Role Verification
 const ProtectedLayout = ({ children, requiredRoute }) => {
   const { currentUser, canAccessRoute, showToast } = useAuth();
+  const { refreshData } = useCRM();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const location = useLocation();
+
+  // Hit backend API on every sidebar navigation/route change to display most recent MySQL data
+  React.useEffect(() => {
+    if (currentUser && typeof refreshData === 'function') {
+      refreshData();
+    }
+  }, [location.pathname]);
 
   if (!currentUser) {
     return <Navigate to="/login" replace />;

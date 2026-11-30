@@ -29,7 +29,7 @@ import { getSystemNotifications } from '../../utils/notifications';
 
 export const Sidebar = ({ isOpen, setIsOpen }) => {
   const { currentUser, canAccessRoute, logout, confirmAndLogout } = useAuth();
-  const { customers, performanceCases, advanceAmounts, resignations, attendance = [], bankLogins = [], leads = [], leaves = [], employees = [], regularizations = [], holidays = [] } = useCRM();
+  const { customers, performanceCases, advanceAmounts, resignations, attendance = [], bankLogins = [], leads = [], leaves = [], employees = [], regularizations = [], holidays = [], refreshData } = useCRM();
 
   const isSalesManager = currentUser?.role === 'Sales Manager';
   const roleLower = String(currentUser?.role || '').toLowerCase();
@@ -138,10 +138,17 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
   }, [currentUser, customers, bankLogins, leads, leaves, advanceAmounts, resignations, performanceCases, attendance, holidays, regularizations, notifSyncTick]);
 
   const NavContent = ({ isExpanded = true, isMobile = false }) => {
+    const handleNavClick = () => {
+      if (isMobile) setIsOpen(false);
+      if (typeof refreshData === 'function') {
+        refreshData();
+      }
+    };
+
     const dailyActivitiesMenu = canAccessRoute('daily-activities') && currentUser?.role !== 'Admin' && (
       <NavLink
         to="/daily-activities"
-        onClick={() => isMobile && setIsOpen(false)}
+        onClick={handleNavClick}
         className={({ isActive }) =>
           `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition ${
             isActive
@@ -221,7 +228,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {canAccessRoute('dashboard') && (
           <NavLink
             to="/dashboard"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition group ${
                 isActive
@@ -239,7 +246,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {canAccessRoute('notifications') && (
           <NavLink
             to="/notifications"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition group ${
                 isActive
@@ -267,7 +274,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {canAccessRoute('telecalling') && currentUser?.role !== 'Admin' && (
           <NavLink
             to="/telecalling"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition group ${
                 isActive
@@ -287,7 +294,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {canAccessRoute('assigned-leads') && currentUser?.role !== 'Admin' && !['ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase()) && (
           <NavLink
             to="/assigned-leads"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition group ${
                 isActive
@@ -313,7 +320,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
           <NavLink
             to="/customers"
             end
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                 isActive
@@ -333,7 +340,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {canAccessRoute('database') && isOpsOrAdmin && (
           <NavLink
             to="/database"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                 isActive
@@ -353,7 +360,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {canAccessRoute('bank-logins') && currentUser?.role !== 'Admin' && (
           <NavLink
             to="/bank-logins"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                 isActive
@@ -373,7 +380,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {canAccessRoute('statement') && (
           <NavLink
             to="/statement"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                 isActive
@@ -394,7 +401,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {canAccessRoute('attendance') && !isAdmin && (
           <NavLink
             to="/attendance"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                 isActive
@@ -430,7 +437,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {canAccessRoute('advance') && currentUser?.role !== 'Admin' && (
           <NavLink
             to="/advance"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                 isActive
@@ -455,7 +462,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {canAccessRoute('resignation') && currentUser?.role !== 'Admin' && (
           <NavLink
             to="/resignation"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                 isActive
@@ -480,7 +487,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {isAdmin && (
           <NavLink
             to="/advance-requests"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                 isActive
@@ -505,7 +512,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {isAdmin && (
           <NavLink
             to="/approve-leaves"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                 isActive
@@ -533,7 +540,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {canAccessRoute('users') && (
           <NavLink
             to="/users"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                 isActive
@@ -553,7 +560,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {canAccessRoute('settings') && (
           <NavLink
             to="/settings"
-            onClick={() => isMobile && setIsOpen(false)}
+            onClick={handleNavClick}
             className={({ isActive }) =>
               `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                 isActive

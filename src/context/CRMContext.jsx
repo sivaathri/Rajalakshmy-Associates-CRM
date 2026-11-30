@@ -159,280 +159,45 @@ export const CRMProvider = ({ children }) => {
     return true;
   };
 
-  // Clear legacy mock data once to ensure clean slate for user's own live data
+  // Clear all cached local storage data to ensure pure live MySQL synchronization
   useEffect(() => {
     try {
-      const legacyKeys = [
-        'rajalakshmy_customers_v1',
-        'rajalakshmy_calls_v1',
-        'rajalakshmy_activities_v1',
-        'rajalakshmy_performance_v1',
-        'rajalakshmy_resignations_v1',
-        'rajalakshmy_advances_v1',
-        'rajalakshmy_attendance_v1',
-        'rajalakshmy_enquiries_v1',
-        'rajalakshmy_leads_v1',
-        'rajalakshmy_bank_logins_v1',
-        'rajalakshmy_leaves_v1'
+      const keysToClear = [
+        'rajalakshmy_customers_v1', 'rajalakshmy_customers_v2',
+        'rajalakshmy_calls_v1', 'rajalakshmy_calls_v2',
+        'rajalakshmy_activities_v1', 'rajalakshmy_activities_v2',
+        'rajalakshmy_performance_v1', 'rajalakshmy_performance_v2',
+        'rajalakshmy_resignations_v1', 'rajalakshmy_resignations_v2',
+        'rajalakshmy_advances_v1', 'rajalakshmy_advances_v2',
+        'rajalakshmy_attendance_v1', 'rajalakshmy_attendance_v2',
+        'rajalakshmy_enquiries_v1', 'rajalakshmy_enquiries_v2',
+        'rajalakshmy_leads_v1', 'rajalakshmy_leads_v2',
+        'rajalakshmy_bank_logins_v1', 'rajalakshmy_bank_logins_v2',
+        'rajalakshmy_leaves_v1', 'rajalakshmy_leaves_v2',
+        'rajalakshmy_audit_trail_v1', 'rajalakshmy_audit_trail_v2',
+        'rajalakshmy_regularizations_v1', 'rajalakshmy_regularizations_v2'
       ];
-      legacyKeys.forEach(k => localStorage.removeItem(k));
+      keysToClear.forEach(k => localStorage.removeItem(k));
     } catch (e) {
-      console.warn('Could not clear legacy keys:', e);
+      console.warn('Could not clear cached storage keys:', e);
     }
   }, []);
 
-  // Load from LocalStorage (defaults to clean [] for user's own live data)
-  const [customers, setCustomers] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.CUSTOMERS);
-      return saved ? ensureUniqueCustomerIds(JSON.parse(saved)).map(normalizeRecordContacts) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [calls, setCalls] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.CALLS);
-      return saved ? JSON.parse(saved).map(normalizeRecordContacts) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [activities, setActivities] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.ACTIVITIES);
-      return saved ? JSON.parse(saved).map(normalizeRecordContacts) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [performanceCases, setPerformanceCases] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.PERFORMANCE);
-      return saved ? JSON.parse(saved).map(normalizeRecordContacts) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [resignations, setResignations] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.RESIGNATIONS);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [advanceAmounts, setAdvanceAmounts] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.ADVANCES);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          // Filter out legacy mock advances
-          return parsed.filter(a => !a.id?.startsWith('ADV-60'));
-        }
-      }
-    } catch {
-      // fallback
-    }
-    return [];
-  });
-
-  // Daily Employee Attendance Records (Punch In Only) - Sundays are always holidays
-  const [attendance, setAttendance] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.ATTENDANCE);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          return parsed.filter(a => !isSundayDate(a.date));
-        }
-      }
-      return [];
-    } catch {
-      return [];
-    }
-  });
-
-  // Inbound Website Enquiries from https://rajalakshmyassociates.com/
-  const [enquiries, setEnquiries] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.ENQUIRIES);
-      return saved ? JSON.parse(saved).map(normalizeRecordContacts) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  // Active Sales Leads Pipeline (Req 2 & 7)
-  const [leads, setLeads] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.LEADS);
-      const parsed = saved ? JSON.parse(saved) : [];
-      return parsed.map(l => {
-        let cleanedRemarks = (l.remarks || '')
-          .replace(/\s*\(Converted from telecalling:[^)]*\)/gi, '')
-          .replace(/^Converted to Lead from telecalling.*$/gi, '')
-          .trim();
-        let cleanedCity = l.city === 'Chennai' && !l.address ? '' : (l.city || '');
-        let cleanedState = l.state === 'Tamil Nadu' && !l.address ? '' : (l.state || '');
-        let cleanedService = (l.requiredService === 'Site Inspection / Loan' || l.requiredService === 'Business Loan') && !l.services?.length
-          ? ''
-          : (l.requiredService || '');
-        let cleanedAmount = Number(l.estimatedAmount) === 2000000 && !l.loanRequirement
-          ? 0
-          : (Number(l.estimatedAmount) || 0);
-
-        return normalizeRecordContacts({
-          ...l,
-          remarks: cleanedRemarks,
-          city: cleanedCity,
-          state: cleanedState,
-          requiredService: cleanedService,
-          estimatedAmount: cleanedAmount
-        });
-      });
-    } catch {
-      return [];
-    }
-  });
-
-  // Bank Loan File Logins (Req 2, 4, 5, 6)
-  const [bankLogins, setBankLogins] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.BANK_LOGINS);
-      const list = saved ? JSON.parse(saved) : [];
-      const seenIds = new Set();
-      const normalized = (list || []).map((b, idx) => {
-        let cid = b.customerId;
-        if (typeof cid === 'string') {
-          const match = cid.match(/^RA-CUST-(\d+)$/i);
-          if (match && parseInt(match[1], 10) >= 1000) {
-            const num = parseInt(match[1], 10);
-            cid = `RA-CUST-${num - 1000 === 0 ? 1 : num - 1000}`;
-          }
-        }
-        let uniqueId = b.id || b.loginId;
-        if (!uniqueId || seenIds.has(uniqueId)) {
-          uniqueId = `${cid || 'BL'}-${(b.bankName || 'bank').replace(/\s+/g, '')}-${idx}`;
-        }
-        seenIds.add(uniqueId);
-        let mob = b.mobile;
-        if (mob) {
-          const digits = String(mob).replace(/\D/g, '');
-          if (digits.length === 10) mob = `+91 ${digits}`;
-          else if (digits.length === 12 && digits.startsWith('91')) mob = `+91 ${digits.slice(2)}`;
-          else mob = String(mob).replace(/(\d{5})\s+(\d{5})/g, '$1$2').trim();
-        }
-        return {
-          ...b,
-          id: uniqueId,
-          loginId: uniqueId,
-          customerId: cid || b.customerId || b.id,
-          mobile: mob || b.mobile
-        };
-      });
-
-      // Assign sequential file numbers per customer in chronological creation order:
-      // Since new logins were prepended (index 0 is newest, higher index is older),
-      // scanning in reverse order (from normalized.length - 1 down to 0) gives:
-      // 1st created file -> fileNumber 1
-      // 2nd created file -> fileNumber 2
-      // 3rd created file -> fileNumber 3
-      const customerCounts = {};
-      for (let i = normalized.length - 1; i >= 0; i--) {
-        const item = normalized[i];
-        const custKey = (item.mobile ? item.mobile.replace(/\D/g, '').slice(-10) : '') || item.customerId || item.id;
-        customerCounts[custKey] = (customerCounts[custKey] || 0) + 1;
-        item.fileNumber = item.fileNumber || customerCounts[custKey];
-        if (!item.createdAt) {
-          item.createdAt = item.loginDate
-            ? `${item.loginDate}T00:00:00.${String(customerCounts[custKey]).padStart(3, '0')}Z`
-            : new Date(Date.now() - (normalized.length - i) * 60000).toISOString();
-        }
-      }
-
-      return normalized;
-    } catch {
-      return [];
-    }
-  });
-
-  // Employee Leaves State (Clean user-submitted requisitions, no mock data)
-  const [leaves, setLeaves] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.LEAVES);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          // Strip legacy mock leaves
-          return parsed.filter(l => !l.id?.startsWith('LV-10'));
-        }
-      }
-    } catch {
-      // fallback
-    }
-    return [];
-  });
-
-  // Company Declared Holidays Calendar (Declared by Admin, visible to all users)
-  const [holidays, setHolidays] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.HOLIDAYS);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-      return INITIAL_HOLIDAYS;
-    } catch {
-      return INITIAL_HOLIDAYS;
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.HOLIDAYS, JSON.stringify(holidays));
-    } catch (e) {
-      console.warn('Could not persist holidays:', e);
-    }
-  }, [holidays]);
-
-  // Employee Attendance Regularization Requests (For missed punches due to power cut, field visit, etc.)
-  const [regularizations, setRegularizations] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.REGULARIZATIONS);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (e) {
-      console.warn('Could not load regularizations:', e);
-    }
-    return [];
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.REGULARIZATIONS, JSON.stringify(regularizations));
-    } catch (e) {
-      console.warn('Could not persist regularizations:', e);
-    }
-  }, [regularizations]);
-
-  // End-to-End Number & Case Lifecycle Audit Trail
-  const [auditTrail, setAuditTrail] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.AUDIT_TRAIL);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  // Pure React state hydrated exclusively from MySQL Database
+  const [customers, setCustomers] = useState([]);
+  const [calls, setCalls] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [performanceCases, setPerformanceCases] = useState([]);
+  const [resignations, setResignations] = useState([]);
+  const [advanceAmounts, setAdvanceAmounts] = useState([]);
+  const [attendance, setAttendance] = useState([]);
+  const [enquiries, setEnquiries] = useState([]);
+  const [leads, setLeads] = useState([]);
+  const [bankLogins, setBankLogins] = useState([]);
+  const [leaves, setLeaves] = useState([]);
+  const [holidays, setHolidays] = useState(INITIAL_HOLIDAYS);
+  const [regularizations, setRegularizations] = useState([]);
+  const [auditTrail, setAuditTrail] = useState([]);
 
   const recordLifecycleEvent = (eventData = {}) => {
     const now = new Date();
@@ -556,36 +321,38 @@ export const CRMProvider = ({ children }) => {
     }
   }, [currentUser?.id]);
 
+  // Live MySQL Database Hydration & Refresh (hits backend API to get most recent data)
+  const refreshData = React.useCallback(async () => {
+    try {
+      const res = await api.init.getInitialState();
+      if (res && res.success && res.data) {
+        const d = res.data;
+        setCustomers(Array.isArray(d.customers) ? ensureUniqueCustomerIds(d.customers) : []);
+        setBankLogins(Array.isArray(d.bankLogins) ? d.bankLogins : []);
+        setLeads(Array.isArray(d.leads) ? d.leads : []);
+        setCalls(Array.isArray(d.calls) ? d.calls : []);
+        setActivities(Array.isArray(d.dailyActivities) ? d.dailyActivities : []);
+        setAttendance(Array.isArray(d.attendance) ? d.attendance.filter(a => !isSundayDate(a.date)) : []);
+        setLeaves(Array.isArray(d.leaves) ? d.leaves : []);
+        setRegularizations(Array.isArray(d.regularizations) ? d.regularizations : []);
+        setAdvanceAmounts(Array.isArray(d.advanceAmounts) ? d.advanceAmounts : []);
+        setResignations(Array.isArray(d.resignations) ? d.resignations : []);
+        setPerformanceCases(Array.isArray(d.performanceCases) ? d.performanceCases : []);
+        if (Array.isArray(d.holidays) && d.holidays.length > 0) setHolidays(d.holidays);
+        if (Array.isArray(d.employees) && d.employees.length > 0) setEmployees(d.employees);
+        console.log('[CRM Context] Loaded real-time collections from MySQL server.');
+      }
+    } catch (err) {
+      console.warn('[CRM Context] Backend API offline:', err.message);
+    }
+  }, []);
+
   // Live MySQL Database & Socket.io Real-Time Synchronization Engine
   useEffect(() => {
     const socket = initSocketClient(currentUser);
 
-    // Initial state hydration from MySQL backend
-    api.init.getInitialState()
-      .then(res => {
-        if (res.success && res.data) {
-          const d = res.data;
-          if (Array.isArray(d.customers) && d.customers.length > 0) {
-            setCustomers(ensureUniqueCustomerIds(d.customers));
-          }
-          if (Array.isArray(d.bankLogins)) setBankLogins(d.bankLogins);
-          if (Array.isArray(d.leads)) setLeads(d.leads);
-          if (Array.isArray(d.calls)) setCalls(d.calls);
-          if (Array.isArray(d.dailyActivities)) setActivities(d.dailyActivities);
-          if (Array.isArray(d.attendance)) setAttendance(d.attendance.filter(a => !isSundayDate(a.date)));
-          if (Array.isArray(d.leaves)) setLeaves(d.leaves);
-          if (Array.isArray(d.regularizations)) setRegularizations(d.regularizations);
-          if (Array.isArray(d.advanceAmounts)) setAdvanceAmounts(d.advanceAmounts);
-          if (Array.isArray(d.resignations)) setResignations(d.resignations);
-          if (Array.isArray(d.performanceCases)) setPerformanceCases(d.performanceCases);
-          if (Array.isArray(d.holidays)) setHolidays(d.holidays);
-          if (Array.isArray(d.employees) && d.employees.length > 0) setEmployees(d.employees);
-          console.log('[CRM Context] Loaded real-time collections from MySQL server.');
-        }
-      })
-      .catch(err => {
-        console.warn('[CRM Context] Backend API offline, working with cached records:', err.message);
-      });
+    // Initial state hydration directly from MySQL backend
+    refreshData();
 
     if (socket) {
       socket.on('customer:created', (newCust) => {
@@ -749,65 +516,7 @@ export const CRMProvider = ({ children }) => {
     return lock.userId !== currentUser?.id;
   };
 
-  // Sync to localStorage
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.EMPLOYEES, JSON.stringify(employees));
-  }, [employees]);
-
-  // Sync to localStorage
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(customers));
-  }, [customers]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.CALLS, JSON.stringify(calls));
-  }, [calls]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.ACTIVITIES, JSON.stringify(activities));
-  }, [activities]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.PERFORMANCE, JSON.stringify(performanceCases));
-  }, [performanceCases]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.RESIGNATIONS, JSON.stringify(resignations));
-  }, [resignations]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.ADVANCES, JSON.stringify(advanceAmounts));
-  }, [advanceAmounts]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.ATTENDANCE, JSON.stringify(attendance));
-  }, [attendance]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.ENQUIRIES, JSON.stringify(enquiries));
-  }, [enquiries]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.LEADS, JSON.stringify(leads));
-  }, [leads]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.BANK_LOGINS, JSON.stringify(bankLogins));
-  }, [bankLogins]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.LEAVES, JSON.stringify(leaves));
-  }, [leaves]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.AUDIT_TRAIL, JSON.stringify(auditTrail));
-    } catch (e) {
-      console.warn('Could not persist audit trail:', e);
-    }
-  }, [auditTrail]);
-
-  // Reset to clean LocalStorage state
+  // Reset to clean state
   const resetToFactoryDefaults = () => {
     setCustomers([]);
     setCalls([]);
@@ -825,12 +534,12 @@ export const CRMProvider = ({ children }) => {
     setCallLocks({});
     Object.values(STORAGE_KEYS).forEach(k => {
       try {
-        localStorage.setItem(k, JSON.stringify([]));
+        localStorage.removeItem(k);
       } catch (e) {
         console.warn(e);
       }
     });
-    showToast('All tables cleared! Ready for your own data in LocalStorage', 'info');
+    showToast('All state reset. Database synchronized with MySQL.', 'info');
   };
 
   // Helper to generate next sequential official Customer ID (RA-CUST-X) strictly for verified/converted customers starting from 1
@@ -2989,7 +2698,8 @@ export const CRMProvider = ({ children }) => {
         claimCallLock,
         releaseCallLock,
         refreshCallLock,
-        isLockedByOther
+        isLockedByOther,
+        refreshData
       }}
     >
       {children}

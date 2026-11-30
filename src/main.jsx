@@ -3,8 +3,28 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 
+// Purge all cached business data from localStorage so all records come directly from MySQL database
+try {
+  const keysToPurge = [
+    'rajalakshmy_customers_v1', 'rajalakshmy_customers_v2',
+    'rajalakshmy_calls_v1', 'rajalakshmy_calls_v2',
+    'rajalakshmy_activities_v1', 'rajalakshmy_activities_v2',
+    'rajalakshmy_performance_v1', 'rajalakshmy_performance_v2',
+    'rajalakshmy_resignations_v1', 'rajalakshmy_resignations_v2',
+    'rajalakshmy_advances_v1', 'rajalakshmy_advances_v2',
+    'rajalakshmy_attendance_v1', 'rajalakshmy_attendance_v2',
+    'rajalakshmy_enquiries_v1', 'rajalakshmy_enquiries_v2',
+    'rajalakshmy_leads_v1', 'rajalakshmy_leads_v2',
+    'rajalakshmy_bank_logins_v1', 'rajalakshmy_bank_logins_v2',
+    'rajalakshmy_leaves_v1', 'rajalakshmy_leaves_v2',
+    'rajalakshmy_audit_trail_v1', 'rajalakshmy_audit_trail_v2',
+    'rajalakshmy_regularizations_v1', 'rajalakshmy_regularizations_v2'
+  ];
+  keysToPurge.forEach(k => localStorage.removeItem(k));
+} catch (e) {
+  console.warn('LocalStorage cleanup:', e);
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
+  <App />
 )
