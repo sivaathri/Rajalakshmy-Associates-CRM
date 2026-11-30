@@ -21,14 +21,34 @@ import {
   AlertCircle,
   Filter,
   Users,
-  RotateCcw
+  RotateCcw,
+  Sparkles,
+  Trash2
 } from 'lucide-react';
-import { formatDateDDMMYYYY, formatDate, exportToCSV, isSundayDate } from '../utils/formatters';
+import {
+  formatDateDDMMYYYY,
+  formatDate,
+  exportToCSV,
+  isSundayDate,
+  isHolidayDate,
+  getHolidayForDate,
+  toIsoDateString
+} from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
 
 export const AttendancePage = ({ initialTab }) => {
   const location = useLocation();
-  const { attendance, punchIn, leaves = [], requestLeave, approveLeave, rejectLeave } = useCRM();
+  const {
+    attendance,
+    punchIn,
+    leaves = [],
+    requestLeave,
+    approveLeave,
+    rejectLeave,
+    holidays = [],
+    addHoliday,
+    deleteHoliday
+  } = useCRM();
   const { currentUser, showToast } = useAuth();
 
   // Check if logged-in user is Admin / Manager for approvals
@@ -63,6 +83,15 @@ export const AttendancePage = ({ initialTab }) => {
   const todayIso = new Date().toISOString().split('T')[0];
   const isTodaySunday = currentTime.getDay() === 0;
 
+  // Check if today is a company declared holiday
+  const todayHoliday = useMemo(() => getHolidayForDate(todayIso, holidays), [todayIso, holidays]);
+
+  // Current Month's Holidays List
+  const currentMonthHolidays = useMemo(() => {
+    const currentMonthPrefix = todayIso.slice(0, 7); // e.g. "2026-11"
+    return (holidays || []).filter(h => h.date && h.date.startsWith(currentMonthPrefix));
+  }, [holidays, todayIso]);
+
   // Check if logged-in user has punched in for today
   const userTodayPunch = useMemo(() => {
     if (!currentUser) return null;
@@ -88,7 +117,7 @@ export const AttendancePage = ({ initialTab }) => {
 
   const isCurrentMonthActive = dateRangeStart === defaultMonthStart && dateRangeEnd === defaultMonthEnd;
 
-  // Filtered Personal Attendance Dataset (STRICTLY logged-in user only; Sundays excluded as weekly holiday)
+  // Filtered Personal Attendance Dataset (STRICTLY logged-in user only; Sundays & company holidays excluded)
   const myAttendanceRecords = useMemo(() => {
     if (!currentUser) return [];
     return attendance.filter(item => {
@@ -96,8 +125,8 @@ export const AttendancePage = ({ initialTab }) => {
         return false;
       }
 
-      // Sundays are always holidays — do not calculate or include Sundays
-      if (isSundayDate(item.date)) {
+      // Sundays and declared company holidays are excluded from attendance punches
+      if (isSundayDate(item.date) || isHolidayDate(item.date, holidays)) {
         return false;
       }
       
@@ -131,36 +160,39 @@ export const AttendancePage = ({ initialTab }) => {
       }
       return true;
     });
-  }, [attendance, dateRangeStart, dateRangeEnd, searchQuery, currentUser]);
+  }, [attendance, dateRangeStart, dateRangeEnd, searchQuery, currentUser, holidays]);
 
-  // Personal statistics (Sundays excluded as company weekly holiday)
+  // Personal statistics (Sundays & declared company holidays excluded)
   const myTotalPunchesCount = useMemo(() => {
     if (!currentUser) return 0;
-    return attendance.filter(a => a.employeeId === currentUser.id && !isSundayDate(a.date)).length;
-  }, [attendance, currentUser]);
+    return attendance.filter(a => a.employeeId === currentUser.id && !isSundayDate(a.date) && !isHolidayDate(a.date, holidays)).length;
+  }, [attendance, currentUser, holidays]);
 
   const myMonthPunchesCount = useMemo(() => {
     if (!currentUser) return 0;
     const currentMonthYear = todayFormatted.slice(3); // e.g. "11-2026"
-    return attendance.filter(a => a.employeeId === currentUser.id && a.date.endsWith(currentMonthYear) && !isSundayDate(a.date)).length;
-  }, [attendance, currentUser, todayFormatted]);
+    return attendance.filter(a => a.employeeId === currentUser.id && a.date.endsWith(currentMonthYear) && !isSundayDate(a.date) && !isHolidayDate(a.date, holidays)).length;
+  }, [attendance, currentUser, todayFormatted, holidays]);
 
-  // Total working days in current calendar month (Sundays excluded as weekly holiday)
+  // Total working days in current calendar month (Sundays & company declared holidays excluded)
   const totalWorkingDaysInCurrentMonth = useMemo(() => {
     const parts = todayFormatted.split('-');
-    if (parts.length !== 3) return 26;
+    if (parts.length !== 3) return 25;
     const m = parseInt(parts[1], 10);
     const y = parseInt(parts[2], 10);
     const daysInMonth = new Date(y, m, 0).getDate();
     let workingDays = 0;
     for (let day = 1; day <= daysInMonth; day++) {
       const d = new Date(y, m - 1, day);
-      if (d.getDay() !== 0) { // Not Sunday
+      const iso = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const isSun = d.getDay() === 0;
+      const isCompanyHoliday = (holidays || []).some(h => h.date === iso);
+      if (!isSun && !isCompanyHoliday) { // Not Sunday and not company holiday
         workingDays++;
       }
     }
     return workingDays;
-  }, [todayFormatted]);
+  }, [todayFormatted, holidays]);
 
   // Pagination calculation
   const totalPages = Math.ceil(myAttendanceRecords.length / itemsPerPage) || 1;
@@ -168,6 +200,38 @@ export const AttendancePage = ({ initialTab }) => {
     const start = (currentPage - 1) * itemsPerPage;
     return myAttendanceRecords.slice(start, start + itemsPerPage);
   }, [myAttendanceRecords, currentPage, itemsPerPage]);
+
+  // ----------------------------------------------------
+  // COMPANY HOLIDAY MANAGEMENT STATE
+  // ----------------------------------------------------
+  const [showHolidayModal, setShowHolidayModal] = useState(false);
+  const [newHolidayName, setNewHolidayName] = useState('');
+  const [newHolidayDate, setNewHolidayDate] = useState(todayIso);
+  const [newHolidayType, setNewHolidayType] = useState('Festival Holiday');
+  const [newHolidayNotes, setNewHolidayNotes] = useState('');
+
+  const handleDeclareHoliday = (e) => {
+    e.preventDefault();
+    if (!newHolidayName.trim()) {
+      showToast('Please enter holiday title/occasion.', 'error');
+      return;
+    }
+    if (!newHolidayDate) {
+      showToast('Please select holiday date.', 'error');
+      return;
+    }
+    const created = addHoliday({
+      name: newHolidayName,
+      date: newHolidayDate,
+      type: newHolidayType,
+      notes: newHolidayNotes
+    });
+    if (created) {
+      setNewHolidayName('');
+      setNewHolidayNotes('');
+      setNewHolidayDate(todayIso);
+    }
+  };
 
   // ----------------------------------------------------
   // LEAVE MANAGEMENT STATE & FILTERS
@@ -187,7 +251,7 @@ export const AttendancePage = ({ initialTab }) => {
   const [leaveDaysCount, setLeaveDaysCount] = useState(1);
   const [leaveReason, setLeaveReason] = useState('');
 
-  // Auto-calculate days count reactively whenever dates or half-day toggle change (Sundays excluded as weekly holiday)
+  // Auto-calculate days count reactively whenever dates or half-day toggle change (Sundays & company holidays excluded)
   useEffect(() => {
     if (isHalfDay) {
       setLeaveDaysCount(0.5);
@@ -198,14 +262,18 @@ export const AttendancePage = ({ initialTab }) => {
       if (!leaveStartDate) return;
       if (!leaveEndDate || leaveEndDate < leaveStartDate) {
         setLeaveEndDate(leaveStartDate);
-        setLeaveDaysCount(isSundayDate(leaveStartDate) ? 0 : 1);
+        const isOff = isSundayDate(leaveStartDate) || isHolidayDate(leaveStartDate, holidays);
+        setLeaveDaysCount(isOff ? 0 : 1);
       } else {
         const s = new Date(leaveStartDate + 'T00:00:00');
         const e = new Date(leaveEndDate + 'T00:00:00');
         let workingDaysCount = 0;
         const cur = new Date(s);
         while (cur <= e) {
-          if (cur.getDay() !== 0) { // Sunday is always holiday
+          const curIso = cur.toISOString().split('T')[0];
+          const isSun = cur.getDay() === 0;
+          const isCompanyHoliday = (holidays || []).some(h => h.date === curIso);
+          if (!isSun && !isCompanyHoliday) { // Sunday & Company Holiday are excluded
             workingDaysCount++;
           }
           cur.setDate(cur.getDate() + 1);
@@ -213,7 +281,7 @@ export const AttendancePage = ({ initialTab }) => {
         setLeaveDaysCount(workingDaysCount);
       }
     }
-  }, [leaveStartDate, leaveEndDate, isHalfDay]);
+  }, [leaveStartDate, leaveEndDate, isHalfDay, holidays]);
 
   // Submit Leave Requisition
   const handleSubmitLeaveRequest = (e) => {
@@ -429,17 +497,49 @@ export const AttendancePage = ({ initialTab }) => {
           </button>
         </div>
 
-        {/* Action Button: Apply Leave (Opens modal directly, hidden for Admin) */}
-        {!isStrictAdmin && (
+        {/* Action Buttons: Company Holidays, Declare Holiday (Admin), Request Leave */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Company Holidays Button (Visible to all users) */}
           <button
             type="button"
-            onClick={() => setShowRequestModal(true)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition active:scale-98"
+            onClick={() => setShowHolidayModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-bold shadow-2xs transition active:scale-98 cursor-pointer"
+            title="View Company Holidays Calendar"
           >
-            <Plus className="w-4 h-4" />
-            <span>Request Leave</span>
+            <Calendar className="w-4 h-4 text-burgundy-800" />
+            <span>Company Holidays</span>
+            {currentMonthHolidays.length > 0 && (
+              <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
+                {currentMonthHolidays.length} this month
+              </span>
+            )}
           </button>
-        )}
+
+          {/* Declare Holiday Button (Admin / Manager only) */}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowHolidayModal(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-burgundy-900 to-burgundy-950 hover:bg-burgundy-950 text-white text-xs font-bold shadow-sm transition active:scale-98 cursor-pointer"
+              title="Declare new holiday for all company employees"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-gold-300" />
+              <span>+ Declare Holiday</span>
+            </button>
+          )}
+
+          {/* Action Button: Apply Leave (Opens modal directly, hidden for Admin) */}
+          {!isStrictAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowRequestModal(true)}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition active:scale-98 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Request Leave</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* ==================================================== */}
@@ -447,21 +547,62 @@ export const AttendancePage = ({ initialTab }) => {
       {/* ==================================================== */}
       {!isStrictAdmin && activeTab === 'attendance' && (
         <div className="space-y-5">
+          {/* This Month's Declared Holidays Alert Banner (Visible to all users) */}
+          {currentMonthHolidays.length > 0 && (
+            <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50/90 via-[#FAF6EF] to-amber-50/70 p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0 mt-0.5 sm:mt-0 shadow-xs">
+                  <Calendar className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-amber-950 uppercase tracking-wide">
+                      Company Holidays on this Month ({todayIso.slice(0, 7)})
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-950">
+                      {currentMonthHolidays.length} Day{currentMonthHolidays.length > 1 ? 's' : ''} Off
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap mt-1.5">
+                    {currentMonthHolidays.map(h => (
+                      <span key={h.id} className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-950 bg-white px-2.5 py-1 rounded-lg border border-amber-300 shadow-2xs">
+                        <span className="w-2 h-2 rounded-full bg-amber-500" />
+                        <strong className="font-mono text-burgundy-900">{formatDate(h.date)}:</strong>
+                        <span>{h.name}</span>
+                        <span className="text-[10px] font-normal text-amber-700 font-sans">({h.type})</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHolidayModal(true)}
+                className="text-xs font-bold text-burgundy-900 hover:text-burgundy-950 flex items-center gap-1 shrink-0 bg-white hover:bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-300 transition cursor-pointer self-start md:self-auto"
+              >
+                <span>{isAdmin ? 'Manage Holidays' : 'View Holiday List'}</span>
+                <span>→</span>
+              </button>
+            </div>
+          )}
+
           {/* 1. Personal Summary Metric Cards (Compact 3-Card Row with No Extra White Space) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {/* Card 1: Today's Status */}
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
-              <div className={`absolute top-0 left-0 h-1 w-full ${isTodaySunday ? 'bg-indigo-500' : userTodayPunch ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              <div className={`absolute top-0 left-0 h-1 w-full ${isTodaySunday ? 'bg-indigo-500' : todayHoliday ? 'bg-amber-500' : userTodayPunch ? 'bg-emerald-500' : 'bg-amber-500'}`} />
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-500 tracking-wide">Today's Attendance</span>
                 <span className={`p-2 rounded-xl ${
                   isTodaySunday
                     ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                    : todayHoliday
+                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
                     : userTodayPunch
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     : 'bg-amber-50 text-amber-700 border border-amber-200'
                 }`}>
-                  {isTodaySunday ? <Calendar className="w-4 h-4 text-indigo-600" /> : userTodayPunch ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Clock className="w-4 h-4 text-amber-600" />}
+                  {isTodaySunday ? <Calendar className="w-4 h-4 text-indigo-600" /> : todayHoliday ? <Sparkles className="w-4 h-4 text-amber-600" /> : userTodayPunch ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Clock className="w-4 h-4 text-amber-600" />}
                 </span>
               </div>
               <div className="mt-3">
@@ -469,17 +610,21 @@ export const AttendancePage = ({ initialTab }) => {
                   <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
                     isTodaySunday
                       ? 'bg-indigo-100 text-indigo-800 border border-indigo-300'
+                      : todayHoliday
+                      ? 'bg-amber-100 text-amber-900 border border-amber-300'
                       : userTodayPunch 
                       ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
                       : 'bg-amber-100 text-amber-800 border border-amber-300'
                   }`}>
-                    <span className={`w-2 h-2 rounded-full ${isTodaySunday ? 'bg-indigo-500' : userTodayPunch ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
-                    {isTodaySunday ? 'Sunday (Weekly Holiday)' : userTodayPunch ? 'Present (In-Time)' : 'Not Punched In'}
+                    <span className={`w-2 h-2 rounded-full ${isTodaySunday ? 'bg-indigo-500' : todayHoliday ? 'bg-amber-500 animate-pulse' : userTodayPunch ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                    {isTodaySunday ? 'Sunday (Weekly Holiday)' : todayHoliday ? `Holiday: ${todayHoliday.name}` : userTodayPunch ? 'Present (In-Time)' : 'Not Punched In'}
                   </span>
                 </div>
                 <p className="text-xs font-medium text-slate-600 mt-2 flex items-center gap-1.5">
                   {isTodaySunday ? (
                     <span className="text-indigo-700 font-semibold">Weekly Holiday • Office Closed</span>
+                  ) : todayHoliday ? (
+                    <span className="text-amber-800 font-semibold">{todayHoliday.type} • Office Closed</span>
                   ) : userTodayPunch ? (
                     <>
                       <Clock className="w-3.5 h-3.5 text-slate-400" />
@@ -513,7 +658,7 @@ export const AttendancePage = ({ initialTab }) => {
                 </div>
                 <p className="text-xs text-slate-500 mt-1.5 flex items-center gap-1">
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  <span>Sundays excluded (Weekly Holiday)</span>
+                  <span>Sundays &amp; {currentMonthHolidays.length} holiday{currentMonthHolidays.length === 1 ? '' : 's'} excluded</span>
                 </p>
               </div>
             </div>
@@ -562,6 +707,30 @@ export const AttendancePage = ({ initialTab }) => {
               </div>
               <div className="text-xs text-indigo-700 font-bold bg-white px-3.5 py-1.5 rounded-xl border border-indigo-200 shadow-2xs font-mono self-start sm:self-auto">
                 Weekly Off
+              </div>
+            </div>
+          ) : todayHoliday ? (
+            <div className="rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 via-gold-50/40 to-amber-50 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white shadow-sm">
+                  <Sparkles className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-amber-950 uppercase tracking-wide">
+                      Company Holiday — {todayHoliday.name}
+                    </span>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-600 text-white shadow-xs">
+                      {todayHoliday.type}
+                    </span>
+                  </div>
+                  <p className="text-xs text-amber-900/80 mt-0.5">
+                    Official holiday declared for all company offices on <strong className="font-mono">{todayFormatted}</strong>. Attendance punch is not required today.
+                  </p>
+                </div>
+              </div>
+              <div className="text-xs text-amber-900 font-bold bg-white px-3.5 py-1.5 rounded-xl border border-amber-300 shadow-2xs font-mono self-start sm:self-auto">
+                Office Closed
               </div>
             </div>
           ) : userTodayPunch ? (
@@ -1641,6 +1810,230 @@ export const AttendancePage = ({ initialTab }) => {
                   <span>Yes, Approve Leave</span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ==================================================== */}
+      {/* MODAL 4: COMPANY HOLIDAY MANAGEMENT (Admin & Users) */}
+      {/* ==================================================== */}
+      {showHolidayModal && (
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="relative w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+            {/* Modal Header */}
+            <div className="bg-gradient-to-r from-burgundy-900 via-burgundy-950 to-slate-900 p-4 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <Calendar className="w-5 h-5 text-gold-300" />
+                <div>
+                  <h3 className="text-base font-bold text-white font-corporate">
+                    Company Holiday Calendar
+                  </h3>
+                  <p className="text-[11px] text-white/70">
+                    Official holidays declared by Admin — visible and applicable to all company employees
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHolidayModal(false)}
+                className="p-1 rounded-lg text-white/80 hover:bg-white/10 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-5 text-xs flex-1">
+              {/* ADMIN DECLARE HOLIDAY SECTION */}
+              {isAdmin && (
+                <div className="rounded-2xl border-2 border-burgundy-200 bg-gradient-to-br from-[#FAF6EF]/60 via-white to-amber-50/40 p-4 space-y-3 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-burgundy-900">
+                      <Sparkles className="w-4 h-4 text-amber-600" />
+                      <span className="font-bold text-xs uppercase tracking-wide">
+                        Declare New Company Holiday (Admin Option)
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 font-semibold">
+                      Broadcasts instantly to all employee dashboards
+                    </span>
+                  </div>
+                  <form onSubmit={handleDeclareHoliday} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                        Holiday Title / Occasion *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Karthigai Deepam, Diwali..."
+                        value={newHolidayName}
+                        onChange={(e) => setNewHolidayName(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                        Holiday Date *
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={newHolidayDate}
+                        onChange={(e) => setNewHolidayDate(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 bg-white cursor-pointer font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                        Holiday Type *
+                      </label>
+                      <select
+                        value={newHolidayType}
+                        onChange={(e) => setNewHolidayType(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 bg-white cursor-pointer"
+                      >
+                        <option value="Festival Holiday">Festival Holiday</option>
+                        <option value="National Holiday">National Holiday</option>
+                        <option value="Company Declared Holiday">Company Declared Holiday</option>
+                        <option value="Special / Emergency Off">Special / Emergency Off</option>
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                        Holiday Note / Description (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Full day office closure for all branches..."
+                        value={newHolidayNotes}
+                        onChange={(e) => setNewHolidayNotes(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 bg-white"
+                      />
+                    </div>
+
+                    <div className="flex items-end">
+                      <button
+                        type="submit"
+                        className="w-full py-2.5 px-4 rounded-xl bg-burgundy-900 hover:bg-burgundy-950 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
+                      >
+                        <Plus className="w-4 h-4 text-gold-300" />
+                        <span>Publish Holiday</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              {/* HOLIDAYS LIST TABLE */}
+              <div>
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                  <span className="font-bold text-slate-900 text-xs uppercase tracking-wide flex items-center gap-1.5">
+                    <Calendar className="w-4 h-4 text-burgundy-800" />
+                    <span>All Declared Holidays ({holidays.length})</span>
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Sundays are weekly holidays by default
+                  </span>
+                </div>
+
+                <div className="mt-3 rounded-xl border border-slate-200 overflow-hidden">
+                  <table className="w-full text-left text-xs text-slate-700 min-w-[600px]">
+                    <thead className="bg-[#FAF6EF] text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200">
+                      <tr>
+                        <th className="px-4 py-3">Date</th>
+                        <th className="px-4 py-3">Holiday Title</th>
+                        <th className="px-4 py-3">Type</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3">Declared By</th>
+                        {isAdmin && <th className="px-4 py-3 text-right">Action</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {holidays.length === 0 ? (
+                        <tr>
+                          <td colSpan={isAdmin ? 6 : 5} className="px-4 py-8 text-center text-slate-400 italic">
+                            No holidays have been declared yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        holidays
+                          .slice()
+                          .sort((a, b) => a.date.localeCompare(b.date))
+                          .map(h => {
+                            const isCurrentMonth = h.date && h.date.startsWith(todayIso.slice(0, 7));
+                            const isToday = h.date === todayIso;
+                            return (
+                              <tr key={h.id} className={`hover:bg-slate-50 transition ${isToday ? 'bg-amber-100/40' : isCurrentMonth ? 'bg-amber-50/30' : ''}`}>
+                                <td className="px-4 py-3 font-mono font-bold text-slate-900">
+                                  {formatDate(h.date)}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                                    <span>{h.name}</span>
+                                    {isToday && (
+                                      <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-500 text-white uppercase animate-pulse">
+                                        Today
+                                      </span>
+                                    )}
+                                  </div>
+                                  {h.notes && <div className="text-[10px] text-slate-500 mt-0.5">{h.notes}</div>}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                                    {h.type}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3">
+                                  {isCurrentMonth ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                                      This Month
+                                    </span>
+                                  ) : h.date < todayIso ? (
+                                    <span className="text-[10px] text-slate-400 font-semibold">Passed</span>
+                                  ) : (
+                                    <span className="text-[10px] text-blue-700 font-semibold">Upcoming</span>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 text-[11px] text-slate-500">
+                                  {h.declaredBy || 'Admin'}
+                                </td>
+                                {isAdmin && (
+                                  <td className="px-4 py-3 text-right">
+                                    <button
+                                      type="button"
+                                      onClick={() => deleteHoliday(h.id)}
+                                      className="p-1 text-slate-400 hover:text-rose-600 transition rounded hover:bg-rose-50 cursor-pointer"
+                                      title="Remove Holiday"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </td>
+                                )}
+                              </tr>
+                            );
+                          })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs shrink-0">
+              <span className="text-slate-500 text-[11px]">
+                Company holidays are automatically excluded from monthly working days, daily punch requirements, and leave deductions.
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowHolidayModal(false)}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold transition cursor-pointer"
+              >
+                Close Calendar
+              </button>
             </div>
           </div>
         </div>

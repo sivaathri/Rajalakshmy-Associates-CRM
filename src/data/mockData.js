@@ -2328,3 +2328,72 @@ export const INITIAL_BANK_LOGINS = [
 // LEAVE MANAGEMENT & APPROVALS
 // ----------------------------------------------------
 export const INITIAL_LEAVES = [];
+
+// ----------------------------------------------------
+// COMPANY DECLARED HOLIDAYS CALENDAR
+// ----------------------------------------------------
+export const INITIAL_HOLIDAYS = [
+  {
+    id: "HOL-001",
+    name: "New Year's Day",
+    date: "2026-01-01",
+    type: "National Holiday",
+    declaredBy: "Rajesh Kannan (Admin)",
+    createdAt: "2026-01-01",
+    notes: "Office closed for New Year celebration."
+  },
+  {
+    id: "HOL-002",
+    name: "Pongal / Makar Sankranti",
+    date: "2026-01-14",
+    type: "Festival Holiday",
+    declaredBy: "Rajesh Kannan (Admin)",
+    createdAt: "2026-01-01",
+    notes: "Harvest festival holiday."
+  },
+  {
+    id: "HOL-003",
+    name: "Republic Day",
+    date: "2026-01-26",
+    type: "National Holiday",
+    declaredBy: "Rajesh Kannan (Admin)",
+    createdAt: "2026-01-01",
+    notes: "National Republic Day holiday."
+  },
+  {
+    id: "HOL-004",
+    name: "Independence Day",
+    date: "2026-08-15",
+    type: "National Holiday",
+    declaredBy: "Rajesh Kannan (Admin)",
+    createdAt: "2026-01-01",
+    notes: "National Independence Day holiday."
+  },
+  {
+    id: "HOL-005",
+    name: "Gandhi Jayanti",
+    date: "2026-10-02",
+    type: "National Holiday",
+    declaredBy: "Rajesh Kannan (Admin)",
+    createdAt: "2026-01-01",
+    notes: "National holiday commemorating Mahatma Gandhi."
+  },
+  {
+    id: "HOL-006",
+    name: "Karthigai Deepam",
+    date: "2026-11-24", // Tuesday in November 2026
+    type: "Festival Holiday",
+    declaredBy: "Rajesh Kannan (Admin)",
+    createdAt: "2026-11-01",
+    notes: "Traditional Deepam festival holiday declared for all company offices."
+  },
+  {
+    id: "HOL-007",
+    name: "Christmas Day",
+    date: "2026-12-25",
+    type: "Festival Holiday",
+    declaredBy: "Rajesh Kannan (Admin)",
+    createdAt: "2026-01-01",
+    notes: "Christmas celebration holiday."
+  }
+];

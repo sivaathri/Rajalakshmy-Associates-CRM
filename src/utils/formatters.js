@@ -121,6 +121,40 @@ export const isSundayDate = (dateInput) => {
   return dateObj.getDay() === 0;
 };
 
+// Convert date to YYYY-MM-DD format
+export const toIsoDateString = (dateInput) => {
+  if (!dateInput) return '';
+  if (dateInput instanceof Date) {
+    const y = dateInput.getFullYear();
+    const m = String(dateInput.getMonth() + 1).padStart(2, '0');
+    const d = String(dateInput.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  const str = String(dateInput).trim();
+  const parts = str.split('-');
+  if (parts.length === 3) {
+    if (parts[0].length === 2 && parts[2].length === 4) {
+      return `${parts[2]}-${parts[1]}-${parts[0]}`;
+    }
+    if (parts[0].length === 4) {
+      return str;
+    }
+  }
+  return '';
+};
+
+// Check if a date is a declared company holiday
+export const getHolidayForDate = (dateInput, holidays = []) => {
+  if (!dateInput || !Array.isArray(holidays) || holidays.length === 0) return null;
+  const iso = toIsoDateString(dateInput);
+  if (!iso) return null;
+  return holidays.find(h => h.date === iso) || null;
+};
+
+export const isHolidayDate = (dateInput, holidays = []) => {
+  return Boolean(getHolidayForDate(dateInput, holidays));
+};
+
 // CSV Export Utility
 export const exportToCSV = (data, filename = 'export.csv') => {
   if (!data || !data.length) return;

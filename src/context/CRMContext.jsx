@@ -11,10 +11,11 @@ import {
   INITIAL_WEBSITE_ENQUIRIES,
   INITIAL_LEADS,
   INITIAL_BANK_LOGINS,
-  INITIAL_LEAVES
+  INITIAL_LEAVES,
+  INITIAL_HOLIDAYS
 } from '../data/mockData';
 import { useAuth } from './AuthContext';
-import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate } from '../utils/formatters';
+import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate } from '../utils/formatters';
 
 const normalizeRecordContacts = (item) => {
   if (!item || typeof item !== 'object') return item;
@@ -39,6 +40,7 @@ const STORAGE_KEYS = {
   BANK_LOGINS: 'rajalakshmy_bank_logins_v2',
   LEAVES: 'rajalakshmy_leaves_v2',
   EMPLOYEES: 'rajalakshmy_employees_v2',
+  HOLIDAYS: 'rajalakshmy_holidays_v1',
   CALL_LOCKS: 'rajalakshmy_call_locks_v1',
   AUDIT_TRAIL: 'rajalakshmy_audit_trail_v1'
 };
@@ -365,6 +367,28 @@ export const CRMProvider = ({ children }) => {
     }
     return [];
   });
+
+  // Company Declared Holidays Calendar (Declared by Admin, visible to all users)
+  const [holidays, setHolidays] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.HOLIDAYS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+      return INITIAL_HOLIDAYS;
+    } catch {
+      return INITIAL_HOLIDAYS;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.HOLIDAYS, JSON.stringify(holidays));
+    } catch (e) {
+      console.warn('Could not persist holidays:', e);
+    }
+  }, [holidays]);
 
   // End-to-End Number & Case Lifecycle Audit Trail
   const [auditTrail, setAuditTrail] = useState(() => {
@@ -1558,6 +1582,12 @@ export const CRMProvider = ({ children }) => {
       showToast('Today is Sunday (Weekly Holiday). Attendance punch is not required.', 'info');
       return { success: false, message: 'Today is Sunday (Weekly Holiday).' };
     }
+    const todayIso = new Date().toISOString().split('T')[0];
+    const todayHoliday = getHolidayForDate(todayIso, holidays);
+    if (todayHoliday) {
+      showToast(`Today is a company holiday: ${todayHoliday.name}. Attendance punch is not required.`, 'info');
+      return { success: false, message: `Today is a holiday: ${todayHoliday.name}`, holiday: todayHoliday };
+    }
     if (currentUser?.role === 'Admin') {
       showToast('Admin accounts are exempted from attendance in-punch.', 'info');
       return { success: false, message: 'Admin accounts are exempted from attendance in-punch.' };
@@ -1663,6 +1693,45 @@ export const CRMProvider = ({ children }) => {
       actionRemarks: remarks || 'Leave request declined'
     } : l));
     showToast(`Leave requisition ${leaveId} has been REJECTED.`, 'info');
+  };
+
+  // ----------------------------------------------------
+  // COMPANY HOLIDAY MANAGEMENT (Admin only, visible to all users)
+  // ----------------------------------------------------
+  const addHoliday = (holidayData) => {
+    if (!currentUser || (currentUser.role !== 'Admin' && currentUser.role !== 'Manager')) {
+      showToast('Only Admin / Manager can declare company holidays.', 'error');
+      return null;
+    }
+    if (!holidayData.name?.trim() || !holidayData.date) {
+      showToast('Please provide both holiday title and date.', 'error');
+      return null;
+    }
+    const newId = `HOL-${Date.now().toString().slice(-4)}`;
+    const newHoliday = {
+      id: newId,
+      name: holidayData.name.trim(),
+      date: holidayData.date, // format YYYY-MM-DD
+      type: holidayData.type || 'Company Declared Holiday',
+      declaredBy: `${currentUser.name} (${currentUser.role})`,
+      createdAt: new Date().toISOString().split('T')[0],
+      notes: holidayData.notes || ''
+    };
+    setHolidays(prev => {
+      const filtered = prev.filter(h => h.date !== newHoliday.date);
+      return [...filtered, newHoliday].sort((a, b) => a.date.localeCompare(b.date));
+    });
+    showToast(`Holiday "${newHoliday.name}" declared for ${formatDateDDMMYYYY(newHoliday.date)}!`, 'success');
+    return newHoliday;
+  };
+
+  const deleteHoliday = (holidayId) => {
+    if (!currentUser || (currentUser.role !== 'Admin' && currentUser.role !== 'Manager')) {
+      showToast('Only Admin / Manager can remove holidays.', 'error');
+      return;
+    }
+    setHolidays(prev => prev.filter(h => h.id !== holidayId));
+    showToast('Company holiday removed.', 'info');
   };
 
   // ----------------------------------------------------
@@ -2437,6 +2506,9 @@ export const CRMProvider = ({ children }) => {
         bankLogins,
         leaves,
         employees,
+        holidays,
+        addHoliday,
+        deleteHoliday,
         auditTrail,
         recordLifecycleEvent,
         setEmployees,
