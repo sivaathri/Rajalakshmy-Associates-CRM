@@ -19,17 +19,25 @@ export const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const [showDemoRoles, setShowDemoRoles] = useState(false);
   const navigate = useNavigate();
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
-    const res = login(username, password);
-    if (res.success) {
-      navigate('/dashboard');
-    } else {
-      setError(res.message);
+    setLoading(true);
+    try {
+      const res = await login(username, password);
+      if (res && res.success) {
+        navigate('/dashboard');
+      } else {
+        setError(res?.message || 'Login failed. Please check credentials.');
+      }
+    } catch (err) {
+      setError(err?.message || 'Login failed. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -148,10 +156,13 @@ export const LoginPage = () => {
             {/* Login Button */}
             <button
               type="submit"
-              className="w-full flex items-center justify-center gap-2 rounded-2xl bg-[#5C0617] hover:bg-[#480310] active:scale-[0.99] text-white py-3.5 text-xs font-bold shadow-lg transition duration-200 cursor-pointer mt-1"
+              disabled={loading}
+              className={`w-full flex items-center justify-center gap-2 rounded-2xl bg-[#5C0617] hover:bg-[#480310] active:scale-[0.99] text-white py-3.5 text-xs font-bold shadow-lg transition duration-200 cursor-pointer mt-1 ${
+                loading ? 'opacity-70 cursor-not-allowed' : ''
+              }`}
             >
               <LogIn className="w-4 h-4" />
-              <span>Login</span>
+              <span>{loading ? 'Logging in...' : 'Login'}</span>
             </button>
           </form>
 

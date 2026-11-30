@@ -571,7 +571,7 @@ export const CRMProvider = ({ children }) => {
           if (Array.isArray(d.bankLogins)) setBankLogins(d.bankLogins);
           if (Array.isArray(d.leads)) setLeads(d.leads);
           if (Array.isArray(d.calls)) setCalls(d.calls);
-          if (Array.isArray(d.dailyActivities)) setDailyActivities(d.dailyActivities);
+          if (Array.isArray(d.dailyActivities)) setActivities(d.dailyActivities);
           if (Array.isArray(d.attendance)) setAttendance(d.attendance.filter(a => !isSundayDate(a.date)));
           if (Array.isArray(d.leaves)) setLeaves(d.leaves);
           if (Array.isArray(d.regularizations)) setRegularizations(d.regularizations);
@@ -636,7 +636,7 @@ export const CRMProvider = ({ children }) => {
         setCalls(prev => [item, ...prev]);
       });
       socket.on('activity:created', (item) => {
-        setDailyActivities(prev => [item, ...prev]);
+        setActivities(prev => [item, ...prev]);
       });
       socket.on('attendance:punched', (item) => {
         setAttendance(prev => [item, ...prev.filter(a => !(a.employeeId === item.employeeId && a.date === item.date))]);
