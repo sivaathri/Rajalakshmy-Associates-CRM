@@ -51,6 +51,7 @@ const ProtectedLayout = ({ children, requiredRoute }) => {
     if (path.startsWith('/assigned-leads')) return 'Assign Lead • Tasks & Case Transfers';
     if (path.startsWith('/statement')) return 'Customer Bank Statement Analyzer';
     if (path === '/customers') return 'Customer Management Directory';
+    if (path === '/database') return 'Master Database Export & Intelligence';
     if (path.startsWith('/customers/old/known') || path.startsWith('/database/old/known')) return 'Database • Old Known Numbers';
     if (path.startsWith('/customers/old/unknown') || path.startsWith('/database/old/unknown')) return 'Database • Old Unknown Numbers';
     if (path.startsWith('/customers/new/known') || path.startsWith('/database/new/known')) return 'Database • New Known Numbers';
@@ -154,6 +155,15 @@ export function App() {
               element={
                 <ProtectedLayout requiredRoute="customers">
                   <CustomerManagementPage />
+                </ProtectedLayout>
+              }
+            />
+
+            <Route
+              path="/database"
+              element={
+                <ProtectedLayout requiredRoute="database">
+                  <CustomerDatabasePage />
                 </ProtectedLayout>
               }
             />

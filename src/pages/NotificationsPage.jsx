@@ -196,7 +196,9 @@ export const NotificationsPage = () => {
             { id: 'Telecalling', label: 'Call Reminders' },
             { id: 'Assign Lead', label: 'Assign Leads' },
             { id: 'Bank File', label: 'Bank 2-Day Due' },
-            { id: 'Attendance', label: 'Attendance' },
+            ...(!['admin'].includes(String(currentUser?.role || '').toLowerCase().trim())
+              ? [{ id: 'Attendance', label: 'Attendance' }]
+              : []),
             { id: 'Attendance Regularization', label: 'Regularizations' },
             { id: 'Leave Application', label: 'Leaves' },
             { id: 'Company Holiday', label: 'Company Holidays' },

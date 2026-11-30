@@ -8,6 +8,7 @@ import {
   UserX,
   CreditCard,
   Users,
+  Database,
   CalendarCheck,
   Settings,
   PhoneCall,
@@ -31,7 +32,9 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
   const { customers, performanceCases, advanceAmounts, resignations, attendance = [], bankLogins = [], leads = [], leaves = [], employees = [], regularizations = [], holidays = [] } = useCRM();
 
   const isSalesManager = currentUser?.role === 'Sales Manager';
-  const isAdmin = currentUser?.role === 'Admin';
+  const roleLower = String(currentUser?.role || '').toLowerCase();
+  const isAdmin = roleLower === 'admin' || roleLower.includes('admin') || currentUser?.id === 'EMP001';
+  const isOpsOrAdmin = isAdmin || roleLower === 'ops' || roleLower === 'operations';
 
   // Compute pending counts (strictly scoped to logged-in user)
   const pendingCasesCount = performanceCases.filter(c => {
@@ -326,6 +329,26 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
           </NavLink>
         )}
 
+        {/* Database Menu (Admin & Ops Roles) */}
+        {canAccessRoute('database') && isOpsOrAdmin && (
+          <NavLink
+            to="/database"
+            onClick={() => isMobile && setIsOpen(false)}
+            className={({ isActive }) =>
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+                isActive
+                  ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
+                  : 'text-white/80 hover:bg-white/10 hover:text-white'
+              }`
+            }
+          >
+            <div className="flex items-center gap-3 truncate">
+              <Database className="w-4 h-4 shrink-0 text-amber-400" />
+              {isExpanded && <span>Database</span>}
+            </div>
+          </NavLink>
+        )}
+
         {/* Bank File Login Menu (Req 2, 4, 5, 6) */}
         {canAccessRoute('bank-logins') && currentUser?.role !== 'Admin' && (
           <NavLink
@@ -368,7 +391,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {!isSalesManager && dailyActivitiesMenu}
 
         {/* 5. Attendance Menu (Available to non-Admin roles) */}
-        {canAccessRoute('attendance') && currentUser?.role !== 'Admin' && (
+        {canAccessRoute('attendance') && !isAdmin && (
           <NavLink
             to="/attendance"
             onClick={() => isMobile && setIsOpen(false)}

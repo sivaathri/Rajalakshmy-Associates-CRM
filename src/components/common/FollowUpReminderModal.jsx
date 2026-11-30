@@ -165,9 +165,16 @@ export const FollowUpReminderModal = () => {
     });
   }, [bankLogins, currentUser, isLoginFollowUpRole, respondedLoginIds, todayIsoStr]);
 
+  const isAdmin = Boolean(
+    currentUser &&
+      (String(currentUser.role || '').toLowerCase().trim() === 'admin' ||
+        String(currentUser.role || '').toLowerCase().includes('admin') ||
+        currentUser.id === 'EMP001')
+  );
+
   // Determine 24-hour Punch-In status for ANY logged-in user (Admin accounts are strictly exempted)
   const punchStatus = useMemo(() => {
-    if (!currentUser || currentUser.role === 'Admin') return { isPunchDue: false, lastPunch: null };
+    if (!currentUser || isAdmin) return { isPunchDue: false, lastPunch: null };
     const userPunches = (attendance || [])
       .filter(a => a.employeeId === currentUser.id)
       .map(rec => ({ rec, ts: parseAttendanceTimestamp(rec) }))
@@ -183,10 +190,10 @@ export const FollowUpReminderModal = () => {
       isPunchDue: elapsed >= TWENTY_FOUR_HOURS_MS,
       lastPunch: latest.rec
     };
-  }, [attendance, currentUser, nowMs]);
+  }, [attendance, currentUser, nowMs, isAdmin]);
 
   const totalPendingFollowUps = myReminders.length + myDueBankLogins.length;
-  const isPunchDueForUser = Boolean(currentUser && currentUser.role !== 'Admin' && punchStatus.isPunchDue);
+  const isPunchDueForUser = Boolean(currentUser && !isAdmin && punchStatus.isPunchDue);
   const hasMandatoryFollowUps = isMandatoryFollowUpRole && totalPendingFollowUps > 0;
   const hasVisibleFollowUps = totalPendingFollowUps > 0 && (isMandatoryFollowUpRole || showFollowUpModal);
 
@@ -194,10 +201,10 @@ export const FollowUpReminderModal = () => {
   // 1) For RM / Sales Manager / Ops: if follow-ups exist -> complete all follow-ups first (no Close button)
   // 2) For other roles (except Admin): every 24 hrs, without Punch In -> cannot close popup or start work until Punch In is completed
   // 3) Admin role is completely exempted from mandatory punch in and reminder popup
-  const shouldForceOpen = Boolean(currentUser && currentUser.role !== 'Admin' && (isPunchDueForUser || (showFollowUpModal && hasMandatoryFollowUps)));
+  const shouldForceOpen = Boolean(currentUser && !isAdmin && (isPunchDueForUser || (showFollowUpModal && hasMandatoryFollowUps)));
   const shouldOpen = shouldForceOpen || (showFollowUpModal && totalPendingFollowUps > 0);
 
-  if (!currentUser || currentUser.role === 'Admin' || !shouldOpen) return null;
+  if (!currentUser || isAdmin || !shouldOpen) return null;
 
   // Step mode: for RM/Sales Manager/Ops follow-ups come first; for other roles show follow-ups only if manually opened, otherwise mandatory Punch In
   const currentStep = hasMandatoryFollowUps || (showFollowUpModal && hasVisibleFollowUps && !isPunchDueForUser)
