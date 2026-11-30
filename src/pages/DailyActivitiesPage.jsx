@@ -78,7 +78,12 @@ export const DailyActivitiesPage = () => {
     scopedActs.forEach(a => {
       const cleanMobile = (a.mobile || '').replace(/\D/g, '').slice(-10);
       if (cleanMobile) seenMobiles.add(cleanMobile);
-      combined.push(a);
+      const isKnown = a.customerType === 'known' || (!a.customerType && a.name && a.name !== 'Unknown / Lead');
+      combined.push({
+        ...a,
+        customerName: a.customerName || a.name || (isKnown ? 'Customer' : 'Unknown / Lead'),
+        classifiedTo: a.classifiedTo || `New Database - ${a.customerType === 'unknown' ? 'Unknown' : 'Known'}`
+      });
     });
 
     scopedCusts.forEach(c => {
@@ -355,7 +360,7 @@ export const DailyActivitiesPage = () => {
                       return (
                         <tr key={act.id} className="hover:bg-[#FAF6EF]/60 transition">
                           <td className="px-4 py-3 text-center font-bold text-slate-700">{slNo}</td>
-                          <td className="px-4 py-3 font-bold text-slate-900">{act.customerName}</td>
+                          <td className="px-4 py-3 font-bold text-slate-900">{act.customerName || act.name || 'Customer'}</td>
                           <td className="px-4 py-3 font-mono font-medium">{formatMobileNumber(act.mobile)}</td>
                           <td className="px-4 py-3">{act.business || 'General Client'}</td>
                           <td className="px-4 py-3">
@@ -382,12 +387,12 @@ export const DailyActivitiesPage = () => {
                           <td className="px-4 py-3">
                             <span
                               className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                act.customerType === 'unknown' || act.classifiedTo?.toLowerCase().includes('unknown')
+                                act.customerType === 'unknown' || String(act.classifiedTo || '').toLowerCase().includes('unknown')
                                   ? 'text-amber-800 bg-amber-50 border-amber-200'
                                   : 'text-emerald-800 bg-emerald-50 border-emerald-200'
                               }`}
                             >
-                              {act.classifiedTo}
+                              {act.classifiedTo || `New Database - ${act.customerType === 'unknown' ? 'Unknown' : 'Known'}`}
                             </span>
                           </td>
                           <td className="px-4 py-3 text-center">
