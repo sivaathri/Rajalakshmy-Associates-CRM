@@ -17,6 +17,7 @@ import {
   Building2,
   CalendarCheck,
   Edit3,
+  Trash2,
   X
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
@@ -26,12 +27,11 @@ import { CustomerDetailModal } from '../components/customers/CustomerDetailModal
 import { Pagination } from '../components/common/Pagination';
 
 export const CustomerManagementPage = () => {
-  const { customers, updateCustomer } = useCRM();
-  const { currentUser } = useAuth();
+  const { customers, updateCustomer, deleteCustomer } = useCRM();
+  const { currentUser, canEditOrDelete, showToast } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const isSalesManager = currentUser?.role === 'Sales Manager';
-  const canEditCustomer = ['admin', 'ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase());
 
   // State
   const [searchTerm, setSearchTerm] = useState('');
@@ -59,6 +59,10 @@ export const CustomerManagementPage = () => {
   });
 
   const handleOpenEditModal = (c) => {
+    if (!canEditOrDelete) {
+      showToast('Permission denied: Only Admin and Ops roles can edit customers.', 'error');
+      return;
+    }
     if (!c) return;
     let normalizedDob = c.dob || c.dateOfBirth || '';
     if (normalizedDob && /^\d{2}[/-]\d{2}[/-]\d{4}$/.test(normalizedDob)) {
@@ -77,6 +81,16 @@ export const CustomerManagementPage = () => {
       address: c.address || ''
     });
     setEditingCustomer(c);
+  };
+
+  const handleDeleteCustomer = (c) => {
+    if (!canEditOrDelete) {
+      showToast('Permission denied: Only Admin and Ops roles can delete customers.', 'error');
+      return;
+    }
+    if (window.confirm(`Are you sure you want to delete customer record for ${c.name} (${c.customerId || c.id})?`)) {
+      deleteCustomer(c.id);
+    }
   };
 
   const handleSaveCustomerEdit = (e) => {
@@ -200,17 +214,6 @@ export const CustomerManagementPage = () => {
       {/* Top Banner */}
       <div className="rounded-2xl bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 p-6 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-gold-300 text-xs font-bold uppercase tracking-wider flex-wrap">
-            <Users className="w-4 h-4" />
-            <span>Customer Management Module</span>
-            <span>•</span>
-            <span>{currentUser?.name} ({currentUser?.role})</span>
-            {isSalesManager && (
-              <span className="bg-gold-500/20 text-gold-300 border border-gold-400/40 text-[10px] px-2 py-0.5 rounded-full font-extrabold">
-                Personal Clients Only
-              </span>
-            )}
-          </div>
           <h2 className="text-xl md:text-2xl font-extrabold text-white mt-1 font-corporate">
             Customer Directory & Profiles
           </h2>
@@ -356,16 +359,26 @@ export const CustomerManagementPage = () => {
                             <Eye className="w-3 h-3" />
                             <span>View</span>
                           </button>
-                          {canEditCustomer && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditModal(c)}
-                              className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition"
-                              title="Edit Customer Details"
-                            >
-                              <Edit3 className="w-3 h-3" />
-                              <span>Edit</span>
-                            </button>
+                          {canEditOrDelete && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditModal(c)}
+                                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition"
+                                title="Edit Customer Details (Admin & Ops)"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCustomer(c)}
+                                className="p-1 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg transition"
+                                title="Delete Customer (Admin & Ops)"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>
@@ -403,7 +416,7 @@ export const CustomerManagementPage = () => {
       )}
 
       {/* Edit Customer Profile Modal (Admin & Ops Roles) */}
-      {editingCustomer && canEditCustomer && createPortal(
+      {editingCustomer && canEditOrDelete && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
           <div className="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 px-6 py-4 text-white flex items-center justify-between">

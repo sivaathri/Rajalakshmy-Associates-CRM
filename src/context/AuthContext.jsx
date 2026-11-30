@@ -209,6 +209,12 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Check if current user is an Admin or Ops role (strictly authorized for edit and delete features)
+  const canEditOrDelete = Boolean(
+    currentUser &&
+    ['admin', 'ops', 'operations'].includes(String(currentUser.role || '').toLowerCase())
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -222,6 +228,7 @@ export const AuthProvider = ({ children }) => {
         showLogoutConfirmModal,
         setShowLogoutConfirmModal,
         canAccessRoute,
+        canEditOrDelete,
         showFollowUpModal,
         setShowFollowUpModal,
         loginSessionNonce,
@@ -232,6 +239,12 @@ export const AuthProvider = ({ children }) => {
       {children}
     </AuthContext.Provider>
   );
+};
+
+export const isOpsOrAdmin = (user) => {
+  if (!user) return false;
+  const role = String(user.role || '').toLowerCase();
+  return role === 'admin' || role === 'ops' || role === 'operations';
 };
 
 export const useAuth = () => useContext(AuthContext);

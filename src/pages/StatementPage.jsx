@@ -58,7 +58,7 @@ const HighlightText = ({ text = '', query = '' }) => {
 };
 
 export const StatementPage = () => {
-  const { currentUser, showToast } = useAuth();
+  const { currentUser, showToast, canEditOrDelete } = useAuth();
   const fileInputRef = useRef(null);
 
   const [statements, setStatements] = useState(() => {
@@ -206,6 +206,10 @@ export const StatementPage = () => {
   };
 
   const handleDeleteStatement = (id) => {
+    if (!canEditOrDelete) {
+      showToast('Permission denied: Only Admin and Ops roles can delete statements.', 'error');
+      return;
+    }
     if (originalPdfUrls[id]) {
       URL.revokeObjectURL(originalPdfUrls[id]);
     }
@@ -531,14 +535,16 @@ export const StatementPage = () => {
                         ({st.totalRows ? `${st.totalRows} rows` : `${st.totalLines} lines`})
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteStatement(st.id)}
-                      className="text-slate-400 hover:text-rose-600 p-0.5"
-                      title="Delete statement"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {canEditOrDelete && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteStatement(st.id)}
+                        className="text-slate-400 hover:text-rose-600 p-0.5"
+                        title="Delete statement (Admin & Ops)"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 );
               })}

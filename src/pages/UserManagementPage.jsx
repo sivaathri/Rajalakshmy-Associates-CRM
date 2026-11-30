@@ -39,7 +39,7 @@ import {
 } from 'lucide-react';
 
 export const UserManagementPage = () => {
-  const { currentUser, switchUser, showToast } = useAuth();
+  const { currentUser, switchUser, showToast, canEditOrDelete } = useAuth();
   const {
     employees = [],
     customers = [],
@@ -348,6 +348,10 @@ export const UserManagementPage = () => {
   };
 
   const handleOpenEditModal = (emp) => {
+    if (!canEditOrDelete) {
+      showToast('Permission denied: Only Admin and Ops roles can edit staff profiles.', 'error');
+      return;
+    }
     setEditingUserId(emp.id);
     setFormData({
       id: emp.id,
@@ -405,6 +409,10 @@ export const UserManagementPage = () => {
   };
 
   const handleDelete = (emp) => {
+    if (!canEditOrDelete) {
+      showToast('Permission denied: Only Admin and Ops roles can delete staff accounts.', 'error');
+      return;
+    }
     if (emp.id === 'EMP001') {
       showToast('Managing Director (Principal Admin) cannot be deleted', 'error');
       return;
@@ -1182,25 +1190,28 @@ export const UserManagementPage = () => {
                                 <Activity className="w-3.5 h-3.5" />
                               </button>
 
-                              {/* Edit Modal */}
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditModal(emp)}
-                                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition"
-                                title="Edit Staff Profile"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </button>
+                              {/* Edit & Delete (Admin & Ops Only) */}
+                              {canEditOrDelete && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEditModal(emp)}
+                                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition"
+                                    title="Edit Staff Profile (Admin & Ops)"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </button>
 
-                              {/* Delete */}
-                              <button
-                                type="button"
-                                onClick={() => handleDelete(emp)}
-                                className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
-                                title="Delete Staff Account"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDelete(emp)}
+                                    className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
+                                    title="Delete Staff Account (Admin & Ops)"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </td>
                         </tr>

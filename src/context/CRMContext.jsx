@@ -14,7 +14,7 @@ import {
   INITIAL_LEAVES,
   INITIAL_HOLIDAYS
 } from '../data/mockData';
-import { useAuth } from './AuthContext';
+import { useAuth, isOpsOrAdmin } from './AuthContext';
 import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate } from '../utils/formatters';
 
 const normalizeRecordContacts = (item) => {
@@ -147,6 +147,15 @@ export const ensureUniqueCustomerIds = (customerList) => {
 
 export const CRMProvider = ({ children }) => {
   const { currentUser, showToast } = useAuth();
+
+  // Guard: Only Admin and Ops roles are allowed to edit or delete records across all menus
+  const checkCanEditOrDelete = (actionLabel = 'perform this action') => {
+    if (!isOpsOrAdmin(currentUser)) {
+      showToast(`Permission denied: Only Admin and Ops roles can ${actionLabel}`, 'error');
+      return false;
+    }
+    return true;
+  };
 
   // Clear legacy mock data once to ensure clean slate for user's own live data
   useEffect(() => {
@@ -826,12 +835,14 @@ export const CRMProvider = ({ children }) => {
   };
 
   const updateCustomer = (id, updatedFields) => {
+    if (!checkCanEditOrDelete('edit customer records')) return;
     const normalizedFields = normalizeRecordContacts(updatedFields);
     setCustomers(prev => prev.map(c => c.id === id ? { ...c, ...normalizedFields } : c));
     showToast('Customer record updated successfully', 'success');
   };
 
   const deleteCustomer = (id) => {
+    if (!checkCanEditOrDelete('delete customer records')) return;
     setCustomers(prev => prev.filter(c => c.id !== id));
     showToast('Customer record removed', 'info');
   };
@@ -856,6 +867,7 @@ export const CRMProvider = ({ children }) => {
   };
 
   const deleteCustomerDocument = (customerId, docId) => {
+    if (!checkCanEditOrDelete('delete customer documents')) return;
     setCustomers(prev => prev.map(c => {
       if (c.id === customerId) {
         return {
@@ -948,6 +960,7 @@ export const CRMProvider = ({ children }) => {
   };
 
   const updateEmployee = (id, updatedFields) => {
+    if (!checkCanEditOrDelete('edit staff profiles')) return false;
     const normalizedFields = normalizeRecordContacts(updatedFields);
     setEmployees(prev => prev.map(e => {
       if (e.id === id) {
@@ -960,6 +973,7 @@ export const CRMProvider = ({ children }) => {
   };
 
   const deleteEmployee = (id) => {
+    if (!checkCanEditOrDelete('delete staff accounts')) return false;
     if (id === 'EMP001') {
       showToast('Cannot delete Managing Director (Principal Admin)', 'error');
       return false;
@@ -1770,10 +1784,7 @@ export const CRMProvider = ({ children }) => {
   };
 
   const deleteHoliday = (holidayId) => {
-    if (!currentUser || (currentUser.role !== 'Admin' && currentUser.role !== 'Manager')) {
-      showToast('Only Admin / Manager can remove holidays.', 'error');
-      return;
-    }
+    if (!checkCanEditOrDelete('remove company holidays')) return;
     setHolidays(prev => prev.filter(h => h.id !== holidayId));
     showToast('Company holiday removed.', 'info');
     try {
@@ -2082,6 +2093,7 @@ export const CRMProvider = ({ children }) => {
   };
 
   const updateLead = (leadId, updates) => {
+    if (!checkCanEditOrDelete('edit leads')) return;
     const normalizedUpdates = normalizeRecordContacts(updates);
     const existingLead = leads.find(l => l.id === leadId);
     setLeads(prev => prev.map(l => l.id === leadId ? { ...l, ...normalizedUpdates } : l));
@@ -2124,6 +2136,12 @@ export const CRMProvider = ({ children }) => {
     }
 
     showToast('Lead details updated', 'success');
+  };
+
+  const deleteLead = (leadId) => {
+    if (!checkCanEditOrDelete('delete leads')) return;
+    setLeads(prev => prev.filter(l => l.id !== leadId));
+    showToast('Lead record removed', 'info');
   };
 
   // ----------------------------------------------------
@@ -2679,6 +2697,12 @@ export const CRMProvider = ({ children }) => {
     showToast(`Login #${loginId} marked as Rejected. Remarks logged.`, 'info');
   };
 
+  const deleteBankLogin = (loginId) => {
+    if (!checkCanEditOrDelete('delete bank login records')) return;
+    setBankLogins(prev => prev.filter(b => b.id !== loginId && b.loginId !== loginId));
+    showToast('Bank login record removed', 'info');
+  };
+
   // Quick initiate call
   const startCallingCustomer = (customer) => {
     setActiveCallContact(customer);
@@ -2742,6 +2766,7 @@ export const CRMProvider = ({ children }) => {
         addLead,
         assignLead,
         updateLead,
+        deleteLead,
         collectAssignedLeadDocument,
         markAssignedDocsCompleted,
         convertLeadToLogin,
@@ -2749,6 +2774,7 @@ export const CRMProvider = ({ children }) => {
         addLoginUpdate,
         disburseLogin,
         rejectLogin,
+        deleteBankLogin,
         resetToFactoryDefaults,
         // Calling state
         activeCallContact,

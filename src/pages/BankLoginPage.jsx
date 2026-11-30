@@ -26,14 +26,15 @@ import {
   AlertCircle,
   FileSpreadsheet,
   Check,
-  Edit3
+  Edit3,
+  Trash2
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
 
 export const BankLoginPage = () => {
   const location = useLocation();
-  const { bankLogins, addBankLogin, addLoginUpdate, disburseLogin, rejectLogin, customers, activities = [], leads = [], employees = [] } = useCRM();
-  const { currentUser, showToast } = useAuth();
+  const { bankLogins, addBankLogin, addLoginUpdate, disburseLogin, rejectLogin, deleteBankLogin, customers, activities = [], leads = [], employees = [] } = useCRM();
+  const { currentUser, showToast, canEditOrDelete } = useAuth();
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -753,6 +754,16 @@ export const BankLoginPage = () => {
     });
 
     setRejectingLogin(null);
+  };
+
+  const handleDeleteBankLogin = (login) => {
+    if (!canEditOrDelete) {
+      showToast('Permission denied: Only Admin and Ops can delete bank login records.', 'error');
+      return;
+    }
+    if (window.confirm(`Are you sure you want to delete bank login record #${login.loginId || login.id} (${login.customerName} - ${login.bankName})?`)) {
+      deleteBankLogin(login.id);
+    }
   };
 
   return (
@@ -1489,6 +1500,16 @@ export const BankLoginPage = () => {
                               >
                                 <History className="w-3.5 h-3.5" />
                               </button>
+                              {canEditOrDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteBankLogin(login)}
+                                  className="h-7 px-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition flex items-center gap-1 shadow-2xs"
+                                  title="Delete Bank Login Record (Admin & Ops)"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>

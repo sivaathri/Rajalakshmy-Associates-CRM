@@ -32,7 +32,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     startCallingCustomer,
     calls
   } = useCRM();
-  const { currentUser } = useAuth();
+  const { currentUser, canEditOrDelete } = useAuth();
 
   const customer = initialCustomer ? (customers.find(c => c.id === initialCustomer.id) || initialCustomer) : null;
 
@@ -59,6 +59,10 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
 
   const handleSavePan = (e) => {
     e.preventDefault();
+    if (!canEditOrDelete) {
+      alert('Permission denied: Only Admin and Ops can update PAN details.');
+      return;
+    }
     const cleanedPan = panInput.trim().toUpperCase();
     updateCustomer(customer.id, { panNumber: cleanedPan });
   };
@@ -225,29 +229,36 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                       <span className="text-slate-500">Registered Address:</span>
                       <span className="font-medium text-slate-800 text-right max-w-xs">{customer.address || 'Standard Registered Zone'}</span>
                     </div>
-                    <form onSubmit={handleSavePan} className="pt-2 border-t border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <label htmlFor="customer-pan-input" className="text-slate-500 font-medium shrink-0">
-                        PAN Card Number:
-                      </label>
-                      <div className="flex items-center gap-1.5 flex-1 sm:max-w-[230px] justify-end">
-                        <input
-                          id="customer-pan-input"
-                          type="text"
-                          maxLength={10}
-                          placeholder="e.g. ABCDE1234F"
-                          value={panInput}
-                          onChange={(e) => setPanInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
-                          className="w-full text-xs font-mono font-bold uppercase rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:outline-none focus:border-burgundy-800"
-                        />
-                        <button
-                          type="submit"
-                          disabled={panInput.trim().toUpperCase() === String(customer.panNumber || customer.pan || '').trim().toUpperCase()}
-                          className="px-3 py-1.5 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 disabled:bg-slate-200 disabled:text-slate-500 text-white text-[11px] font-bold transition shrink-0"
-                        >
-                          {customer.panNumber ? 'Update' : 'Save'}
-                        </button>
+                    {canEditOrDelete ? (
+                      <form onSubmit={handleSavePan} className="pt-2 border-t border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <label htmlFor="customer-pan-input" className="text-slate-500 font-medium shrink-0">
+                          PAN Card Number:
+                        </label>
+                        <div className="flex items-center gap-1.5 flex-1 sm:max-w-[230px] justify-end">
+                          <input
+                            id="customer-pan-input"
+                            type="text"
+                            maxLength={10}
+                            placeholder="e.g. ABCDE1234F"
+                            value={panInput}
+                            onChange={(e) => setPanInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                            className="w-full text-xs font-mono font-bold uppercase rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:outline-none focus:border-burgundy-800"
+                          />
+                          <button
+                            type="submit"
+                            disabled={panInput.trim().toUpperCase() === String(customer.panNumber || customer.pan || '').trim().toUpperCase()}
+                            className="px-3 py-1.5 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 disabled:bg-slate-200 disabled:text-slate-500 text-white text-[11px] font-bold transition shrink-0"
+                          >
+                            {customer.panNumber ? 'Update' : 'Save'}
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="flex justify-between pt-2 border-t border-slate-200/70">
+                        <span className="text-slate-500">PAN Card Number:</span>
+                        <span className="font-mono font-bold text-slate-800">{customer.panNumber || customer.pan || 'Not Provided'}</span>
                       </div>
-                    </form>
+                    )}
                   </div>
                 </div>
 
@@ -398,13 +409,15 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           >
                             Preview
                           </button>
-                          <button
-                            onClick={() => deleteCustomerDocument(customer.id, doc.id)}
-                            className="p-1 text-slate-400 hover:text-rose-600 transition"
-                            title="Remove Document"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {canEditOrDelete && (
+                            <button
+                              onClick={() => deleteCustomerDocument(customer.id, doc.id)}
+                              className="p-1 text-slate-400 hover:text-rose-600 transition"
+                              title="Remove Document (Admin & Ops)"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}

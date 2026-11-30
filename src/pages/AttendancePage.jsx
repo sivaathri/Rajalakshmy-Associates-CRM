@@ -55,7 +55,7 @@ export const AttendancePage = ({ initialTab }) => {
     approveRegularization,
     rejectRegularization
   } = useCRM();
-  const { currentUser, showToast } = useAuth();
+  const { currentUser, showToast, canEditOrDelete } = useAuth();
 
   // Check if logged-in user is Admin / Manager for approvals
   const isAdmin = currentUser?.role === 'Admin' || currentUser?.role === 'Manager';
@@ -2962,13 +2962,13 @@ export const AttendancePage = ({ initialTab }) => {
                                 <td className="px-4 py-3 text-[11px] text-slate-500">
                                   {h.declaredBy || 'Admin'}
                                 </td>
-                                {isAdmin && (
+                                {canEditOrDelete && (
                                   <td className="px-4 py-3 text-right">
                                     <button
                                       type="button"
                                       onClick={() => deleteHoliday(h.id)}
                                       className="p-1 text-slate-400 hover:text-rose-600 transition rounded hover:bg-rose-50 cursor-pointer"
-                                      title="Remove Holiday"
+                                      title="Remove Holiday (Admin & Ops)"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>

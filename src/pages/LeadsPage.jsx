@@ -34,8 +34,8 @@ import {
 import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
 
 export const LeadsPage = () => {
-  const { leads, addLead, assignLead, updateLead, convertLeadToLogin, employees, startCallingCustomer } = useCRM();
-  const { currentUser, showToast } = useAuth();
+  const { leads, addLead, assignLead, updateLead, deleteLead, convertLeadToLogin, employees, startCallingCustomer } = useCRM();
+  const { currentUser, canEditOrDelete, showToast } = useAuth();
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -292,6 +292,10 @@ export const LeadsPage = () => {
   };
 
   const enterLeadEditMode = (lead) => {
+    if (!canEditOrDelete) {
+      showToast('Permission denied: Only Admin and Ops roles can edit leads.', 'error');
+      return;
+    }
     if (!lead) return;
     setViewingLeadId(lead.id);
     setEditLeadName(lead.customerName || '');
@@ -310,6 +314,19 @@ export const LeadsPage = () => {
     setEditDocName('');
     setEditDocFileObj(null);
     setIsLeadEditMode(true);
+  };
+
+  const handleDeleteLead = (lead) => {
+    if (!canEditOrDelete) {
+      showToast('Permission denied: Only Admin and Ops roles can delete leads.', 'error');
+      return;
+    }
+    if (window.confirm(`Are you sure you want to delete lead record for ${lead.customerName || lead.id}?`)) {
+      deleteLead(lead.id);
+      if (viewingLeadId === lead.id) {
+        closeLeadDetailsModal();
+      }
+    }
   };
 
   const closeLeadDetailsModal = () => {
@@ -825,6 +842,27 @@ export const LeadsPage = () => {
                           >
                             <Eye className="w-4 h-4" />
                           </button>
+
+                          {canEditOrDelete && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => enterLeadEditMode(lead)}
+                                className="p-1.5 text-slate-500 hover:text-amber-800 rounded-lg hover:bg-amber-50 transition"
+                                title="Edit Lead (Admin & Ops)"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteLead(lead)}
+                                className="p-1.5 text-slate-500 hover:text-rose-700 rounded-lg hover:bg-rose-50 transition"
+                                title="Delete Lead (Admin & Ops)"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1802,14 +1840,16 @@ export const LeadsPage = () => {
                     <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                       Attached Documents ({viewingLead.documents?.length || 0})
                     </h4>
-                    <button
-                      type="button"
-                      onClick={() => enterLeadEditMode(viewingLead)}
-                      className="text-[11px] font-bold text-burgundy-800 hover:underline flex items-center gap-1"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>Add Document / Details</span>
-                    </button>
+                    {canEditOrDelete && (
+                      <button
+                        type="button"
+                        onClick={() => enterLeadEditMode(viewingLead)}
+                        className="text-[11px] font-bold text-burgundy-800 hover:underline flex items-center gap-1"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Add Document / Details</span>
+                      </button>
+                    )}
                   </div>
                   {viewingLead.documents && viewingLead.documents.length > 0 ? (
                     <div className="space-y-1.5">
@@ -1843,14 +1883,30 @@ export const LeadsPage = () => {
 
                 {/* Quick Actions Footer */}
                 <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => enterLeadEditMode(viewingLead)}
-                    className="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition shadow-xs"
-                  >
-                    <Edit className="w-3.5 h-3.5 text-burgundy-800" />
-                    <span>Edit</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {canEditOrDelete && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => enterLeadEditMode(viewingLead)}
+                          className="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition shadow-xs"
+                          title="Edit Lead Details (Admin & Ops)"
+                        >
+                          <Edit className="w-3.5 h-3.5 text-burgundy-800" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLead(viewingLead)}
+                          className="px-3.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1.5 transition shadow-xs"
+                          title="Delete Lead Record (Admin & Ops)"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                          <span>Delete</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
 
                   <button
                     type="button"
