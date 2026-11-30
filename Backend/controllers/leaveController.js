@@ -1,0 +1,65 @@
+const leaveModel = require('../models/leaveModel');
+const { query } = require('../config/db');
+const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
+
+const leaveController = {
+  async getAll(req, res) {
+    try {
+      const user = req.user;
+      let leaves;
+      if (user && user.role !== 'Admin' && user.role !== 'Ops') {
+        leaves = await query(`SELECT * FROM leaves WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]);
+      } else {
+        leaves = await leaveModel.getAll();
+      }
+      return res.json({ success: true, count: leaves.length, data: leaves });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async apply(req, res) {
+    try {
+      const leave = await leaveModel.create(req.body);
+      emitEvent('leave:applied', leave);
+      emitToRole('admin', 'notification:new', {
+        type: 'approval',
+        category: 'Leave Approval',
+        title: `Leave Application: ${leave.employeeName}`,
+        message: `${leave.leaveType} (${leave.duration}) - ${leave.reason || 'Pending review'}`
+      });
+      return res.status(201).json({ success: true, message: 'Leave application submitted for approval', data: leave });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async updateStatus(req, res) {
+    try {
+      const { status, actionedBy, actionRemarks } = req.body;
+      const leave = await leaveModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
+      emitEvent('leave:status_updated', leave);
+      emitToUser(leave.employeeId, 'notification:new', {
+        type: 'status',
+        category: 'Leave Approval',
+        title: `Leave ${status}: ${leave.leaveType}`,
+        message: `Your leave application was ${status.toLowerCase()} by ${actionedBy || 'Admin'}.`
+      });
+      return res.json({ success: true, message: `Leave application marked as ${status}`, data: leave });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async delete(req, res) {
+    try {
+      await leaveModel.delete(req.params.id);
+      emitEvent('leave:deleted', { id: req.params.id });
+      return res.json({ success: true, message: 'Leave record removed' });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+};
+
+module.exports = leaveController;

@@ -1,0 +1,69 @@
+const { query } = require('../config/db');
+
+const dailyActivityModel = {
+  // Query records directly from new_database table
+  async getAll() {
+    return query(`
+      SELECT *, 
+        name AS customerName, 
+        CONCAT('New Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo 
+      FROM new_database 
+      ORDER BY createdAt DESC
+    `);
+  },
+
+  // Save field activities exclusively into new_database table
+  async create(act) {
+    const id = act.id || `ACT-${Date.now().toString().slice(-4)}`;
+    const now = new Date();
+    const dateStr = act.submissionDate || act.date || now.toISOString().split('T')[0];
+    const timeStr = act.submissionTime || act.submittedAt || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+    const custType = (act.customerType === 'unknown') ? 'unknown' : 'known';
+    const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
+    const customerName = act.customerName || act.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer');
+
+    await query(
+      `INSERT INTO new_database (
+        id, name, mobile, business, customerType, contactType,
+        source, referenceFrom, location,
+        submittedBy, submittedByName, submissionDate, submissionTime
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        name = VALUES(name),
+        business = VALUES(business),
+        customerType = VALUES(customerType),
+        contactType = VALUES(contactType),
+        source = VALUES(source),
+        referenceFrom = VALUES(referenceFrom),
+        location = VALUES(location),
+        updatedAt = CURRENT_TIMESTAMP`,
+      [
+        id,
+        customerName,
+        act.mobile || '',
+        act.business || null,
+        custType,
+        contactTypeLabel,
+        act.source || 'Activities',
+        act.referenceFrom || null,
+        act.location || act.city || null,
+        act.submittedBy || 'EMP005',
+        act.submittedByName || 'Murugan Velu',
+        dateStr,
+        timeStr
+      ]
+    );
+
+    const rows = await query(`
+      SELECT *, 
+        name AS customerName, 
+        CONCAT('New Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo 
+      FROM new_database 
+      WHERE id = ?
+    `, [id]);
+    return rows[0];
+  }
+};
+
+module.exports = dailyActivityModel;

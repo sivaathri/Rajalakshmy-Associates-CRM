@@ -1,0 +1,67 @@
+const advanceModel = require('../models/advanceModel');
+const { query } = require('../config/db');
+const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
+
+const advanceController = {
+  async getAll(req, res) {
+    try {
+      const user = req.user;
+      let records;
+      if (user && user.role !== 'Admin' && user.role !== 'Ops') {
+        records = await query(`SELECT * FROM advance_amounts WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]);
+      } else {
+        records = await advanceModel.getAll();
+      }
+      return res.json({ success: true, count: records.length, data: records });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async request(req, res) {
+    try {
+      const item = await advanceModel.create(req.body);
+      emitEvent('advance:requested', item);
+      emitToRole('admin', 'notification:new', {
+        type: 'approval',
+        category: 'Advance Request',
+        title: `Advance Request: ${item.employeeName}`,
+        message: `Requested ₹${Number(item.requestedAmount).toLocaleString('en-IN')} - ${item.reason || 'Pending'}`
+      });
+      return res.status(201).json({ success: true, message: 'Advance request submitted for approval', data: item });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async updateStatus(req, res) {
+    try {
+      const { status, actionedBy, actionRemarks } = req.body;
+      const item = await advanceModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
+      emitEvent('advance:status_updated', item);
+      emitToUser(item.employeeId, 'notification:new', {
+        type: status === 'Approved' ? 'status' : 'alert',
+        category: 'Advance Request',
+        title: `Advance Request ${status}`,
+        message: status === 'Approved'
+          ? `Your advance request for ₹${Number(item.requestedAmount).toLocaleString('en-IN')} has been approved!`
+          : `Your request was rejected.${actionRemarks ? ` Remarks: ${actionRemarks}` : ''}`
+      });
+      return res.json({ success: true, message: `Advance request marked as ${status}`, data: item });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async delete(req, res) {
+    try {
+      await advanceModel.delete(req.params.id);
+      emitEvent('advance:deleted', { id: req.params.id });
+      return res.json({ success: true, message: 'Advance request removed' });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+};
+
+module.exports = advanceController;

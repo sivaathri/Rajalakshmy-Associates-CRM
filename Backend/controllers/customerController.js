@@ -1,0 +1,98 @@
+const customerModel = require('../models/customerModel');
+const { emitEvent } = require('../socket/socketHandler');
+
+const customerController = {
+  async getAll(req, res) {
+    try {
+      const customers = await customerModel.getAll(req.user?.id, req.user?.role, req.user?.name);
+      return res.json({ success: true, count: customers.length, data: customers });
+    } catch (error) {
+      console.error('[Customer Error]', error);
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async getById(req, res) {
+    try {
+      const customer = await customerModel.getById(req.params.id);
+      if (!customer) {
+        return res.status(404).json({ success: false, message: 'Customer not found' });
+      }
+      return res.json({ success: true, data: customer });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async getNextId(req, res) {
+    try {
+      const nextId = await customerModel.getNextCustomerId();
+      return res.json({ success: true, nextId });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async create(req, res) {
+    try {
+      const customer = await customerModel.create(req.body);
+      emitEvent('customer:created', customer);
+      return res.status(201).json({ success: true, message: 'Customer created successfully', data: customer });
+    } catch (error) {
+      console.error('[Customer Create Error]', error);
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async update(req, res) {
+    try {
+      const customer = await customerModel.update(req.params.id, req.body);
+      emitEvent('customer:updated', customer);
+      return res.json({ success: true, message: 'Customer updated successfully', data: customer });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async delete(req, res) {
+    try {
+      await customerModel.delete(req.params.id);
+      emitEvent('customer:deleted', { id: req.params.id });
+      return res.json({ success: true, message: 'Customer deleted successfully' });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async addDocument(req, res) {
+    try {
+      const doc = await customerModel.addDocument(req.params.id, req.body);
+      emitEvent('customer:doc_added', { customerId: req.params.id, document: doc });
+      return res.status(201).json({ success: true, message: 'Document added successfully', data: doc });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async deleteDocument(req, res) {
+    try {
+      await customerModel.deleteDocument(req.params.id, req.params.docId);
+      emitEvent('customer:doc_deleted', { customerId: req.params.id, docId: req.params.docId });
+      return res.json({ success: true, message: 'Document deleted successfully' });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async addService(req, res) {
+    try {
+      const service = await customerModel.addService(req.params.id, req.body);
+      emitEvent('customer:service_added', { customerId: req.params.id, service });
+      return res.status(201).json({ success: true, message: 'Service added successfully', data: service });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+};
+
+module.exports = customerController;
