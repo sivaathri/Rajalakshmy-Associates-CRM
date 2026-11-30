@@ -201,12 +201,15 @@ export const AttendancePage = ({ initialTab }) => {
     setLeaveType('Casual Leave (CL)');
   };
 
-  // Leave filters
+  // Leave filters (Default to current month)
   const [adminStatusFilter, setAdminStatusFilter] = useState('All');
   const [adminRoleFilter, setAdminRoleFilter] = useState('All');
   const [adminLeaveTypeFilter, setAdminLeaveTypeFilter] = useState('All');
-  const [adminDateFilter, setAdminDateFilter] = useState('');
+  const [leaveDateRangeStart, setLeaveDateRangeStart] = useState(defaultMonthStart);
+  const [leaveDateRangeEnd, setLeaveDateRangeEnd] = useState(defaultMonthEnd);
   const [leaveSearch, setLeaveSearch] = useState('');
+
+  const isLeaveCurrentMonthActive = leaveDateRangeStart === defaultMonthStart && leaveDateRangeEnd === defaultMonthEnd;
 
   // Pending leaves count for admin badge
   const pendingLeavesAdminCount = useMemo(() => {
@@ -218,6 +221,20 @@ export const AttendancePage = ({ initialTab }) => {
     if (!currentUser) return [];
     return leaves.filter(l => l.employeeId === currentUser.id);
   }, [leaves, currentUser]);
+
+  // Personal leaves filtered by current month / date range
+  const filteredMyLeaves = useMemo(() => {
+    if (!currentUser) return [];
+    return myLeaves.filter(l => {
+      if (leaveDateRangeStart || leaveDateRangeEnd) {
+        const start = l.startDate || l.requestedAt?.slice(0, 10);
+        const end = l.endDate || start;
+        if (leaveDateRangeStart && end && end < leaveDateRangeStart) return false;
+        if (leaveDateRangeEnd && start && start > leaveDateRangeEnd) return false;
+      }
+      return true;
+    });
+  }, [myLeaves, currentUser, leaveDateRangeStart, leaveDateRangeEnd]);
 
   // Approved leave days for current user in the current month
   const myMonthApprovedLeaveDays = useMemo(() => {
@@ -232,13 +249,21 @@ export const AttendancePage = ({ initialTab }) => {
       .reduce((acc, c) => acc + (Number(c.daysCount) || 1), 0);
   }, [myLeaves, todayIso, currentUser]);
 
-  // Admin view: all employee leaves across all roles
+  // Admin view: all employee leaves across all roles (Defaults to current month)
   const filteredAdminLeaves = useMemo(() => {
     return leaves.filter(l => {
       if (adminStatusFilter !== 'All' && l.status !== adminStatusFilter) return false;
       if (adminRoleFilter !== 'All' && l.employeeRole !== adminRoleFilter) return false;
       if (adminLeaveTypeFilter !== 'All' && l.leaveType !== adminLeaveTypeFilter) return false;
-      if (adminDateFilter && !(l.startDate?.startsWith(adminDateFilter) || l.requestedAt?.startsWith(adminDateFilter))) return false;
+      
+      // Date range filter
+      if (leaveDateRangeStart || leaveDateRangeEnd) {
+        const start = l.startDate || l.requestedAt?.slice(0, 10);
+        const end = l.endDate || start;
+        if (leaveDateRangeStart && end && end < leaveDateRangeStart) return false;
+        if (leaveDateRangeEnd && start && start > leaveDateRangeEnd) return false;
+      }
+
       if (leaveSearch.trim()) {
         const q = leaveSearch.toLowerCase();
         const matchesName = l.employeeName?.toLowerCase().includes(q);
@@ -250,15 +275,21 @@ export const AttendancePage = ({ initialTab }) => {
       }
       return true;
     });
-  }, [leaves, adminStatusFilter, adminRoleFilter, adminLeaveTypeFilter, adminDateFilter, leaveSearch]);
+  }, [leaves, adminStatusFilter, adminRoleFilter, adminLeaveTypeFilter, leaveDateRangeStart, leaveDateRangeEnd, leaveSearch]);
 
-  const hasActiveAdminLeaveFilters = adminStatusFilter !== 'All' || adminRoleFilter !== 'All' || adminLeaveTypeFilter !== 'All' || Boolean(adminDateFilter) || Boolean(leaveSearch.trim());
+  const hasActiveAdminLeaveFilters = 
+    adminStatusFilter !== 'All' || 
+    adminRoleFilter !== 'All' || 
+    adminLeaveTypeFilter !== 'All' || 
+    !isLeaveCurrentMonthActive || 
+    Boolean(leaveSearch.trim());
 
   const resetAdminLeaveFilters = () => {
     setAdminStatusFilter('All');
     setAdminRoleFilter('All');
     setAdminLeaveTypeFilter('All');
-    setAdminDateFilter('');
+    setLeaveDateRangeStart(defaultMonthStart);
+    setLeaveDateRangeEnd(defaultMonthEnd);
     setLeaveSearch('');
   };
 
@@ -819,10 +850,10 @@ export const AttendancePage = ({ initialTab }) => {
                 })}
               </div>
 
-              {/* Search, Leave Type & Date Filter Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1">
-                {/* Search Bar (6 cols) */}
-                <div className="sm:col-span-6 relative">
+              {/* Search, Leave Type & Date Range Filter Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1 items-center">
+                {/* Search Bar (5 cols) */}
+                <div className="sm:col-span-5 relative">
                   <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                   <input
                     type="text"
@@ -857,24 +888,23 @@ export const AttendancePage = ({ initialTab }) => {
                   </select>
                 </div>
 
-                {/* Date Filter (3 cols) */}
-                <div className="sm:col-span-3 relative flex items-center">
+                {/* Date Range Pickers (4 cols, Defaults to Current Month) */}
+                <div className="sm:col-span-4 flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-xs">
+                  <Calendar className="w-3.5 h-3.5 text-burgundy-800 shrink-0" />
+                  <span className="text-[11px] font-bold text-slate-600">From:</span>
                   <input
                     type="date"
-                    value={adminDateFilter}
-                    onChange={(e) => setAdminDateFilter(e.target.value)}
-                    className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 bg-white"
-                    title="Filter by Start Date / Applied Date"
+                    value={leaveDateRangeStart}
+                    onChange={(e) => setLeaveDateRangeStart(e.target.value)}
+                    className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                   />
-                  {adminDateFilter && (
-                    <button
-                      type="button"
-                      onClick={() => setAdminDateFilter('')}
-                      className="absolute right-2.5 text-slate-400 hover:text-slate-600"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+                  <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
+                  <input
+                    type="date"
+                    value={leaveDateRangeEnd}
+                    onChange={(e) => setLeaveDateRangeEnd(e.target.value)}
+                    className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
+                  />
                 </div>
               </div>
 
@@ -884,7 +914,7 @@ export const AttendancePage = ({ initialTab }) => {
                   <table className="w-full text-left text-xs text-slate-700 min-w-[850px]">
                     <thead className="bg-[#FAF6EF] text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200">
                       <tr>
-                        <th className="px-4 py-3">Leave ID & Applied Date</th>
+                        <th className="px-4 py-3">Sl.No</th>
                         <th className="px-4 py-3">Raised By (User Details)</th>
                         <th className="px-4 py-3">Leave Type</th>
                         <th className="px-4 py-3">Duration & Dates</th>
@@ -903,22 +933,22 @@ export const AttendancePage = ({ initialTab }) => {
                               <p className="text-[11px] text-slate-400">
                                 {leaves.length === 0
                                   ? 'No employee leave applications have been submitted yet.'
-                                  : 'No applications match the current filter criteria.'}
+                                  : 'No applications match the current month or filter criteria.'}
                               </p>
                             </div>
                           </td>
                         </tr>
                       ) : (
-                        filteredAdminLeaves.map(leave => {
+                        filteredAdminLeaves.map((leave, idx) => {
                           const isPending = leave.status === 'Pending Approval';
                           return (
                             <tr key={leave.id} className={`hover:bg-slate-50/80 transition ${
                               isPending ? 'bg-amber-50/30' : ''
                             }`}>
-                              {/* Leave ID & Applied Date */}
+                              {/* Sl.No & Applied Date */}
                               <td className="px-4 py-3 font-mono">
-                                <span className="font-bold text-burgundy-900 block">{leave.id}</span>
-                                <span className="text-[10px] text-slate-400 block mt-0.5">Applied: {formatDate(leave.requestedAt)}</span>
+                                <span className="font-bold text-slate-700 block">{idx + 1}</span>
+                                <span className="text-[10px] text-slate-400 block mt-0.5 font-normal">Applied: {formatDate(leave.requestedAt)}</span>
                               </td>
 
                               {/* Raised By (Req: "show the users of who raise the leave") */}
@@ -1038,7 +1068,7 @@ export const AttendancePage = ({ initialTab }) => {
           {/* MY PERSONAL LEAVE APPLICATIONS TABLE (Hidden for Admin) */}
           {!isStrictAdmin && (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <span className="p-2 rounded-lg bg-emerald-50 text-emerald-800">
                     <CalendarCheck className="w-4 h-4" />
@@ -1047,18 +1077,46 @@ export const AttendancePage = ({ initialTab }) => {
                     <h3 className="text-base font-bold text-slate-900 font-corporate">
                       My Personal Leave Applications
                     </h3>
-                   
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowRequestModal(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-burgundy-900 hover:bg-burgundy-950 text-white text-xs font-bold transition"
-                >
-                  <Plus className="w-3.5 h-3.5 text-gold-300" />
-                  <span>New Leave Request</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Calendar Date Range Pickers (Defaults to Current Month) */}
+                  <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-xs">
+                    <Calendar className="w-3.5 h-3.5 text-burgundy-800 shrink-0" />
+                    <span className="text-[11px] font-bold text-slate-600">From:</span>
+                    <input
+                      type="date"
+                      value={leaveDateRangeStart}
+                      onChange={(e) => setLeaveDateRangeStart(e.target.value)}
+                      className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
+                    />
+                    <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
+                    <input
+                      type="date"
+                      value={leaveDateRangeEnd}
+                      onChange={(e) => setLeaveDateRangeEnd(e.target.value)}
+                      className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
+                    />
+                  </div>
+
+                  {!isLeaveCurrentMonthActive && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLeaveDateRangeStart(defaultMonthStart);
+                        setLeaveDateRangeEnd(defaultMonthEnd);
+                      }}
+                      className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition cursor-pointer"
+                      title="Reset to current month"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Reset</span>
+                    </button>
+                  )}
+
+                 
+                </div>
               </div>
 
               <div className="rounded-xl border border-slate-200 overflow-hidden">
@@ -1066,7 +1124,7 @@ export const AttendancePage = ({ initialTab }) => {
                   <table className="w-full text-left text-xs text-slate-700 min-w-[700px]">
                     <thead className="bg-[#FAF6EF] text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200">
                       <tr>
-                        <th className="px-4 py-3">Leave ID</th>
+                        <th className="px-4 py-3">Sl.No</th>
                         <th className="px-4 py-3">Leave Type</th>
                         <th className="px-4 py-3">Dates & Days</th>
                         <th className="px-4 py-3">Reason</th>
@@ -1075,19 +1133,19 @@ export const AttendancePage = ({ initialTab }) => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {myLeaves.length === 0 ? (
+                      {filteredMyLeaves.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-400 italic">
-                            You haven't submitted any leave applications yet. Click "Request Leave" above to apply.
+                            No personal leave applications found for the selected period.
                           </td>
                         </tr>
                       ) : (
-                        myLeaves.map(leave => (
+                        filteredMyLeaves.map((leave, idx) => (
                           <tr key={leave.id} className="hover:bg-[#FAF6EF]/60 transition">
-                            <td className="px-4 py-3 font-mono font-bold text-burgundy-900">
-                              {leave.id}
+                            <td className="px-4 py-3 font-mono">
+                              <span className="font-bold text-slate-700 block">{idx + 1}</span>
                               <span className="text-[10px] text-slate-400 block font-normal">
-                                {formatDate(leave.requestedAt)}
+                                Applied: {formatDate(leave.requestedAt)}
                               </span>
                             </td>
                             <td className="px-4 py-3 font-bold text-slate-800">
