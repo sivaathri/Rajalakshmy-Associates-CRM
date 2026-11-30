@@ -65,7 +65,8 @@ export const NotificationsPage = () => {
       resignations: crm.resignations,
       performanceCases: crm.performanceCases,
       attendance: crm.attendance,
-      holidays: crm.holidays
+      holidays: crm.holidays,
+      regularizations: crm.regularizations
     });
   }, [currentUser, crm]);
 
@@ -191,6 +192,7 @@ export const NotificationsPage = () => {
             { id: 'Assign Lead', label: 'Assign Leads' },
             { id: 'Bank File', label: 'Bank 2-Day Due' },
             { id: 'Attendance', label: 'Attendance' },
+            { id: 'Attendance Regularization', label: 'Regularizations' },
             { id: 'Company Holiday', label: 'Company Holidays' },
             ...(currentUser?.role === 'Admin' || currentUser?.role === 'Manager' ? [{ id: 'Leave Approval', label: 'Approvals' }] : [])
           ].map(btn => (

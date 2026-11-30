@@ -66,7 +66,8 @@ export const NotificationsMenu = () => {
       resignations: crm.resignations,
       performanceCases: crm.performanceCases,
       attendance: crm.attendance,
-      holidays: crm.holidays
+      holidays: crm.holidays,
+      regularizations: crm.regularizations
     });
   }, [currentUser, crm]);
 

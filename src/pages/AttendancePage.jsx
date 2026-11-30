@@ -23,7 +23,9 @@ import {
   Users,
   RotateCcw,
   Sparkles,
-  Trash2
+  Trash2,
+  Zap,
+  Briefcase
 } from 'lucide-react';
 import {
   formatDateDDMMYYYY,
@@ -47,7 +49,11 @@ export const AttendancePage = ({ initialTab }) => {
     rejectLeave,
     holidays = [],
     addHoliday,
-    deleteHoliday
+    deleteHoliday,
+    regularizations = [],
+    requestRegularization,
+    approveRegularization,
+    rejectRegularization
   } = useCRM();
   const { currentUser, showToast } = useAuth();
 
@@ -405,6 +411,153 @@ export const AttendancePage = ({ initialTab }) => {
     setLeaveSearch('');
   };
 
+  // ----------------------------------------------------
+  // ATTENDANCE REGULARIZATION STATE & FILTERS
+  // ----------------------------------------------------
+  const [activeSubTab, setActiveSubTab] = useState('leaves'); // 'leaves' | 'regularizations'
+  const [showRegularizeModal, setShowRegularizeModal] = useState(false);
+
+  // Default missed date to yesterday
+  const defaultMissedDate = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return d.toISOString().split('T')[0];
+  }, []);
+
+  const [regMissedDate, setRegMissedDate] = useState(defaultMissedDate);
+  const [regExpectedInTime, setRegExpectedInTime] = useState('09:30 AM');
+  const [regReason, setRegReason] = useState('Whole Day Field Visit');
+  const [regRemarks, setRegRemarks] = useState('');
+
+  // Admin action dialogs for Regularizations
+  const [approvingReg, setApprovingReg] = useState(null);
+  const [approveRegRemarks, setApproveRegRemarks] = useState('');
+  const [rejectingReg, setRejectingReg] = useState(null);
+  const [rejectRegRemarks, setRejectRegRemarks] = useState('');
+
+  // Regularization Filters (Default to current month)
+  const [regStatusFilter, setRegStatusFilter] = useState('All');
+  const [regRoleFilter, setRegRoleFilter] = useState('All');
+  const [regDateRangeStart, setRegDateRangeStart] = useState(defaultMonthStart);
+  const [regDateRangeEnd, setRegDateRangeEnd] = useState(defaultMonthEnd);
+  const [regSearchQuery, setRegSearchQuery] = useState('');
+
+  const isRegCurrentMonthActive = regDateRangeStart === defaultMonthStart && regDateRangeEnd === defaultMonthEnd;
+
+  // Selected date validation helpers for the Regularize modal
+  const isSelectedDateSunday = useMemo(() => isSundayDate(regMissedDate), [regMissedDate]);
+  const selectedDateHoliday = useMemo(() => getHolidayForDate(regMissedDate, holidays), [regMissedDate, holidays]);
+  const isSelectedDateFuture = regMissedDate > todayIso;
+  const isSelectedDateAlreadyPunched = useMemo(() => {
+    if (!currentUser || !regMissedDate) return false;
+    const formatted = formatDateDDMMYYYY(regMissedDate);
+    return attendance.some(a => a.employeeId === currentUser.id && a.date === formatted && a.status === 'Present');
+  }, [attendance, currentUser, regMissedDate]);
+  const existingRegForDate = useMemo(() => {
+    if (!currentUser || !regMissedDate) return null;
+    const formatted = formatDateDDMMYYYY(regMissedDate);
+    return regularizations.find(r => r.employeeId === currentUser.id && (r.missedDate === regMissedDate || r.formattedDate === formatted) && r.status !== 'Rejected');
+  }, [regularizations, currentUser, regMissedDate]);
+
+  // Pending count for regularizations
+  const pendingRegAdminCount = useMemo(() => {
+    return regularizations.filter(r => r.status === 'Pending Approval').length;
+  }, [regularizations]);
+
+  // Total pending approvals for Tab 2 badge
+  const totalPendingTabApprovals = pendingLeavesAdminCount + pendingRegAdminCount;
+
+  // Personal regularizations for logged-in user
+  const myRegularizations = useMemo(() => {
+    if (!currentUser) return [];
+    return regularizations.filter(r => r.employeeId === currentUser.id);
+  }, [regularizations, currentUser]);
+
+  // Filtered personal regularizations
+  const filteredMyRegularizations = useMemo(() => {
+    if (!currentUser) return [];
+    return myRegularizations.filter(r => {
+      if (regDateRangeStart || regDateRangeEnd) {
+        const d = r.missedDate || r.requestedAt?.slice(0, 10);
+        if (regDateRangeStart && d && d < regDateRangeStart) return false;
+        if (regDateRangeEnd && d && d > regDateRangeEnd) return false;
+      }
+      return true;
+    });
+  }, [myRegularizations, currentUser, regDateRangeStart, regDateRangeEnd]);
+
+  // Admin view: all regularizations
+  const filteredAdminRegularizations = useMemo(() => {
+    return regularizations.filter(r => {
+      if (regStatusFilter !== 'All' && r.status !== regStatusFilter) return false;
+      if (regRoleFilter !== 'All' && r.employeeRole !== regRoleFilter) return false;
+      if (regDateRangeStart || regDateRangeEnd) {
+        const d = r.missedDate || r.requestedAt?.slice(0, 10);
+        if (regDateRangeStart && d && d < regDateRangeStart) return false;
+        if (regDateRangeEnd && d && d > regDateRangeEnd) return false;
+      }
+      if (regSearchQuery.trim()) {
+        const q = regSearchQuery.toLowerCase();
+        const mName = r.employeeName?.toLowerCase().includes(q);
+        const mEmpId = r.employeeId?.toLowerCase().includes(q);
+        const mRole = r.employeeRole?.toLowerCase().includes(q);
+        const mReason = r.reason?.toLowerCase().includes(q);
+        const mRemarks = r.remarks?.toLowerCase().includes(q);
+        const mDate = (r.formattedDate || r.missedDate)?.toLowerCase().includes(q);
+        if (!mName && !mEmpId && !mRole && !mReason && !mRemarks && !mDate) return false;
+      }
+      return true;
+    });
+  }, [regularizations, regStatusFilter, regRoleFilter, regDateRangeStart, regDateRangeEnd, regSearchQuery]);
+
+  // Submit handler for Regularization
+  const handleSubmitRegularization = (e) => {
+    e.preventDefault();
+    if (!regMissedDate) {
+      showToast('Please select the missed attendance date.', 'error');
+      return;
+    }
+    if (isSelectedDateFuture) {
+      showToast('Cannot regularize a future date.', 'error');
+      return;
+    }
+    if (isSelectedDateSunday) {
+      showToast('Sundays are weekly holidays. Attendance regularization is not applicable.', 'error');
+      return;
+    }
+    if (selectedDateHoliday) {
+      showToast(`${formatDateDDMMYYYY(regMissedDate)} was a company holiday (${selectedDateHoliday.name}). Regularization is not required.`, 'error');
+      return;
+    }
+    if (isSelectedDateAlreadyPunched) {
+      showToast(`You already have a Present attendance record for ${formatDateDDMMYYYY(regMissedDate)}.`, 'info');
+      return;
+    }
+    if (existingRegForDate) {
+      showToast(`A regularization request for ${formatDateDDMMYYYY(regMissedDate)} is already ${existingRegForDate.status.toLowerCase()}.`, 'warning');
+      return;
+    }
+    if (!regRemarks.trim()) {
+      showToast('Please provide an explanation or remarks for the missed punch.', 'error');
+      return;
+    }
+
+    const created = requestRegularization({
+      missedDate: regMissedDate,
+      expectedInTime: regExpectedInTime,
+      reason: regReason,
+      remarks: regRemarks.trim()
+    });
+
+    if (created) {
+      setShowRegularizeModal(false);
+      setRegRemarks('');
+      if (activeTab === 'leaves') {
+        setActiveSubTab('regularizations');
+      }
+    }
+  };
+
   // Handle Export CSV (Exports ONLY logged-in user's punch records)
   const handleExportCSV = () => {
     const exportData = myAttendanceRecords.map(a => ({
@@ -488,16 +641,21 @@ export const AttendancePage = ({ initialTab }) => {
             }`}
           >
             <CalendarCheck className="w-4 h-4 text-emerald-300" />
-            <span>{isStrictAdmin ? 'Approve Employee Leaves' : 'Leave Management & Approvals'}</span>
-            {!isStrictAdmin && isAdmin && pendingLeavesAdminCount > 0 && (
-              <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-amber-950 animate-pulse">
-                {pendingLeavesAdminCount}
+            <span>{isStrictAdmin ? 'Approve Leaves & Regularizations' : 'Leave & Regularization Desk'}</span>
+            {!isStrictAdmin && isAdmin && totalPendingTabApprovals > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-amber-950 animate-pulse" title={`${pendingLeavesAdminCount} pending leaves, ${pendingRegAdminCount} pending regularizations`}>
+                {totalPendingTabApprovals}
+              </span>
+            )}
+            {isStrictAdmin && totalPendingTabApprovals > 0 && (
+              <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-amber-950 animate-pulse" title={`${pendingLeavesAdminCount} pending leaves, ${pendingRegAdminCount} pending regularizations`}>
+                {totalPendingTabApprovals}
               </span>
             )}
           </button>
         </div>
 
-        {/* Action Buttons: Company Holidays, Declare Holiday (Admin), Request Leave */}
+        {/* Action Buttons: Company Holidays, Declare Holiday (Admin), Regularize, Request Leave */}
         <div className="flex items-center gap-2 flex-wrap">
           {/* Company Holidays Button (Visible to all users) */}
           <button
@@ -525,6 +683,19 @@ export const AttendancePage = ({ initialTab }) => {
             >
               <Sparkles className="w-3.5 h-3.5 text-gold-300" />
               <span>+ Declare Holiday</span>
+            </button>
+          )}
+
+          {/* Action Button: Regularize (Opens modal directly, for users who missed punch due to power cut, field visit, etc.) */}
+          {!isStrictAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowRegularizeModal(true)}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-600 via-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white text-xs font-bold shadow-sm transition active:scale-98 cursor-pointer"
+              title="Request Attendance Regularization for missed punch"
+            >
+              <RotateCcw className="w-4 h-4 text-amber-100" />
+              <span>Regularize</span>
             </button>
           )}
 
@@ -773,7 +944,16 @@ export const AttendancePage = ({ initialTab }) => {
                   You haven't marked your in-time attendance punch for <strong className="font-mono">{todayFormatted}</strong> yet. Register your in-punch before starting your workday.
                 </p>
               </div>
-              <div className="flex items-center gap-3 shrink-0">
+              <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setShowRegularizeModal(true)}
+                  className="px-4 py-3.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
+                  title="Missed a previous day punch due to field visit or power cut? Apply to regularize"
+                >
+                  <RotateCcw className="w-4 h-4 text-amber-700" />
+                  <span>Regularize Missed Day</span>
+                </button>
                 <button
                   type="button"
                   onClick={punchIn}
@@ -913,10 +1093,24 @@ export const AttendancePage = ({ initialTab }) => {
                             </div>
                           </td>
                           <td className="px-4 py-3">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                              <span>{item.status || 'Present'}</span>
-                            </span>
+                            {item.isRegularized ? (
+                              <div className="flex flex-col gap-0.5">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-900 border border-teal-300">
+                                  <CheckCircle2 className="w-3 h-3 text-teal-600" />
+                                  <span>Present (Regularized)</span>
+                                </span>
+                                {item.regularizationReason && (
+                                  <span className="text-[10px] text-teal-700 italic font-medium ml-1">
+                                    • {item.regularizationReason}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                <span>{item.status || 'Present'}</span>
+                              </span>
+                            )}
                           </td>
                         </tr>
                       ))
@@ -939,10 +1133,51 @@ export const AttendancePage = ({ initialTab }) => {
       )}
 
       {/* ==================================================== */}
-      {/* TAB 2: LEAVE MANAGEMENT & APPROVALS                  */}
+      {/* TAB 2: LEAVE MANAGEMENT & REGULARIZATION             */}
       {/* ==================================================== */}
       {activeTab === 'leaves' && (
         <div className="space-y-6">
+          {/* Sub-navigation pills inside Tab 2 */}
+          <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('leaves')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeSubTab === 'leaves'
+                  ? 'bg-burgundy-900 text-white shadow-xs'
+                  : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+              }`}
+            >
+              <CalendarCheck className="w-4 h-4 text-emerald-300" />
+              <span>Leave Applications</span>
+              {pendingLeavesAdminCount > 0 && isAdmin && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-amber-950">
+                  {pendingLeavesAdminCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('regularizations')}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeSubTab === 'regularizations'
+                  ? 'bg-burgundy-900 text-white shadow-xs'
+                  : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+              }`}
+            >
+              <RotateCcw className="w-4 h-4 text-amber-300" />
+              <span>Attendance Regularizations</span>
+              {pendingRegAdminCount > 0 && isAdmin && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-amber-950 animate-pulse">
+                  {pendingRegAdminCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {activeSubTab === 'leaves' && (
+            <div className="space-y-6">
           {/* Quick Metrics for Leaves */}
           {isStrictAdmin ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1335,6 +1570,7 @@ export const AttendancePage = ({ initialTab }) => {
             </div>
           )}
 
+
           {/* MY PERSONAL LEAVE APPLICATIONS TABLE (Hidden for Admin) */}
           {!isStrictAdmin && (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
@@ -1471,6 +1707,463 @@ export const AttendancePage = ({ initialTab }) => {
                   </table>
                 </div>
               </div>
+            </div>
+          )}
+          </div>
+          )}
+
+          {/* SUB-TAB 2: ATTENDANCE REGULARIZATIONS */}
+          {activeSubTab === 'regularizations' && (
+            <div className="space-y-6">
+              {/* Quick Metrics for Regularizations */}
+              {isStrictAdmin ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Regularization Requests</span>
+                    <span className="text-2xl font-black text-slate-900">{regularizations.length}</span>
+                    <span className="text-[10px] text-slate-500 block mt-1 font-semibold">Across all employees</span>
+                  </div>
+
+                  <div className="rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-white via-amber-50/50 to-amber-100/30 p-4 shadow-sm">
+                    <span className="text-[10px] uppercase font-bold text-amber-900 block flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> Pending Admin Approvals
+                    </span>
+                    <span className="text-2xl font-black text-amber-900">{pendingRegAdminCount}</span>
+                    <span className="text-[10px] text-amber-800 font-semibold block mt-1">Action required by Admin</span>
+                  </div>
+
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-sm">
+                    <span className="text-[10px] uppercase font-bold text-emerald-800 block">Approved & Marked Present</span>
+                    <span className="text-2xl font-black text-emerald-900">
+                      {regularizations.filter(r => r.status === 'Approved').length}
+                    </span>
+                    <span className="text-[10px] text-emerald-700 block mt-1 font-semibold">Regularized into attendance</span>
+                  </div>
+
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 shadow-sm">
+                    <span className="text-[10px] uppercase font-bold text-rose-800 block">Rejected Requests</span>
+                    <span className="text-2xl font-black text-rose-900">
+                      {regularizations.filter(r => r.status === 'Rejected').length}
+                    </span>
+                    <span className="text-[10px] text-rose-700 block mt-1 font-semibold">Declined applications</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">My Regularization Requests</span>
+                    <span className="text-2xl font-black text-slate-900">{myRegularizations.length}</span>
+                    <span className="text-[10px] text-slate-500 block mt-1">Total requests recorded</span>
+                  </div>
+
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 shadow-sm">
+                    <span className="text-[10px] uppercase font-bold text-amber-800 block">My Pending Requests</span>
+                    <span className="text-2xl font-black text-amber-900">
+                      {myRegularizations.filter(r => r.status === 'Pending Approval').length}
+                    </span>
+                    <span className="text-[10px] text-amber-700 block mt-1 font-semibold">Waiting for Admin review</span>
+                  </div>
+
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-sm">
+                    <span className="text-[10px] uppercase font-bold text-emerald-800 block">Approved & Marked Present</span>
+                    <span className="text-2xl font-black text-emerald-900">
+                      {myRegularizations.filter(r => r.status === 'Approved').length}
+                    </span>
+                    <span className="text-[10px] text-emerald-700 block mt-1 font-semibold">Credited as Present</span>
+                  </div>
+
+                  {isAdmin ? (
+                    <div className="rounded-2xl border-2 border-gold-300 bg-gradient-to-br from-white via-gold-50/30 to-[#FAF6EF] p-4 shadow-sm">
+                      <span className="text-[10px] uppercase font-bold text-burgundy-900 block flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> Admin Pending Action
+                      </span>
+                      <span className="text-2xl font-black text-burgundy-900">{pendingRegAdminCount}</span>
+                      <span className="text-[10px] text-burgundy-800 font-semibold block mt-1">
+                        Requests awaiting decision
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 shadow-sm">
+                      <span className="text-[10px] uppercase font-bold text-rose-800 block">Rejected Requests</span>
+                      <span className="text-2xl font-black text-rose-900">
+                        {myRegularizations.filter(r => r.status === 'Rejected').length}
+                      </span>
+                      <span className="text-[10px] text-rose-700 block mt-1">Declined with feedback</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ADMIN REGULARIZATION CONSOLE */}
+              {isAdmin && (
+                <div className="rounded-2xl border-2 border-burgundy-900/30 bg-white p-5 shadow-sm space-y-4">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-burgundy-900 text-gold-300">
+                        <ShieldCheck className="w-5 h-5" />
+                      </span>
+                      <div>
+                        <h3 className="text-base font-extrabold text-slate-900 font-corporate flex items-center gap-2">
+                          <span>Admin Attendance Regularization Console</span>
+                          {pendingRegAdminCount > 0 && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">
+                              {pendingRegAdminCount} Action Required
+                            </span>
+                          )}
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Review missed punch requests due to whole day power cut, field visit, or off-site duty. Approving immediately credits the user as Present.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Status Filter Buttons & Reset */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {['All', 'Pending Approval', 'Approved', 'Rejected'].map(status => (
+                          <button
+                            key={status}
+                            type="button"
+                            onClick={() => setRegStatusFilter(status)}
+                            className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                              regStatusFilter === status
+                                ? status === 'Pending Approval'
+                                  ? 'bg-amber-500 text-amber-950 font-black shadow-xs ring-2 ring-amber-400/40'
+                                  : 'bg-burgundy-900 text-white shadow-xs'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                          >
+                            {status}
+                          </button>
+                        ))}
+                      </div>
+
+                      {(regStatusFilter !== 'All' || regRoleFilter !== 'All' || !isRegCurrentMonthActive || Boolean(regSearchQuery.trim())) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRegStatusFilter('All');
+                            setRegRoleFilter('All');
+                            setRegDateRangeStart(defaultMonthStart);
+                            setRegDateRangeEnd(defaultMonthEnd);
+                            setRegSearchQuery('');
+                          }}
+                          className="flex items-center gap-1 text-xs text-rose-700 hover:text-rose-900 font-bold px-2.5 py-1 rounded-lg hover:bg-rose-50 transition border border-rose-200 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Reset Filters</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Role Filter Buttons */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[11px] font-bold text-slate-500 mr-1 flex items-center gap-1">
+                      <Filter className="w-3.5 h-3.5 text-slate-400" /> Filter by Role:
+                    </span>
+                    {['All', 'RM', 'Sales Manager', 'Ops', 'Manager'].map(role => (
+                      <button
+                        key={role}
+                        type="button"
+                        onClick={() => setRegRoleFilter(role)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                          regRoleFilter === role
+                            ? 'bg-burgundy-900 text-white shadow-xs font-bold'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        <span>{role}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Filter Toolbar: Search & Calendar Date Range */}
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs pt-1">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                      <input
+                        type="text"
+                        placeholder="Search regularizations by employee name, ID, reason, or date..."
+                        value={regSearchQuery}
+                        onChange={(e) => setRegSearchQuery(e.target.value)}
+                        className="w-full text-xs rounded-xl border border-slate-300 py-2 pl-8 pr-8 focus:outline-none focus:border-burgundy-800 bg-white"
+                      />
+                      {regSearchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setRegSearchQuery('')}
+                          className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-xs">
+                        <Calendar className="w-3.5 h-3.5 text-burgundy-800 shrink-0" />
+                        <span className="text-[11px] font-bold text-slate-600">From:</span>
+                        <input
+                          type="date"
+                          value={regDateRangeStart}
+                          onChange={(e) => setRegDateRangeStart(e.target.value)}
+                          className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
+                        />
+                        <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
+                        <input
+                          type="date"
+                          value={regDateRangeEnd}
+                          onChange={(e) => setRegDateRangeEnd(e.target.value)}
+                          className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Regularizations Table */}
+                  <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs text-slate-700 min-w-[850px]">
+                        <thead className="bg-[#FAF6EF] text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200">
+                          <tr>
+                            <th className="px-4 py-3">Sl.No</th>
+                            <th className="px-4 py-3">Missed Date</th>
+                            <th className="px-4 py-3">Employee Details</th>
+                            <th className="px-4 py-3 font-mono">In-Time</th>
+                            <th className="px-4 py-3">Reason &amp; Details</th>
+                            <th className="px-4 py-3">Status</th>
+                            <th className="px-4 py-3 text-right">Admin Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredAdminRegularizations.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-400 italic">
+                                No attendance regularization requests found matching your filter criteria.
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredAdminRegularizations.map((reg, idx) => {
+                              const isPending = reg.status === 'Pending Approval';
+                              return (
+                                <tr key={reg.id} className="hover:bg-slate-50 transition">
+                                  <td className="px-4 py-3 font-mono font-bold text-slate-700">
+                                    {idx + 1}
+                                  </td>
+                                  <td className="px-4 py-3 font-mono font-bold text-slate-900 bg-amber-50/40">
+                                    {reg.formattedDate || reg.missedDate}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="font-bold text-slate-900">{reg.employeeName}</div>
+                                    <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1.5">
+                                      <span>{reg.employeeId}</span>
+                                      <span>•</span>
+                                      <span className="font-semibold text-slate-600">{reg.employeeRole}</span>
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3 font-mono font-bold text-slate-800">
+                                    <div className="flex items-center gap-1 text-slate-700">
+                                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                                      <span>{reg.expectedInTime || '09:30 AM'}</span>
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                                      {reg.reason === 'Power Cut / Office Blackout' ? (
+                                        <Zap className="w-3.5 h-3.5 text-amber-600" />
+                                      ) : (
+                                        <Briefcase className="w-3.5 h-3.5 text-blue-600" />
+                                      )}
+                                      <span>{reg.reason}</span>
+                                    </div>
+                                    {reg.remarks && (
+                                      <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-2" title={reg.remarks}>
+                                        "{reg.remarks}"
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                                      reg.status === 'Approved'
+                                        ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                        : reg.status === 'Rejected'
+                                        ? 'bg-rose-50 text-rose-800 border-rose-300'
+                                        : 'bg-amber-100 text-amber-900 border-amber-300 animate-pulse'
+                                    }`}>
+                                      {reg.status === 'Approved' && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
+                                      {reg.status === 'Rejected' && <XCircle className="w-3 h-3 text-rose-600" />}
+                                      {reg.status === 'Pending Approval' && <AlertTriangle className="w-3 h-3 text-amber-600" />}
+                                      <span>{reg.status === 'Approved' ? 'Approved • Present' : reg.status}</span>
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-right">
+                                    {isPending ? (
+                                      <div className="flex items-center justify-end gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setApprovingReg(reg);
+                                            setApproveRegRemarks('Approved • Regularized present');
+                                          }}
+                                          className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-[11px] font-bold text-white shadow-xs transition flex items-center gap-1 cursor-pointer"
+                                          title="Approve regularization and mark employee Present"
+                                        >
+                                          <Check className="w-3 h-3" />
+                                          <span>Approve</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setRejectingReg(reg);
+                                            setRejectRegRemarks('');
+                                          }}
+                                          className="px-2 py-1 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 text-[11px] font-semibold transition flex items-center gap-1 cursor-pointer"
+                                          title="Reject regularization request"
+                                        >
+                                          <XCircle className="w-3 h-3" />
+                                          <span>Reject</span>
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <div className="text-[11px] text-slate-500 text-right">
+                                        {reg.status === 'Approved' ? (
+                                          <div>
+                                            <span className="font-semibold text-emerald-700">Marked Present</span>
+                                            <span className="text-[10px] text-slate-400 block">{reg.actionedBy}</span>
+                                          </div>
+                                        ) : (
+                                          <div>
+                                            <span className="font-semibold text-rose-700">Rejected</span>
+                                            <span className="text-[10px] text-slate-400 block">{reg.actionedBy}</span>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* EMPLOYEE VIEW: MY SUBMITTED REGULARIZATIONS */}
+              {!isStrictAdmin && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div className="flex items-center gap-2">
+                      <span className="p-2 rounded-lg bg-amber-50 text-amber-900">
+                        <RotateCcw className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <h3 className="text-base font-bold text-slate-900 font-corporate">
+                          My Attendance Regularization Requests
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Showing regularizations for field visits, client inspections, power cuts, etc.
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowRegularizeModal(true)}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition active:scale-98 cursor-pointer self-start sm:self-auto"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>+ Regularize Missed Day</span>
+                    </button>
+                  </div>
+
+                  {/* Table */}
+                  <div className="rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs text-slate-700 min-w-[700px]">
+                        <thead className="bg-[#FAF6EF] text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200">
+                          <tr>
+                            <th className="px-4 py-3">Sl.No</th>
+                            <th className="px-4 py-3">Missed Date</th>
+                            <th className="px-4 py-3 font-mono">In-Time</th>
+                            <th className="px-4 py-3">Reason &amp; Explanation</th>
+                            <th className="px-4 py-3">Status</th>
+                            <th className="px-4 py-3">Admin Response</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredMyRegularizations.length === 0 ? (
+                            <tr>
+                              <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-400 italic">
+                                No attendance regularization requests found. Click "+ Regularize Missed Day" to request regularizing a missed punch.
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredMyRegularizations.map((reg, idx) => (
+                              <tr key={reg.id} className="hover:bg-slate-50 transition">
+                                <td className="px-4 py-3 font-mono font-bold text-slate-700">
+                                  {idx + 1}
+                                </td>
+                                <td className="px-4 py-3 font-mono font-bold text-slate-900 bg-amber-50/40">
+                                  {reg.formattedDate || reg.missedDate}
+                                </td>
+                                <td className="px-4 py-3 font-mono font-bold text-slate-800">
+                                  <div className="flex items-center gap-1 text-slate-700">
+                                    <Clock className="w-3.5 h-3.5 text-slate-400" />
+                                    <span>{reg.expectedInTime || '09:30 AM'}</span>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                                    {reg.reason === 'Power Cut / Office Blackout' ? (
+                                      <Zap className="w-3.5 h-3.5 text-amber-600" />
+                                    ) : (
+                                      <Briefcase className="w-3.5 h-3.5 text-blue-600" />
+                                    )}
+                                    <span>{reg.reason}</span>
+                                  </div>
+                                  {reg.remarks && (
+                                    <div className="text-[11px] text-slate-500 mt-0.5">
+                                      "{reg.remarks}"
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                                    reg.status === 'Approved'
+                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                      : reg.status === 'Rejected'
+                                      ? 'bg-rose-50 text-rose-800 border-rose-300'
+                                      : 'bg-amber-100 text-amber-900 border-amber-300 animate-pulse'
+                                  }`}>
+                                    {reg.status === 'Approved' && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
+                                    {reg.status === 'Rejected' && <XCircle className="w-3 h-3 text-rose-600" />}
+                                    {reg.status === 'Pending Approval' && <AlertTriangle className="w-3 h-3 text-amber-600" />}
+                                    <span>{reg.status === 'Approved' ? 'Approved • Present' : reg.status}</span>
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-[11px] text-slate-600">
+                                  {reg.actionRemarks ? (
+                                    <div>
+                                      <span className="font-semibold text-slate-800">"{reg.actionRemarks}"</span>
+                                      <span className="text-[10px] text-slate-400 block">by {reg.actionedBy}</span>
+                                    </div>
+                                  ) : (
+                                    <span className="text-slate-400 italic">Waiting for Admin review</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1814,6 +2507,306 @@ export const AttendancePage = ({ initialTab }) => {
           </div>
         </div>
       )}
+      {/* ==================================================== */}
+      {/* MODAL: REQUEST ATTENDANCE REGULARIZATION              */}
+      {/* ==================================================== */}
+      {!isStrictAdmin && showRegularizeModal && (
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-gradient-to-r from-amber-700 via-amber-800 to-amber-900 p-4 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <RotateCcw className="w-5 h-5 text-amber-200" />
+                <div>
+                  <h3 className="text-base font-bold text-white font-corporate">Request Attendance Regularization</h3>
+                  <p className="text-[11px] text-amber-100/90">Missed in-punch due to power cut, whole day field visit, or off-site duty</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRegularizeModal(false)}
+                className="p-1 rounded-lg text-white/80 hover:bg-white/10 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitRegularization} className="p-6 space-y-4">
+             
+               
+
+              {/* Form Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Missed Date */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Missed Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    max={todayIso}
+                    value={regMissedDate}
+                    onChange={(e) => setRegMissedDate(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-amber-600 font-mono bg-white cursor-pointer"
+                  />
+                  {/* Dynamic validation hints under date */}
+                  {isSelectedDateFuture && (
+                    <p className="text-[11px] text-rose-600 font-bold mt-1 flex items-center gap-1">
+                      <XCircle className="w-3.5 h-3.5" /> Future date cannot be regularized
+                    </p>
+                  )}
+                  {isSelectedDateSunday && (
+                    <p className="text-[11px] text-indigo-700 font-bold mt-1 flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5" /> Sunday is a weekly off. Punch not required.
+                    </p>
+                  )}
+                  {selectedDateHoliday && (
+                    <p className="text-[11px] text-amber-800 font-bold mt-1 flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5" /> Official Holiday: {selectedDateHoliday.name}
+                    </p>
+                  )}
+                  {isSelectedDateAlreadyPunched && (
+                    <p className="text-[11px] text-blue-700 font-bold mt-1 flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Already marked Present on this date
+                    </p>
+                  )}
+                  {existingRegForDate && (
+                    <p className="text-[11px] text-amber-700 font-bold mt-1 flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5" /> Request already {existingRegForDate.status}
+                    </p>
+                  )}
+                </div>
+
+                {/* Expected In-Time */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Expected / Shift In-Time *
+                  </label>
+                  <select
+                    value={regExpectedInTime}
+                    onChange={(e) => setRegExpectedInTime(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-amber-600 bg-white cursor-pointer font-mono"
+                  >
+                    <option value="09:00 AM">09:00 AM (Early Shift)</option>
+                    <option value="09:30 AM">09:30 AM (Standard Shift)</option>
+                    <option value="10:00 AM">10:00 AM (Morning Shift)</option>
+                    <option value="10:30 AM">10:30 AM (Field Departure)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Reason for Missed Punch */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Reason for Missed Punch *
+                </label>
+                <select
+                  value={regReason}
+                  onChange={(e) => setRegReason(e.target.value)}
+                  className="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-amber-600 bg-white cursor-pointer"
+                >
+                  <option value="Whole Day Field Visit">Whole Day Field Visit</option>
+                  <option value="Power Cut / Office Blackout">Power Cut / Office Blackout</option>
+                  <option value="Client Site Inspection & Verification">Client Site Inspection & Verification</option>
+                  <option value="Network / Internet Connection Outage">Network / Internet Connection Outage</option>
+                  <option value="Official Travel / Off-site Duty">Official Travel / Off-site Duty</option>
+                  <option value="Client Meeting at External Location">Client Meeting at External Location</option>
+                  <option value="Biometric / Device Technical Error">Biometric / Device Technical Error</option>
+                  <option value="Other Official Duty">Other Official Duty</option>
+                </select>
+              </div>
+
+              {/* Detailed Remarks / Explanation */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Detailed Remarks &amp; Work Done *
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  value={regRemarks}
+                  onChange={(e) => setRegRemarks(e.target.value)}
+                  placeholder="Specify details (e.g., Client names visited in field, location of inspection, power cut duration at branch, etc.)..."
+                  className="w-full text-xs rounded-xl border border-slate-300 p-3 focus:outline-none focus:border-amber-600 bg-white"
+                />
+              </div>
+
+              {/* Modal Actions */}
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowRegularizeModal(false)}
+                  className="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold transition cursor-pointer text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSelectedDateFuture || isSelectedDateSunday || Boolean(selectedDateHoliday) || isSelectedDateAlreadyPunched || Boolean(existingRegForDate)}
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 disabled:from-slate-400 disabled:to-slate-400 text-white font-bold transition cursor-pointer text-xs shadow-md disabled:cursor-not-allowed"
+                >
+                  Submit Regularization Request
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* MODAL: ADMIN APPROVE REGULARIZATION                  */}
+      {/* ==================================================== */}
+      {approvingReg && (
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-gradient-to-r from-emerald-700 to-emerald-900 p-4 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-200" />
+                <h3 className="text-base font-bold text-white font-corporate">Approve Regularization</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setApprovingReg(null)}
+                className="p-1 rounded-lg text-white/80 hover:bg-white/10 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-1">
+                <div className="font-bold text-sm text-emerald-900">
+                  {approvingReg.employeeName} ({approvingReg.employeeRole})
+                </div>
+                <div>
+                  Missed Date: <strong className="font-mono">{approvingReg.formattedDate || approvingReg.missedDate}</strong> ({approvingReg.expectedInTime || '09:30 AM'})
+                </div>
+                <div>
+                  Reason: <strong>{approvingReg.reason}</strong>
+                </div>
+                {approvingReg.remarks && (
+                  <div className="text-slate-600 italic">
+                    "{approvingReg.remarks}"
+                  </div>
+                )}
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 text-[11px]">
+                ℹ️ Upon approval, this employee will immediately be marked as <strong>Present</strong> on {approvingReg.formattedDate || approvingReg.missedDate} in attendance history.
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Approval Remarks (Optional):
+                </label>
+                <input
+                  type="text"
+                  value={approveRegRemarks}
+                  onChange={(e) => setApproveRegRemarks(e.target.value)}
+                  placeholder="e.g., Verified field visit / power blackout"
+                  className="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-emerald-600 bg-white"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setApprovingReg(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    approveRegularization(approvingReg.id, approveRegRemarks);
+                    setApprovingReg(null);
+                  }}
+                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold transition shadow-sm cursor-pointer"
+                >
+                  Approve &amp; Mark Present
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* MODAL: ADMIN REJECT REGULARIZATION                   */}
+      {/* ==================================================== */}
+      {rejectingReg && (
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-gradient-to-r from-rose-700 to-rose-900 p-4 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <XCircle className="w-5 h-5 text-rose-200" />
+                <h3 className="text-base font-bold text-white font-corporate">Reject Regularization</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRejectingReg(null)}
+                className="p-1 rounded-lg text-white/80 hover:bg-white/10 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-950 space-y-1">
+                <div className="font-bold text-sm text-rose-900">
+                  {rejectingReg.employeeName} ({rejectingReg.employeeRole})
+                </div>
+                <div>
+                  Missed Date: <strong className="font-mono">{rejectingReg.formattedDate || rejectingReg.missedDate}</strong>
+                </div>
+                <div>
+                  Reason: <strong>{rejectingReg.reason}</strong>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Reason for Rejection *
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  value={rejectRegRemarks}
+                  onChange={(e) => setRejectRegRemarks(e.target.value)}
+                  placeholder="Specify why regularization cannot be granted..."
+                  className="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-rose-600 bg-white"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setRejectingReg(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!rejectRegRemarks.trim()) {
+                      showToast('Please state a rejection reason.', 'error');
+                      return;
+                    }
+                    rejectRegularization(rejectingReg.id, rejectRegRemarks);
+                    setRejectingReg(null);
+                  }}
+                  className="px-5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold transition shadow-sm cursor-pointer"
+                >
+                  Confirm Rejection
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ==================================================== */}
       {/* MODAL 4: COMPANY HOLIDAY MANAGEMENT (Admin & Users) */}
       {/* ==================================================== */}

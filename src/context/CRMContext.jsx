@@ -41,6 +41,7 @@ const STORAGE_KEYS = {
   LEAVES: 'rajalakshmy_leaves_v2',
   EMPLOYEES: 'rajalakshmy_employees_v2',
   HOLIDAYS: 'rajalakshmy_holidays_v1',
+  REGULARIZATIONS: 'rajalakshmy_regularizations_v1',
   CALL_LOCKS: 'rajalakshmy_call_locks_v1',
   AUDIT_TRAIL: 'rajalakshmy_audit_trail_v1'
 };
@@ -390,6 +391,28 @@ export const CRMProvider = ({ children }) => {
     }
   }, [holidays]);
 
+  // Employee Attendance Regularization Requests (For missed punches due to power cut, field visit, etc.)
+  const [regularizations, setRegularizations] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.REGULARIZATIONS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {
+      console.warn('Could not load regularizations:', e);
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.REGULARIZATIONS, JSON.stringify(regularizations));
+    } catch (e) {
+      console.warn('Could not persist regularizations:', e);
+    }
+  }, [regularizations]);
+
   // End-to-End Number & Case Lifecycle Audit Trail
   const [auditTrail, setAuditTrail] = useState(() => {
     try {
@@ -659,6 +682,7 @@ export const CRMProvider = ({ children }) => {
     setLeads([]);
     setBankLogins([]);
     setLeaves([]);
+    setRegularizations([]);
     setAuditTrail([]);
     setCallLocks({});
     Object.values(STORAGE_KEYS).forEach(k => {
@@ -1745,6 +1769,136 @@ export const CRMProvider = ({ children }) => {
   };
 
   // ----------------------------------------------------
+  // ATTENDANCE REGULARIZATION WORKFLOW (Missed punch due to power cut, field visit, etc.)
+  // ----------------------------------------------------
+  const requestRegularization = (regData) => {
+    if (!currentUser) return null;
+    if (currentUser?.role === 'Admin') {
+      showToast('Admin accounts do not submit attendance regularization requests.', 'info');
+      return null;
+    }
+
+    const missedDate = regData.missedDate; // YYYY-MM-DD
+    if (!missedDate) {
+      showToast('Please select a valid missed date.', 'error');
+      return null;
+    }
+
+    // Convert to DD-MM-YYYY
+    const formattedDate = formatDateDDMMYYYY(missedDate);
+
+    // Validate not Sunday
+    if (isSundayDate(missedDate) || isSundayDate(formattedDate)) {
+      showToast('Sundays are weekly holidays. Attendance regularization is not applicable.', 'error');
+      return null;
+    }
+
+    // Validate not company holiday
+    if (isHolidayDate(missedDate, holidays) || isHolidayDate(formattedDate, holidays)) {
+      const hol = getHolidayForDate(missedDate, holidays);
+      showToast(`${formattedDate} was an official company holiday (${hol?.name || 'Office Closed'}). Regularization is not required.`, 'error');
+      return null;
+    }
+
+    // Validate not already Present
+    const alreadyPunched = attendance.some(a => a.employeeId === currentUser.id && a.date === formattedDate && a.status === 'Present');
+    if (alreadyPunched) {
+      showToast(`You already have an attendance record marked as Present on ${formattedDate}.`, 'info');
+      return null;
+    }
+
+    // Validate not duplicate pending/approved request
+    const existingReq = regularizations.find(r => r.employeeId === currentUser.id && (r.missedDate === missedDate || r.formattedDate === formattedDate) && r.status !== 'Rejected');
+    if (existingReq) {
+      showToast(`A regularization request for ${formattedDate} is already ${existingReq.status.toLowerCase()}.`, 'warning');
+      return null;
+    }
+
+    const newId = `REG-${Date.now().toString().slice(-4)}`;
+    const nowIso = new Date().toISOString();
+
+    const newRegularization = {
+      id: newId,
+      employeeId: currentUser.id,
+      employeeName: currentUser.name,
+      employeeRole: currentUser.role,
+      missedDate,
+      formattedDate,
+      expectedInTime: regData.expectedInTime || '09:30 AM',
+      reason: regData.reason || 'Whole Day Field Visit',
+      remarks: regData.remarks || '',
+      status: 'Pending Approval',
+      requestedAt: nowIso,
+      actionedBy: '',
+      actionedAt: '',
+      actionRemarks: ''
+    };
+
+    setRegularizations(prev => [newRegularization, ...prev]);
+    showToast(`Regularization request for ${formattedDate} submitted! Waiting for Admin approval.`, 'success');
+    return newRegularization;
+  };
+
+  const approveRegularization = (regId, adminRemarks = '') => {
+    const targetReg = regularizations.find(r => r.id === regId);
+    if (!targetReg) return;
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const targetDate = targetReg.formattedDate || formatDateDDMMYYYY(targetReg.missedDate);
+
+    // 1. Update regularization status
+    setRegularizations(prev => prev.map(r => r.id === regId ? {
+      ...r,
+      status: 'Approved',
+      actionedBy: `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`,
+      actionedAt: todayStr,
+      actionRemarks: adminRemarks || 'Attendance regularized and approved'
+    } : r));
+
+    // 2. Automatically create Present attendance record so user is marked Present on that day!
+    const regularizedPunch = {
+      id: `ATT-REG-${Date.now().toString().slice(-6)}`,
+      employeeId: targetReg.employeeId,
+      employeeName: targetReg.employeeName,
+      role: targetReg.employeeRole,
+      date: targetDate, // Strictly DD-MM-YYYY
+      inTime: targetReg.expectedInTime || '09:30 AM',
+      punchedAt: Date.now(),
+      punchedAtIso: new Date().toISOString(),
+      status: 'Present',
+      isRegularized: true,
+      regularizationId: targetReg.id,
+      regularizationReason: targetReg.reason,
+      regularizedBy: currentUser?.name || 'Admin',
+      punchMode: 'Regularized In-Punch'
+    };
+
+    // Filter out any existing punch on this date and prepend regularized punch
+    setAttendance(prev => {
+      const filtered = prev.filter(a => !(a.employeeId === targetReg.employeeId && a.date === targetDate));
+      return [regularizedPunch, ...filtered];
+    });
+
+    showToast(`Attendance regularized for ${targetReg.employeeName} on ${targetDate}. Marked as PRESENT!`, 'success');
+  };
+
+  const rejectRegularization = (regId, adminRemarks = '') => {
+    const targetReg = regularizations.find(r => r.id === regId);
+    if (!targetReg) return;
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    setRegularizations(prev => prev.map(r => r.id === regId ? {
+      ...r,
+      status: 'Rejected',
+      actionedBy: `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`,
+      actionedAt: todayStr,
+      actionRemarks: adminRemarks || 'Regularization request rejected'
+    } : r));
+
+    showToast(`Regularization request for ${targetReg.employeeName} has been REJECTED.`, 'info');
+  };
+
+  // ----------------------------------------------------
   // WEBSITE INBOUND ENQUIRIES (https://rajalakshmyassociates.com/)
   // ----------------------------------------------------
   const addEnquiry = (data) => {
@@ -2515,6 +2669,7 @@ export const CRMProvider = ({ children }) => {
         leads,
         bankLogins,
         leaves,
+        regularizations,
         employees,
         holidays,
         addHoliday,
@@ -2548,6 +2703,9 @@ export const CRMProvider = ({ children }) => {
         requestLeave,
         approveLeave,
         rejectLeave,
+        requestRegularization,
+        approveRegularization,
+        rejectRegularization,
         addEnquiry,
         updateEnquiryStatus,
         convertEnquiryToLead,

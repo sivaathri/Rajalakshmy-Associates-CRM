@@ -28,7 +28,7 @@ import { getSystemNotifications } from '../../utils/notifications';
 
 export const Sidebar = ({ isOpen, setIsOpen }) => {
   const { currentUser, canAccessRoute, logout, confirmAndLogout } = useAuth();
-  const { customers, performanceCases, advanceAmounts, resignations, attendance = [], bankLogins = [], leads = [], leaves = [], employees = [] } = useCRM();
+  const { customers, performanceCases, advanceAmounts, resignations, attendance = [], bankLogins = [], leads = [], leaves = [], employees = [], regularizations = [], holidays = [] } = useCRM();
 
   const isSalesManager = currentUser?.role === 'Sales Manager';
   const isAdmin = currentUser?.role === 'Admin';
@@ -51,6 +51,10 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
 
   const pendingLeavesAdminCount = (currentUser?.role === 'Admin' || currentUser?.role === 'Manager')
     ? (leaves || []).filter(l => l.status === 'Pending Approval').length
+    : 0;
+
+  const pendingRegAdminCount = (currentUser?.role === 'Admin' || currentUser?.role === 'Manager')
+    ? (regularizations || []).filter(r => r.status === 'Pending Approval').length
     : 0;
 
   // Check if current user has punched in for today (format: DD-MM-YYYY)
@@ -118,7 +122,9 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         advanceAmounts,
         resignations,
         performanceCases,
-        attendance
+        attendance,
+        holidays,
+        regularizations
       });
       const storageKey = `rajalakshmy_read_notifications_${currentUser?.id || 'guest'}`;
       const read = JSON.parse(localStorage.getItem(storageKey) || '[]');
@@ -126,7 +132,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
     } catch {
       return 0;
     }
-  }, [currentUser, customers, bankLogins, leads, leaves, advanceAmounts, resignations, performanceCases, attendance, notifSyncTick]);
+  }, [currentUser, customers, bankLogins, leads, leaves, advanceAmounts, resignations, performanceCases, attendance, holidays, regularizations, notifSyncTick]);
 
   const NavContent = ({ isExpanded = true, isMobile = false }) => {
     const dailyActivitiesMenu = canAccessRoute('daily-activities') && currentUser?.role !== 'Admin' && (
@@ -489,6 +495,14 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
               <CalendarCheck className="w-4 h-4 shrink-0 text-amber-400" />
               {isExpanded && <span>Approve leaves</span>}
             </div>
+            {isExpanded && (pendingLeavesAdminCount + pendingRegAdminCount > 0) && (
+              <span
+                className="text-[10px] bg-amber-400 text-amber-950 font-bold px-1.5 py-0.5 rounded-full animate-pulse"
+                title={`${pendingLeavesAdminCount} Pending Leaves, ${pendingRegAdminCount} Pending Regularizations`}
+              >
+                {pendingLeavesAdminCount + pendingRegAdminCount}
+              </span>
+            )}
           </NavLink>
         )}
 

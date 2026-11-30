@@ -10,7 +10,8 @@ export const getSystemNotifications = ({
   resignations = [],
   performanceCases = [],
   attendance = [],
-  holidays = []
+  holidays = [],
+  regularizations = []
 }) => {
   if (!currentUser) return [];
 
@@ -211,6 +212,23 @@ export const getSystemNotifications = ({
         });
       });
 
+    // Pending Attendance Regularizations (Field visit / Power cut)
+    (regularizations || [])
+      .filter(r => r.status === 'Pending Approval')
+      .forEach(r => {
+        notifications.push({
+          id: `notif-reg-${r.id}`,
+          type: 'approval',
+          category: 'Attendance Regularization',
+          title: `Regularization Request: ${r.employeeName}`,
+          message: `${r.formattedDate || r.missedDate} (${r.expectedInTime || '09:30 AM'}) • ${r.reason}${r.remarks ? ` — "${r.remarks}"` : ''}`,
+          time: r.formattedDate || r.missedDate || 'Pending',
+          link: '/approve-leaves',
+          priority: 'high',
+          createdAt: r.requestedAt?.slice(0, 10) || todayIso
+        });
+      });
+
     // Pending Advances
     advanceAmounts
       .filter(a => a.status === 'Pending Approval')
@@ -277,6 +295,28 @@ export const getSystemNotifications = ({
           link: '/performance',
           priority: 'low',
           createdAt: p.approvalDate || todayIso
+        });
+      });
+
+    // Attendance Regularization status updates for employee
+    (regularizations || [])
+      .filter(r => r.employeeId === currentUser.id && (r.status === 'Approved' || r.status === 'Rejected'))
+      .forEach(r => {
+        const isAppr = r.status === 'Approved';
+        notifications.push({
+          id: `notif-reg-stat-${r.id}`,
+          type: isAppr ? 'status' : 'approval',
+          category: 'Attendance Regularization',
+          title: isAppr
+            ? `Attendance Regularized & Marked Present!`
+            : `Regularization Request Declined`,
+          message: isAppr
+            ? `Your missed punch for ${r.formattedDate || r.missedDate} (${r.reason}) was approved by Admin. You are marked Present!`
+            : `Your regularization request for ${r.formattedDate || r.missedDate} was rejected. Feedback: ${r.actionRemarks || 'Declined'}`,
+          time: r.actionedAt || r.formattedDate || 'Recent',
+          link: '/attendance',
+          priority: isAppr ? 'medium' : 'high',
+          createdAt: r.actionedAt || todayIso
         });
       });
   }
