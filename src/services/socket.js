@@ -2,13 +2,8 @@ import { io } from 'socket.io-client';
 
 const getSocketUrl = () => {
   const envUrl = import.meta.env.VITE_SOCKET_URL;
-  if (typeof window !== 'undefined' && window.location && window.location.hostname) {
-    const host = window.location.hostname;
-    if (host !== 'localhost' && host !== '127.0.0.1') {
-      return `http://${host}:5000`;
-    }
-  }
-  return envUrl || 'http://localhost:5000';
+  if (envUrl !== undefined && envUrl !== '') return envUrl;
+  return undefined; // Connects to same-origin host via Vite proxy (zero CORS / zero OPTIONS)
 };
 
 const SOCKET_URL = getSocketUrl();

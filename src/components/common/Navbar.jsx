@@ -65,19 +65,7 @@ export const Navbar = ({ pageTitle, toggleSidebar, isSidebarOpen }) => {
 
         {/* Quick Role Switcher Pill */}
         <div className="relative" ref={roleSwitcherRef}>
-          <button
-            onClick={() => {
-              setRoleSwitcherOpen(prev => !prev);
-              setProfileOpen(false);
-            }}
-            className="flex items-center gap-1 rounded-xl border border-white/25 bg-white/10 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition shadow-sm"
-            title="Switch Prototype Role"
-          >
-            <Shield className="w-3.5 h-3.5 text-gold-300 hidden xs:inline" />
-            <span className="font-semibold text-white/80 hidden md:inline">Role:</span>
-            <span className="font-bold text-white text-[11px] sm:text-xs">{currentUser?.role || 'Role'}</span>
-            <ChevronDown className="w-3 h-3 text-white/80" />
-          </button>
+         
 
           {roleSwitcherOpen && (
             <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 bg-white py-1.5 shadow-2xl z-50 animate-fade-in">
