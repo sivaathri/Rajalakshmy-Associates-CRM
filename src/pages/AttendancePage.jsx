@@ -348,173 +348,134 @@ export const AttendancePage = ({ initialTab }) => {
       {/* TAB 1: DAILY IN-PUNCH & HISTORY                      */}
       {/* ==================================================== */}
       {!isStrictAdmin && activeTab === 'attendance' && (
-        <div className="space-y-6">
-          {/* Primary Punch Action & Personal Metric Cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Today's Punch Action Card (5 cols) */}
-            <div className="lg:col-span-5 rounded-2xl border-2 border-gold-300 bg-gradient-to-br from-white via-[#FAF6EF]/60 to-gold-50/40 p-6 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between pb-3 border-b border-gold-200">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-burgundy-900 text-gold-300">
-                      <Clock className="w-4 h-4" />
-                    </span>
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900 font-corporate">
-                        Your In-Time Punch
-                      </h3>
-                      <span className="text-[10px] text-slate-500 font-mono">
-                        {currentUser?.name} ({currentUser?.role})
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-xs font-mono font-bold text-burgundy-900 bg-white px-2 py-0.5 rounded border border-gold-200">
-                    {todayFormatted}
+        <div className="space-y-5">
+          {/* 1. Personal Summary Metric Cards (Compact 3-Card Row with No Extra White Space) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {/* Card 1: Today's Status */}
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
+              <div className={`absolute top-0 left-0 h-1 w-full ${userTodayPunch ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-500 tracking-wide">Today's Attendance</span>
+                <span className={`p-2 rounded-xl ${userTodayPunch ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                  {userTodayPunch ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Clock className="w-4 h-4 text-amber-600" />}
+                </span>
+              </div>
+              <div className="mt-3">
+                <div className="flex items-center gap-2">
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
+                    userTodayPunch 
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
+                      : 'bg-amber-100 text-amber-800 border border-amber-300'
+                  }`}>
+                    <span className={`w-2 h-2 rounded-full ${userTodayPunch ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                    {userTodayPunch ? 'Present (In-Time)' : 'Not Punched In'}
                   </span>
                 </div>
-
-                <div className="py-6">
+                <p className="text-xs font-medium text-slate-600 mt-2 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-slate-400" />
                   {userTodayPunch ? (
-                    <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-5 text-center space-y-3">
-                      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 shadow-sm">
-                        <CheckCircle2 className="w-8 h-8 text-emerald-600" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-emerald-900 uppercase tracking-wider block">
-                          Punched In Successfully Today
-                        </span>
-                        <span className="text-2xl font-mono font-extrabold text-emerald-800 block mt-1">
-                          {userTodayPunch.inTime}
-                        </span>
-                        <span className="text-[11px] text-emerald-700 block mt-0.5">
-                          Date: <strong className="font-mono">{userTodayPunch.date}</strong> (DD-MM-YYYY)
-                        </span>
-                      </div>
-                      <div className="pt-2 border-t border-emerald-200/60 flex items-center justify-center gap-2">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shadow-sm">
-                          Status: {userTodayPunch.status}
-                        </span>
-                        <span className="text-[10px] text-slate-500 font-medium">
-                          Mode: {userTodayPunch.punchMode || 'Web In-Punch'}
-                        </span>
-                      </div>
-                    </div>
+                    <span>In-Time: <strong className="font-mono text-slate-900">{userTodayPunch.inTime}</strong></span>
                   ) : (
-                    <div className="space-y-4 text-center">
-                      <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-200 text-left">
-                        <div className="text-xs font-bold text-amber-900 flex items-center gap-1.5 mb-1">
-                          <Clock className="w-3.5 h-3.5 text-amber-700" />
-                          <span>In-Time Punch Pending for Today</span>
-                        </div>
-                        <p className="text-[11px] text-amber-800 leading-relaxed">
-                          You haven't marked your in-time attendance punch for <strong className="font-mono">{todayFormatted}</strong> yet. Click the button below to register your in-punch.
-                        </p>
-                      </div>
-
-                      {isStrictAdmin ? (
-                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center">
-                          <ShieldCheck className="w-8 h-8 text-burgundy-900 mx-auto mb-1.5" />
-                          <p className="text-xs font-bold text-slate-800">Admin Account</p>
-                          <p className="text-[11px] text-slate-500 mt-0.5">Admin accounts are exempted from daily attendance punch in.</p>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={punchIn}
-                          className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-800 text-white font-extrabold text-base shadow-lg hover:shadow-xl hover:from-emerald-700 hover:to-teal-900 transition-all flex items-center justify-center gap-2.5 group transform active:scale-98"
-                        >
-                          <Clock className="w-5 h-5 text-emerald-200 group-hover:rotate-12 transition-transform" />
-                          <span>PUNCH IN (IN TIME)</span>
-                        </button>
-                      )}
-                      <span className="text-[10px] text-slate-400 block">
-                        Recorded Date Format: <strong className="font-mono text-slate-600">DD-MM-YYYY</strong>
-                      </span>
-                    </div>
+                    <span className="text-slate-500">Punch required for today</span>
                   )}
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-slate-200/80 text-[11px] text-slate-500 flex items-center justify-between">
-                <span>Terminal: Rajalakshmy CRM</span>
-                <span className="font-semibold text-slate-700 font-mono">{currentUser?.id}</span>
+                </p>
               </div>
             </div>
 
-            {/* Personal Stats Grid (7 cols) */}
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              {/* Card 1: Today's Status */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden group">
-                <div className={`absolute top-0 left-0 h-1 w-full ${userTodayPunch ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-500 tracking-wide">Today's Attendance</span>
-                  <span className={`p-2 rounded-xl ${userTodayPunch ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
-                    {userTodayPunch ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Clock className="w-4 h-4 text-amber-600" />}
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <div className="flex items-center gap-2">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
-                      userTodayPunch 
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
-                        : 'bg-amber-100 text-amber-800 border border-amber-300'
-                    }`}>
-                      <span className={`w-2 h-2 rounded-full ${userTodayPunch ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
-                      {userTodayPunch ? 'Present (In-Time)' : 'Not Punched In'}
-                    </span>
-                  </div>
-                  <p className="text-xs font-medium text-slate-600 mt-2 flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-slate-400" />
-                    {userTodayPunch ? (
-                      <span>In-Time: <strong className="font-mono text-slate-900">{userTodayPunch.inTime}</strong></span>
-                    ) : (
-                      <span className="text-slate-500">Punch required for today</span>
-                    )}
-                  </p>
-                </div>
+            {/* Card 2: This Month's Punches */}
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
+              <div className="absolute top-0 left-0 h-1 w-full bg-blue-500" />
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-500 tracking-wide">Present This Month</span>
+                <span className="p-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200">
+                  <Calendar className="w-4 h-4 text-blue-600" />
+                </span>
               </div>
-
-              {/* Card 2: This Month's Punches */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden group">
-                <div className="absolute top-0 left-0 h-1 w-full bg-blue-500" />
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-500 tracking-wide">Present This Month</span>
-                  <span className="p-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200">
-                    <Calendar className="w-4 h-4 text-blue-600" />
-                  </span>
+              <div className="mt-3">
+                <div className="text-2xl font-extrabold text-slate-900 font-mono flex items-baseline gap-1.5">
+                  {myMonthPunchesCount}
+                  <span className="text-xs font-bold text-slate-400 font-sans uppercase">Days Present</span>
                 </div>
-                <div className="mt-3">
-                  <div className="text-2xl font-extrabold text-slate-900 font-mono flex items-baseline gap-1.5">
-                    {myMonthPunchesCount}
-                    <span className="text-xs font-bold text-slate-400 font-sans uppercase">Days Present</span>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-1.5">
-                    Marked for current calendar month
-                  </p>
-                </div>
+                <p className="text-xs text-slate-500 mt-1.5">
+                  Marked for current calendar month
+                </p>
               </div>
+            </div>
 
-              {/* Card 3: Approved Leaves */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden group">
-                <div className="absolute top-0 left-0 h-1 w-full bg-purple-500" />
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-500 tracking-wide">Approved Leaves</span>
-                  <span className="p-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
-                    <CalendarCheck className="w-4 h-4 text-purple-600" />
-                  </span>
+            {/* Card 3: Approved Leaves */}
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
+              <div className="absolute top-0 left-0 h-1 w-full bg-purple-500" />
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-500 tracking-wide">Approved Leaves</span>
+                <span className="p-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
+                  <CalendarCheck className="w-4 h-4 text-purple-600" />
+                </span>
+              </div>
+              <div className="mt-3">
+                <div className="text-2xl font-extrabold text-purple-900 font-mono flex items-baseline gap-1.5">
+                  {myLeaves.filter(l => l.status === 'Approved').reduce((acc, c) => acc + (c.daysCount || 1), 0)}
+                  <span className="text-xs font-bold text-slate-400 font-sans uppercase">Days Taken</span>
                 </div>
-                <div className="mt-3">
-                  <div className="text-2xl font-extrabold text-purple-900 font-mono flex items-baseline gap-1.5">
-                    {myLeaves.filter(l => l.status === 'Approved').reduce((acc, c) => acc + (c.daysCount || 1), 0)}
-                    <span className="text-xs font-bold text-slate-400 font-sans uppercase">Days Taken</span>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-1.5">
-                    Authorized leave taken this year
-                  </p>
-                </div>
+                <p className="text-xs text-slate-500 mt-1.5">
+                  Authorized leave taken this year
+                </p>
               </div>
             </div>
           </div>
+
+          {/* 2. Today's Punch Action Banner / Status */}
+          {userTodayPunch ? (
+            <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-teal-50/40 to-emerald-50 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+                  <CheckCircle2 className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-emerald-950 uppercase tracking-wide">
+                      Punched In Successfully Today
+                    </span>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shadow-xs">
+                      {userTodayPunch.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Recorded at <strong className="font-mono text-emerald-900">{userTodayPunch.inTime}</strong> on <strong className="font-mono">{userTodayPunch.date}</strong> • Mode: <span className="font-medium text-slate-700">{userTodayPunch.punchMode || 'Web In-Punch'}</span>
+                  </p>
+                </div>
+              </div>
+              <div className="text-xs text-slate-500 flex sm:flex-col sm:items-end justify-between font-mono">
+                <span>Terminal: Rajalakshmy CRM</span>
+                <span className="font-bold text-slate-700">{currentUser?.id}</span>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border-2 border-gold-300 bg-gradient-to-br from-white via-[#FAF6EF]/60 to-gold-50/40 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-burgundy-900 text-gold-300">
+                    <Clock className="w-4 h-4" />
+                  </span>
+                  <h3 className="text-sm font-bold text-slate-900 font-corporate">
+                    Daily In-Time Attendance Punch Pending
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-600 max-w-xl">
+                  You haven't marked your in-time attendance punch for <strong className="font-mono">{todayFormatted}</strong> yet. Register your in-punch before starting your workday.
+                </p>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={punchIn}
+                  className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-800 text-white font-extrabold text-sm shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+                >
+                  <Clock className="w-4 h-4 text-emerald-200" />
+                  <span>PUNCH IN (IN TIME)</span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Personal Attendance History Table Section */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
@@ -528,22 +489,11 @@ export const AttendancePage = ({ initialTab }) => {
                   <h3 className="text-base font-bold text-slate-900 font-corporate">
                     My Attendance In-Time History
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    Personal audit log of your in-time punches recorded in DD-MM-YYYY format
-                  </p>
+                
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleExportCSV}
-                  className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm transition"
-                >
-                  <Download className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Export My Attendance CSV</span>
-                </button>
-              </div>
+           
             </div>
 
             {/* Filter Bar with Search and Calendar Date Range Picker */}
