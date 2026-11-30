@@ -16,6 +16,8 @@ import {
 } from '../data/mockData';
 import { useAuth, isOpsOrAdmin } from './AuthContext';
 import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate } from '../utils/formatters';
+import { api } from '../services/api';
+import { initSocketClient } from '../services/socket';
 
 const normalizeRecordContacts = (item) => {
   if (!item || typeof item !== 'object') return item;
@@ -553,6 +555,133 @@ export const CRMProvider = ({ children }) => {
       setCallLocks(current);
     }
   }, [currentUser?.id]);
+
+  // Live MySQL Database & Socket.io Real-Time Synchronization Engine
+  useEffect(() => {
+    const socket = initSocketClient(currentUser);
+
+    // Initial state hydration from MySQL backend
+    api.init.getInitialState()
+      .then(res => {
+        if (res.success && res.data) {
+          const d = res.data;
+          if (Array.isArray(d.customers) && d.customers.length > 0) {
+            setCustomers(ensureUniqueCustomerIds(d.customers));
+          }
+          if (Array.isArray(d.bankLogins)) setBankLogins(d.bankLogins);
+          if (Array.isArray(d.leads)) setLeads(d.leads);
+          if (Array.isArray(d.calls)) setCalls(d.calls);
+          if (Array.isArray(d.dailyActivities)) setDailyActivities(d.dailyActivities);
+          if (Array.isArray(d.attendance)) setAttendance(d.attendance.filter(a => !isSundayDate(a.date)));
+          if (Array.isArray(d.leaves)) setLeaves(d.leaves);
+          if (Array.isArray(d.regularizations)) setRegularizations(d.regularizations);
+          if (Array.isArray(d.advanceAmounts)) setAdvanceAmounts(d.advanceAmounts);
+          if (Array.isArray(d.resignations)) setResignations(d.resignations);
+          if (Array.isArray(d.performanceCases)) setPerformanceCases(d.performanceCases);
+          if (Array.isArray(d.holidays)) setHolidays(d.holidays);
+          if (Array.isArray(d.employees) && d.employees.length > 0) setEmployees(d.employees);
+          console.log('[CRM Context] Loaded real-time collections from MySQL server.');
+        }
+      })
+      .catch(err => {
+        console.warn('[CRM Context] Backend API offline, working with cached records:', err.message);
+      });
+
+    if (socket) {
+      socket.on('customer:created', (newCust) => {
+        setCustomers(prev => [newCust, ...prev.filter(c => c.id !== newCust.id)]);
+      });
+      socket.on('customer:updated', (updatedCust) => {
+        setCustomers(prev => prev.map(c => c.id === updatedCust.id ? updatedCust : c));
+      });
+      socket.on('customer:deleted', ({ id }) => {
+        setCustomers(prev => prev.filter(c => c.id !== id && c.customerId !== id));
+      });
+      socket.on('customer:doc_added', ({ customerId, document }) => {
+        setCustomers(prev => prev.map(c => {
+          if (c.id === customerId) {
+            const docs = c.documents || [];
+            return { ...c, documents: [...docs.filter(d => d.id !== document.id), document] };
+          }
+          return c;
+        }));
+      });
+      socket.on('customer:doc_deleted', ({ customerId, docId }) => {
+        setCustomers(prev => prev.map(c => {
+          if (c.id === customerId) {
+            return { ...c, documents: (c.documents || []).filter(d => d.id !== docId) };
+          }
+          return c;
+        }));
+      });
+      socket.on('bankLogin:created', (item) => {
+        setBankLogins(prev => [item, ...prev.filter(b => b.id !== item.id)]);
+      });
+      socket.on('bankLogin:updated', (item) => {
+        setBankLogins(prev => prev.map(b => b.id === item.id ? item : b));
+      });
+      socket.on('bankLogin:deleted', ({ id }) => {
+        setBankLogins(prev => prev.filter(b => b.id !== id));
+      });
+      socket.on('lead:created', (item) => {
+        setLeads(prev => [item, ...prev.filter(l => l.id !== item.id)]);
+      });
+      socket.on('lead:updated', (item) => {
+        setLeads(prev => prev.map(l => l.id === item.id ? item : l));
+      });
+      socket.on('lead:deleted', ({ id }) => {
+        setLeads(prev => prev.filter(l => l.id !== id));
+      });
+      socket.on('call:logged', (item) => {
+        setCalls(prev => [item, ...prev]);
+      });
+      socket.on('activity:created', (item) => {
+        setDailyActivities(prev => [item, ...prev]);
+      });
+      socket.on('attendance:punched', (item) => {
+        setAttendance(prev => [item, ...prev.filter(a => !(a.employeeId === item.employeeId && a.date === item.date))]);
+      });
+      socket.on('leave:applied', (item) => {
+        setLeaves(prev => [item, ...prev.filter(l => l.id !== item.id)]);
+      });
+      socket.on('leave:status_updated', (item) => {
+        setLeaves(prev => prev.map(l => l.id === item.id ? item : l));
+      });
+      socket.on('regularization:requested', (item) => {
+        setRegularizations(prev => [item, ...prev.filter(r => r.id !== item.id)]);
+      });
+      socket.on('regularization:status_updated', (item) => {
+        setRegularizations(prev => prev.map(r => r.id === item.id ? item : r));
+      });
+      socket.on('advance:requested', (item) => {
+        setAdvanceAmounts(prev => [item, ...prev.filter(a => a.id !== item.id)]);
+      });
+      socket.on('advance:status_updated', (item) => {
+        setAdvanceAmounts(prev => prev.map(a => a.id === item.id ? item : a));
+      });
+      socket.on('resignation:submitted', (item) => {
+        setResignations(prev => [item, ...prev.filter(r => r.id !== item.id)]);
+      });
+      socket.on('resignation:status_updated', (item) => {
+        setResignations(prev => prev.map(r => r.id === item.id ? item : r));
+      });
+      socket.on('performance:created', (item) => {
+        setPerformanceCases(prev => [item, ...prev.filter(p => p.id !== item.id)]);
+      });
+      socket.on('performance:status_updated', (item) => {
+        setPerformanceCases(prev => prev.map(p => p.id === item.id ? item : p));
+      });
+      socket.on('holiday:published', (item) => {
+        setHolidays(prev => [item, ...prev.filter(h => h.id !== item.id)]);
+      });
+      socket.on('user:created', (item) => {
+        setEmployees(prev => [item, ...prev.filter(e => e.id !== item.id)]);
+      });
+      socket.on('user:updated', (item) => {
+        setEmployees(prev => prev.map(e => e.id === item.id ? item : e));
+      });
+    }
+  }, [currentUser]);
 
   const claimCallLock = (customerId) => {
     if (!customerId || !currentUser?.id) return { ok: true };

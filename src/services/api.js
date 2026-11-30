@@ -1,0 +1,141 @@
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+
+async function request(endpoint, options = {}) {
+  const url = `${API_BASE_URL}${endpoint}`;
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(options.headers || {})
+  };
+
+  try {
+    const res = await fetch(url, { ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.message || `Request failed with status ${res.status}`);
+    }
+    return data;
+  } catch (err) {
+    console.warn(`[API] Error on ${options.method || 'GET'} ${endpoint}:`, err.message);
+    throw err;
+  }
+}
+
+export const api = {
+  // Init endpoint (fast single-roundtrip hydration)
+  init: {
+    getInitialState: () => request('/init')
+  },
+
+  // Auth
+  auth: {
+    login: (employeeId, password) => request('/auth/login', { method: 'POST', body: JSON.stringify({ employeeId, password }) }),
+    getCurrentUser: (id) => request(`/auth/me?id=${encodeURIComponent(id)}`)
+  },
+
+  // Customers
+  customers: {
+    getAll: () => request('/customers'),
+    getById: (id) => request(`/customers/${id}`),
+    getNextId: () => request('/customers/next-id'),
+    create: (data) => request('/customers', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id, data) => request(`/customers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id) => request(`/customers/${id}`, { method: 'DELETE' }),
+    addDocument: (id, doc) => request(`/customers/${id}/documents`, { method: 'POST', body: JSON.stringify(doc) }),
+    deleteDocument: (id, docId) => request(`/customers/${id}/documents/${docId}`, { method: 'DELETE' }),
+    addService: (id, service) => request(`/customers/${id}/services`, { method: 'POST', body: JSON.stringify(service) })
+  },
+
+  // Bank Logins
+  bankLogins: {
+    getAll: () => request('/bank-logins'),
+    getById: (id) => request(`/bank-logins/${id}`),
+    create: (data) => request('/bank-logins', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id, data) => request(`/bank-logins/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id) => request(`/bank-logins/${id}`, { method: 'DELETE' })
+  },
+
+  // Leads
+  leads: {
+    getAll: () => request('/leads'),
+    getById: (id) => request(`/leads/${id}`),
+    create: (data) => request('/leads', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id, data) => request(`/leads/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id) => request(`/leads/${id}`, { method: 'DELETE' })
+  },
+
+  // Telecalling / Calls
+  telecalling: {
+    getAllCalls: () => request('/telecalling/calls'),
+    logCall: (data) => request('/telecalling/calls', { method: 'POST', body: JSON.stringify(data) })
+  },
+
+  // Daily Activities
+  dailyActivities: {
+    getAll: () => request('/daily-activities'),
+    create: (data) => request('/daily-activities', { method: 'POST', body: JSON.stringify(data) })
+  },
+
+  // Attendance
+  attendance: {
+    getAll: () => request('/attendance'),
+    getByEmployee: (empId) => request(`/attendance/employee/${empId}`),
+    punchIn: (data) => request('/attendance/punch-in', { method: 'POST', body: JSON.stringify(data) }),
+    delete: (id) => request(`/attendance/${id}`, { method: 'DELETE' })
+  },
+
+  // Leaves
+  leaves: {
+    getAll: () => request('/leaves'),
+    apply: (data) => request('/leaves', { method: 'POST', body: JSON.stringify(data) }),
+    updateStatus: (id, data) => request(`/leaves/${id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id) => request(`/leaves/${id}`, { method: 'DELETE' })
+  },
+
+  // Regularization
+  regularizations: {
+    getAll: () => request('/regularizations'),
+    request: (data) => request('/regularizations', { method: 'POST', body: JSON.stringify(data) }),
+    updateStatus: (id, data) => request(`/regularizations/${id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id) => request(`/regularizations/${id}`, { method: 'DELETE' })
+  },
+
+  // Advance Amounts
+  advances: {
+    getAll: () => request('/advances'),
+    request: (data) => request('/advances', { method: 'POST', body: JSON.stringify(data) }),
+    updateStatus: (id, data) => request(`/advances/${id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id) => request(`/advances/${id}`, { method: 'DELETE' })
+  },
+
+  // Resignations
+  resignations: {
+    getAll: () => request('/resignations'),
+    submit: (data) => request('/resignations', { method: 'POST', body: JSON.stringify(data) }),
+    updateStatus: (id, data) => request(`/resignations/${id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id) => request(`/resignations/${id}`, { method: 'DELETE' })
+  },
+
+  // Performance Cases
+  performance: {
+    getAll: () => request('/performance'),
+    create: (data) => request('/performance', { method: 'POST', body: JSON.stringify(data) }),
+    updateStatus: (id, data) => request(`/performance/${id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id) => request(`/performance/${id}`, { method: 'DELETE' })
+  },
+
+  // Holidays
+  holidays: {
+    getAll: () => request('/holidays'),
+    create: (data) => request('/holidays', { method: 'POST', body: JSON.stringify(data) }),
+    delete: (id) => request(`/holidays/${id}`, { method: 'DELETE' })
+  },
+
+  // Users
+  users: {
+    getAll: () => request('/users'),
+    getById: (id) => request(`/users/${id}`),
+    create: (data) => request('/users', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id, data) => request(`/users/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id) => request(`/users/${id}`, { method: 'DELETE' })
+  }
+};

@@ -196,7 +196,11 @@ export const NotificationsPage = () => {
             { id: 'Telecalling', label: 'Call Reminders' },
             { id: 'Assign Lead', label: 'Assign Leads' },
             { id: 'Bank File', label: 'Bank 2-Day Due' },
-            ...(!['admin'].includes(String(currentUser?.role || '').toLowerCase().trim())
+            ...(!(
+              String(currentUser?.role || '').toLowerCase().includes('admin') ||
+              String(currentUser?.title || currentUser?.designation || '').toLowerCase().includes('admin') ||
+              String(currentUser?.id || '').toUpperCase().trim() === 'EMP001'
+            )
               ? [{ id: 'Attendance', label: 'Attendance' }]
               : []),
             { id: 'Attendance Regularization', label: 'Regularizations' },

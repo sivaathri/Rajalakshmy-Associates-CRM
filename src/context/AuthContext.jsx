@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { INITIAL_EMPLOYEES } from '../data/mockData';
 import { formatMobileNumber } from '../utils/formatters';
+import { api } from '../services/api';
+import { initSocketClient, joinUserRoom, joinRoleRoom } from '../services/socket';
 
 const AuthContext = createContext();
 
@@ -37,10 +39,24 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     if (currentUser) {
       localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(currentUser));
+      initSocketClient(currentUser);
+      joinUserRoom(currentUser.id);
+      joinRoleRoom(currentUser.role);
     } else {
       localStorage.removeItem(STORAGE_KEY_AUTH);
     }
   }, [currentUser]);
+
+  // Sync users from MySQL backend on startup
+  useEffect(() => {
+    api.users.getAll()
+      .then(res => {
+        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+          localStorage.setItem('rajalakshmy_employees_v2', JSON.stringify(res.data));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const showToast = (message, type = 'success') => {
     setToastMessage({ message, type, id: Date.now() });
@@ -62,7 +78,25 @@ export const AuthProvider = ({ children }) => {
     return INITIAL_EMPLOYEES.map(normalizeUserContact);
   };
 
-  const login = (employeeId, password) => {
+  const login = async (employeeId, password) => {
+    // 1. Try backend API login
+    try {
+      const res = await api.auth.login(employeeId, password);
+      if (res.success && res.user) {
+        const employee = normalizeUserContact(res.user);
+        setCurrentUser(employee);
+        setLoginSessionNonce(n => n + 1);
+        if (['RM', 'Sales Manager', 'Ops'].includes(employee.role)) {
+          setShowFollowUpModal(true);
+        }
+        showToast(`Welcome back, ${employee.name} (${employee.role})`, 'success');
+        return { success: true, user: employee };
+      }
+    } catch (apiErr) {
+      console.warn('Backend login attempt:', apiErr.message);
+    }
+
+    // 2. Fallback to local stored employees if offline
     const allEmployees = getStoredEmployees();
     const q = (employeeId || '').trim().toLowerCase();
     const employee = allEmployees.find(
