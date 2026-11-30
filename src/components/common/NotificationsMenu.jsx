@@ -148,6 +148,11 @@ export const NotificationsMenu = () => {
         return <Sparkles className="w-4 h-4 text-amber-600" />;
       case 'approval':
         return <AlertCircle className="w-4 h-4 text-blue-600" />;
+      case 'status':
+        return <CheckCircle className="w-4 h-4 text-emerald-600" />;
+      case 'alert':
+      case 'rejected':
+        return <AlertCircle className="w-4 h-4 text-rose-600" />;
       default:
         return <CheckCircle className="w-4 h-4 text-slate-500" />;
     }

@@ -1692,6 +1692,11 @@ export const CRMProvider = ({ children }) => {
 
     setLeaves(prev => [newLeave, ...prev]);
     showToast(`Leave application submitted for ${newLeave.daysCount} day(s)${newLeave.isHalfDay ? ` (${newLeave.halfDaySession || 'Half Day'})` : ''}! Waiting for Admin approval.`, 'success');
+    try {
+      window.dispatchEvent(new Event('notifications-read-updated'));
+    } catch {
+      // ignore
+    }
     return newLeave;
   };
 
@@ -1705,6 +1710,11 @@ export const CRMProvider = ({ children }) => {
       actionRemarks: remarks || 'Leave request approved'
     } : l));
     showToast(`Leave requisition ${leaveId} has been APPROVED!`, 'success');
+    try {
+      window.dispatchEvent(new Event('notifications-read-updated'));
+    } catch {
+      // ignore
+    }
   };
 
   const rejectLeave = (leaveId, remarks = '') => {
@@ -1717,6 +1727,11 @@ export const CRMProvider = ({ children }) => {
       actionRemarks: remarks || 'Leave request declined'
     } : l));
     showToast(`Leave requisition ${leaveId} has been REJECTED.`, 'info');
+    try {
+      window.dispatchEvent(new Event('notifications-read-updated'));
+    } catch {
+      // ignore
+    }
   };
 
   // ----------------------------------------------------
@@ -1836,6 +1851,11 @@ export const CRMProvider = ({ children }) => {
 
     setRegularizations(prev => [newRegularization, ...prev]);
     showToast(`Regularization request for ${formattedDate} submitted! Waiting for Admin approval.`, 'success');
+    try {
+      window.dispatchEvent(new Event('notifications-read-updated'));
+    } catch {
+      // ignore
+    }
     return newRegularization;
   };
 
@@ -1880,6 +1900,11 @@ export const CRMProvider = ({ children }) => {
     });
 
     showToast(`Attendance regularized for ${targetReg.employeeName} on ${targetDate}. Marked as PRESENT!`, 'success');
+    try {
+      window.dispatchEvent(new Event('notifications-read-updated'));
+    } catch {
+      // ignore
+    }
   };
 
   const rejectRegularization = (regId, adminRemarks = '') => {
@@ -1896,6 +1921,11 @@ export const CRMProvider = ({ children }) => {
     } : r));
 
     showToast(`Regularization request for ${targetReg.employeeName} has been REJECTED.`, 'info');
+    try {
+      window.dispatchEvent(new Event('notifications-read-updated'));
+    } catch {
+      // ignore
+    }
   };
 
   // ----------------------------------------------------

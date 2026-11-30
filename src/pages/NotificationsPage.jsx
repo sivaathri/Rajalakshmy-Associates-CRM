@@ -145,6 +145,11 @@ export const NotificationsPage = () => {
         return <Sparkles className="w-5 h-5 text-amber-600" />;
       case 'approval':
         return <AlertCircle className="w-5 h-5 text-blue-600" />;
+      case 'status':
+        return <CheckCircle className="w-5 h-5 text-emerald-600" />;
+      case 'alert':
+      case 'rejected':
+        return <AlertCircle className="w-5 h-5 text-rose-600" />;
       default:
         return <CheckCircle className="w-5 h-5 text-slate-500" />;
     }
@@ -193,6 +198,7 @@ export const NotificationsPage = () => {
             { id: 'Bank File', label: 'Bank 2-Day Due' },
             { id: 'Attendance', label: 'Attendance' },
             { id: 'Attendance Regularization', label: 'Regularizations' },
+            { id: 'Leave Application', label: 'Leaves' },
             { id: 'Company Holiday', label: 'Company Holidays' },
             ...(currentUser?.role === 'Admin' || currentUser?.role === 'Manager' ? [{ id: 'Leave Approval', label: 'Approvals' }] : [])
           ].map(btn => (

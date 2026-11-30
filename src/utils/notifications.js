@@ -223,9 +223,50 @@ export const getSystemNotifications = ({
           title: `Regularization Request: ${r.employeeName}`,
           message: `${r.formattedDate || r.missedDate} • ${r.reason}${r.remarks ? ` — "${r.remarks}"` : ''}`,
           time: r.formattedDate || r.missedDate || 'Pending',
-          link: '/approve-leaves',
+          link: '/attendance',
           priority: 'high',
           createdAt: r.requestedAt?.slice(0, 10) || todayIso
+        });
+      });
+
+    // Recent Regularization Decisions for Admin
+    (regularizations || [])
+      .filter(r => r.status === 'Approved' || r.status === 'Rejected')
+      .slice(0, 10)
+      .forEach(r => {
+        const isAppr = r.status === 'Approved';
+        notifications.push({
+          id: `notif-admin-reg-${r.id}`,
+          type: isAppr ? 'status' : 'alert',
+          category: 'Attendance Regularization',
+          title: isAppr ? `Regularization Approved: ${r.employeeName}` : `Regularization Rejected: ${r.employeeName}`,
+          message: `${r.formattedDate || r.missedDate} (${r.reason}) • Marked ${isAppr ? 'Present' : 'Rejected'} by ${r.actionedBy || 'Admin'}${r.actionRemarks ? ` — "${r.actionRemarks}"` : ''}`,
+          time: r.actionedAt ? formatDateDDMMYYYY(r.actionedAt) : 'Recent',
+          link: '/attendance',
+          priority: isAppr ? 'medium' : 'high',
+          createdAt: r.actionedAt || todayIso
+        });
+      });
+
+    // Recent Leave Decisions for Admin
+    (leaves || [])
+      .filter(l => l.status === 'Approved' || l.status === 'Rejected')
+      .slice(0, 10)
+      .forEach(l => {
+        const isAppr = l.status === 'Approved';
+        const durationText = l.startDate === l.endDate || !l.endDate
+          ? (l.startDate ? formatDateDDMMYYYY(l.startDate) : l.duration || 'requested date')
+          : `${formatDateDDMMYYYY(l.startDate)} to ${formatDateDDMMYYYY(l.endDate)}`;
+        notifications.push({
+          id: `notif-admin-leave-${l.id}`,
+          type: isAppr ? 'status' : 'alert',
+          category: 'Leave Approval',
+          title: isAppr ? `Leave Approved: ${l.employeeName}` : `Leave Rejected: ${l.employeeName}`,
+          message: `${l.leaveType} (${durationText}) • ${isAppr ? 'Approved' : 'Rejected'} by ${l.actionedBy || 'Admin'}${l.actionRemarks ? ` — "${l.actionRemarks}"` : ''}`,
+          time: l.actionedAt ? formatDateDDMMYYYY(l.actionedAt) : 'Recent',
+          link: '/attendance',
+          priority: isAppr ? 'medium' : 'high',
+          createdAt: l.actionedAt || todayIso
         });
       });
 
@@ -279,47 +320,127 @@ export const getSystemNotifications = ({
           createdAt: p.caseDate || todayIso
         });
       });
-  } else {
-    // For Employees / RMs: Status updates on submitted requests
-    performanceCases
-      .filter(p => (p.submittedBy === currentUser.id || p.submittedByName === currentUser.name) && p.status === 'Approved')
-      .slice(0, 3)
-      .forEach(p => {
-        notifications.push({
-          id: `notif-case-appr-${p.id}`,
-          type: 'status',
-          category: 'Performance',
-          title: `Case Approved: ${p.customerName}`,
-          message: `Your proposal for ₹${p.caseAmount?.toLocaleString?.('en-IN') || p.caseAmount} was approved!`,
-          time: p.approvalDate || p.caseDate || 'Approved',
-          link: '/performance',
-          priority: 'low',
-          createdAt: p.approvalDate || todayIso
-        });
-      });
-
-    // Attendance Regularization status updates for employee
-    (regularizations || [])
-      .filter(r => r.employeeId === currentUser.id && (r.status === 'Approved' || r.status === 'Rejected'))
-      .forEach(r => {
-        const isAppr = r.status === 'Approved';
-        notifications.push({
-          id: `notif-reg-stat-${r.id}`,
-          type: isAppr ? 'status' : 'approval',
-          category: 'Attendance Regularization',
-          title: isAppr
-            ? `Attendance Regularized & Marked Present!`
-            : `Regularization Request Declined`,
-          message: isAppr
-            ? `Your missed punch for ${r.formattedDate || r.missedDate} (${r.reason}) was approved by Admin. You are marked Present!`
-            : `Your regularization request for ${r.formattedDate || r.missedDate} was rejected. Feedback: ${r.actionRemarks || 'Declined'}`,
-          time: r.actionedAt || r.formattedDate || 'Recent',
-          link: '/attendance',
-          priority: isAppr ? 'medium' : 'high',
-          createdAt: r.actionedAt || todayIso
-        });
-      });
   }
+
+  // Personal Status Updates on Requests Submitted by Current User (All Users / Employees)
+  const isMyRecord = (rec) => {
+    if (!rec) return false;
+    const myId = String(currentUser?.id || '').trim().toLowerCase();
+    const myName = String(currentUser?.name || '').trim().toLowerCase();
+    const recEmpId = String(rec.employeeId || rec.submittedBy || '').trim().toLowerCase();
+    const recEmpName = String(rec.employeeName || rec.submittedByName || '').trim().toLowerCase();
+    return (myId && recEmpId === myId) || (myName && recEmpName === myName);
+  };
+
+  // 1) Leave Application Status (Approved or Rejected) for the Employee who requested it
+  (leaves || [])
+    .filter(l => isMyRecord(l) && (l.status === 'Approved' || l.status === 'Rejected'))
+    .forEach(l => {
+      const isAppr = l.status === 'Approved';
+      const durationText = l.startDate === l.endDate || !l.endDate
+        ? (l.startDate ? formatDateDDMMYYYY(l.startDate) : l.duration || 'requested date')
+        : `${formatDateDDMMYYYY(l.startDate)} to ${formatDateDDMMYYYY(l.endDate)}`;
+      const daysCount = l.daysCount || 1;
+      const daysText = `${daysCount} Day${daysCount > 1 ? 's' : ''}${l.isHalfDay ? ` • ${l.halfDaySession || 'Half Day'}` : ''}`;
+
+      notifications.push({
+        id: `notif-leave-status-${l.id}`,
+        type: isAppr ? 'status' : 'alert',
+        category: 'Leave Application',
+        title: isAppr ? 'Leave Application Approved' : 'Leave Application Rejected',
+        message: isAppr
+          ? `Your leave request for ${durationText} (${daysText}) has been APPROVED by ${l.actionedBy || 'Admin'}.${l.actionRemarks ? ` Remarks: "${l.actionRemarks}"` : ''}`
+          : `Your leave request for ${durationText} was REJECTED by ${l.actionedBy || 'Admin'}. Reason: ${l.actionRemarks || 'Declined'}`,
+        time: l.actionedAt ? formatDateDDMMYYYY(l.actionedAt) : (l.startDate ? formatDateDDMMYYYY(l.startDate) : 'Recent'),
+        link: '/attendance',
+        priority: isAppr ? 'medium' : 'high',
+        createdAt: l.actionedAt || l.requestedAt || todayIso
+      });
+    });
+
+  // 2) Attendance Regularization Status (Approved or Rejected) for the Employee who requested it
+  (regularizations || [])
+    .filter(r => isMyRecord(r) && (r.status === 'Approved' || r.status === 'Rejected'))
+    .forEach(r => {
+      const isAppr = r.status === 'Approved';
+      const displayDate = r.formattedDate || (r.missedDate ? formatDateDDMMYYYY(r.missedDate) : 'missed date');
+
+      notifications.push({
+        id: `notif-reg-status-${r.id}`,
+        type: isAppr ? 'status' : 'alert',
+        category: 'Attendance Regularization',
+        title: isAppr
+          ? 'Attendance Regularized & Marked Present!'
+          : 'Regularization Request Rejected',
+        message: isAppr
+          ? `Your missed punch for ${displayDate} (${r.reason}) was approved by ${r.actionedBy || 'Admin'}. You are marked Present!`
+          : `Your regularization request for ${displayDate} was rejected by ${r.actionedBy || 'Admin'}. Remarks: ${r.actionRemarks || 'Declined'}`,
+        time: r.actionedAt ? formatDateDDMMYYYY(r.actionedAt) : 'Recent',
+        link: '/attendance',
+        priority: isAppr ? 'medium' : 'high',
+        createdAt: r.actionedAt || todayIso
+      });
+    });
+
+  // 3) Performance Proposals Approved for Employee
+  performanceCases
+    .filter(p => isMyRecord(p) && p.status === 'Approved')
+    .slice(0, 5)
+    .forEach(p => {
+      notifications.push({
+        id: `notif-case-appr-${p.id}`,
+        type: 'status',
+        category: 'Performance',
+        title: `Case Approved: ${p.customerName}`,
+        message: `Your proposal for ₹${p.caseAmount?.toLocaleString?.('en-IN') || p.caseAmount} was approved!`,
+        time: p.approvalDate || p.caseDate || 'Approved',
+        link: '/performance',
+        priority: 'low',
+        createdAt: p.approvalDate || todayIso
+      });
+    });
+
+  // 4) Advance Request Status for Employee
+  (advanceAmounts || [])
+    .filter(a => isMyRecord(a) && (a.status === 'Approved' || a.status === 'Rejected'))
+    .forEach(a => {
+      const isAppr = a.status === 'Approved';
+      notifications.push({
+        id: `notif-adv-stat-${a.id}`,
+        type: isAppr ? 'status' : 'alert',
+        category: 'Advance Request',
+        title: isAppr
+          ? `Advance Request Approved: ₹${Number(a.requestedAmount || 0).toLocaleString('en-IN')}`
+          : `Advance Request Rejected`,
+        message: isAppr
+          ? `Your advance request for ₹${Number(a.requestedAmount || 0).toLocaleString('en-IN')} has been approved!`
+          : `Your advance request was rejected.${a.actionRemarks ? ` Remarks: ${a.actionRemarks}` : ''}`,
+        time: a.actionedAt || a.requestDate || 'Recent',
+        link: '/advance',
+        priority: isAppr ? 'medium' : 'high',
+        createdAt: a.actionedAt || a.requestDate || todayIso
+      });
+    });
+
+  // 5) Resignation Notice Status for Employee
+  (resignations || [])
+    .filter(r => isMyRecord(r) && (r.status === 'Approved' || r.status === 'Rejected'))
+    .forEach(r => {
+      const isAppr = r.status === 'Approved';
+      notifications.push({
+        id: `notif-res-stat-${r.id}`,
+        type: isAppr ? 'status' : 'alert',
+        category: 'Resignation',
+        title: isAppr ? 'Resignation Notice Accepted' : 'Resignation Notice Declined',
+        message: isAppr
+          ? `Your resignation notice submitted on ${r.resignationDate || 'recent date'} has been accepted.`
+          : `Your resignation notice was declined.${r.actionRemarks ? ` Remarks: ${r.actionRemarks}` : ''}`,
+        time: r.actionedAt || r.resignationDate || 'Recent',
+        link: '/resignation',
+        priority: isAppr ? 'medium' : 'high',
+        createdAt: r.actionedAt || r.resignationDate || todayIso
+      });
+    });
 
   // 5. Company Declared Holidays Notification for ALL USERS
   (holidays || [])
