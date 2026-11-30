@@ -1203,7 +1203,7 @@ export const AttendancePage = ({ initialTab }) => {
       {/* ==================================================== */}
       {!isStrictAdmin && showRequestModal && (
         <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+          <div className="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-950 p-4 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CalendarCheck className="w-5 h-5 text-gold-300" />
@@ -1218,36 +1218,55 @@ export const AttendancePage = ({ initialTab }) => {
               </button>
             </div>
 
-            <form onSubmit={handleSubmitLeaveRequest} className="p-5 space-y-4 text-xs">
-              <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-900 leading-relaxed">
-                <div className="font-bold flex items-center gap-1.5 mb-0.5">
-                  <AlertCircle className="w-4 h-4 text-amber-700" />
-                  <span>Leave Policy Notice</span>
+            <form onSubmit={handleSubmitLeaveRequest} className="p-6 space-y-5 text-xs">
+              <div className="p-3.5 bg-amber-50 rounded-xl border border-amber-200 text-amber-900 leading-relaxed flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold block text-xs">Leave Policy Notice</span>
+                  <span className="text-[11px] text-amber-800">Your application will be marked as <strong>Waiting for Admin Approval</strong>. You will receive real-time notification once approved.</span>
                 </div>
-                Your application will be marked as <strong>Waiting for Admin Approval</strong>. You will receive real-time notification once approved.
               </div>
 
-              {/* Leave Type */}
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Leave Type *
-                </label>
-                <select
-                  value={leaveType}
-                  onChange={(e) => setLeaveType(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 bg-white"
-                >
-                  <option value="Casual Leave (CL)">Casual Leave (CL)</option>
-                  <option value="Sick Leave (SL)">Sick Leave (SL)</option>
-                  <option value="Earned / Privilege Leave (PL)">Earned / Privilege Leave (PL)</option>
-                  <option value="Compensatory Off (Comp-Off)">Compensatory Off (Comp-Off)</option>
-                  <option value="Emergency Personal Leave">Emergency Personal Leave</option>
-                  <option value="Maternity / Paternity Leave">Maternity / Paternity Leave</option>
-                </select>
+              {/* Row 1: Leave Type & Total Leave Days */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Leave Type */}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                    Leave Type *
+                  </label>
+                  <select
+                    value={leaveType}
+                    onChange={(e) => setLeaveType(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 bg-white"
+                  >
+                    <option value="Casual Leave (CL)">Casual Leave (CL)</option>
+                    <option value="Sick Leave (SL)">Sick Leave (SL)</option>
+                    <option value="Earned / Privilege Leave (PL)">Earned / Privilege Leave (PL)</option>
+                    <option value="Compensatory Off (Comp-Off)">Compensatory Off (Comp-Off)</option>
+                    <option value="Emergency Personal Leave">Emergency Personal Leave</option>
+                    <option value="Maternity / Paternity Leave">Maternity / Paternity Leave</option>
+                  </select>
+                </div>
+
+                {/* Number of Days */}
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                    Total Leave Days *
+                  </label>
+                  <input
+                    type="number"
+                    min="0.5"
+                    step="0.5"
+                    required
+                    value={leaveDaysCount}
+                    onChange={(e) => setLeaveDaysCount(Number(e.target.value))}
+                    className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 font-bold"
+                  />
+                </div>
               </div>
 
-              {/* Dates Grid */}
-              <div className="grid grid-cols-2 gap-3">
+              {/* Row 2: Dates Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
                     Start Date *
@@ -1257,7 +1276,7 @@ export const AttendancePage = ({ initialTab }) => {
                     required
                     value={leaveStartDate}
                     onChange={(e) => handleStartDateChange(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800"
+                    className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer"
                   />
                 </div>
 
@@ -1270,35 +1289,19 @@ export const AttendancePage = ({ initialTab }) => {
                     required
                     value={leaveEndDate}
                     onChange={(e) => handleEndDateChange(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800"
+                    className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer"
                   />
                 </div>
               </div>
 
-              {/* Number of Days */}
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Total Leave Days *
-                </label>
-                <input
-                  type="number"
-                  min="0.5"
-                  step="0.5"
-                  required
-                  value={leaveDaysCount}
-                  onChange={(e) => setLeaveDaysCount(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 font-bold"
-                />
-              </div>
-
-              {/* Reason */}
+              {/* Row 3: Reason */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
                   Reason for Leave *
                 </label>
                 <textarea
                   required
-                  rows={3}
+                  rows={4}
                   value={leaveReason}
                   onChange={(e) => setLeaveReason(e.target.value)}
                   placeholder="Specify clear reason for leave requisition..."
@@ -1306,17 +1309,17 @@ export const AttendancePage = ({ initialTab }) => {
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setShowRequestModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold"
+                  className="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-burgundy-900 hover:bg-burgundy-950 text-white font-bold transition shadow-sm"
+                  className="px-6 py-2.5 rounded-xl bg-burgundy-900 hover:bg-burgundy-950 text-white font-bold transition shadow-sm cursor-pointer"
                 >
                   Submit Application
                 </button>
