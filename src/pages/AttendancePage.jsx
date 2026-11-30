@@ -72,7 +72,8 @@ export const AttendancePage = ({ initialTab }) => {
 
   // Filters State - Strictly personal to logged-in user
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDateFilter, setSelectedDateFilter] = useState(''); // DD-MM-YYYY search
+  const [dateRangeStart, setDateRangeStart] = useState('');
+  const [dateRangeEnd, setDateRangeEnd] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
 
@@ -83,24 +84,38 @@ export const AttendancePage = ({ initialTab }) => {
       if (item.employeeId !== currentUser.id) {
         return false;
       }
-      if (selectedDateFilter.trim()) {
-        const queryDate = selectedDateFilter.trim();
-        if (!item.date.includes(queryDate)) {
-          return false;
+      
+      // Date range filter using calendar picker (item.date is DD-MM-YYYY)
+      if (dateRangeStart || dateRangeEnd) {
+        let itemIso = '';
+        if (item.date) {
+          const parts = String(item.date).trim().split('-');
+          if (parts.length === 3) {
+            if (parts[0].length === 2 && parts[2].length === 4) {
+              itemIso = `${parts[2]}-${parts[1]}-${parts[0]}`;
+            } else if (parts[0].length === 4) {
+              itemIso = item.date;
+            }
+          }
         }
+        if (dateRangeStart && itemIso && itemIso < dateRangeStart) return false;
+        if (dateRangeEnd && itemIso && itemIso > dateRangeEnd) return false;
       }
+
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchesTime = item.inTime && item.inTime.toLowerCase().includes(q);
         const matchesDate = item.date && item.date.toLowerCase().includes(q);
         const matchesId = item.id && item.id.toLowerCase().includes(q);
-        if (!matchesTime && !matchesDate && !matchesId) {
+        const matchesMode = item.punchMode && item.punchMode.toLowerCase().includes(q);
+        const matchesStatus = item.status && item.status.toLowerCase().includes(q);
+        if (!matchesTime && !matchesDate && !matchesId && !matchesMode && !matchesStatus) {
           return false;
         }
       }
       return true;
     });
-  }, [attendance, selectedDateFilter, searchQuery, currentUser]);
+  }, [attendance, dateRangeStart, dateRangeEnd, searchQuery, currentUser]);
 
   // Personal statistics
   const myTotalPunchesCount = useMemo(() => {
@@ -427,75 +442,74 @@ export const AttendancePage = ({ initialTab }) => {
             </div>
 
             {/* Personal Stats Grid (7 cols) */}
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               {/* Card 1: Today's Status */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between">
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden group">
+                <div className={`absolute top-0 left-0 h-1 w-full ${userTodayPunch ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Your Status Today</span>
-                  <span className="p-2 rounded-xl bg-burgundy-50 text-burgundy-900 border border-burgundy-200">
-                    <User className="w-4 h-4" />
+                  <span className="text-xs font-bold text-slate-500 tracking-wide">Today's Attendance</span>
+                  <span className={`p-2 rounded-xl ${userTodayPunch ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                    {userTodayPunch ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Clock className="w-4 h-4 text-amber-600" />}
                   </span>
                 </div>
                 <div className="mt-3">
-                  <div className="text-lg font-bold text-slate-900">
-                    {userTodayPunch ? 'Present (In-Time)' : 'Pending In-Punch'}
+                  <div className="flex items-center gap-2">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
+                      userTodayPunch 
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
+                        : 'bg-amber-100 text-amber-800 border border-amber-300'
+                    }`}>
+                      <span className={`w-2 h-2 rounded-full ${userTodayPunch ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                      {userTodayPunch ? 'Present (In-Time)' : 'Not Punched In'}
+                    </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    {userTodayPunch ? `Punched at ${userTodayPunch.inTime}` : 'Punch required before start of business day'}
+                  <p className="text-xs font-medium text-slate-600 mt-2 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-slate-400" />
+                    {userTodayPunch ? (
+                      <span>In-Time: <strong className="font-mono text-slate-900">{userTodayPunch.inTime}</strong></span>
+                    ) : (
+                      <span className="text-slate-500">Punch required for today</span>
+                    )}
                   </p>
                 </div>
               </div>
 
               {/* Card 2: This Month's Punches */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between">
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden group">
+                <div className="absolute top-0 left-0 h-1 w-full bg-blue-500" />
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400">This Month Punches</span>
-                  <span className="p-2 rounded-xl bg-gold-50 text-gold-900 border border-gold-200">
-                    <Calendar className="w-4 h-4 text-gold-700" />
+                  <span className="text-xs font-bold text-slate-500 tracking-wide">Present This Month</span>
+                  <span className="p-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-200">
+                    <Calendar className="w-4 h-4 text-blue-600" />
                   </span>
                 </div>
                 <div className="mt-3">
-                  <div className="text-2xl font-extrabold text-slate-900 font-mono">
-                    {myMonthPunchesCount} <span className="text-xs font-normal text-slate-500">days</span>
+                  <div className="text-2xl font-extrabold text-slate-900 font-mono flex items-baseline gap-1.5">
+                    {myMonthPunchesCount}
+                    <span className="text-xs font-bold text-slate-400 font-sans uppercase">Days Present</span>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 mt-1.5">
                     Marked for current calendar month
                   </p>
                 </div>
               </div>
 
               {/* Card 3: Approved Leaves */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between">
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden group">
+                <div className="absolute top-0 left-0 h-1 w-full bg-purple-500" />
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400">My Leave Days Approved</span>
-                  <span className="p-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    <CalendarCheck className="w-4 h-4 text-emerald-700" />
+                  <span className="text-xs font-bold text-slate-500 tracking-wide">Approved Leaves</span>
+                  <span className="p-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
+                    <CalendarCheck className="w-4 h-4 text-purple-600" />
                   </span>
                 </div>
                 <div className="mt-3">
-                  <div className="text-2xl font-extrabold text-emerald-900 font-mono">
-                    {myLeaves.filter(l => l.status === 'Approved').reduce((acc, c) => acc + (c.daysCount || 1), 0)} <span className="text-xs font-normal text-slate-500">days</span>
+                  <div className="text-2xl font-extrabold text-purple-900 font-mono flex items-baseline gap-1.5">
+                    {myLeaves.filter(l => l.status === 'Approved').reduce((acc, c) => acc + (c.daysCount || 1), 0)}
+                    <span className="text-xs font-bold text-slate-400 font-sans uppercase">Days Taken</span>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Total authorized leave taken this year
-                  </p>
-                </div>
-              </div>
-
-              {/* Card 4: Total Recorded Days */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400">My Total Recorded Days</span>
-                  <span className="p-2 rounded-xl bg-blue-50 text-blue-800 border border-blue-200">
-                    <ShieldCheck className="w-4 h-4 text-blue-700" />
-                  </span>
-                </div>
-                <div className="mt-3">
-                  <div className="text-2xl font-extrabold text-slate-900 font-mono">
-                    {myTotalPunchesCount}
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Total attendance punches for {currentUser?.name}
+                  <p className="text-xs text-slate-500 mt-1.5">
+                    Authorized leave taken this year
                   </p>
                 </div>
               </div>
@@ -532,28 +546,64 @@ export const AttendancePage = ({ initialTab }) => {
               </div>
             </div>
 
-            {/* Filter Bar */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="relative">
+            {/* Filter Bar with Search and Calendar Date Range Picker */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+              <div className="relative flex-1">
                 <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search by In-Time or Punch ID..."
+                  placeholder="Search by In-Time, Punch ID, or Date..."
                   value={searchQuery}
                   onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                  className="w-full text-xs rounded-xl border border-slate-300 py-2 pl-8 pr-3 focus:outline-none focus:border-burgundy-800"
+                  className="w-full text-xs rounded-xl border border-slate-300 py-2 pl-8 pr-8 focus:outline-none focus:border-burgundy-800 bg-white"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => { setSearchQuery(''); setCurrentPage(1); }}
+                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
 
-              <div className="relative">
-                <Calendar className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Filter Date (DD-MM-YYYY)..."
-                  value={selectedDateFilter}
-                  onChange={(e) => { setSelectedDateFilter(e.target.value); setCurrentPage(1); }}
-                  className="w-full text-xs rounded-xl border border-slate-300 py-2 pl-8 pr-3 font-mono focus:outline-none focus:border-burgundy-800"
-                />
+              {/* Custom Date Range in Calendar */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-xs">
+                  <Calendar className="w-3.5 h-3.5 text-burgundy-800 shrink-0" />
+                  <span className="text-[11px] font-bold text-slate-600">From:</span>
+                  <input
+                    type="date"
+                    value={dateRangeStart}
+                    onChange={(e) => { setDateRangeStart(e.target.value); setCurrentPage(1); }}
+                    className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
+                  />
+                  <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
+                  <input
+                    type="date"
+                    value={dateRangeEnd}
+                    onChange={(e) => { setDateRangeEnd(e.target.value); setCurrentPage(1); }}
+                    className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
+                  />
+                </div>
+
+                {(dateRangeStart || dateRangeEnd || searchQuery) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateRangeStart('');
+                      setDateRangeEnd('');
+                      setSearchQuery('');
+                      setCurrentPage(1);
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition cursor-pointer"
+                    title="Clear filters"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Clear</span>
+                  </button>
+                )}
               </div>
             </div>
 
