@@ -761,7 +761,6 @@ export const TelecallingPage = () => {
                   <Database className={`w-4 h-4 shrink-0 ${selectedDb === 'old' ? 'text-burgundy-900' : 'text-slate-400'}`} />
                   <span className="text-xs font-extrabold">Old Database</span>
                 </div>
-                <div className="text-[10px] text-slate-500 mt-1">Tamil Nadu Master Base</div>
                 <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 inline-block self-start">
                   {oldTotalCount} Fresh Numbers
                 </span>
@@ -845,7 +844,6 @@ export const TelecallingPage = () => {
                   <User className={`w-4 h-4 shrink-0 ${!selectedDb ? 'text-slate-300' : selectedType === 'known' ? 'text-amber-800' : 'text-slate-400'}`} />
                   <span className="text-xs font-extrabold">Known Customers</span>
                 </div>
-                <div className="text-[10px] text-slate-500 mt-1">Verified Enterprise Profiles</div>
                 <span className={`mt-2 text-[10px] font-bold px-2 py-0.5 rounded border inline-block self-start ${
                   !selectedDb
                     ? 'bg-slate-100 border-slate-200 text-slate-400'

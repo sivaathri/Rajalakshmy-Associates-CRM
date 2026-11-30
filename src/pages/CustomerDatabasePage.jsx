@@ -278,8 +278,8 @@ export const CustomerDatabasePage = () => {
       return;
     }
 
-    const dbLabel = selectedDb === 'old' ? 'Old Database (Tamil Nadu Master Base)' : selectedDb === 'new' ? 'New Database (Field Sales & Inquiries)' : 'All Databases';
-    const typeLabel = selectedType === 'known' ? 'Known Customers (Verified Enterprise Profiles)' : selectedType === 'unknown' ? 'Unknown Leads (Direct Field Mobile Contacts)' : 'All Classifications';
+    const dbLabel = selectedDb === 'old' ? 'Old Database' : selectedDb === 'new' ? 'New Database (Field Sales & Inquiries)' : 'All Databases';
+    const typeLabel = selectedType === 'known' ? 'Known Customers' : selectedType === 'unknown' ? 'Unknown Leads (Direct Field Mobile Contacts)' : 'All Classifications';
     const dateRangeLabel = startDate && endDate
       ? `${formatDateDDMMYYYY(startDate)} to ${formatDateDDMMYYYY(endDate)}`
       : 'All Time (No Date Filter)';
@@ -320,7 +320,6 @@ export const CustomerDatabasePage = () => {
             <div class="logo-title">
               <div>
                 <div class="company-name">Rajalakshmy Associates CRM</div>
-                <div class="sub-title">Master Database Official Records Export</div>
               </div>
             </div>
             <div style="text-align: right; font-size: 10px; color: #64748b;">
@@ -415,7 +414,7 @@ export const CustomerDatabasePage = () => {
             Database Partitions, Classification &amp; Export
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Filter Tamil Nadu Master Base or Field Sales Leads by Classification and Calendar Date Range to preview and download.
+            Filter Old or New Database by Classification and Calendar Date Range to preview and download.
           </p>
         </div>
 
@@ -500,7 +499,6 @@ export const CustomerDatabasePage = () => {
                   <Database className={`w-4 h-4 shrink-0 ${selectedDb === 'old' ? 'text-burgundy-900' : 'text-slate-400'}`} />
                   <span className="text-xs font-extrabold">Old Database</span>
                 </div>
-                <div className="text-[10px] text-slate-500 mt-1">Tamil Nadu Master Base</div>
                 <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 inline-block self-start">
                   {oldTotalCount} Numbers
                 </span>
@@ -581,7 +579,6 @@ export const CustomerDatabasePage = () => {
                   <User className={`w-4 h-4 shrink-0 ${!selectedDb ? 'text-slate-300' : selectedType === 'known' ? 'text-amber-800' : 'text-slate-400'}`} />
                   <span className="text-xs font-extrabold">Known</span>
                 </div>
-                <div className="text-[10px] text-slate-500 mt-1">Verified Enterprise Profiles</div>
                 <span className={`mt-2 text-[10px] font-bold px-2 py-0.5 rounded border inline-block self-start ${
                   !selectedDb
                     ? 'bg-slate-100 border-slate-200 text-slate-400'
