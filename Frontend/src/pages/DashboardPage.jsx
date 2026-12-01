@@ -49,6 +49,7 @@ export const DashboardPage = () => {
   const isRM = currentUser?.role === 'RM';
   const isSalesManager = currentUser?.role === 'Sales Manager';
   const isOps = ['ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase());
+  const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
 
   // Scoped datasets for Sales Manager (strictly created / submitted by them)
   const scopedActivities = isSalesManager
@@ -103,6 +104,8 @@ export const DashboardPage = () => {
     if (/^\d{2}-\d{2}-\d{4}$/.test(d)) {
       const [day, m, y] = d.split('-');
       d = `${y}-${m}-${day}`;
+    } else if (/^\d{4}-\d{2}-\d{2}/.test(d)) {
+      d = d.slice(0, 10);
     }
     const today = new Date().toISOString().split('T')[0];
     if (dateFilter === 'today') {
@@ -304,6 +307,10 @@ export const DashboardPage = () => {
     const k = getRecordMonthKey(a.submissionDate || a.date || a.createdAt);
     if (k) userMonthKeysSet.add(k);
   });
+  customers.forEach(c => {
+    const k = getRecordMonthKey(c.submissionDate || c.dateAdded || c.createdAt);
+    if (k) userMonthKeysSet.add(k);
+  });
 
   const sortedMonthKeys = Array.from(userMonthKeysSet).sort();
 
@@ -409,6 +416,58 @@ export const DashboardPage = () => {
       calls: contactsAddedInMonth, // fallback alias
       disbursed: disbursedCountInMonth,
       amountLakhs: amountLakhsInMonth
+    };
+  });
+
+  // Actual monthly total customers & disbursement data for Ops (month-wise, respects custom date range)
+  const opsMonthKeys = (() => {
+    if (dateFilter === 'custom' && (customStartDate || customEndDate)) {
+      const startYm = (customStartDate || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`).slice(0, 7);
+      const endYm = (customEndDate || currentMonthKey).slice(0, 7);
+      const [sy, sm] = startYm.split('-').map(Number);
+      const [ey, em] = endYm.split('-').map(Number);
+      const keys = [];
+      if (sy && sm && ey && em) {
+        let y = sy;
+        let m = sm;
+        let guard = 0;
+        while ((y < ey || (y === ey && m <= em)) && guard < 36) {
+          keys.push(`${y}-${String(m).padStart(2, '0')}`);
+          m += 1;
+          if (m > 12) {
+            m = 1;
+            y += 1;
+          }
+          guard += 1;
+        }
+      }
+      if (keys.length > 0) return keys;
+    }
+    return sortedMonthKeys;
+  })();
+
+  const actualMonthlyOpsData = opsMonthKeys.map(mKey => {
+    const [, monthNum] = mKey.split('-').map(Number);
+    const monthLabel = monthNames[monthNum - 1] || mKey;
+
+    const customersInMonth = customers.filter(c => {
+      const dateVal = c.submissionDate || c.dateAdded || c.createdAt;
+      if (getRecordMonthKey(dateVal) !== mKey) return false;
+      return dateFilter === 'custom' ? isDateInRange(dateVal) : true;
+    }).length;
+
+    const disbursedInMonth = (bankLogins || []).filter(b => {
+      if (b.status !== 'Disbursed') return false;
+      const dateVal = b.disbursementDetails?.disbursementDate || b.lastUpdateDate || b.loginDate || b.createdAt;
+      if (getRecordMonthKey(dateVal) !== mKey) return false;
+      return dateFilter === 'custom' ? isDateInRange(dateVal) : true;
+    }).length;
+
+    return {
+      month: monthLabel,
+      monthKey: mKey,
+      totalCustomers: customersInMonth,
+      disbursed: disbursedInMonth
     };
   });
 
@@ -837,6 +896,8 @@ export const DashboardPage = () => {
                   ? 'Monthly Contacts Added & Disbursements ("Disposement")'
                   : isRM
                   ? 'Monthly Calls & Disbursements ("Disposement")'
+                  : isOps
+                  ? 'Monthly Total Customers & Disbursements ("Disposement")'
                   : 'Daily Telecalling Volume & Conversions'}
               </h4>
             
@@ -845,11 +906,11 @@ export const DashboardPage = () => {
               <div className="flex items-center gap-3 text-xs">
                 <span className="flex items-center gap-1.5 font-medium text-slate-600">
                   <span className="h-2.5 w-2.5 rounded-full bg-burgundy-800"></span>
-                  {isSalesManager ? 'Contacts Added' : 'Total Calls'}
+                  {isSalesManager ? 'Contacts Added' : isOps ? 'Total Customers' : 'Total Calls'}
                 </span>
                 <span className="flex items-center gap-1.5 font-medium text-slate-600">
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-                  {(isRM || isSalesManager) ? 'Disbursements ("Disposement")' : 'OK / Converted'}
+                  {(isRM || isSalesManager || isOps) ? 'Disbursements ("Disposement")' : 'OK / Converted'}
                 </span>
               </div>
             </div>
@@ -858,12 +919,12 @@ export const DashboardPage = () => {
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
-                data={isRM ? actualMonthlyRMData : (isSalesManager ? actualMonthlySMData : callActivityData)}
+                data={isRM ? actualMonthlyRMData : isSalesManager ? actualMonthlySMData : isOps ? actualMonthlyOpsData : callActivityData}
                 margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="#F1ECE1" vertical={false} />
                 <XAxis
-                  dataKey={(isRM || isSalesManager) ? 'month' : 'day'}
+                  dataKey={(isRM || isSalesManager || isOps) ? 'month' : 'day'}
                   tick={{ fontSize: 11, fill: '#64748B' }}
                   axisLine={false}
                   tickLine={false}
@@ -874,15 +935,15 @@ export const DashboardPage = () => {
                   contentStyle={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #E2E8F0', fontSize: '12px' }}
                 />
                 <Bar
-                  dataKey={isSalesManager ? 'contactsAdded' : 'calls'}
-                  name={isSalesManager ? 'Contacts Added' : 'Total Calls'}
+                  dataKey={isSalesManager ? 'contactsAdded' : isOps ? 'totalCustomers' : 'calls'}
+                  name={isSalesManager ? 'Contacts Added' : isOps ? 'Total Customers' : 'Total Calls'}
                   fill="#79091D"
                   radius={[6, 6, 0, 0]}
                   barSize={22}
                 />
                 <Bar
-                  dataKey={(isRM || isSalesManager) ? 'disbursed' : 'converted'}
-                  name={(isRM || isSalesManager) ? 'Disbursements ("Disposement")' : 'OK Outcomes'}
+                  dataKey={(isRM || isSalesManager || isOps) ? 'disbursed' : 'converted'}
+                  name={(isRM || isSalesManager || isOps) ? 'Disbursements ("Disposement")' : 'OK Outcomes'}
                   fill="#10B981"
                   radius={[6, 6, 0, 0]}
                   barSize={22}
@@ -1107,8 +1168,8 @@ export const DashboardPage = () => {
         </div>
       </div>
 
-      {/* Tables Section: Recent Activities & Pending Follow-ups (Hidden for RM and Sales Manager) */}
-      {!isRM && !isSalesManager && (
+      {/* Tables Section: Recent Activities & Pending Follow-ups (Hidden for RM, Sales Manager, Ops, and Admin) */}
+      {!isRM && !isSalesManager && !isOps && !isAdmin && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Pending Follow-ups Action List (6 cols) */}
           <div className="lg:col-span-6 rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
