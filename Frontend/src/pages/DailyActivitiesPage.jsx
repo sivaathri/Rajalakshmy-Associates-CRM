@@ -38,6 +38,7 @@ export const DailyActivitiesPage = () => {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [selectedSource, setSelectedSource] = useState('All');
+  const [selectedType, setSelectedType] = useState('All'); // 'All' | 'known' | 'unknown'
 
   // Automatically apply incoming filter state from Dashboard navigation
   useEffect(() => {
@@ -145,6 +146,13 @@ export const DailyActivitiesPage = () => {
         return false;
       }
 
+      // Classification (Known / Unknown) filter
+      if (selectedType !== 'All') {
+        const isUnknown = act.customerType === 'unknown' || String(act.classifiedTo || '').toLowerCase().includes('unknown');
+        const normalizedType = isUnknown ? 'unknown' : 'known';
+        if (normalizedType !== selectedType) return false;
+      }
+
       // Date filter mode
       if (dateFilterMode === 'today') {
         if (act.submissionDate !== todayStr) return false;
@@ -157,7 +165,7 @@ export const DailyActivitiesPage = () => {
 
       return true;
     });
-  }, [unifiedActivities, isSalesManager, selectedEmp, selectedSource, dateFilterMode, startDate, endDate]);
+  }, [unifiedActivities, isSalesManager, selectedEmp, selectedSource, selectedType, dateFilterMode, startDate, endDate]);
 
   const sourceCounts = {
     Bills: filteredActivities.filter(a => a.source === 'Bills').length,
@@ -172,7 +180,7 @@ export const DailyActivitiesPage = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedEmp, dateFilterMode, selectedSource, startDate, endDate]);
+  }, [selectedEmp, dateFilterMode, selectedSource, selectedType, startDate, endDate]);
 
   const totalPages = Math.ceil(filteredActivities.length / itemsPerPage) || 1;
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -184,6 +192,7 @@ export const DailyActivitiesPage = () => {
   const handleResetFilters = () => {
     setDateFilterMode('all');
     setSelectedSource('All');
+    setSelectedType('All');
     setStartDate('');
     setEndDate('');
     setCurrentPage(1);
@@ -256,7 +265,7 @@ export const DailyActivitiesPage = () => {
 
           {/* Filter Bar */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {/* Time Period Filter */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Time Period</label>
@@ -285,6 +294,20 @@ export const DailyActivitiesPage = () => {
                   <option value="Open Source">Open Source</option>
                   <option value="Reference">Reference</option>
                   <option value="Activities">Activities</option>
+                </select>
+              </div>
+
+              {/* Classification Filter (Known / Unknown) */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Classification</label>
+                <select
+                  value={selectedType}
+                  onChange={(e) => setSelectedType(e.target.value)}
+                  className="w-full h-9 text-xs rounded-xl border border-slate-300 px-3 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-burgundy-800"
+                >
+                  <option value="All">All (Known &amp; Unknown)</option>
+                  <option value="known">Known Customer</option>
+                  <option value="unknown">Unknown / Lead</option>
                 </select>
               </div>
 
