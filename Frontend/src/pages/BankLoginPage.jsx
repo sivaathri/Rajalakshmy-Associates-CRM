@@ -1897,7 +1897,7 @@ export const BankLoginPage = () => {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
                           Loan Type <span className="text-rose-500">*</span>
@@ -1913,18 +1913,6 @@ export const BankLoginPage = () => {
                           <option value="Mortgage Loan (LAP)">Mortgage Loan (LAP)</option>
                           <option value="Used Car Loans & Commercial Vehicle Refinance">Used Car Loans & Commercial Vehicle Refinance</option>
                         </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          Rate of Interest
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 8.75% or 9.5% p.a."
-                          value={interestRate}
-                          onChange={(e) => setInterestRate(e.target.value)}
-                          className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
-                        />
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">

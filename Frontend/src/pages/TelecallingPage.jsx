@@ -1779,7 +1779,7 @@ export const TelecallingPage = () => {
                   <th className="px-4 py-3">Location</th>
                   <th className="px-4 py-3">Database</th>
                   <th className="px-4 py-3">Calling Status</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1809,21 +1809,7 @@ export const TelecallingPage = () => {
                             {item.callingStatus || 'Pending'}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right">
-                          <button
-                            onClick={() => {
-                              if (item.databaseType) setSelectedDb(item.databaseType);
-                              if (item.customerType) setSelectedType(item.customerType);
-                              setActiveTab('focused');
-                              setTimeout(() => selectContactForCall(item), 0);
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition"
-                            title="View mobile number & enter response"
-                          >
-                            <FileText className="w-3.5 h-3.5 text-gold-300" />
-                            <span>Enter Response</span>
-                          </button>
-                        </td>
+                      
                       </tr>
                     );
                   })
