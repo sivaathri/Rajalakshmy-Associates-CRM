@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { UserX, Plus, CheckCircle, XCircle, Clock, Calendar, AlertCircle } from 'lucide-react';
 import { formatDate, getStatusBadgeClass } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
+import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
 
 export const ResignationPage = () => {
   const { resignations, submitResignation, updateResignationStatus } = useCRM();
@@ -19,14 +21,18 @@ export const ResignationPage = () => {
   // Strictly show only the logged-in user's personal resignation details
   const displayedResignations = resignations.filter(r => r.employeeId === currentUser?.id);
 
-  // Pagination (minimum 15 items per page)
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
-
-  const paginatedResignations = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return displayedResignations.slice(start, start + itemsPerPage);
-  }, [displayedResignations, currentPage, itemsPerPage]);
+  // Server-side Pagination (15 items per page, calls API on page change)
+  const {
+    rows: paginatedResignations,
+    totalItems: serverTotalResignations,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage
+  } = useServerPagination(api.resignations.getAll, {
+    pageSize: 15,
+    params: {},
+    syncKey: resignations.length
+  });
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -143,7 +149,7 @@ export const ResignationPage = () => {
         {/* Reusable Pagination */}
         <Pagination
           currentPage={currentPage}
-          totalItems={displayedResignations.length}
+          totalItems={serverTotalResignations}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
           summaryLabel="resignation records"

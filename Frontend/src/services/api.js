@@ -6,6 +6,18 @@ const getApiBaseUrl = () => {
 
 const API_BASE_URL = getApiBaseUrl();
 
+const withQuery = (path, params) => {
+  if (!params || typeof params !== 'object') return path;
+  const sp = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') {
+      sp.set(k, String(v));
+    }
+  });
+  const qs = sp.toString();
+  return qs ? `${path}?${qs}` : path;
+};
+
 async function request(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint}`;
   let token = null;
@@ -57,7 +69,7 @@ export const api = {
 
   // Customers
   customers: {
-    getAll: () => request('/customers'),
+    getAll: (params) => request(withQuery('/customers', params)),
     getById: (id) => request(`/customers/${id}`),
     getNextId: () => request('/customers/next-id'),
     checkMobile: (mobile, signal) => request(`/customers/check-mobile/${encodeURIComponent(mobile)}`, signal ? { signal } : {}),
@@ -103,15 +115,15 @@ export const api = {
 
   // Partitioned Database Tables (New Database & Old Database)
   database: {
-    getNew: () => request('/database/new'),
+    getNew: (params) => request(withQuery('/database/new', params)),
     createNew: (data) => request('/database/new', { method: 'POST', body: JSON.stringify(data) }),
-    getOld: () => request('/database/old'),
+    getOld: (params) => request(withQuery('/database/old', params)),
     createOld: (data) => request('/database/old', { method: 'POST', body: JSON.stringify(data) })
   },
 
   // Bank Logins
   bankLogins: {
-    getAll: () => request('/bank-logins'),
+    getAll: (params) => request(withQuery('/bank-logins', params)),
     getById: (id) => request(`/bank-logins/${id}`),
     create: (data) => request('/bank-logins', { method: 'POST', body: JSON.stringify(data) }),
     update: (id, data) => request(`/bank-logins/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
@@ -120,7 +132,7 @@ export const api = {
 
   // Leads
   leads: {
-    getAll: () => request('/leads'),
+    getAll: (params) => request(withQuery('/leads', params)),
     getById: (id) => request(`/leads/${id}`),
     create: (data) => request('/leads', { method: 'POST', body: JSON.stringify(data) }),
     update: (id, data) => request(`/leads/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
@@ -129,19 +141,19 @@ export const api = {
 
   // Telecalling / Calls
   telecalling: {
-    getAllCalls: () => request('/telecalling/calls'),
+    getAllCalls: (params) => request(withQuery('/telecalling/calls', params)),
     logCall: (data) => request('/telecalling/calls', { method: 'POST', body: JSON.stringify(data) })
   },
 
   // Daily Activities
   dailyActivities: {
-    getAll: () => request('/daily-activities'),
+    getAll: (params) => request(withQuery('/daily-activities', params)),
     create: (data) => request('/daily-activities', { method: 'POST', body: JSON.stringify(data) })
   },
 
   // Attendance
   attendance: {
-    getAll: () => request('/attendance'),
+    getAll: (params) => request(withQuery('/attendance', params)),
     getByEmployee: (empId) => request(`/attendance/employee/${empId}`),
     punchIn: (data) => request('/attendance/punch-in', { method: 'POST', body: JSON.stringify(data) }),
     delete: (id) => request(`/attendance/${id}`, { method: 'DELETE' })
@@ -149,7 +161,7 @@ export const api = {
 
   // Leaves
   leaves: {
-    getAll: () => request('/leaves'),
+    getAll: (params) => request(withQuery('/leaves', params)),
     apply: (data) => request('/leaves', { method: 'POST', body: JSON.stringify(data) }),
     updateStatus: (id, data) => request(`/leaves/${id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id) => request(`/leaves/${id}`, { method: 'DELETE' })
@@ -157,7 +169,7 @@ export const api = {
 
   // Regularization
   regularizations: {
-    getAll: () => request('/regularizations'),
+    getAll: (params) => request(withQuery('/regularizations', params)),
     request: (data) => request('/regularizations', { method: 'POST', body: JSON.stringify(data) }),
     updateStatus: (id, data) => request(`/regularizations/${id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id) => request(`/regularizations/${id}`, { method: 'DELETE' })
@@ -165,7 +177,7 @@ export const api = {
 
   // Advance Amounts
   advances: {
-    getAll: () => request('/advances'),
+    getAll: (params) => request(withQuery('/advances', params)),
     request: (data) => request('/advances', { method: 'POST', body: JSON.stringify(data) }),
     updateStatus: (id, data) => request(`/advances/${id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id) => request(`/advances/${id}`, { method: 'DELETE' })
@@ -173,7 +185,7 @@ export const api = {
 
   // Resignations
   resignations: {
-    getAll: () => request('/resignations'),
+    getAll: (params) => request(withQuery('/resignations', params)),
     submit: (data) => request('/resignations', { method: 'POST', body: JSON.stringify(data) }),
     updateStatus: (id, data) => request(`/resignations/${id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id) => request(`/resignations/${id}`, { method: 'DELETE' })
@@ -181,7 +193,7 @@ export const api = {
 
   // Performance Cases
   performance: {
-    getAll: () => request('/performance'),
+    getAll: (params) => request(withQuery('/performance', params)),
     create: (data) => request('/performance', { method: 'POST', body: JSON.stringify(data) }),
     updateStatus: (id, data) => request(`/performance/${id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id) => request(`/performance/${id}`, { method: 'DELETE' })
@@ -196,7 +208,7 @@ export const api = {
 
   // Users
   users: {
-    getAll: () => request('/users'),
+    getAll: (params) => request(withQuery('/users', params)),
     getById: (id) => request(`/users/${id}`),
     create: (data) => request('/users', { method: 'POST', body: JSON.stringify(data) }),
     update: (id, data) => request(`/users/${id}`, { method: 'PUT', body: JSON.stringify(data) }),

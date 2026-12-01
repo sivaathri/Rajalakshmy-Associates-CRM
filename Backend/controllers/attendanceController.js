@@ -1,5 +1,6 @@
 const attendanceModel = require('../models/attendanceModel');
 const { emitEvent } = require('../socket/socketHandler');
+const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
@@ -27,7 +28,26 @@ const attendanceController = {
       } else {
         records = await attendanceModel.getAll();
       }
-      return res.json({ success: true, count: records.length, data: records });
+      const { search, startDate, endDate, employeeId } = req.query || {};
+      if (employeeId) {
+        records = records.filter(r => r.employeeId === employeeId);
+      }
+      if (startDate || endDate) {
+        records = records.filter(r => {
+          const parts = String(r.date || '').trim().split('-');
+          const iso = parts.length === 3 && parts[0].length === 2 && parts[2].length === 4
+            ? `${parts[2]}-${parts[1]}-${parts[0]}`
+            : String(r.date || '').slice(0, 10);
+          if (!iso) return false;
+          if (startDate && iso < startDate) return false;
+          if (endDate && iso > endDate) return false;
+          return true;
+        });
+      }
+      if (search) {
+        records = records.filter(r => matchesTextQuery(r, search, ['id', 'employeeId', 'employeeName', 'date', 'method', 'remarks', 'status']));
+      }
+      return res.json(paginateRows(records, parsePagination(req)));
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }

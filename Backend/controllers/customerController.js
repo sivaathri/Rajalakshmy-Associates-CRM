@@ -1,11 +1,85 @@
 const customerModel = require('../models/customerModel');
 const { emitEvent } = require('../socket/socketHandler');
+const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const customerController = {
   async getAll(req, res) {
     try {
-      const customers = await customerModel.getAll(req.user?.id, req.user?.role, req.user?.name);
-      return res.json({ success: true, count: customers.length, data: customers });
+      let customers = await customerModel.getAll(req.user?.id, req.user?.role, req.user?.name);
+      const {
+        search,
+        isCustomer,
+        databaseType,
+        customerType,
+        source,
+        state,
+        submittedBy,
+        assignedOrActedBy,
+        callingStatus,
+        telecallingMode,
+        startDate,
+        endDate
+      } = req.query || {};
+
+      if (isCustomer === '1' || isCustomer === 'true') {
+        customers = customers.filter(c => c.isCustomer || (c.services && c.services.length > 0));
+      } else if (isCustomer === '0' || isCustomer === 'false') {
+        customers = customers.filter(c => !c.isCustomer);
+      }
+
+      if (databaseType && databaseType !== 'all') {
+        customers = customers.filter(c => c.databaseType === databaseType);
+      }
+      if (customerType && customerType !== 'all') {
+        customers = customers.filter(c => c.customerType === customerType);
+      }
+      if (source && source !== 'All' && source !== 'all') {
+        customers = customers.filter(c => c.source === source);
+      }
+      if (state && state !== 'All' && state !== 'all') {
+        customers = customers.filter(c => c.state === state);
+      }
+      if (submittedBy) {
+        customers = customers.filter(c => c.submittedBy === submittedBy);
+      }
+      if (assignedOrActedBy) {
+        customers = customers.filter(c =>
+          c.actionedBy === assignedOrActedBy ||
+          c.assignedTo === assignedOrActedBy ||
+          (['Not Attend', 'No Need'].includes(c.callingStatus) && c.lastActionedBy === assignedOrActedBy)
+        );
+      }
+      if (callingStatus && callingStatus !== 'All') {
+        if (callingStatus === 'actioned') {
+          customers = customers.filter(c => ['OK', 'Not Attend', 'No Need', 'Field Visit'].includes(c.callingStatus));
+        } else {
+          customers = customers.filter(c => c.callingStatus === callingStatus);
+        }
+      }
+      if (telecallingMode === 'fresh') {
+        customers = customers.filter(c => {
+          if (c.status === 'Lead' || ['OK', 'Field Visit', 'Reminder'].includes(c.callingStatus)) return false;
+          if (c.callingStatus === 'Not Attend' || c.callingStatus === 'No Need') return true;
+          return (c.callingStatus === 'Pending' || !c.callingStatus) && !c.actionedBy;
+        });
+      }
+      if (startDate || endDate) {
+        customers = customers.filter(c => {
+          const d = String(c.createdAt || c.submissionDate || c.lastCallDate || '').slice(0, 10);
+          if (!d) return false;
+          if (startDate && d < startDate) return false;
+          if (endDate && d > endDate) return false;
+          return true;
+        });
+      }
+      if (search) {
+        customers = customers.filter(c =>
+          matchesTextQuery(c, search, ['id', 'customerId', 'databaseId', 'name', 'mobile', 'altMobile', 'business', 'city', 'source', 'panNumber'])
+        );
+      }
+
+      const pagination = parsePagination(req);
+      return res.json(paginateRows(customers, pagination));
     } catch (error) {
       console.error('[Customer Error]', error);
       return res.status(500).json({ success: false, message: error.message });

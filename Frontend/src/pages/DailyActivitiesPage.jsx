@@ -21,6 +21,8 @@ import { DailyActivityForm } from '../components/dailyActivities/DailyActivityFo
 import { Pagination } from '../components/common/Pagination';
 import { NumberLifecycleModal } from '../components/common/NumberLifecycleModal';
 import { formatDate, exportToCSV, formatMobileNumber } from '../utils/formatters';
+import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
 
 export const DailyActivitiesPage = () => {
   const location = useLocation();
@@ -174,20 +176,26 @@ export const DailyActivitiesPage = () => {
     Activities: filteredActivities.filter(a => a.source === 'Activities').length
   };
 
-  // Pagination State (Show minimum 15 items per page)
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [selectedEmp, dateFilterMode, selectedSource, selectedType, startDate, endDate]);
-
-  const totalPages = Math.ceil(filteredActivities.length / itemsPerPage) || 1;
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = Math.min(startIndex + itemsPerPage, filteredActivities.length);
-  const paginatedActivities = useMemo(() => {
-    return filteredActivities.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredActivities, startIndex, itemsPerPage]);
+  // Server-side Pagination (15 items per page, calls API on page change)
+  const {
+    rows: paginatedActivities,
+    totalItems: serverTotalActivities,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage
+  } = useServerPagination(api.dailyActivities.getAll, {
+    pageSize: 15,
+    enabled: activeTab === 'reports',
+    params: {
+      submittedBy: isSalesManager ? currentUser?.id : (selectedEmp !== 'All' ? selectedEmp : undefined),
+      source: selectedSource !== 'All' ? selectedSource : undefined,
+      customerType: selectedType !== 'All' ? selectedType : undefined,
+      dateFilterMode,
+      startDate: dateFilterMode === 'range' && startDate ? startDate : undefined,
+      endDate: dateFilterMode === 'range' && endDate ? endDate : undefined
+    },
+    syncKey: activities.length
+  });
 
   const handleResetFilters = () => {
     setDateFilterMode('all');
@@ -430,7 +438,7 @@ export const DailyActivitiesPage = () => {
             {/* Reusable Pagination */}
             <Pagination
               currentPage={currentPage}
-              totalItems={filteredActivities.length}
+              totalItems={serverTotalActivities}
               itemsPerPage={itemsPerPage}
               onPageChange={setCurrentPage}
               summaryLabel="records"

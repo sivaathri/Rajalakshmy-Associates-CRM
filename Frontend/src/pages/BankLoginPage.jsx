@@ -31,6 +31,49 @@ import {
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch, getISTDateISO } from '../utils/formatters';
 import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
+
+const clean10MobileKey = (val) => String(val || '').replace(/\D/g, '').slice(-10);
+
+const groupLoginsByCustomer = (logins = []) => {
+  const map = new Map();
+
+  logins.forEach(login => {
+    const custKey = clean10MobileKey(login.mobile) || login.customerId || login.id;
+    if (!map.has(custKey)) {
+      map.set(custKey, {
+        key: custKey,
+        customerId: login.customerId || login.id,
+        customerName: login.customerName,
+        mobile: login.mobile,
+        business: login.business,
+        city: login.city,
+        dob: login.dob,
+        assignedRMId: login.assignedRMId,
+        assignedRMName: login.assignedRMName,
+        logins: []
+      });
+    }
+    map.get(custKey).logins.push(login);
+  });
+
+  map.forEach(group => {
+    group.logins.sort((a, b) => {
+      const numA = typeof a.fileNumber === 'number' ? a.fileNumber : 9999;
+      const numB = typeof b.fileNumber === 'number' ? b.fileNumber : 9999;
+      if (numA !== numB) return numA - numB;
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (timeA && timeB && timeA !== timeB) return timeA - timeB;
+      if (a.loginDate && b.loginDate && a.loginDate !== b.loginDate) {
+        return a.loginDate.localeCompare(b.loginDate);
+      }
+      return 0;
+    });
+  });
+
+  return Array.from(map.values());
+};
 
 export const BankLoginPage = () => {
   const location = useLocation();
@@ -74,13 +117,28 @@ export const BankLoginPage = () => {
     }
   }, [location.state]);
 
-  // Pagination (minimum 15 items per page)
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, statusFilter, bankFilter, executiveFilter, onlyDueReminders, routineTab, dateRangeType, customStartDate, customEndDate, currentUser?.id]);
+  // Server-side Pagination (15 customer groups per page, calls API on page change)
+  const {
+    rows: paginatedCustomerRecords,
+    totalItems: serverTotalCustomerRecords,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage
+  } = useServerPagination(api.bankLogins.getAll, {
+    pageSize: 15,
+    params: {
+      grouped: '1',
+      routineTab,
+      status: statusFilter !== 'All' ? statusFilter : undefined,
+      bank: bankFilter !== 'All' ? bankFilter : undefined,
+      dateFilter: dateRangeType !== 'all' ? dateRangeType : undefined,
+      startDate: dateRangeType === 'custom' && customStartDate ? customStartDate : undefined,
+      endDate: dateRangeType === 'custom' && customEndDate ? customEndDate : undefined,
+      search: searchTerm.trim() || undefined
+    },
+    syncKey: `${currentUser?.id || ''}:${bankLogins.length}`,
+    transform: groupLoginsByCustomer
+  });
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -603,51 +661,7 @@ export const BankLoginPage = () => {
   const rejectedCount = scopedBankLogins.filter(b => b.status === 'Rejected').length;
 
   // Group bank logins by customer so that an existing customer is ONE single record in the table
-  const groupedCustomerLogins = useMemo(() => {
-    const map = new Map();
-
-    filteredLogins.forEach(login => {
-      const custKey = clean10Digits(login.mobile) || login.customerId || login.id;
-      if (!map.has(custKey)) {
-        map.set(custKey, {
-          key: custKey,
-          customerId: login.customerId || login.id,
-          customerName: login.customerName,
-          mobile: login.mobile,
-          business: login.business,
-          city: login.city,
-          dob: login.dob,
-          assignedRMId: login.assignedRMId,
-          assignedRMName: login.assignedRMName,
-          logins: []
-        });
-      }
-      map.get(custKey).logins.push(login);
-    });
-
-    // Ensure files for each customer are ordered chronologically by creation (1st created: File 1, 2nd: File 2, 3rd: File 3...)
-    map.forEach(group => {
-      group.logins.sort((a, b) => {
-        const numA = typeof a.fileNumber === 'number' ? a.fileNumber : 9999;
-        const numB = typeof b.fileNumber === 'number' ? b.fileNumber : 9999;
-        if (numA !== numB) return numA - numB;
-        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-        if (timeA && timeB && timeA !== timeB) return timeA - timeB;
-        if (a.loginDate && b.loginDate && a.loginDate !== b.loginDate) {
-          return a.loginDate.localeCompare(b.loginDate);
-        }
-        return 0;
-      });
-    });
-
-    return Array.from(map.values());
-  }, [filteredLogins]);
-
-  const paginatedCustomerRecords = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return groupedCustomerLogins.slice(start, start + itemsPerPage);
-  }, [groupedCustomerLogins, currentPage, itemsPerPage]);
+  const groupedCustomerLogins = useMemo(() => groupLoginsByCustomer(filteredLogins), [filteredLogins]);
 
   // Add Login Handler
   const handleCreateLogin = (e) => {
@@ -1553,7 +1567,7 @@ export const BankLoginPage = () => {
         {/* Reusable Pagination */}
         <Pagination
           currentPage={currentPage}
-          totalItems={groupedCustomerLogins.length}
+          totalItems={serverTotalCustomerRecords}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
           summaryLabel="customer records"

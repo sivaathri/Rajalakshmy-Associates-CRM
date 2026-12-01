@@ -1,5 +1,6 @@
 const userModel = require('../models/userModel');
 const { emitEvent } = require('../socket/socketHandler');
+const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const userController = {
   async getAll(req, res) {
@@ -7,7 +8,7 @@ const userController = {
       if (!req.user) {
         return res.status(401).json({ success: false, message: 'Authentication required' });
       }
-      const users = await userModel.getAll();
+      let users = await userModel.getAll();
       const roleLower = String(req.user.role || '').toLowerCase();
       const isPrivileged = ['admin', 'manager', 'ops', 'operations'].includes(roleLower);
       if (!isPrivileged) {
@@ -18,9 +19,19 @@ const userController = {
           role: u.role,
           status: u.status
         }));
-        return res.json({ success: true, count: minimal.length, data: minimal });
+        return res.json(paginateRows(minimal, parsePagination(req)));
       }
-      return res.json({ success: true, count: users.length, data: users });
+      const { search, role, status } = req.query || {};
+      if (role && role !== 'All') {
+        users = users.filter(u => u.role === role);
+      }
+      if (status && status !== 'All') {
+        users = users.filter(u => (u.status || 'Active') === status);
+      }
+      if (search) {
+        users = users.filter(u => matchesTextQuery(u, search, ['id', 'name', 'role', 'email', 'mobile', 'department', 'location']));
+      }
+      return res.json(paginateRows(users, parsePagination(req)));
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }

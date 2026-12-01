@@ -46,6 +46,7 @@ import {
 import { formatDate, formatDateTime, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
 import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
 
 export const TelecallingPage = () => {
   const location = useLocation();
@@ -103,7 +104,6 @@ export const TelecallingPage = () => {
   // Added Numbers Tracking State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [searchMyNumbers, setSearchMyNumbers] = useState('');
-  const [myNumbersPage, setMyNumbersPage] = useState(1);
 
   // Manual Response Entry State for Focused Mode
   const [outcome, setOutcome] = useState('');
@@ -595,33 +595,53 @@ export const TelecallingPage = () => {
   // Calling Metrics
   const totalCallsLogged = filteredCalls.length;
 
-  // Pagination for Queue (minimum 15 items per page)
-  const [queuePage, setQueuePage] = useState(1);
-  const itemsPerPage = 15;
+  // Server-side Pagination for Queue / Assigned Flow (15 items per page)
+  const fetchQueueFn = useMemo(
+    () => (queueFilter === 'assigned-flow' ? api.leads.getAll : api.customers.getAll),
+    [queueFilter]
+  );
 
-  useEffect(() => {
-    setQueuePage(1);
-  }, [queueFilter, searchQueue, selectedDb, selectedType]);
+  const {
+    rows: paginatedQueue,
+    totalItems: serverTotalQueue,
+    currentPage: queuePage,
+    setCurrentPage: setQueuePage,
+    itemsPerPage
+  } = useServerPagination(fetchQueueFn, {
+    pageSize: 15,
+    enabled: activeTab === 'queue',
+    params: queueFilter === 'assigned-flow'
+      ? {
+          onlyMyLeads: '1',
+          search: searchQueue.trim() || undefined
+        }
+      : {
+          assignedOrActedBy: currentUser?.id,
+          callingStatus: queueFilter === 'reminders' ? 'Reminder' : 'actioned',
+          databaseType: selectedDb || 'all',
+          customerType: selectedType || 'all',
+          search: searchQueue.trim() || undefined
+        },
+    syncKey: `${queueFilter}:${customers.length}:${leads.length}`
+  });
 
-  const paginatedQueue = useMemo(() => {
-    const start = (queuePage - 1) * itemsPerPage;
-    if (queueFilter === 'assigned-flow') {
-      return myAssignedFlowList.slice(start, start + itemsPerPage);
-    }
-    return displayQueue.slice(start, start + itemsPerPage);
-  }, [displayQueue, myAssignedFlowList, queueFilter, queuePage, itemsPerPage]);
-
-  // Pagination for Call History (minimum 15 items per page)
-  const [historyPage, setHistoryPage] = useState(1);
-
-  useEffect(() => {
-    setHistoryPage(1);
-  }, [reportDateRange, customStartDate, customEndDate, selectedOutcomeFilter]);
-
-  const paginatedHistory = useMemo(() => {
-    const start = (historyPage - 1) * itemsPerPage;
-    return filteredCalls.slice(start, start + itemsPerPage);
-  }, [filteredCalls, historyPage, itemsPerPage]);
+  // Server-side Pagination for Call History (15 items per page)
+  const {
+    rows: paginatedHistory,
+    totalItems: serverTotalHistory,
+    currentPage: historyPage,
+    setCurrentPage: setHistoryPage
+  } = useServerPagination(api.telecalling.getAllCalls, {
+    pageSize: 15,
+    enabled: activeTab === 'history',
+    params: {
+      outcome: selectedOutcomeFilter !== 'All' ? selectedOutcomeFilter : undefined,
+      dateRange: reportDateRange,
+      startDate: reportDateRange === 'range' && customStartDate ? customStartDate : undefined,
+      endDate: reportDateRange === 'range' && customEndDate ? customEndDate : undefined
+    },
+    syncKey: calls.length
+  });
 
   // Numbers added/submitted by current RM / logged-in user
   // Shows all added numbers by default; if user selects Database and/or Classification, filters accordingly
@@ -639,27 +659,23 @@ export const TelecallingPage = () => {
 
   const myAddedCount = myAddedCustomers.length;
 
-  useEffect(() => {
-    setMyNumbersPage(1);
-  }, [searchMyNumbers]);
-
-  const filteredMyNumbers = useMemo(() => {
-    return myAddedCustomers.filter(c => {
-      if (!searchMyNumbers.trim()) return true;
-      const q = searchMyNumbers.toLowerCase();
-      const mName = c.name && c.name.toLowerCase().includes(q);
-      const mPhone = matchesMobileSearch(c.mobile, searchMyNumbers);
-      const mBiz = c.business && c.business.toLowerCase().includes(q);
-      const mCity = c.city && c.city.toLowerCase().includes(q);
-      const mSource = c.source && c.source.toLowerCase().includes(q);
-      return mName || mPhone || mBiz || mCity || mSource;
-    });
-  }, [myAddedCustomers, searchMyNumbers]);
-
-  const paginatedMyNumbers = useMemo(() => {
-    const start = (myNumbersPage - 1) * itemsPerPage;
-    return filteredMyNumbers.slice(start, start + itemsPerPage);
-  }, [filteredMyNumbers, myNumbersPage, itemsPerPage]);
+  // Server-side Pagination for My Added Numbers (15 items per page)
+  const {
+    rows: paginatedMyNumbers,
+    totalItems: serverTotalMyNumbers,
+    currentPage: myNumbersPage,
+    setCurrentPage: setMyNumbersPage
+  } = useServerPagination(api.customers.getAll, {
+    pageSize: 15,
+    enabled: activeTab === 'my-numbers',
+    params: {
+      submittedBy: currentUser?.id,
+      databaseType: selectedDb || 'all',
+      customerType: selectedType || 'all',
+      search: searchMyNumbers.trim() || undefined
+    },
+    syncKey: customers.length
+  });
   const todayCallsCount = calls.filter(c => {
     const cDate = c.callDate || (c.calledAt ? String(c.calledAt).slice(0, 10) : '');
     const empId = c.callerId || c.employeeId;
@@ -1760,7 +1776,7 @@ export const TelecallingPage = () => {
 
               <Pagination
                 currentPage={queuePage}
-                totalItems={myAssignedFlowList.length}
+                totalItems={serverTotalQueue}
                 itemsPerPage={itemsPerPage}
                 onPageChange={setQueuePage}
                 summaryLabel="assigned leads"
@@ -1821,7 +1837,7 @@ export const TelecallingPage = () => {
             {/* Reusable Pagination for Queue */}
             <Pagination
               currentPage={queuePage}
-              totalItems={displayQueue.length}
+              totalItems={serverTotalQueue}
               itemsPerPage={itemsPerPage}
               onPageChange={setQueuePage}
               summaryLabel={queueFilter === 'reminders' ? 'reminders' : 'actioned calls'}
@@ -1964,7 +1980,7 @@ export const TelecallingPage = () => {
             {/* Reusable Pagination for My Added Numbers */}
             <Pagination
               currentPage={myNumbersPage}
-              totalItems={filteredMyNumbers.length}
+              totalItems={serverTotalMyNumbers}
               itemsPerPage={itemsPerPage}
               onPageChange={setMyNumbersPage}
               summaryLabel="added numbers"
@@ -2210,7 +2226,7 @@ export const TelecallingPage = () => {
             {/* Reusable Pagination for Call History */}
             <Pagination
               currentPage={historyPage}
-              totalItems={filteredCalls.length}
+              totalItems={serverTotalHistory}
               itemsPerPage={itemsPerPage}
               onPageChange={setHistoryPage}
               summaryLabel="call history records"

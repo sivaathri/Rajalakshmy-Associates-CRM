@@ -1,6 +1,7 @@
 const leadModel = require('../models/leadModel');
 const { query } = require('../config/db');
 const { emitEvent, emitToUser } = require('../socket/socketHandler');
+const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const leadController = {
   async getAll(req, res) {
@@ -15,7 +16,40 @@ const leadController = {
       } else {
         leads = await leadModel.getAll();
       }
-      return res.json({ success: true, count: leads.length, data: leads });
+
+      const { search, status, role, onlyMyLeads, assignmentType, tab, startDate, endDate } = req.query || {};
+      if (tab === 'collect_docs') {
+        leads = leads.filter(l => l.assignmentType === 'collect_docs');
+      } else if (tab === 'transfer_case') {
+        leads = leads.filter(l => l.assignmentType === 'transfer_case');
+      } else if (assignmentType && assignmentType !== 'all') {
+        leads = leads.filter(l => l.assignmentType === assignmentType);
+      }
+      if (status && status !== 'All') {
+        leads = leads.filter(l => l.status === status);
+      }
+      if (role && role !== 'All') {
+        leads = leads.filter(l => l.assignedToRole === role);
+      }
+      if ((onlyMyLeads === '1' || onlyMyLeads === 'true') && user?.id) {
+        leads = leads.filter(l => l.assignedToId === user.id || l.docCollectionAssigneeId === user.id);
+      }
+      if (startDate || endDate) {
+        leads = leads.filter(l => {
+          const d = String(l.assignedAt || l.createdAt || '').slice(0, 10);
+          if (!d) return false;
+          if (startDate && d < startDate) return false;
+          if (endDate && d > endDate) return false;
+          return true;
+        });
+      }
+      if (search) {
+        leads = leads.filter(l =>
+          matchesTextQuery(l, search, ['id', 'customerId', 'customerName', 'mobile', 'business', 'city', 'assignedToName', 'assignedByName', 'requiredService'])
+        );
+      }
+
+      return res.json(paginateRows(leads, parsePagination(req)));
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }

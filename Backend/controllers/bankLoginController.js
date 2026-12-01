@@ -1,6 +1,7 @@
 const bankLoginModel = require('../models/bankLoginModel');
 const { query } = require('../config/db');
 const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
+const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const parseJsonSafe = (val, fallback) => {
   if (Array.isArray(val) || (val && typeof val === 'object')) return val;
@@ -30,7 +31,84 @@ const bankLoginController = {
       } else {
         logins = await bankLoginModel.getAll();
       }
-      return res.json({ success: true, count: logins.length, data: logins });
+      const { search, status, bank, routineTab, dateFilter, startDate, endDate } = req.query || {};
+      const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+      const w = new Date(Date.now() + IST_OFFSET_MS);
+      const todayStr = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+
+      if (routineTab === 'due') {
+        logins = logins.filter(l => {
+          if (l.status !== 'In Progress') return false;
+          if (!l.nextFollowUpDate) {
+            const refDate = l.lastUpdateDate || l.loginDate || l.createdAt;
+            if (!refDate) return true;
+            const diffDays = (new Date(todayStr) - new Date(String(refDate).slice(0, 10))) / (1000 * 60 * 60 * 24);
+            return diffDays >= 2;
+          }
+          return l.nextFollowUpDate <= todayStr;
+        });
+      } else if (routineTab === 'in_progress') {
+        logins = logins.filter(l => l.status === 'In Progress');
+      } else if (routineTab === 'disbursed') {
+        logins = logins.filter(l => l.status === 'Disbursed');
+      } else if (routineTab === 'rejected') {
+        logins = logins.filter(l => l.status === 'Rejected');
+      }
+
+      if (status && status !== 'All') {
+        logins = logins.filter(l => l.status === status);
+      }
+      if (bank && bank !== 'All') {
+        logins = logins.filter(l => l.bankName === bank);
+      }
+      if (dateFilter && dateFilter !== 'all') {
+        logins = logins.filter(l => {
+          const d = String(l.loginDate || l.createdAt || '').slice(0, 10);
+          if (!d) return false;
+          if (dateFilter === 'today') return d === todayStr;
+          if (dateFilter === '7days') {
+            const diff = (new Date(todayStr) - new Date(d)) / (1000 * 60 * 60 * 24);
+            return diff >= 0 && diff <= 7;
+          }
+          if (dateFilter === 'month') return d.startsWith(todayStr.slice(0, 7));
+          if (dateFilter === 'custom') {
+            if (startDate && d < startDate) return false;
+            if (endDate && d > endDate) return false;
+            return true;
+          }
+          return true;
+        });
+      }
+      if (search) {
+        logins = logins.filter(l =>
+          matchesTextQuery(l, search, ['id', 'loginId', 'customerId', 'customerName', 'mobile', 'bankName', 'bankId', 'loanType', 'business'])
+        );
+      }
+
+      const pagination = parsePagination(req);
+      if (pagination && req.query?.grouped === '1') {
+        // Group logins by customer so paginated pages keep all files for a customer together
+        const groupMap = new Map();
+        for (const item of logins) {
+          const key = item.customerId || String(item.mobile || '').replace(/\D/g, '').slice(-10) || item.id;
+          if (!groupMap.has(key)) groupMap.set(key, []);
+          groupMap.get(key).push(item);
+        }
+        const groups = Array.from(groupMap.values());
+        const pagedGroups = paginateRows(groups, pagination);
+        const flatData = pagedGroups.data.flat();
+        return res.json({
+          success: true,
+          count: flatData.length,
+          total: pagedGroups.total,
+          page: pagedGroups.page,
+          limit: pagedGroups.limit,
+          totalPages: pagedGroups.totalPages,
+          data: flatData
+        });
+      }
+
+      return res.json(paginateRows(logins, pagination));
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }

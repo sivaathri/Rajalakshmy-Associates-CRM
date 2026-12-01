@@ -1,6 +1,7 @@
 const advanceModel = require('../models/advanceModel');
 const { query } = require('../config/db');
 const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
+const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const advanceController = {
   async getAll(req, res) {
@@ -12,7 +13,14 @@ const advanceController = {
       } else {
         records = await advanceModel.getAll();
       }
-      return res.json({ success: true, count: records.length, data: records });
+      const { status, search } = req.query || {};
+      if (status && status !== 'All') {
+        records = records.filter(a => a.status === status);
+      }
+      if (search) {
+        records = records.filter(a => matchesTextQuery(a, search, ['id', 'employeeId', 'employeeName', 'reason', 'status', 'requestDate']));
+      }
+      return res.json(paginateRows(records, parsePagination(req)));
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }

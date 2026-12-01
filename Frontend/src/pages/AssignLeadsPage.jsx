@@ -17,8 +17,36 @@ import {
   XCircle
 } from 'lucide-react';
 import { formatDate, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
 
 const clean10 = (val) => String(val || '').replace(/\D/g, '').slice(-10);
+
+const enrichLeadWithCRM = (l, customers = [], bankLogins = []) => {
+  const mob10 = clean10(l.mobile);
+  const linkedCustomer = customers.find(
+    c =>
+      (l.sourceCustomerId && c.id === l.sourceCustomerId) ||
+      (l.customerId && (c.id === l.customerId || c.customerId === l.customerId)) ||
+      (mob10 && clean10(c.mobile) === mob10)
+  );
+  const linkedLogins = bankLogins.filter(
+    b =>
+      (mob10 && clean10(b.mobile) === mob10) ||
+      (l.customerId && b.customerId === l.customerId)
+  );
+  const mergedDocs =
+    (l.documents && l.documents.length > 0)
+      ? l.documents
+      : (linkedCustomer?.documents || []);
+
+  return {
+    ...l,
+    linkedCustomer,
+    linkedLogins,
+    mergedDocs
+  };
+};
 
 export const AssignLeadsPage = () => {
   const {
@@ -33,8 +61,23 @@ export const AssignLeadsPage = () => {
   const [filterMode, setFilterMode] = useState('all'); // 'all' | 'collect_docs' | 'transfer_case'
   const [searchTerm, setSearchTerm] = useState('');
   const [copiedId, setCopiedId] = useState(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
+
+  const {
+    rows: paginatedLeads,
+    totalItems: serverTotalLeads,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage
+  } = useServerPagination(api.leads.getAll, {
+    pageSize: 15,
+    params: {
+      onlyMyLeads: '1',
+      assignmentType: filterMode !== 'all' ? filterMode : undefined,
+      search: searchTerm.trim() || undefined
+    },
+    syncKey: `${leads.length}:${customers.length}:${bankLogins.length}`,
+    transform: (rows) => rows.map(l => enrichLeadWithCRM(l, customers, bankLogins))
+  });
 
   // Document Collection Response Modal State (Option 1: Collect Only Document)
   const [collectingLead, setCollectingLead] = useState(null);
@@ -57,56 +100,11 @@ export const AssignLeadsPage = () => {
           l.assignedToId === currentUser.id;
         return isAssignedDoc || isAssignedCase;
       })
-      .map(l => {
-        const mob10 = clean10(l.mobile);
-        const linkedCustomer = customers.find(
-          c =>
-            (l.sourceCustomerId && c.id === l.sourceCustomerId) ||
-            (l.customerId && (c.id === l.customerId || c.customerId === l.customerId)) ||
-            (mob10 && clean10(c.mobile) === mob10)
-        );
-        const linkedLogins = bankLogins.filter(
-          b =>
-            (mob10 && clean10(b.mobile) === mob10) ||
-            (l.customerId && b.customerId === l.customerId)
-        );
-        const mergedDocs =
-          (l.documents && l.documents.length > 0)
-            ? l.documents
-            : (linkedCustomer?.documents || []);
-
-        return {
-          ...l,
-          linkedCustomer,
-          linkedLogins,
-          mergedDocs
-        };
-      });
+      .map(l => enrichLeadWithCRM(l, customers, bankLogins));
   }, [leads, customers, bankLogins, currentUser?.id]);
-
-  const filteredLeads = useMemo(() => {
-    return assignedToMeLeads.filter(item => {
-      if (filterMode === 'collect_docs' && item.assignmentType !== 'collect_docs') return false;
-      if (filterMode === 'transfer_case' && item.assignmentType !== 'transfer_case') return false;
-      if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase();
-        const mName = item.customerName?.toLowerCase().includes(q);
-        const mMob = matchesMobileSearch(item.mobile, searchTerm);
-        const mBiz = item.business?.toLowerCase().includes(q);
-        const mBy = (item.assignedByName || item.docCollectionAssignedByName || '').toLowerCase().includes(q);
-        if (!mName && !mMob && !mBiz && !mBy) return false;
-      }
-      return true;
-    });
-  }, [assignedToMeLeads, filterMode, searchTerm]);
 
   const docCount = assignedToMeLeads.filter(l => l.assignmentType === 'collect_docs').length;
   const caseCount = assignedToMeLeads.filter(l => l.assignmentType === 'transfer_case').length;
-
-  const paginatedLeads = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return filteredLeads.slice(start, start + itemsPerPage);
-  }, [filteredLeads, currentPage, itemsPerPage]);
 
   const handleCopyNumber = async (lead, afterCopyToast) => {
     const clean = clean10(lead.mobile) || String(lead.mobile || '').trim();
@@ -426,7 +424,7 @@ export const AssignLeadsPage = () => {
         {/* Pagination */}
         <Pagination
           currentPage={currentPage}
-          totalItems={filteredLeads.length}
+          totalItems={serverTotalLeads}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
           summaryLabel="assigned leads"

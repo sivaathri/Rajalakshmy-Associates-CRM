@@ -40,6 +40,8 @@ import {
   isISTSunday
 } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
+import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
 
 export const AttendancePage = ({ initialTab }) => {
   const location = useLocation();
@@ -121,8 +123,25 @@ export const AttendancePage = ({ initialTab }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [dateRangeStart, setDateRangeStart] = useState(defaultMonthStart);
   const [dateRangeEnd, setDateRangeEnd] = useState(defaultMonthEnd);
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
+
+  // Server-side Pagination (15 items per page, calls API on page change)
+  const {
+    rows: paginatedRecords,
+    totalItems: serverTotalAttendance,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage
+  } = useServerPagination(api.attendance.getAll, {
+    pageSize: 15,
+    params: {
+      employeeId: currentUser?.id,
+      startDate: dateRangeStart || undefined,
+      endDate: dateRangeEnd || undefined,
+      search: searchQuery.trim() || undefined
+    },
+    syncKey: `${currentUser?.id || ''}:${attendance.length}`,
+    transform: (rows) => rows.filter(item => !isSundayDate(item.date) && !isHolidayDate(item.date, holidays))
+  });
 
   const isCurrentMonthActive = dateRangeStart === defaultMonthStart && dateRangeEnd === defaultMonthEnd;
 
@@ -202,13 +221,6 @@ export const AttendancePage = ({ initialTab }) => {
     }
     return workingDays;
   }, [todayFormatted, holidays]);
-
-  // Pagination calculation
-  const totalPages = Math.ceil(myAttendanceRecords.length / itemsPerPage) || 1;
-  const paginatedRecords = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return myAttendanceRecords.slice(start, start + itemsPerPage);
-  }, [myAttendanceRecords, currentPage, itemsPerPage]);
 
   // ----------------------------------------------------
   // COMPANY HOLIDAY MANAGEMENT STATE
@@ -1125,7 +1137,7 @@ export const AttendancePage = ({ initialTab }) => {
               {/* Reusable Pagination */}
               <Pagination
                 currentPage={currentPage}
-                totalItems={myAttendanceRecords.length}
+                totalItems={serverTotalAttendance}
                 itemsPerPage={itemsPerPage}
                 onPageChange={setCurrentPage}
                 summaryLabel="attendance entries"

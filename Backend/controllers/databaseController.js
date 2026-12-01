@@ -2,6 +2,38 @@ const { query } = require('../config/db');
 const customerModel = require('../models/customerModel');
 const { getNextDatabaseId, clean10Digits } = require('../utils/idGenerator');
 const { emitEvent } = require('../socket/socketHandler');
+const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
+
+const filterDatabaseRows = (rows, { customerType, search, startDate, endDate, state, callingStatus, source } = {}) => {
+  let list = rows;
+  if (customerType && customerType !== 'all') {
+    list = list.filter(r => (r.customerType || 'known') === customerType);
+  }
+  if (state && state !== 'All' && state !== 'all') {
+    list = list.filter(r => r.state === state);
+  }
+  if (callingStatus && callingStatus !== 'All' && callingStatus !== 'all') {
+    list = list.filter(r => (r.callingStatus || 'Pending') === callingStatus);
+  }
+  if (source && source !== 'All' && source !== 'all') {
+    list = list.filter(r => r.source === source);
+  }
+  if (startDate || endDate) {
+    list = list.filter(r => {
+      const d = String(r.submissionDate || r.createdAt || '').slice(0, 10);
+      if (!d) return false;
+      if (startDate && d < startDate) return false;
+      if (endDate && d > endDate) return false;
+      return true;
+    });
+  }
+  if (search) {
+    list = list.filter(r =>
+      matchesTextQuery(r, search, ['id', 'databaseId', 'customerId', 'name', 'mobile', 'business', 'city', 'location', 'source', 'referenceFrom'])
+    );
+  }
+  return list;
+};
 
 const databaseController = {
   // Get all records from new_database table
@@ -29,10 +61,12 @@ const databaseController = {
       const normalized = records.map(r => ({
         ...r,
         databaseId: r.databaseId || r.id,
+        databaseType: 'new',
         customerId: r.customerId || null,
         isCustomer: Boolean(r.isCustomer)
       }));
-      return res.json({ success: true, count: normalized.length, data: normalized });
+      const filtered = filterDatabaseRows(normalized, req.query || {});
+      return res.json(paginateRows(filtered, parsePagination(req)));
     } catch (error) {
       console.error('[New Database Error]', error);
       return res.status(500).json({ success: false, message: error.message });
@@ -46,10 +80,12 @@ const databaseController = {
       const normalized = records.map(r => ({
         ...r,
         databaseId: r.databaseId || r.id,
+        databaseType: 'old',
         customerId: (r.isCustomer && String(r.customerId || '').startsWith('RA-CUST-')) ? r.customerId : null,
         isCustomer: Boolean(r.isCustomer) && String(r.customerId || '').startsWith('RA-CUST-')
       }));
-      return res.json({ success: true, count: normalized.length, data: normalized });
+      const filtered = filterDatabaseRows(normalized, req.query || {});
+      return res.json(paginateRows(filtered, parsePagination(req)));
     } catch (error) {
       console.error('[Old Database Error]', error);
       return res.status(500).json({ success: false, message: error.message });

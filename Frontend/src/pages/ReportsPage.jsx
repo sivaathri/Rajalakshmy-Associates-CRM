@@ -33,6 +33,8 @@ import {
   Legend
 } from 'recharts';
 import { formatCurrency, formatDate, exportToCSV, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
 
 export const ReportsPage = () => {
   const { customers, calls, activities, performanceCases, leads = [], bankLogins = [], employees } = useCRM();
@@ -48,14 +50,6 @@ export const ReportsPage = () => {
   const [datePreset, setDatePreset] = useState('this-month'); // 'today' | 'this-week' | 'this-month' | 'custom'
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
-
-  // Pagination (minimum 15 items per page)
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [datePreset, customStart, customEnd]);
 
   // Scoped datasets for Sales Manager (only their own created/submitted records)
   const scopedActivities = useMemo(() => {
@@ -150,10 +144,42 @@ export const ReportsPage = () => {
     }).sort((a, b) => b.approvedAmount - a.approvedAmount);
   }, [scopedEmployees, scopedCalls, scopedActivities, scopedCases]);
 
-  const paginatedEmployeeReport = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return employeePerformanceReport.slice(start, start + itemsPerPage);
-  }, [employeePerformanceReport, currentPage, itemsPerPage]);
+  const buildEmployeeMetricsRow = (emp) => {
+    const empCalls = scopedCalls.filter(c => c.employeeId === emp.id || c.employeeName === emp.name);
+    const empActivities = scopedActivities.filter(a => a.submittedBy === emp.id || a.submittedByName === emp.name);
+    const empCases = scopedCases.filter(p => p.submittedBy === emp.id || p.submittedByName === emp.name);
+    const approvedCases = empCases.filter(p => p.status === 'Approved');
+    const approvedAmount = approvedCases.reduce((sum, p) => sum + (p.caseAmount || 0), 0);
+
+    return {
+      id: emp.id,
+      name: emp.name,
+      role: emp.role,
+      department: emp.department,
+      totalCalls: empCalls.length,
+      okCalls: empCalls.filter(c => c.outcome === 'OK').length,
+      activitiesCount: empActivities.length,
+      casesSubmitted: empCases.length,
+      casesApproved: approvedCases.length,
+      approvedAmount
+    };
+  };
+
+  // Server-side Pagination (15 employees per page, calls API on page change)
+  const {
+    rows: paginatedEmployeeReport,
+    totalItems: serverTotalEmployeeReport,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage
+  } = useServerPagination(api.users.getAll, {
+    pageSize: 15,
+    params: {
+      search: isSalesManager ? currentUser?.id : undefined
+    },
+    syncKey: `${datePreset}:${customStart}:${customEnd}:${employees.length}:${calls.length}:${activities.length}:${performanceCases.length}`,
+    transform: (emps) => emps.map(buildEmployeeMetricsRow).sort((a, b) => b.approvedAmount - a.approvedAmount)
+  });
 
   // Top 6 performers for Chart
   const topPerformersChart = employeePerformanceReport
@@ -493,7 +519,7 @@ export const ReportsPage = () => {
         {/* Reusable Pagination */}
         <Pagination
           currentPage={currentPage}
-          totalItems={employeePerformanceReport.length}
+          totalItems={serverTotalEmployeeReport}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
           summaryLabel="staff performance rankings"

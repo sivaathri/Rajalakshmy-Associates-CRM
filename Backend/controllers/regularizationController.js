@@ -1,6 +1,7 @@
 const regularizationModel = require('../models/regularizationModel');
 const { query } = require('../config/db');
 const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
+const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const regularizationController = {
   async getAll(req, res) {
@@ -12,7 +13,14 @@ const regularizationController = {
       } else {
         records = await regularizationModel.getAll();
       }
-      return res.json({ success: true, count: records.length, data: records });
+      const { status, search } = req.query || {};
+      if (status && status !== 'All') {
+        records = records.filter(r => r.status === status);
+      }
+      if (search) {
+        records = records.filter(r => matchesTextQuery(r, search, ['id', 'employeeId', 'employeeName', 'employeeRole', 'reason', 'remarks', 'missedDate', 'formattedDate']));
+      }
+      return res.json(paginateRows(records, parsePagination(req)));
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }

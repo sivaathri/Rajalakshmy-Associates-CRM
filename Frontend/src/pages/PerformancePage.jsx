@@ -19,18 +19,28 @@ import {
 import { formatCurrency, formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber } from '../utils/formatters';
 import { CaseSubmissionModal } from '../components/performance/CaseSubmissionModal';
 import { RejectCaseModal } from '../components/performance/RejectCaseModal';
+import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
 
 export const PerformancePage = () => {
   const { performanceCases, approvePerformanceCase } = useCRM();
   const { currentUser } = useAuth();
 
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'Pending Approval' | 'Approved' | 'Rejected'
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [statusFilter]);
+  const {
+    rows: paginatedCases,
+    totalItems: serverTotalCases,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage
+  } = useServerPagination(api.performance.getAll, {
+    pageSize: 15,
+    params: {
+      status: statusFilter !== 'All' ? statusFilter : undefined
+    },
+    syncKey: performanceCases.length
+  });
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [rejectingCase, setRejectingCase] = useState(null);
 
@@ -53,11 +63,6 @@ export const PerformancePage = () => {
       return true;
     });
   }, [baseCases, statusFilter]);
-
-  const paginatedCases = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return filteredCases.slice(start, start + itemsPerPage);
-  }, [filteredCases, currentPage, itemsPerPage]);
 
   // Aggregate Metrics (Scoped to logged-in user)
   const totalVolume = baseCases.reduce((sum, c) => sum + (c.caseAmount || 0), 0);
@@ -269,7 +274,7 @@ export const PerformancePage = () => {
         {/* Reusable Pagination */}
         <Pagination
           currentPage={currentPage}
-          totalItems={filteredCases.length}
+          totalItems={serverTotalCases}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
           summaryLabel="performance cases"

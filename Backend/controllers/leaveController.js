@@ -1,6 +1,7 @@
 const leaveModel = require('../models/leaveModel');
 const { query } = require('../config/db');
 const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
+const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const leaveController = {
   async getAll(req, res) {
@@ -12,7 +13,14 @@ const leaveController = {
       } else {
         leaves = await leaveModel.getAll();
       }
-      return res.json({ success: true, count: leaves.length, data: leaves });
+      const { status, search } = req.query || {};
+      if (status && status !== 'All') {
+        leaves = leaves.filter(l => l.status === status);
+      }
+      if (search) {
+        leaves = leaves.filter(l => matchesTextQuery(l, search, ['id', 'employeeId', 'employeeName', 'employeeRole', 'leaveType', 'reason', 'status']));
+      }
+      return res.json(paginateRows(leaves, parsePagination(req)));
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }

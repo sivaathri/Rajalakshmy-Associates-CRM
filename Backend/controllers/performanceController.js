@@ -1,6 +1,7 @@
 const performanceModel = require('../models/performanceModel');
 const { query } = require('../config/db');
 const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
+const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const performanceController = {
   async getAll(req, res) {
@@ -12,7 +13,14 @@ const performanceController = {
       } else {
         cases = await performanceModel.getAll();
       }
-      return res.json({ success: true, count: cases.length, data: cases });
+      const { status, search } = req.query || {};
+      if (status && status !== 'All') {
+        cases = cases.filter(p => p.status === status);
+      }
+      if (search) {
+        cases = cases.filter(p => matchesTextQuery(p, search, ['id', 'customerName', 'mobile', 'submittedByName', 'employeeName', 'caseType', 'status']));
+      }
+      return res.json(paginateRows(cases, parsePagination(req)));
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }

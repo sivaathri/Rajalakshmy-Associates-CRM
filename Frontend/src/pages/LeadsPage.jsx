@@ -34,6 +34,8 @@ import {
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
+import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
 
 export const LeadsPage = () => {
   const { leads, addLead, assignLead, updateLead, deleteLead, convertLeadToLogin, employees, startCallingCustomer, addCustomerDocument } = useCRM();
@@ -48,13 +50,43 @@ export const LeadsPage = () => {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
 
-  // Pagination (minimum 15 items per page)
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
+  // Compute explicit start/end dates for server query
+  const serverDateBounds = useMemo(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (dateRangeType === 'today') return { startDate: todayStr, endDate: todayStr };
+    if (dateRangeType === 'week') {
+      const d = new Date();
+      d.setDate(d.getDate() - 7);
+      return { startDate: d.toISOString().split('T')[0], endDate: todayStr };
+    }
+    if (dateRangeType === 'month') {
+      return { startDate: `${todayStr.slice(0, 7)}-01`, endDate: todayStr };
+    }
+    if (dateRangeType === 'custom') {
+      return { startDate: customStartDate || undefined, endDate: customEndDate || undefined };
+    }
+    return { startDate: undefined, endDate: undefined };
+  }, [dateRangeType, customStartDate, customEndDate]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm, statusFilter, roleFilter, onlyMyLeads, dateRangeType, customStartDate, customEndDate]);
+  // Server-side Pagination (15 items per page, calls API on page change)
+  const {
+    rows: paginatedLeads,
+    totalItems: serverTotalLeads,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage
+  } = useServerPagination(api.leads.getAll, {
+    pageSize: 15,
+    params: {
+      status: statusFilter !== 'All' ? statusFilter : undefined,
+      role: roleFilter !== 'All' ? roleFilter : undefined,
+      onlyMyLeads: onlyMyLeads ? '1' : undefined,
+      startDate: serverDateBounds.startDate,
+      endDate: serverDateBounds.endDate,
+      search: searchTerm.trim() || undefined
+    },
+    syncKey: leads.length
+  });
 
   // Modals
   const [isAddLeadModalOpen, setIsAddLeadModalOpen] = useState(false);
@@ -181,11 +213,6 @@ export const LeadsPage = () => {
   const inProgressCount = accessibleLeads.filter(l => l.status === 'Discussion in Progress' || l.status === 'New Lead').length;
   const fieldVisitsCount = accessibleLeads.filter(l => l.status === 'Field Visit Scheduled').length;
   const readyForLoginCount = accessibleLeads.filter(l => l.status === 'Ready for Login').length;
-
-  const paginatedLeads = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return filteredLeads.slice(start, start + itemsPerPage);
-  }, [filteredLeads, currentPage, itemsPerPage]);
 
   const handleCreateLead = (e) => {
     e.preventDefault();
@@ -899,7 +926,7 @@ export const LeadsPage = () => {
         {/* Reusable Pagination */}
         <Pagination
           currentPage={currentPage}
-          totalItems={filteredLeads.length}
+          totalItems={serverTotalLeads}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
           summaryLabel="leads"

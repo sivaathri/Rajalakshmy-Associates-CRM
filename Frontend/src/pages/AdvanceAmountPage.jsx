@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { formatCurrency, formatDate, getStatusBadgeClass } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
+import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
 
 export const AdvanceAmountPage = () => {
   const { advanceAmounts, submitAdvance, updateAdvanceStatus } = useCRM();
@@ -96,14 +98,21 @@ export const AdvanceAmountPage = () => {
     });
   }, [displayedAdvances, statusFilter, dateFilter, searchQuery]);
 
-  // Pagination (minimum 15 items per page)
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
-
-  const paginatedAdvances = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return filteredAdvances.slice(start, start + itemsPerPage);
-  }, [filteredAdvances, currentPage, itemsPerPage]);
+  // Server-side Pagination (15 items per page, calls API on page change)
+  const {
+    rows: paginatedAdvances,
+    totalItems: serverTotalAdvances,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage
+  } = useServerPagination(api.advances.getAll, {
+    pageSize: 15,
+    params: {
+      status: statusFilter !== 'All' ? statusFilter : undefined,
+      search: searchQuery.trim() || dateFilter || undefined
+    },
+    syncKey: advanceAmounts.length
+  });
 
   const totalAdvanceApproved = useMemo(() => {
     return displayedAdvances
@@ -419,7 +428,7 @@ export const AdvanceAmountPage = () => {
         {/* Reusable Pagination */}
         <Pagination
           currentPage={currentPage}
-          totalItems={filteredAdvances.length}
+          totalItems={serverTotalAdvances}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
           summaryLabel="advance requests"

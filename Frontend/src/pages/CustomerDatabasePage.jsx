@@ -30,6 +30,8 @@ import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, match
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { AddDatabaseRecordModal } from '../components/database/AddDatabaseRecordModal';
 import { Pagination } from '../components/common/Pagination';
+import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
 
 export const CustomerDatabasePage = () => {
   const { dbType: routeDb, custType: routeType } = useParams();
@@ -105,13 +107,33 @@ export const CustomerDatabasePage = () => {
   const [selectedState, setSelectedState] = useState('All');
   const [selectedCallingStatus, setSelectedCallingStatus] = useState('All');
   const [selectedSource, setSelectedSource] = useState('All');
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
 
-  // Reset page upon filter changes
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [selectedDb, selectedType, datePreset, startDate, endDate, searchTerm, selectedState, selectedCallingStatus, selectedSource]);
+  const fetchDatabasePage = useMemo(() => {
+    if (selectedDb === 'new') return api.database.getNew;
+    if (selectedDb === 'old') return api.database.getOld;
+    return api.customers.getAll;
+  }, [selectedDb]);
+
+  const {
+    rows: paginatedData,
+    totalItems: serverTotalRecords,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage
+  } = useServerPagination(fetchDatabasePage, {
+    pageSize: 15,
+    params: {
+      databaseType: selectedDb || 'all',
+      customerType: selectedType || 'all',
+      startDate: startDate || undefined,
+      endDate: endDate || undefined,
+      search: searchTerm.trim() || undefined,
+      state: selectedState !== 'All' ? selectedState : undefined,
+      callingStatus: selectedCallingStatus !== 'All' && selectedDb !== 'new' ? selectedCallingStatus : undefined,
+      source: selectedSource !== 'All' ? selectedSource : undefined
+    },
+    syncKey: `${selectedDb || 'all'}:${customers.length}`
+  });
 
   // Modals
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -188,12 +210,6 @@ export const CustomerDatabasePage = () => {
       return true;
     });
   }, [customers, selectedDb, selectedType, startDate, endDate, currentUser, searchTerm, selectedState, selectedCallingStatus, selectedSource]);
-
-  // Paginated data
-  const paginatedData = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return filteredCustomers.slice(start, start + itemsPerPage);
-  }, [filteredCustomers, currentPage]);
 
   // Generate standardized export payload
   const getExportData = () => {
@@ -926,7 +942,7 @@ export const CustomerDatabasePage = () => {
         {/* Pagination Bar */}
         <Pagination
           currentPage={currentPage}
-          totalItems={filteredCustomers.length}
+          totalItems={serverTotalRecords}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
           summaryLabel="database records"

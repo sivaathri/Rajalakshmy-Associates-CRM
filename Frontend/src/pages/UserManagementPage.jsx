@@ -3,6 +3,8 @@ import { useAuth } from '../context/AuthContext';
 import { useCRM } from '../context/CRMContext';
 import { Pagination } from '../components/common/Pagination';
 import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency } from '../utils/formatters';
+import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
 import {
   Users,
   UserPlus,
@@ -473,13 +475,22 @@ export const UserManagementPage = () => {
     });
   }, [employees, searchQuery, selectedRoleFilter, selectedStatusFilter]);
 
-  // Pagination for Accounts table
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
-  const paginatedEmployees = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return filteredEmployees.slice(start, start + itemsPerPage);
-  }, [filteredEmployees, currentPage, itemsPerPage]);
+  // Server-side Pagination for Accounts table (15 items per page, calls API on page change)
+  const {
+    rows: paginatedEmployees,
+    totalItems: serverTotalEmployees,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage
+  } = useServerPagination(api.users.getAll, {
+    pageSize: 15,
+    params: {
+      role: selectedRoleFilter !== 'ALL' ? selectedRoleFilter : undefined,
+      status: selectedStatusFilter !== 'ALL' ? selectedStatusFilter : undefined,
+      search: searchQuery.trim() || undefined
+    },
+    syncKey: employees.length
+  });
 
   return (
     <div className="space-y-6">
@@ -1246,7 +1257,7 @@ export const UserManagementPage = () => {
             {/* Pagination Component */}
             <Pagination
               currentPage={currentPage}
-              totalItems={filteredEmployees.length}
+              totalItems={serverTotalEmployees}
               itemsPerPage={itemsPerPage}
               onPageChange={setCurrentPage}
               summaryLabel="employees"

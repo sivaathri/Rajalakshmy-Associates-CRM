@@ -30,6 +30,8 @@ import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUti
 import { AddCustomerModal, DOCUMENT_NAME_OPTIONS } from '../components/customers/AddCustomerModal';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { Pagination } from '../components/common/Pagination';
+import { api } from '../services/api';
+import { useServerPagination } from '../hooks/useServerPagination';
 
 export const CustomerManagementPage = () => {
   const { customers, updateCustomer, deleteCustomer, addCustomerDocument, deleteCustomerDocument } = useCRM();
@@ -40,12 +42,21 @@ export const CustomerManagementPage = () => {
 
   // State
   const [searchTerm, setSearchTerm] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 15;
 
-  React.useEffect(() => {
-    setCurrentPage(1);
-  }, [searchTerm]);
+  const {
+    rows: paginatedData,
+    totalItems: serverTotalCustomers,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage
+  } = useServerPagination(api.customers.getAll, {
+    pageSize: 15,
+    params: {
+      isCustomer: '1',
+      search: searchTerm.trim() || undefined
+    },
+    syncKey: customers.length
+  });
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -237,7 +248,7 @@ export const CustomerManagementPage = () => {
     }
   }, [queryCustomerId, queryMobile, scopedCustomers, setSearchParams]);
 
-  // Filtered dataset
+  // Filtered dataset for export & deep-link lookup
   const filteredCustomers = useMemo(() => {
     if (!searchTerm.trim()) return scopedCustomers;
     const q = searchTerm.toLowerCase();
@@ -250,13 +261,6 @@ export const CustomerManagementPage = () => {
       return matchesId || matchesName || matchesMobile || matchesBusiness || matchesCity;
     });
   }, [scopedCustomers, searchTerm]);
-
-  // Pagination
-  const totalPages = Math.ceil(filteredCustomers.length / itemsPerPage) || 1;
-  const paginatedData = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return filteredCustomers.slice(start, start + itemsPerPage);
-  }, [filteredCustomers, currentPage]);
 
   const handleExport = () => {
     const data = filteredCustomers.map(c => ({
@@ -462,7 +466,7 @@ export const CustomerManagementPage = () => {
         {/* Pagination Footer */}
         <Pagination
           currentPage={currentPage}
-          totalItems={filteredCustomers.length}
+          totalItems={serverTotalCustomers}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
           summaryLabel="customers"
