@@ -45,19 +45,20 @@ const leadModel = {
 
     await query(
       `INSERT INTO assign_leads (
-        id, databaseId, customerId, customerName, mobile, email, city, business,
+        id, databaseId, customerId, customerName, mobile, mobile10, email, city, business,
         databaseType, customerType, source, referenceFrom, requiredService, estimatedAmount, remarks,
         assignmentType, docCollectionAssigneeId, docCollectionAssigneeName, docCollectionAssignedById,
         docCollectionAssignedByName, docCollectionAssignedAt, docCollectionStatus, docCollectionNote,
         assignedToId, assignedToName, assignedToRole, assignedById, assignedByName, assignedAt,
         originalRmId, originalRmName, originalRmRole, originalRmMobile, actionedBy, actionedByName, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         resolvedDatabaseId || null,
         resolvedCustomerId || null,
         item.customerName || null,
         item.mobile || null,
+        clean10Digits(item.mobile) || null,
         item.email || null,
         item.city || null,
         item.business || null,

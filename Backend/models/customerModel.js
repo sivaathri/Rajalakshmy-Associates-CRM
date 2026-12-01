@@ -263,14 +263,15 @@ const customerModel = {
 
     await query(
       `INSERT INTO new_database (
-        id, name, mobile, business, customerType, contactType,
+        id, name, mobile, mobile10, business, customerType, contactType,
         source, referenceFrom, location,
         submittedBy, submittedByName, submissionDate, submissionTime
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         dbId,
         data.name || data.customerName || 'Customer',
         data.mobile || '',
+        clean10Digits(data.mobile) || null,
         data.business || null,
         custType,
         contactTypeLabel,
@@ -322,15 +323,16 @@ const customerModel = {
 
     await query(
       `INSERT INTO customers (
-        id, customerId, databaseId, isCustomer, name, mobile, altMobile, dob, panNumber,
+        id, customerId, databaseId, isCustomer, name, mobile, mobile10, altMobile, dob, panNumber,
         business, city, state, address, customerType, databaseType, source,
         assignedTo, assignedName, callingStatus, lastCallDate, nextCallDate, remarks,
         submittedBy, submittedByName, referenceFrom
-      ) VALUES (?, ?, ?, TRUE, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'known', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, TRUE, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'known', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
         customerId = VALUES(customerId),
         databaseId = COALESCE(databaseId, VALUES(databaseId)),
         isCustomer = TRUE,
+        mobile10 = COALESCE(VALUES(mobile10), mobile10),
         name = COALESCE(NULLIF(VALUES(name), ''), name),
         dob = COALESCE(NULLIF(VALUES(dob), ''), dob),
         business = COALESCE(NULLIF(VALUES(business), ''), business),
@@ -342,6 +344,7 @@ const customerModel = {
         databaseId,
         resolvedName,
         resolvedMobile,
+        clean10Digits(resolvedMobile) || null,
         data.altMobile || dbRec?.altMobile || null,
         data.dob || dbRec?.dob || null,
         data.panNumber || dbRec?.panNumber || null,
@@ -454,12 +457,13 @@ const customerModel = {
     if (isNewDb) {
       await query(
         `INSERT INTO new_database (
-          id, name, mobile, business, customerType, contactType,
+          id, name, mobile, mobile10, business, customerType, contactType,
           source, referenceFrom, location,
           submittedBy, submittedByName, submissionDate, submissionTime
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE
           name = VALUES(name),
+          mobile10 = COALESCE(VALUES(mobile10), mobile10),
           business = VALUES(business),
           customerType = VALUES(customerType),
           contactType = VALUES(contactType),
@@ -471,6 +475,7 @@ const customerModel = {
           dbId,
           c.name,
           c.mobile,
+          clean10Digits(c.mobile) || null,
           c.business || null,
           custType,
           contactTypeLabel,
@@ -496,14 +501,15 @@ const customerModel = {
     } else {
       await query(
         `INSERT INTO old_database (
-          id, customerId, isCustomer, name, mobile, altMobile, dob, panNumber, business,
+          id, customerId, isCustomer, name, mobile, mobile10, altMobile, dob, panNumber, business,
           city, state, address, customerType, contactType, databaseType, source, referenceFrom,
           location, submittedBy, submittedByName, submissionDate, submissionTime, assignedTo,
           assignedName, callingStatus, lastCallDate, nextCallDate, remarks, reminderRemark,
           reminderDate, reminderTime
-        ) VALUES (?, NULL, FALSE, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'old', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, NULL, FALSE, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'old', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE
           name = VALUES(name),
+          mobile10 = COALESCE(VALUES(mobile10), mobile10),
           business = VALUES(business),
           customerType = VALUES(customerType),
           contactType = VALUES(contactType),
@@ -514,6 +520,7 @@ const customerModel = {
           dbId,
           c.name,
           c.mobile,
+          clean10Digits(c.mobile) || null,
           c.altMobile || null,
           c.dob || null,
           c.panNumber || null,
@@ -653,6 +660,66 @@ const customerModel = {
     );
     const rows = await query(`SELECT * FROM customer_services WHERE id = ?`, [serviceId]);
     return rows[0];
+  },
+
+  async checkMobile(mobile) {
+    const m10 = clean10Digits(mobile);
+    if (!m10 || m10.length !== 10) {
+      return { exists: false };
+    }
+
+    // Indexed B-Tree lookups (O(log N)) across all tables in parallel
+    const [newRows, oldRows, custRows, leadRows] = await Promise.all([
+      query(`SELECT id, name, mobile, customerType FROM new_database WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => []),
+      query(`SELECT id, name, mobile, customerType FROM old_database WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => []),
+      query(`SELECT id, customerId, databaseId, name, mobile, databaseType, customerType FROM customers WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => []),
+      query(`SELECT id, customerName, mobile, databaseType FROM assign_leads WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => [])
+    ]);
+
+    if (newRows[0]) {
+      return {
+        exists: true,
+        id: newRows[0].id,
+        name: newRows[0].name || 'Unknown',
+        mobile: newRows[0].mobile,
+        databaseType: 'new',
+        location: 'NEW Database'
+      };
+    }
+    if (oldRows[0]) {
+      return {
+        exists: true,
+        id: oldRows[0].id,
+        name: oldRows[0].name || 'Unknown',
+        mobile: oldRows[0].mobile,
+        databaseType: 'old',
+        location: 'OLD Database'
+      };
+    }
+    if (custRows[0]) {
+      const dbType = custRows[0].databaseType || 'new';
+      return {
+        exists: true,
+        id: custRows[0].customerId || custRows[0].id,
+        name: custRows[0].name || 'Unknown',
+        mobile: custRows[0].mobile,
+        databaseType: dbType,
+        location: `${String(dbType).toUpperCase()} Database`
+      };
+    }
+    if (leadRows[0]) {
+      const dbType = leadRows[0].databaseType || 'new';
+      return {
+        exists: true,
+        id: leadRows[0].id,
+        name: leadRows[0].customerName || 'Unknown',
+        mobile: leadRows[0].mobile,
+        databaseType: dbType,
+        location: 'Assign Lead'
+      };
+    }
+
+    return { exists: false };
   }
 };
 

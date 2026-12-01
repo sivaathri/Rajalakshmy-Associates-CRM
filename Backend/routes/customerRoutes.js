@@ -4,6 +4,7 @@ const customerController = require('../controllers/customerController');
 
 router.get('/', customerController.getAll);
 router.get('/next-id', customerController.getNextId);
+router.get('/check-mobile/:mobile', customerController.checkMobile);
 router.get('/:id', customerController.getById);
 router.post('/', customerController.create);
 router.put('/:id', customerController.update);

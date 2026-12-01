@@ -33,6 +33,15 @@ const customerController = {
     }
   },
 
+  async checkMobile(req, res) {
+    try {
+      const result = await customerModel.checkMobile(req.params.mobile);
+      return res.json({ success: true, ...result });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
   async create(req, res) {
     try {
       const customer = await customerModel.create(req.body);

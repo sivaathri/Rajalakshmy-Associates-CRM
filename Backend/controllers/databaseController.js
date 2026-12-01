@@ -1,6 +1,6 @@
 const { query } = require('../config/db');
 const customerModel = require('../models/customerModel');
-const { getNextDatabaseId } = require('../utils/idGenerator');
+const { getNextDatabaseId, clean10Digits } = require('../utils/idGenerator');
 const { emitEvent } = require('../socket/socketHandler');
 
 const databaseController = {
@@ -69,12 +69,13 @@ const databaseController = {
 
       await query(
         `INSERT INTO new_database (
-          id, name, mobile, business, customerType, contactType,
+          id, name, mobile, mobile10, business, customerType, contactType,
           source, referenceFrom, location,
           submittedBy, submittedByName, submissionDate, submissionTime
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE
           name = VALUES(name),
+          mobile10 = COALESCE(VALUES(mobile10), mobile10),
           business = VALUES(business),
           customerType = VALUES(customerType),
           contactType = VALUES(contactType),
@@ -86,6 +87,7 @@ const databaseController = {
           id,
           data.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer'),
           data.mobile || '',
+          clean10Digits(data.mobile) || null,
           data.business || null,
           custType,
           contactTypeLabel,
@@ -121,14 +123,15 @@ const databaseController = {
 
       await query(
         `INSERT INTO old_database (
-          id, customerId, isCustomer, name, mobile, altMobile, dob, panNumber, business,
+          id, customerId, isCustomer, name, mobile, mobile10, altMobile, dob, panNumber, business,
           city, state, address, customerType, contactType, databaseType, source, referenceFrom,
           location, submittedBy, submittedByName, submissionDate, submissionTime, assignedTo,
           assignedName, callingStatus, lastCallDate, nextCallDate, remarks, reminderRemark,
           reminderDate, reminderTime
-        ) VALUES (?, NULL, FALSE, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'old', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, NULL, FALSE, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'old', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE
           name = VALUES(name),
+          mobile10 = COALESCE(VALUES(mobile10), mobile10),
           business = VALUES(business),
           customerType = VALUES(customerType),
           contactType = VALUES(contactType),
@@ -139,6 +142,7 @@ const databaseController = {
           id,
           data.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer'),
           data.mobile || '',
+          clean10Digits(data.mobile) || null,
           data.altMobile || null,
           data.dob || null,
           data.panNumber || null,

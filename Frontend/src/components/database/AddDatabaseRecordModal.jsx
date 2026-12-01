@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
+import { api } from '../../services/api';
 import { formatMobileNumber } from '../../utils/formatters';
 import {
   X,
@@ -42,11 +43,49 @@ export const AddDatabaseRecordModal = ({
 
   if (!isOpen) return null;
 
-  // Check if mobile already exists in database
+  // Check if mobile already exists in database (instant local + indexed MySQL API check for 10+ lakh records)
   const cleanEnteredMobile = mobile.replace(/\D/g, '').slice(-10);
-  const existingRecord = cleanEnteredMobile.length === 10
+  const localMatch = cleanEnteredMobile.length === 10
     ? customers.find(c => c.mobile && c.mobile.replace(/\D/g, '').slice(-10) === cleanEnteredMobile)
     : null;
+  const [remoteMatch, setRemoteMatch] = useState(null);
+  const [isCheckingMobile, setIsCheckingMobile] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || cleanEnteredMobile.length !== 10) {
+      setRemoteMatch(null);
+      setIsCheckingMobile(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsCheckingMobile(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.customers.checkMobile(cleanEnteredMobile, controller.signal);
+        if (res && res.exists) {
+          setRemoteMatch(res);
+        } else {
+          setRemoteMatch(null);
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          setRemoteMatch(null);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsCheckingMobile(false);
+        }
+      }
+    }, 200);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, cleanEnteredMobile]);
+
+  const existingRecord = localMatch || remoteMatch;
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -202,6 +241,11 @@ export const AddDatabaseRecordModal = ({
                   }`}
                 />
               </div>
+              {isCheckingMobile && !existingRecord && (
+                <div className="text-[11px] text-slate-500 font-medium mt-1">
+                  Checking database...
+                </div>
+              )}
               {existingRecord && (
                 <div className="flex items-center gap-1.5 text-[11px] text-rose-700 font-semibold mt-1">
                   <AlertTriangle className="w-3.5 h-3.5" />

@@ -94,6 +94,7 @@ async function init() {
         isCustomer BOOLEAN DEFAULT TRUE,
         name VARCHAR(150) NOT NULL,
         mobile VARCHAR(30) NOT NULL,
+        mobile10 VARCHAR(10),
         altMobile VARCHAR(30),
         dob VARCHAR(30),
         panNumber VARCHAR(30),
@@ -119,6 +120,7 @@ async function init() {
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
         updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_mobile (mobile),
+        INDEX idx_cust_mobile10 (mobile10),
         INDEX idx_databaseId (databaseId),
         INDEX idx_db_type (databaseType),
         INDEX idx_cust_type (customerType)
@@ -131,6 +133,7 @@ async function init() {
         id VARCHAR(50) PRIMARY KEY,
         name VARCHAR(150) NOT NULL,
         mobile VARCHAR(30) NOT NULL,
+        mobile10 VARCHAR(10),
         business VARCHAR(150),
         customerType VARCHAR(30) DEFAULT 'known',
         contactType VARCHAR(50) DEFAULT 'Known Contact',
@@ -144,6 +147,7 @@ async function init() {
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
         updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_new_mobile (mobile),
+        INDEX idx_new_mobile10 (mobile10),
         INDEX idx_new_customerType (customerType)
       ) ENGINE=InnoDB;
     `);
@@ -156,6 +160,7 @@ async function init() {
         isCustomer BOOLEAN DEFAULT FALSE,
         name VARCHAR(150) NOT NULL,
         mobile VARCHAR(30) NOT NULL,
+        mobile10 VARCHAR(10),
         altMobile VARCHAR(30),
         dob VARCHAR(30),
         panNumber VARCHAR(30),
@@ -185,6 +190,7 @@ async function init() {
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
         updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_old_mobile (mobile),
+        INDEX idx_old_mobile10 (mobile10),
         INDEX idx_old_customerType (customerType)
       ) ENGINE=InnoDB;
     `);
@@ -272,6 +278,7 @@ async function init() {
         customerId VARCHAR(50),
         customerName VARCHAR(150),
         mobile VARCHAR(30),
+        mobile10 VARCHAR(10),
         email VARCHAR(150),
         city VARCHAR(100),
         business VARCHAR(150),
@@ -306,7 +313,8 @@ async function init() {
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
         updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_assign_leads_databaseId (databaseId),
-        INDEX idx_assign_leads_customerId (customerId)
+        INDEX idx_assign_leads_customerId (customerId),
+        INDEX idx_assign_leads_mobile10 (mobile10)
       ) ENGINE=InnoDB;
     `);
 

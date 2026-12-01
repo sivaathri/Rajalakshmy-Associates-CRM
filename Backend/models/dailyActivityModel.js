@@ -1,5 +1,5 @@
 const { query } = require('../config/db');
-const { getNextDatabaseId } = require('../utils/idGenerator');
+const { getNextDatabaseId, clean10Digits } = require('../utils/idGenerator');
 
 const dailyActivityModel = {
   // Query records directly from new_database table
@@ -28,12 +28,13 @@ const dailyActivityModel = {
 
     await query(
       `INSERT INTO new_database (
-        id, name, mobile, business, customerType, contactType,
+        id, name, mobile, mobile10, business, customerType, contactType,
         source, referenceFrom, location,
         submittedBy, submittedByName, submissionDate, submissionTime
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
         name = VALUES(name),
+        mobile10 = COALESCE(VALUES(mobile10), mobile10),
         business = VALUES(business),
         customerType = VALUES(customerType),
         contactType = VALUES(contactType),
@@ -45,6 +46,7 @@ const dailyActivityModel = {
         id,
         customerName,
         act.mobile || '',
+        clean10Digits(act.mobile) || null,
         act.business || null,
         custType,
         contactTypeLabel,

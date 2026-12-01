@@ -1,7 +1,8 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
+import { api } from '../../services/api';
 import { formatMobileNumber } from '../../utils/formatters';
 import { PlusCircle, Building2, User, Phone, MapPin, Tag, Share2, UploadCloud, FileSpreadsheet, Download, CheckCircle, AlertTriangle } from 'lucide-react';
 
@@ -97,7 +98,41 @@ export const DailyActivityForm = () => {
   };
 
   const cleanEnteredMobile = getClean10Digits(mobile);
-  const duplicateMatch = (() => {
+  const [remoteDuplicateMatch, setRemoteDuplicateMatch] = useState(null);
+
+  useEffect(() => {
+    if (cleanEnteredMobile.length !== 10) {
+      setRemoteDuplicateMatch(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.customers.checkMobile(cleanEnteredMobile, controller.signal);
+        if (res && res.exists) {
+          setRemoteDuplicateMatch({
+            location: res.location || `${res.databaseType ? res.databaseType.toUpperCase() + ' ' : ''}Database`,
+            name: res.name || 'Unknown',
+            mobile: res.mobile || cleanEnteredMobile
+          });
+        } else {
+          setRemoteDuplicateMatch(null);
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          setRemoteDuplicateMatch(null);
+        }
+      }
+    }, 200);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [cleanEnteredMobile]);
+
+  const localDuplicateMatch = (() => {
     if (cleanEnteredMobile.length !== 10) return null;
 
     const existingCust = customers.find(
@@ -133,6 +168,8 @@ export const DailyActivityForm = () => {
 
     return null;
   })();
+
+  const duplicateMatch = localDuplicateMatch || remoteDuplicateMatch;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
