@@ -10,7 +10,7 @@ async function request(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint}`;
   let token = null;
   try {
-    token = localStorage.getItem('rajalakshmy_token') || sessionStorage.getItem('rajalakshmy_token');
+    token = sessionStorage.getItem('rajalakshmy_token');
   } catch (e) {}
 
   const headers = {
@@ -23,6 +23,15 @@ async function request(endpoint, options = {}) {
     const res = await fetch(url, { ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 401 && !endpoint.startsWith('/auth/login')) {
+        try {
+          sessionStorage.removeItem('rajalakshmy_token');
+          sessionStorage.removeItem('rajalakshmy_auth_user');
+          localStorage.removeItem('rajalakshmy_token');
+          localStorage.removeItem('rajalakshmy_auth_user');
+          window.dispatchEvent(new CustomEvent('auth:session-expired', { detail: data.message }));
+        } catch (e) {}
+      }
       throw new Error(data.message || `Request failed with status ${res.status}`);
     }
     return data;
@@ -41,7 +50,8 @@ export const api = {
   // Auth
   auth: {
     login: (employeeId, password) => request('/auth/login', { method: 'POST', body: JSON.stringify({ employeeId, password }) }),
-    getCurrentUser: (id) => request(`/auth/me?id=${encodeURIComponent(id)}`)
+    logout: () => request('/auth/logout', { method: 'POST' }),
+    getCurrentUser: (id) => request(`/auth/me?id=${encodeURIComponent(id || '')}`)
   },
 
   // Customers

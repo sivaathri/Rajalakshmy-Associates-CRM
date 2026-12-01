@@ -1,5 +1,7 @@
-const userModel = require('../models/userModel');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const userModel = require('../models/userModel');
+const { query } = require('../config/db');
 
 const authController = {
   async login(req, res) {
@@ -24,14 +26,18 @@ const authController = {
         return res.status(401).json({ success: false, message: 'Incorrect password. Please try again.' });
       }
 
+      // Generate a brand-new unique session ID (jti) so any previous token expires immediately
+      const sessionId = crypto.randomUUID();
+      await query(`UPDATE users SET active_session_id = ? WHERE id = ?`, [sessionId, user.id]).catch(() => {});
+
       const secret = process.env.JWT_SECRET || 'rajalakshmy_crm_secret_key_2026';
       const token = jwt.sign(
-        { id: user.id, name: user.name, role: user.role },
+        { id: user.id, name: user.name, role: user.role, jti: sessionId },
         secret,
-        { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+        { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
       );
 
-      const { password: _, ...userSafe } = user;
+      const { password: _, active_session_id: __, ...userSafe } = user;
       return res.json({
         success: true,
         message: `Welcome back, ${user.name} (${user.role})`,
@@ -46,9 +52,9 @@ const authController = {
 
   async getCurrentUser(req, res) {
     try {
-      const userId = req.user?.id || req.query.id;
+      const userId = req.user?.id;
       if (!userId) {
-        return res.status(401).json({ success: false, message: 'Not authenticated' });
+        return res.status(401).json({ success: false, message: 'Session expired or not authenticated. Please log in.' });
       }
       const user = await userModel.getById(userId);
       if (!user) {
@@ -57,14 +63,32 @@ const authController = {
       if (user.status === 'Inactive') {
         return res.status(403).json({ success: false, message: 'Account is Inactive' });
       }
+
       const secret = process.env.JWT_SECRET || 'rajalakshmy_crm_secret_key_2026';
+      const sessionId = req.user?.jti || crypto.randomUUID();
+      if (!req.user?.jti) {
+        await query(`UPDATE users SET active_session_id = ? WHERE id = ?`, [sessionId, user.id]).catch(() => {});
+      }
       const token = jwt.sign(
-        { id: user.id, name: user.name, role: user.role },
+        { id: user.id, name: user.name, role: user.role, jti: sessionId },
         secret,
-        { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+        { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
       );
-      const { password: _, ...userSafe } = user;
+
+      const { password: _, active_session_id: __, ...userSafe } = user;
       return res.json({ success: true, token, user: userSafe });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async logout(req, res) {
+    try {
+      const userId = req.user?.id;
+      if (userId) {
+        await query(`UPDATE users SET active_session_id = NULL WHERE id = ?`, [userId]).catch(() => {});
+      }
+      return res.json({ success: true, message: 'Logged out and session token invalidated.' });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }

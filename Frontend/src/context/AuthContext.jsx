@@ -15,14 +15,16 @@ const normalizeUserContact = (user) => {
 export const AuthProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_AUTH);
-      if (saved) {
+      // Use sessionStorage so closing the browser clears the session & token, while refreshing keeps it active
+      const token = sessionStorage.getItem('rajalakshmy_token');
+      const saved = sessionStorage.getItem(STORAGE_KEY_AUTH);
+      if (token && saved) {
         return normalizeUserContact(JSON.parse(saved));
       }
     } catch (e) {
-      console.error("Error loading user from localStorage:", e);
+      console.error("Error loading user from sessionStorage:", e);
     }
-    // Default to null so user arrives on Login screen if logged out
+    // Default to null so user arrives on Login screen if browser was closed or logged out
     return null;
   });
 
@@ -36,23 +38,24 @@ export const AuthProvider = ({ children }) => {
   };
 
   useEffect(() => {
+    // Always remove persistent auth keys from localStorage so tokens never outlive browser close
+    try {
+      localStorage.removeItem(STORAGE_KEY_AUTH);
+      localStorage.removeItem('rajalakshmy_token');
+    } catch (e) {}
+
     if (currentUser) {
-      localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(currentUser));
+      try {
+        sessionStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(currentUser));
+      } catch (e) {}
       initSocketClient(currentUser);
       joinUserRoom(currentUser.id);
       joinRoleRoom(currentUser.role);
-
-      // Ensure valid JWT token is stored for currentUser
-      if (!localStorage.getItem('rajalakshmy_token')) {
-        api.auth.getCurrentUser(currentUser.id).then(res => {
-          if (res && res.token) {
-            localStorage.setItem('rajalakshmy_token', res.token);
-          }
-        }).catch(() => {});
-      }
     } else {
-      localStorage.removeItem(STORAGE_KEY_AUTH);
-      localStorage.removeItem('rajalakshmy_token');
+      try {
+        sessionStorage.removeItem(STORAGE_KEY_AUTH);
+        sessionStorage.removeItem('rajalakshmy_token');
+      } catch (e) {}
     }
   }, [currentUser]);
 
@@ -61,17 +64,31 @@ export const AuthProvider = ({ children }) => {
     try {
       localStorage.removeItem('rajalakshmy_employees_v1');
       localStorage.removeItem('rajalakshmy_employees_v2');
+      localStorage.removeItem(STORAGE_KEY_AUTH);
+      localStorage.removeItem('rajalakshmy_token');
     } catch (e) {}
 
-    if (currentUser?.id) {
+    const handleSessionExpired = (ev) => {
+      try {
+        sessionStorage.removeItem(STORAGE_KEY_AUTH);
+        sessionStorage.removeItem('rajalakshmy_token');
+      } catch (e) {}
+      setCurrentUser(null);
+      setShowFollowUpModal(false);
+      showToast(ev?.detail || 'Session expired. Please log in again.', 'error');
+    };
+    window.addEventListener('auth:session-expired', handleSessionExpired);
+
+    const token = sessionStorage.getItem('rajalakshmy_token');
+    if (token && currentUser?.id) {
       api.auth.getCurrentUser(currentUser.id)
         .then(res => {
           if (res && res.success && res.user) {
             if (res.token) {
-              localStorage.setItem('rajalakshmy_token', res.token);
+              sessionStorage.setItem('rajalakshmy_token', res.token);
             }
             const verified = normalizeUserContact(res.user);
-            localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(verified));
+            sessionStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(verified));
             setCurrentUser(prev => {
               if (prev && prev.id === verified.id && prev.role === verified.role && prev.name === verified.name && prev.status === verified.status) {
                 return prev;
@@ -82,13 +99,20 @@ export const AuthProvider = ({ children }) => {
         })
         .catch(err => {
           const msg = String(err?.message || '').toLowerCase();
-          if (msg.includes('inactive') || msg.includes('not found') || msg.includes('expired') || msg.includes('invalid')) {
-            localStorage.removeItem(STORAGE_KEY_AUTH);
-            localStorage.removeItem('rajalakshmy_token');
+          if (msg.includes('inactive') || msg.includes('not found') || msg.includes('expired') || msg.includes('invalid') || msg.includes('authenticated')) {
+            sessionStorage.removeItem(STORAGE_KEY_AUTH);
+            sessionStorage.removeItem('rajalakshmy_token');
             setCurrentUser(null);
           }
         });
+    } else if (currentUser && !token) {
+      sessionStorage.removeItem(STORAGE_KEY_AUTH);
+      setCurrentUser(null);
     }
+
+    return () => {
+      window.removeEventListener('auth:session-expired', handleSessionExpired);
+    };
   }, []);
 
   const showToast = (message, type = 'success') => {
@@ -98,17 +122,18 @@ export const AuthProvider = ({ children }) => {
     }, 4000);
   };
 
-  const getStoredEmployees = () => [];
-
   const login = async (employeeId, password) => {
-    // 1. Try backend API login
+    // Backend API login (generates a brand-new JWT token and invalidates any previous token)
     try {
       const res = await api.auth.login(employeeId, password);
       if (res.success && res.user) {
         if (res.token) {
-          localStorage.setItem('rajalakshmy_token', res.token);
+          sessionStorage.setItem('rajalakshmy_token', res.token);
+          localStorage.removeItem('rajalakshmy_token');
         }
         const employee = normalizeUserContact(res.user);
+        sessionStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(employee));
+        localStorage.removeItem(STORAGE_KEY_AUTH);
         setCurrentUser(employee);
         setLoginSessionNonce(n => n + 1);
         if (['RM', 'Sales Manager', 'Ops'].includes(employee.role)) {
@@ -117,65 +142,19 @@ export const AuthProvider = ({ children }) => {
         showToast(`Welcome back, ${employee.name} (${employee.role})`, 'success');
         return { success: true, user: employee };
       }
+      return {
+        success: false,
+        message: res?.message || 'Invalid Employee ID or credentials.'
+      };
     } catch (apiErr) {
-      console.warn('Backend login attempt:', apiErr.message);
+      return {
+        success: false,
+        message: apiErr?.message || 'Invalid credentials or server unavailable.'
+      };
     }
-
-    // 2. Fallback to local stored employees if offline
-    const allEmployees = getStoredEmployees();
-    const q = (employeeId || '').trim().toLowerCase();
-    const employee = allEmployees.find(
-      emp =>
-        emp.id?.toLowerCase() === q ||
-        emp.email?.toLowerCase() === q ||
-        emp.name?.toLowerCase() === q
-    );
-
-    if (employee) {
-      if (employee.status === 'Inactive') {
-        return {
-          success: false,
-          message: `User account ${employee.id} (${employee.name}) is Inactive. Please contact Admin.`
-        };
-      }
-      const expectedPassword = employee.password || 'admin123';
-      if (password !== undefined && password !== '' && password !== expectedPassword) {
-        return {
-          success: false,
-          message: 'Incorrect password. Please check your password and try again.'
-        };
-      }
-      setCurrentUser(employee);
-      setLoginSessionNonce(n => n + 1);
-      if (['RM', 'Sales Manager', 'Ops'].includes(employee.role)) {
-        setShowFollowUpModal(true);
-      }
-      showToast(`Welcome back, ${employee.name} (${employee.role})`, 'success');
-      return { success: true, user: employee };
-    }
-
-    return {
-      success: false,
-      message: 'Invalid Employee ID or credentials. Please check and try again.'
-    };
   };
 
-  const loginAsRole = (roleName) => {
-    const allEmployees = getStoredEmployees();
-    const employee = allEmployees.find(
-      emp => emp.role.toLowerCase() === roleName.toLowerCase() && emp.status !== 'Inactive'
-    );
-    if (employee) {
-      setCurrentUser(employee);
-      setLoginSessionNonce(n => n + 1);
-      if (['RM', 'Sales Manager', 'Ops'].includes(employee.role)) {
-        setShowFollowUpModal(true);
-      }
-      showToast(`Switched view to ${employee.name} (${employee.role})`, 'info');
-      return employee;
-    }
-    return null;
-  };
+  const loginAsRole = () => null;
 
   const switchUser = async (userObj) => {
     if (userObj) {
@@ -183,9 +162,9 @@ export const AuthProvider = ({ children }) => {
       setCurrentUser(normalized);
       setLoginSessionNonce(n => n + 1);
       try {
-        const res = await api.auth.login(normalized.id, normalized.password || 'password123');
+        const res = await api.auth.login(normalized.id, normalized.password || 'admin123');
         if (res && res.token) {
-          localStorage.setItem('rajalakshmy_token', res.token);
+          sessionStorage.setItem('rajalakshmy_token', res.token);
         }
       } catch (e) {}
       if (['RM', 'Sales Manager', 'Ops'].includes(normalized.role)) {
@@ -202,7 +181,7 @@ export const AuthProvider = ({ children }) => {
       if (!prev) return prev;
       const updated = { ...prev, ...normalized };
       try {
-        localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(updated));
+        sessionStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(updated));
       } catch (e) {
         console.warn('Failed saving user to storage:', e);
       }
@@ -219,8 +198,11 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('rajalakshmy_token');
+    // Invalidate current token on backend so it expires immediately
+    api.auth.logout().catch(() => {});
     try {
+      localStorage.removeItem('rajalakshmy_token');
+      localStorage.removeItem(STORAGE_KEY_AUTH);
       sessionStorage.clear();
     } catch (e) {}
     setCurrentUser(null);

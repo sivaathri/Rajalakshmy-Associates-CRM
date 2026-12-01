@@ -19,7 +19,8 @@ try {
     'rajalakshmy_leaves_v1', 'rajalakshmy_leaves_v2',
     'rajalakshmy_audit_trail_v1', 'rajalakshmy_audit_trail_v2',
     'rajalakshmy_regularizations_v1', 'rajalakshmy_regularizations_v2',
-    'rajalakshmy_employees_v1', 'rajalakshmy_employees_v2'
+    'rajalakshmy_employees_v1', 'rajalakshmy_employees_v2',
+    'rajalakshmy_auth_user', 'rajalakshmy_token'
   ];
   keysToPurge.forEach(k => localStorage.removeItem(k));
 } catch (e) {

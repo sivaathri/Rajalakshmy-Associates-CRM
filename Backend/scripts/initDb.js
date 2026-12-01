@@ -78,7 +78,8 @@ async function init() {
         avatar LONGTEXT,
         avatar_data LONGBLOB,
         avatar_mimetype VARCHAR(100) DEFAULT 'image/jpeg',
-        password VARCHAR(255) DEFAULT 'password123',
+        password VARCHAR(255) DEFAULT 'admin123',
+        active_session_id VARCHAR(100) NULL,
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
         updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       ) ENGINE=InnoDB;

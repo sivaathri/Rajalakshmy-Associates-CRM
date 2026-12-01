@@ -21,6 +21,7 @@ async function ensureSchemaUpgrades() {
   const dbName = process.env.DB_NAME || 'rajalakshmy_crm';
   try {
     // 1. Ensure databaseId mapping column across customers, calls, leads, bank_logins, docs, services
+    await ensureColumn(dbName, 'users', 'active_session_id', 'VARCHAR(100) NULL');
     await ensureColumn(dbName, 'customers', 'databaseId', 'VARCHAR(50) NULL AFTER customerId');
     await ensureColumn(dbName, 'calls', 'databaseId', 'VARCHAR(50) NULL AFTER id');
     await ensureColumn(dbName, 'leads', 'databaseId', 'VARCHAR(50) NULL AFTER id');

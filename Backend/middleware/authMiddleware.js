@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
+const { query } = require('../config/db');
 
-const authMiddleware = (req, res, next) => {
+const authMiddleware = async (req, res, next) => {
   // 1. Extract token from Authorization header or query
   const authHeader = req.headers.authorization;
   let token = null;
@@ -16,7 +17,24 @@ const authMiddleware = (req, res, next) => {
   if (token) {
     try {
       const decoded = jwt.verify(token, secret);
-      req.user = decoded; // { id, name, role }
+
+      // Verify session is still active (invalidated on logout or superseded by a newer login token)
+      if (decoded.jti && decoded.id) {
+        const rows = await query(
+          `SELECT active_session_id, status FROM users WHERE id = ? LIMIT 1`,
+          [decoded.id]
+        ).catch(() => null);
+        if (rows && rows[0]) {
+          if (rows[0].status === 'Inactive') {
+            return res.status(401).json({ success: false, message: 'Account is Inactive. Please contact Admin.' });
+          }
+          if (!rows[0].active_session_id || rows[0].active_session_id !== decoded.jti) {
+            return res.status(401).json({ success: false, message: 'Session expired. Please log in again.' });
+          }
+        }
+      }
+
+      req.user = decoded; // { id, name, role, jti }
       return next();
     } catch (err) {
       console.warn('[JWT Auth Middleware] Token invalid or expired:', err.message);
@@ -24,7 +42,7 @@ const authMiddleware = (req, res, next) => {
     }
   }
 
-  // 2. Support fallback user headers for backward compatibility or initial handshakes
+  // 2. Support fallback user headers for initial compatibility
   const fallbackId = req.headers['x-user-id'] || req.query.userId;
   const fallbackRole = req.headers['x-user-role'] || req.query.userRole;
   const fallbackName = req.headers['x-user-name'] || req.query.userName;
@@ -34,7 +52,7 @@ const authMiddleware = (req, res, next) => {
   }
 
   req.user = null;
-  next();
+  return next();
 };
 
 module.exports = authMiddleware;
