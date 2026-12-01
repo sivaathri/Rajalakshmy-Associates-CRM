@@ -3,16 +3,16 @@ const { getNextSequentialId, clean10Digits } = require('../utils/idGenerator');
 
 const leadModel = {
   async getAll() {
-    return query(`SELECT * FROM leads ORDER BY createdAt DESC`);
+    return query(`SELECT * FROM assign_leads ORDER BY createdAt DESC`);
   },
 
   async getById(id) {
-    const rows = await query(`SELECT * FROM leads WHERE id = ? LIMIT 1`, [id]);
+    const rows = await query(`SELECT * FROM assign_leads WHERE id = ? LIMIT 1`, [id]);
     return rows[0] || null;
   },
 
   async create(item) {
-    const id = await getNextSequentialId('leads', 'LEAD');
+    const id = await getNextSequentialId('assign_leads', 'LEAD');
 
     // Preserve databaseId; only set customerId if already an official RA-CUST-* customer
     let resolvedDatabaseId = item.databaseId || item.sourceCustomerId || null;
@@ -44,7 +44,7 @@ const leadModel = {
     }
 
     await query(
-      `INSERT INTO leads (
+      `INSERT INTO assign_leads (
         id, databaseId, customerId, customerName, mobile, email, city, business,
         databaseType, customerType, source, referenceFrom, requiredService, estimatedAmount, remarks,
         assignmentType, docCollectionAssigneeId, docCollectionAssigneeName, docCollectionAssignedById,
@@ -101,7 +101,8 @@ const leadModel = {
       'remarks', 'assignmentType', 'docCollectionAssigneeId', 'docCollectionAssigneeName',
       'docCollectionAssignedById', 'docCollectionAssignedByName', 'docCollectionAssignedAt',
       'docCollectionStatus', 'docCollectionNote', 'assignedToId', 'assignedToName', 'assignedToRole',
-      'assignedById', 'assignedByName', 'assignedAt', 'actionedBy', 'actionedByName', 'status'
+      'assignedById', 'assignedByName', 'assignedAt', 'originalRmId', 'originalRmName',
+      'originalRmRole', 'originalRmMobile', 'actionedBy', 'actionedByName', 'status'
     ];
     const updates = [];
     const values = [];
@@ -115,13 +116,13 @@ const leadModel = {
 
     if (updates.length > 0) {
       values.push(id);
-      await query(`UPDATE leads SET ${updates.join(', ')} WHERE id = ?`, values);
+      await query(`UPDATE assign_leads SET ${updates.join(', ')} WHERE id = ?`, values);
     }
     return this.getById(id);
   },
 
   async delete(id) {
-    await query(`DELETE FROM leads WHERE id = ?`, [id]);
+    await query(`DELETE FROM assign_leads WHERE id = ?`, [id]);
     return true;
   }
 };

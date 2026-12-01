@@ -48,7 +48,7 @@ async function getNextCustomerId() {
     { table: 'bank_logins', column: 'customerId' },
     { table: 'old_database', column: 'customerId' },
     { table: 'calls', column: 'customerId' },
-    { table: 'leads', column: 'customerId' }
+    { table: 'assign_leads', column: 'customerId' }
   ]);
 }
 

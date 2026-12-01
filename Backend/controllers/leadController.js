@@ -9,8 +9,8 @@ const leadController = {
       let leads;
       if (user && user.role !== 'Admin' && user.role !== 'Ops') {
         leads = await query(
-          `SELECT * FROM leads WHERE assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? ORDER BY createdAt DESC`,
-          [user.id, user.id, user.id]
+          `SELECT * FROM assign_leads WHERE assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? OR originalRmId = ? ORDER BY createdAt DESC`,
+          [user.id, user.id, user.id, user.id]
         );
       } else {
         leads = await leadModel.getAll();

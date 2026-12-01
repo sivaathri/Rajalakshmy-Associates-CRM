@@ -264,9 +264,9 @@ async function init() {
       ) ENGINE=InnoDB;
     `);
 
-    // 6. Leads
+    // 6. Assign Leads (Stores user-assigned cases & document collection leads)
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS leads (
+      CREATE TABLE IF NOT EXISTS assign_leads (
         id VARCHAR(50) PRIMARY KEY,
         databaseId VARCHAR(50),
         customerId VARCHAR(50),
@@ -305,8 +305,8 @@ async function init() {
         status VARCHAR(50) DEFAULT 'New',
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
         updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        INDEX idx_leads_databaseId (databaseId),
-        INDEX idx_leads_customerId (customerId)
+        INDEX idx_assign_leads_databaseId (databaseId),
+        INDEX idx_assign_leads_customerId (customerId)
       ) ENGINE=InnoDB;
     `);
 

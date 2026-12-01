@@ -17,14 +17,34 @@ async function ensureColumn(dbName, tableName, columnName, definition) {
   }
 }
 
+async function tableExists(dbName, tableName) {
+  const rows = await query(
+    `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? LIMIT 1`,
+    [dbName, tableName]
+  );
+  return rows.length > 0;
+}
+
 async function ensureSchemaUpgrades() {
   const dbName = process.env.DB_NAME || 'rajalakshmy_crm';
   try {
-    // 1. Ensure databaseId mapping column across customers, calls, leads, bank_logins, docs, services
+    // 0. Rename legacy `leads` table to `assign_leads` if present, and remove non-assigned 'self' rows
+    const hasLegacyLeads = await tableExists(dbName, 'leads');
+    const hasAssignLeads = await tableExists(dbName, 'assign_leads');
+    if (hasLegacyLeads && !hasAssignLeads) {
+      await query(`RENAME TABLE \`leads\` TO \`assign_leads\``);
+      console.log('[Schema Upgrade] Renamed table "leads" -> "assign_leads"');
+    }
+    if (hasLegacyLeads || hasAssignLeads) {
+      await query(`DELETE FROM \`assign_leads\` WHERE assignmentType = 'self'`).catch(() => {});
+    }
+
+    // 1. Ensure databaseId mapping column across customers, calls, assign_leads, bank_logins, docs, services
     await ensureColumn(dbName, 'users', 'active_session_id', 'VARCHAR(100) NULL');
     await ensureColumn(dbName, 'customers', 'databaseId', 'VARCHAR(50) NULL AFTER customerId');
     await ensureColumn(dbName, 'calls', 'databaseId', 'VARCHAR(50) NULL AFTER id');
-    await ensureColumn(dbName, 'leads', 'databaseId', 'VARCHAR(50) NULL AFTER id');
+    await ensureColumn(dbName, 'assign_leads', 'databaseId', 'VARCHAR(50) NULL AFTER id');
     await ensureColumn(dbName, 'bank_logins', 'databaseId', 'VARCHAR(50) NULL AFTER id');
     await ensureColumn(dbName, 'customer_documents', 'databaseId', 'VARCHAR(50) NULL AFTER customerId');
     await ensureColumn(dbName, 'customer_services', 'databaseId', 'VARCHAR(50) NULL AFTER customerId');
@@ -44,18 +64,18 @@ async function ensureSchemaUpgrades() {
     await ensureColumn(dbName, 'bank_logins', 'disbursementDetails', 'LONGTEXT NULL');
     await ensureColumn(dbName, 'bank_logins', 'rejectionRemarks', 'TEXT NULL');
 
-    // 3. Ensure leads extra columns for telecalling/lead persistence
-    await ensureColumn(dbName, 'leads', 'databaseType', 'VARCHAR(30) NULL');
-    await ensureColumn(dbName, 'leads', 'customerType', 'VARCHAR(30) NULL');
-    await ensureColumn(dbName, 'leads', 'source', 'VARCHAR(100) NULL');
-    await ensureColumn(dbName, 'leads', 'referenceFrom', 'VARCHAR(150) NULL');
-    await ensureColumn(dbName, 'leads', 'requiredService', 'VARCHAR(150) NULL');
-    await ensureColumn(dbName, 'leads', 'estimatedAmount', 'DECIMAL(15,2) DEFAULT 0');
-    await ensureColumn(dbName, 'leads', 'remarks', 'TEXT NULL');
-    await ensureColumn(dbName, 'leads', 'assignedToRole', 'VARCHAR(50) NULL');
-    await ensureColumn(dbName, 'leads', 'originalRmRole', 'VARCHAR(50) NULL');
-    await ensureColumn(dbName, 'leads', 'actionedBy', 'VARCHAR(50) NULL');
-    await ensureColumn(dbName, 'leads', 'actionedByName', 'VARCHAR(150) NULL');
+    // 3. Ensure assign_leads extra columns for user-assigned lead tracking
+    await ensureColumn(dbName, 'assign_leads', 'databaseType', 'VARCHAR(30) NULL');
+    await ensureColumn(dbName, 'assign_leads', 'customerType', 'VARCHAR(30) NULL');
+    await ensureColumn(dbName, 'assign_leads', 'source', 'VARCHAR(100) NULL');
+    await ensureColumn(dbName, 'assign_leads', 'referenceFrom', 'VARCHAR(150) NULL');
+    await ensureColumn(dbName, 'assign_leads', 'requiredService', 'VARCHAR(150) NULL');
+    await ensureColumn(dbName, 'assign_leads', 'estimatedAmount', 'DECIMAL(15,2) DEFAULT 0');
+    await ensureColumn(dbName, 'assign_leads', 'remarks', 'TEXT NULL');
+    await ensureColumn(dbName, 'assign_leads', 'assignedToRole', 'VARCHAR(50) NULL');
+    await ensureColumn(dbName, 'assign_leads', 'originalRmRole', 'VARCHAR(50) NULL');
+    await ensureColumn(dbName, 'assign_leads', 'actionedBy', 'VARCHAR(50) NULL');
+    await ensureColumn(dbName, 'assign_leads', 'actionedByName', 'VARCHAR(150) NULL');
   } catch (err) {
     console.warn('[Schema Upgrade] Warning during schema check:', err.message);
   }

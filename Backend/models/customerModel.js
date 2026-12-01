@@ -45,7 +45,7 @@ const customerModel = {
       query(`SELECT * FROM customer_documents ORDER BY createdAt ASC`).catch(() => []),
       query(`SELECT * FROM customer_services ORDER BY createdAt ASC`).catch(() => []),
       query(`SELECT * FROM calls ORDER BY createdAt DESC, calledAt DESC`).catch(() => []),
-      query(`SELECT * FROM leads ORDER BY createdAt DESC`).catch(() => [])
+      query(`SELECT * FROM assign_leads ORDER BY createdAt DESC`).catch(() => [])
     ]);
 
     const docMap = {};
@@ -376,7 +376,7 @@ const customerModel = {
       ).catch(() => {});
 
       await query(
-        `UPDATE leads SET customerId = ?, databaseId = COALESCE(databaseId, ?) WHERE databaseId = ? OR customerId = ?`,
+        `UPDATE assign_leads SET customerId = ?, databaseId = COALESCE(databaseId, ?) WHERE databaseId = ? OR customerId = ?`,
         [officialCustomerId, databaseId, databaseId, databaseId]
       ).catch(() => {});
 
@@ -403,12 +403,12 @@ const customerModel = {
         ).catch(() => {});
       }
 
-      const matchingLeads = await query(`SELECT id, mobile FROM leads WHERE customerId IS NULL OR customerId = ''`).catch(() => []);
+      const matchingLeads = await query(`SELECT id, mobile FROM assign_leads WHERE customerId IS NULL OR customerId = ''`).catch(() => []);
       const leadIdsToUpdate = matchingLeads.filter(r => clean10Digits(r.mobile) === mob10).map(r => r.id);
       if (leadIdsToUpdate.length > 0) {
         const placeholders = leadIdsToUpdate.map(() => '?').join(',');
         await query(
-          `UPDATE leads SET customerId = ?, databaseId = COALESCE(databaseId, ?) WHERE id IN (${placeholders})`,
+          `UPDATE assign_leads SET customerId = ?, databaseId = COALESCE(databaseId, ?) WHERE id IN (${placeholders})`,
           [officialCustomerId, databaseId, ...leadIdsToUpdate]
         ).catch(() => {});
       }

@@ -34,7 +34,7 @@ async function clearMockData() {
       'customer_documents',
       'customer_services',
       'bank_logins',
-      'leads',
+      'assign_leads',
       'calls',
       'daily_activities',
       'attendance',

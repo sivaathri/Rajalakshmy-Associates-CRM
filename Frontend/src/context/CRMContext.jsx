@@ -1235,162 +1235,156 @@ export const CRMProvider = ({ children }) => {
       console.warn('[CRM Context] Failed to persist telecalling action to MySQL:', err.message);
     }
 
-    // Automatic conversion into Lead when OK or Field Visit is selected
+    // Save to assign_leads table ONLY when user explicitly selects "Assign Case to User" (or doc collection)
     if (outcome === 'OK' || outcome === 'Field Visit') {
       const leadStatus = outcome === 'Field Visit' ? 'Field Visit Scheduled' : 'Discussion in Progress';
       const cleanCustomerMobile = customer.mobile ? customer.mobile.replace(/\D/g, '') : '';
       const currentLeadRemarks = remarks ? remarks.trim() : '';
 
-      const assignmentLeadFields = effectiveAssign === 'collect_docs'
-        ? {
-            assignmentType: 'collect_docs',
-            docCollectionAssigneeId: targetAssignee.id,
-            docCollectionAssigneeName: targetAssignee.name,
-            docCollectionAssigneeRole: targetAssignee.role || '',
-            docCollectionAssignedById: actionUser.id,
-            docCollectionAssignedByName: actionUser.name,
-            docCollectionAssignedAt: callDate,
-            docCollectionNote: docCollectionNote || '',
-            docCollectionStatus: 'Pending Collection',
-            assignedToId: targetAssignee.id,
-            assignedToName: targetAssignee.name,
-            assignedToRole: targetAssignee.role || '',
-            assignedBy: actionUser.id,
-            assignedByName: actionUser.name,
-            originalRmId: actionUser.id,
-            originalRmName: actionUser.name,
-            originalRmRole: actionUser.role || 'RM',
-            assignedAt: callDate,
-            callOutcome: outcome
-          }
-        : effectiveAssign === 'transfer_case'
-        ? {
-            assignmentType: 'transfer_case',
-            assignedToId: targetAssignee.id,
-            assignedToName: targetAssignee.name,
-            assignedToRole: targetAssignee.role || '',
-            assignedBy: actionUser.id,
-            assignedByName: actionUser.name,
-            originalRmId: actionUser.id,
-            originalRmName: actionUser.name,
-            originalRmRole: actionUser.role || 'RM',
-            assignedAt: callDate,
-            transferredAt: callDate,
-            callOutcome: outcome
-          }
-        : {
-            assignmentType: 'self',
-            assignedToId: actionUser.id,
-            assignedToName: actionUser.name,
-            assignedToRole: actionUser.role || 'RM',
-            assignedBy: actionUser.id,
-            assignedByName: actionUser.name,
-            assignedAt: callDate,
-            callOutcome: outcome
-          };
-
-      const existingLead = leads.find(l =>
-        (mappedDatabaseId && (l.databaseId === mappedDatabaseId || l.sourceCustomerId === mappedDatabaseId)) ||
-        (officialCustomerId && l.customerId === officialCustomerId) ||
-        (cleanCustomerMobile && l.mobile && l.mobile.replace(/\D/g, '') === cleanCustomerMobile)
-      );
-
-      if (existingLead) {
-        const updatedLeadObj = {
-          ...existingLead,
-          databaseId: existingLead.databaseId || mappedDatabaseId,
-          sourceCustomerId: existingLead.sourceCustomerId || mappedDatabaseId || customer.id,
-          customerId: officialCustomerId || existingLead.customerId || null,
-          status: leadStatus,
-          actionedBy: effectiveAssign === 'transfer_case' ? targetAssignee.id : actionUser.id,
-          actionedByName: effectiveAssign === 'transfer_case' ? targetAssignee.name : actionUser.name,
-          remarks: currentLeadRemarks || existingLead.remarks || '',
-          ...assignmentLeadFields
-        };
-        setLeads(prevLeads => prevLeads.map(l => l.id === existingLead.id ? updatedLeadObj : l));
-        api.leads.update(existingLead.id, updatedLeadObj).catch(() => {});
-      } else {
-        const isUnknown = customer.customerType === 'unknown' || customer.name === 'Unknown / Lead';
-        const tempLeadId = getNextSequentialLocalId(leads, 'LEAD');
-        const newLead = {
-          id: tempLeadId,
-          databaseId: mappedDatabaseId,
-          sourceCustomerId: mappedDatabaseId || customer.id,
-          customerId: officialCustomerId,
-          customerName: isUnknown ? 'Unknown / Lead' : (customer.name || 'Prospect Client'),
-          customerType: customer.customerType || (isUnknown ? 'unknown' : 'known'),
-          mobile: customer.mobile,
-          business: customer.business || '',
-          city: customer.city || '',
-          state: customer.state || '',
-          databaseType: customer.databaseType || '',
-          referenceFrom: customer.referenceFrom || '',
-          documents: customer.documents || [],
-          requiredService: customer.services?.[0]?.name || customer.requiredService || '',
-          estimatedAmount: Number(customer.loanRequirement) || Number(customer.estimatedAmount) || 0,
-          source: customer.source || 'Database',
-          status: leadStatus,
-          actionedBy: effectiveAssign === 'transfer_case' ? targetAssignee.id : actionUser.id,
-          actionedByName: effectiveAssign === 'transfer_case' ? targetAssignee.name : actionUser.name,
-          remarks: currentLeadRemarks,
-          ...assignmentLeadFields
-        };
-        setLeads(prevLeads => [newLead, ...prevLeads]);
-        api.leads.create(newLead)
-          .then(res => {
-            if (res && res.success && res.data) {
-              setLeads(prevLeads => [res.data, ...prevLeads.filter(l => l.id !== tempLeadId && l.id !== res.data.id)]);
+      if (effectiveAssign === 'collect_docs' || effectiveAssign === 'transfer_case') {
+        const assignmentLeadFields = effectiveAssign === 'collect_docs'
+          ? {
+              assignmentType: 'collect_docs',
+              docCollectionAssigneeId: targetAssignee.id,
+              docCollectionAssigneeName: targetAssignee.name,
+              docCollectionAssigneeRole: targetAssignee.role || '',
+              docCollectionAssignedById: actionUser.id,
+              docCollectionAssignedByName: actionUser.name,
+              docCollectionAssignedAt: callDate,
+              docCollectionNote: docCollectionNote || '',
+              docCollectionStatus: 'Pending Collection',
+              assignedToId: targetAssignee.id,
+              assignedToName: targetAssignee.name,
+              assignedToRole: targetAssignee.role || '',
+              assignedBy: actionUser.id,
+              assignedById: actionUser.id,
+              assignedByName: actionUser.name,
+              originalRmId: actionUser.id,
+              originalRmName: actionUser.name,
+              originalRmRole: actionUser.role || 'RM',
+              assignedAt: callDate,
+              callOutcome: outcome
             }
-          })
-          .catch(err => {
-            console.warn('[CRM Context] Failed to persist converted lead to MySQL:', err.message);
-          });
-      }
+          : {
+              assignmentType: 'transfer_case',
+              assignedToId: targetAssignee.id,
+              assignedToName: targetAssignee.name,
+              assignedToRole: targetAssignee.role || '',
+              assignedBy: actionUser.id,
+              assignedById: actionUser.id,
+              assignedByName: actionUser.name,
+              originalRmId: actionUser.id,
+              originalRmName: actionUser.name,
+              originalRmRole: actionUser.role || 'RM',
+              assignedAt: callDate,
+              transferredAt: callDate,
+              callOutcome: outcome
+            };
 
-      if (effectiveAssign === 'collect_docs') {
-        recordLifecycleEvent({
-          mobile: customer.mobile,
-          customerId: customer.isCustomer ? (customer.customerId || customer.id) : '',
-          customerName: customer.name,
-          stage: 'Document Collection',
-          action: 'Assigned to Collect Documents Only',
-          fromStatus: leadStatus,
-          toStatus: 'Pending Collection',
-          actorId: actionUser.id,
-          actorName: actionUser.name,
-          actorRole: actionUser.role || 'RM',
-          assigneeId: targetAssignee.id,
-          assigneeName: targetAssignee.name,
-          assigneeRole: targetAssignee.role || '',
-          details: docCollectionNote
-            ? `Docs needed: ${docCollectionNote}${currentLeadRemarks ? ` • Call notes: ${currentLeadRemarks}` : ''}`
-            : `Assigned to ${targetAssignee.name} (${targetAssignee.role}) for document collection`
-        });
-        showToast(`Sent for Document Collection to ${targetAssignee.name} (${targetAssignee.role})!`, 'success');
-      } else if (effectiveAssign === 'transfer_case') {
-        recordLifecycleEvent({
-          mobile: customer.mobile,
-          customerId: customer.isCustomer ? (customer.customerId || customer.id) : '',
-          customerName: customer.name,
-          stage: 'Lead Assignment',
-          action: 'Case Assigned to Other User',
-          fromStatus: leadStatus,
-          toStatus: `Assigned to ${targetAssignee.name} (${targetAssignee.role})`,
-          actorId: actionUser.id,
-          actorName: actionUser.name,
-          actorRole: actionUser.role || 'RM',
-          assigneeId: targetAssignee.id,
-          assigneeName: targetAssignee.name,
-          assigneeRole: targetAssignee.role || '',
-          details: `Transferred to ${targetAssignee.name} (${targetAssignee.role})${currentLeadRemarks ? ` • ${currentLeadRemarks}` : ''}`
-        });
-        showToast(`Case assigned to ${targetAssignee.name} (${targetAssignee.role})! Notification sent.`, 'success');
+        const existingLead = leads.find(l =>
+          (mappedDatabaseId && (l.databaseId === mappedDatabaseId || l.sourceCustomerId === mappedDatabaseId)) ||
+          (officialCustomerId && l.customerId === officialCustomerId) ||
+          (cleanCustomerMobile && l.mobile && l.mobile.replace(/\D/g, '') === cleanCustomerMobile)
+        );
+
+        if (existingLead) {
+          const updatedLeadObj = {
+            ...existingLead,
+            databaseId: existingLead.databaseId || mappedDatabaseId,
+            sourceCustomerId: existingLead.sourceCustomerId || mappedDatabaseId || customer.id,
+            customerId: officialCustomerId || existingLead.customerId || null,
+            status: leadStatus,
+            actionedBy: targetAssignee.id,
+            actionedByName: targetAssignee.name,
+            remarks: currentLeadRemarks || existingLead.remarks || '',
+            ...assignmentLeadFields
+          };
+          setLeads(prevLeads => prevLeads.map(l => l.id === existingLead.id ? updatedLeadObj : l));
+          api.leads.update(existingLead.id, updatedLeadObj).catch(() => {});
+        } else {
+          const isUnknown = customer.customerType === 'unknown' || customer.name === 'Unknown / Lead';
+          const tempLeadId = getNextSequentialLocalId(leads, 'LEAD');
+          const newLead = {
+            id: tempLeadId,
+            databaseId: mappedDatabaseId,
+            sourceCustomerId: mappedDatabaseId || customer.id,
+            customerId: officialCustomerId,
+            customerName: isUnknown ? 'Unknown / Lead' : (customer.name || 'Prospect Client'),
+            customerType: customer.customerType || (isUnknown ? 'unknown' : 'known'),
+            mobile: customer.mobile,
+            business: customer.business || '',
+            city: customer.city || '',
+            state: customer.state || '',
+            databaseType: customer.databaseType || '',
+            referenceFrom: customer.referenceFrom || '',
+            documents: customer.documents || [],
+            requiredService: customer.services?.[0]?.name || customer.requiredService || '',
+            estimatedAmount: Number(customer.loanRequirement) || Number(customer.estimatedAmount) || 0,
+            source: customer.source || 'Database',
+            status: leadStatus,
+            actionedBy: targetAssignee.id,
+            actionedByName: targetAssignee.name,
+            remarks: currentLeadRemarks,
+            ...assignmentLeadFields
+          };
+          setLeads(prevLeads => [newLead, ...prevLeads]);
+          api.leads.create(newLead)
+            .then(res => {
+              if (res && res.success && res.data) {
+                setLeads(prevLeads => [res.data, ...prevLeads.filter(l => l.id !== tempLeadId && l.id !== res.data.id)]);
+              }
+            })
+            .catch(err => {
+              console.warn('[CRM Context] Failed to persist assigned lead to MySQL:', err.message);
+            });
+        }
+
+        if (effectiveAssign === 'collect_docs') {
+          recordLifecycleEvent({
+            mobile: customer.mobile,
+            customerId: customer.isCustomer ? (customer.customerId || customer.id) : '',
+            customerName: customer.name,
+            stage: 'Document Collection',
+            action: 'Assigned to Collect Documents Only',
+            fromStatus: leadStatus,
+            toStatus: 'Pending Collection',
+            actorId: actionUser.id,
+            actorName: actionUser.name,
+            actorRole: actionUser.role || 'RM',
+            assigneeId: targetAssignee.id,
+            assigneeName: targetAssignee.name,
+            assigneeRole: targetAssignee.role || '',
+            details: docCollectionNote
+              ? `Docs needed: ${docCollectionNote}${currentLeadRemarks ? ` • Call notes: ${currentLeadRemarks}` : ''}`
+              : `Assigned to ${targetAssignee.name} (${targetAssignee.role}) for document collection`
+          });
+          showToast(`Sent for Document Collection to ${targetAssignee.name} (${targetAssignee.role})!`, 'success');
+        } else {
+          recordLifecycleEvent({
+            mobile: customer.mobile,
+            customerId: customer.isCustomer ? (customer.customerId || customer.id) : '',
+            customerName: customer.name,
+            stage: 'Lead Assignment',
+            action: 'Case Assigned to Other User',
+            fromStatus: leadStatus,
+            toStatus: `Assigned to ${targetAssignee.name} (${targetAssignee.role})`,
+            actorId: actionUser.id,
+            actorName: actionUser.name,
+            actorRole: actionUser.role || 'RM',
+            assigneeId: targetAssignee.id,
+            assigneeName: targetAssignee.name,
+            assigneeRole: targetAssignee.role || '',
+            details: `Transferred to ${targetAssignee.name} (${targetAssignee.role})${currentLeadRemarks ? ` • ${currentLeadRemarks}` : ''}`
+          });
+          showToast(`Case assigned to ${targetAssignee.name} (${targetAssignee.role})! Notification sent.`, 'success');
+        }
       } else {
+        // Handle Myself: keep response in calls table only (do not insert into assign_leads)
         recordLifecycleEvent({
           mobile: customer.mobile,
           customerId: customer.isCustomer ? (customer.customerId || customer.id) : '',
           customerName: customer.name,
-          stage: 'Lead Pipeline',
+          stage: 'Telecalling',
           action: `Status Changed to ${leadStatus}`,
           fromStatus: customer.callingStatus || 'Pending',
           toStatus: leadStatus,
@@ -1400,7 +1394,7 @@ export const CRMProvider = ({ children }) => {
           assigneeId: actionUser.id,
           assigneeName: actionUser.name,
           assigneeRole: actionUser.role || 'RM',
-          details: currentLeadRemarks || `Auto-moved to Lead Pipeline from Telecalling (${outcome})`
+          details: currentLeadRemarks || `Saved response (${outcome}) for self follow-up`
         });
         showToast(`Contact saved as ${outcome}!`, 'success');
       }
