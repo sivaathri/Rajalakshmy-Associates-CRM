@@ -347,7 +347,7 @@ export const LeadsPage = () => {
     }
 
     if (editDocFileObj && editDocFileObj.size > MAX_KYC_FILE_BYTES) {
-      alert(`"${editDocFileObj.name}" exceeds the 15 MB binary upload limit.`);
+      alert(`"${editDocFileObj.name}" exceeds the 50 MB upload limit.`);
       return;
     }
 

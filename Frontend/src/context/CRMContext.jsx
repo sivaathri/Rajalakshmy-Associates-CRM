@@ -1063,16 +1063,29 @@ export const CRMProvider = ({ children }) => {
     );
     const apiCustomerId = targetCust?.customerId || targetCust?.id || customerId;
 
+    let uploadFile = rawFile || null;
+    if (rawFile && (rawFile instanceof File || rawFile instanceof Blob)) {
+      try {
+        uploadFile = await compressUploadFile(rawFile);
+      } catch (compErr) {
+        showToast(compErr?.message || 'File exceeds maximum upload limit.', 'error');
+        return null;
+      }
+    }
+
+    const wasClientCompressed = Boolean(rawFile && uploadFile && uploadFile.size < rawFile.size);
     const optimisticDoc = {
       id: tempDocId,
       customerId: apiCustomerId,
       databaseId: targetCust?.databaseId || null,
       category: docMeta.category || 'Other Documents',
-      name: docMeta.name || rawFile?.name || 'document_upload.pdf',
+      name: wasClientCompressed ? uploadFile.name : (docMeta.name || uploadFile?.name || 'document_upload.pdf'),
       docTitle: docMeta.docTitle || docMeta.name || rawFile?.name || 'Document',
-      size: docMeta.size || '—',
-      mimeType: rawFile?.type || docMeta.mimeType || '',
-      hasFile: Boolean(rawFile || fileData),
+      size: wasClientCompressed
+        ? `${formatDocBytes(rawFile.size)} → ${formatDocBytes(uploadFile.size)}`
+        : (docMeta.size || (uploadFile?.size ? formatDocBytes(uploadFile.size) : '—')),
+      mimeType: uploadFile?.type || docMeta.mimeType || '',
+      hasFile: Boolean(uploadFile || fileData),
       uploadDate: docMeta.uploadDate || new Date().toISOString().split('T')[0],
       url: docMeta.url || ''
     };
@@ -1091,11 +1104,11 @@ export const CRMProvider = ({ children }) => {
     try {
       const res = await api.customers.addDocument(apiCustomerId, {
         ...optimisticDoc,
-        file: rawFile,
+        file: uploadFile,
         fileData
       });
+      const savedDoc = res?.data || optimisticDoc;
       if (res && res.success && res.data) {
-        const savedDoc = res.data;
         setCustomers(prev => prev.map(c => {
           if (matchesOwner(c)) {
             const docs = (c.documents || []).filter(d => d && d.id !== tempDocId && d.id !== savedDoc.id);
@@ -1104,8 +1117,14 @@ export const CRMProvider = ({ children }) => {
           return c;
         }));
       }
-      showToast('KYC document saved to MySQL binary storage', 'success');
-      return res?.data || optimisticDoc;
+      const compressedNotice = savedDoc?.isCompressed || wasClientCompressed;
+      showToast(
+        compressedNotice
+          ? 'KYC document compressed & saved to MySQL binary storage'
+          : 'KYC document saved to MySQL binary storage',
+        'success'
+      );
+      return savedDoc;
     } catch (err) {
       setCustomers(prev => prev.map(c =>
         matchesOwner(c)

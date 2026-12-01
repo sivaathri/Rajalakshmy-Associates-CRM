@@ -733,7 +733,7 @@ const customerModel = {
     const fileName = doc.name || originalName || 'document.pdf';
     const docTitle = doc.docTitle || doc.name || originalName || 'Document';
     let sizeLabel = doc.size || '—';
-    if (sizeBytes) {
+    if (sizeBytes && !(doc.size && String(doc.size).includes('→'))) {
       sizeLabel = compression === 'gzip'
         ? `${formatFileSizeLabel(sizeBytes)} → ${formatFileSizeLabel(storedBuffer.length)}`
         : formatFileSizeLabel(sizeBytes);

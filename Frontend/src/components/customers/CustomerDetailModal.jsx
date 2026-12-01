@@ -82,7 +82,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     }
 
     if (docFileObj && docFileObj.size > MAX_KYC_FILE_BYTES) {
-      alert(`"${docFileObj.name}" exceeds the 15 MB binary upload limit.`);
+      alert(`"${docFileObj.name}" exceeds the 50 MB upload limit.`);
       return;
     }
 
@@ -372,10 +372,9 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Choose File</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Choose File (All types • Auto-compressed)</label>
                     <input
                       type="file"
-                      accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
                       onChange={(e) => setDocFileObj(e.target.files[0])}
                       className="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:bg-burgundy-900 file:text-white"
                     />
@@ -426,7 +425,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                         <div className="flex items-center gap-2">
                           {doc.hasFile && (
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              DB Binary
+                              {doc.isCompressed ? 'Compressed' : 'DB Binary'}
                             </span>
                           )}
                           <button

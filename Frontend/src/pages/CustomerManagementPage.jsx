@@ -117,7 +117,7 @@ export const CustomerManagementPage = () => {
     }
 
     if (editDocFile && editDocFile.size > MAX_KYC_FILE_BYTES) {
-      showToast(`"${editDocFile.name}" exceeds the 15 MB binary upload limit.`, 'error');
+      showToast(`"${editDocFile.name}" exceeds the 50 MB upload limit.`, 'error');
       return;
     }
 
@@ -715,7 +715,7 @@ export const CustomerManagementPage = () => {
                       <Upload className="w-3.5 h-3.5 text-burgundy-900" />
                       <span>Upload New KYC / Supporting Document</span>
                     </h4>
-                    <span className="text-[10px] font-bold text-slate-500">PDF, PNG, JPG, DOCX (Max 10MB)</span>
+                    <span className="text-[10px] font-bold text-slate-500">All file types • Auto-compressed (Max 50MB)</span>
                   </div>
 
                   <form onSubmit={handleUploadDocInEditModal} className="space-y-3">
@@ -777,7 +777,6 @@ export const CustomerManagementPage = () => {
                           <span>{editDocFile ? editDocFile.name : 'Choose File...'}</span>
                           <input
                             type="file"
-                            accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx"
                             onChange={(e) => {
                               if (e.target.files && e.target.files[0]) {
                                 setEditDocFile(e.target.files[0]);
@@ -851,7 +850,7 @@ export const CustomerManagementPage = () => {
                           <div className="flex items-center gap-1.5 shrink-0">
                             {doc.hasFile && (
                               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                Binary
+                                {doc.isCompressed ? 'Compressed' : 'Binary'}
                               </span>
                             )}
                             <button

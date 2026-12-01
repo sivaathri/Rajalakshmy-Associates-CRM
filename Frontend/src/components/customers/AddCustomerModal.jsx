@@ -153,7 +153,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
   const handleRowFileChange = (id, file) => {
     if (!file) return;
     if (file.size > MAX_KYC_FILE_BYTES) {
-      alert(`"${file.name}" exceeds the 15 MB binary upload limit.`);
+      alert(`"${file.name}" exceeds the 50 MB upload limit.`);
       return;
     }
     const sizeStr = file.size > 1024 * 1024
@@ -214,9 +214,9 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
             ? r.customDocName.trim()
             : r.docName;
 
-          const name = r.fileName || `${resolvedDocName.replace(/[^\w.-]/g, '_')}.pdf`;
-          const size = r.fileSize || '—';
           const binaryPayload = r.file ? await readFileAsDataUrl(r.file) : null;
+          const name = binaryPayload?.name || r.fileName || `${resolvedDocName.replace(/[^\w.-]/g, '_')}.pdf`;
+          const size = binaryPayload?.size || r.fileSize || '—';
 
           return {
             id: `DOC-${Date.now().toString().slice(-4)}-${idx + 1}`,
@@ -545,7 +545,6 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                               </span>
                               <input
                                 type="file"
-                                accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
                                 className="hidden"
                                 onChange={(e) => handleRowFileChange(row.id, e.target.files[0])}
                               />
@@ -557,7 +556,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                               </div>
                             ) : (
                               <div className="text-[10px] text-slate-400">
-                                PDF, PNG, JPG (Simulated if unpicked)
+                                All file types supported (Auto-compressed up to 50MB)
                               </div>
                             )}
                           </div>
