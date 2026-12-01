@@ -333,6 +333,27 @@ export const CRMProvider = ({ children }) => {
         if (res && res.success && Array.isArray(res.data)) {
           setCustomers(ensureUniqueCustomerIds(res.data));
         }
+      } else if (path === '/telecalling-customers') {
+        const custRes = await api.customers.getAll().catch(() => null);
+        if (custRes && custRes.success && Array.isArray(custRes.data)) {
+          setCustomers(ensureUniqueCustomerIds(custRes.data));
+        }
+      } else if (path === '/telecalling-queue') {
+        const [custRes, leadsRes] = await Promise.all([
+          api.customers.getAll().catch(() => null),
+          api.leads.getAll().catch(() => null)
+        ]);
+        if (custRes && custRes.success && Array.isArray(custRes.data)) {
+          setCustomers(ensureUniqueCustomerIds(custRes.data));
+        }
+        if (leadsRes && leadsRes.success && Array.isArray(leadsRes.data)) {
+          setLeads(leadsRes.data);
+        }
+      } else if (path === '/telecalling-calls') {
+        const callsRes = await api.telecalling.getAllCalls().catch(() => null);
+        if (callsRes && callsRes.success && Array.isArray(callsRes.data)) {
+          setCalls(callsRes.data);
+        }
       } else if (path.startsWith('/telecalling')) {
         const [custRes, callsRes, leadsRes, loginsRes] = await Promise.all([
           api.customers.getAll().catch(() => null),

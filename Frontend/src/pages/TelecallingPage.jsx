@@ -725,7 +725,7 @@ export const TelecallingPage = () => {
                 setSelectedDb(null);
                 setSelectedType(null);
                 clearSelectedContact();
-                refreshMenuData?.('/telecalling');
+                refreshMenuData?.('/telecalling-customers');
               }}
               className="text-xs font-bold text-burgundy-900 hover:text-burgundy-700 underline self-start sm:self-auto flex items-center gap-1"
             >
@@ -762,7 +762,7 @@ export const TelecallingPage = () => {
                   setSelectedDb(nextDb);
                   if (!nextDb) setSelectedType(null);
                   clearSelectedContact();
-                  refreshMenuData?.('/telecalling');
+                  refreshMenuData?.('/telecalling-customers');
                 }}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
                   selectedDb === 'old'
@@ -786,7 +786,7 @@ export const TelecallingPage = () => {
                   setSelectedDb(nextDb);
                   if (!nextDb) setSelectedType(null);
                   clearSelectedContact();
-                  refreshMenuData?.('/telecalling');
+                  refreshMenuData?.('/telecalling-customers');
                 }}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
                   selectedDb === 'new'
@@ -844,7 +844,7 @@ export const TelecallingPage = () => {
                   }
                   setSelectedType(selectedType === 'known' ? null : 'known');
                   clearSelectedContact();
-                  refreshMenuData?.('/telecalling');
+                  refreshMenuData?.('/telecalling-customers');
                 }}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
                   !selectedDb
@@ -878,7 +878,7 @@ export const TelecallingPage = () => {
                   }
                   setSelectedType(selectedType === 'unknown' ? null : 'unknown');
                   clearSelectedContact();
-                  refreshMenuData?.('/telecalling');
+                  refreshMenuData?.('/telecalling-customers');
                 }}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
                   !selectedDb
@@ -912,7 +912,7 @@ export const TelecallingPage = () => {
         <button
           onClick={() => {
             setActiveTab('focused');
-            refreshMenuData?.('/telecalling');
+            refreshMenuData?.('/telecalling-customers');
           }}
           className={`py-3 px-4 border-b-2 transition flex items-center gap-2 ${
             activeTab === 'focused'
@@ -927,7 +927,7 @@ export const TelecallingPage = () => {
         <button
           onClick={() => {
             setActiveTab('queue');
-            refreshMenuData?.('/telecalling');
+            refreshMenuData?.('/telecalling-queue');
           }}
           className={`py-3 px-4 border-b-2 transition flex items-center gap-2 ${
             activeTab === 'queue'
@@ -942,7 +942,7 @@ export const TelecallingPage = () => {
         <button
           onClick={() => {
             setActiveTab('my-numbers');
-            refreshMenuData?.('/telecalling');
+            refreshMenuData?.('/telecalling-customers');
           }}
           className={`py-3 px-4 border-b-2 transition flex items-center gap-2 ${
             activeTab === 'my-numbers'
@@ -957,7 +957,7 @@ export const TelecallingPage = () => {
         <button
           onClick={() => {
             setActiveTab('history');
-            refreshMenuData?.('/telecalling');
+            refreshMenuData?.('/telecalling-calls');
           }}
           className={`py-3 px-4 border-b-2 transition flex items-center gap-2 ${
             activeTab === 'history'
