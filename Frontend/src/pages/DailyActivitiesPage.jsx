@@ -20,7 +20,7 @@ import {
 import { DailyActivityForm } from '../components/dailyActivities/DailyActivityForm';
 import { Pagination } from '../components/common/Pagination';
 import { NumberLifecycleModal } from '../components/common/NumberLifecycleModal';
-import { formatDate, exportToCSV, formatMobileNumber } from '../utils/formatters';
+import { formatDate, exportToCSV, formatMobileNumber, getISTDateISO } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
@@ -134,8 +134,8 @@ export const DailyActivitiesPage = () => {
 
   // Filtered Activities based on UI filters
   const filteredActivities = useMemo(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
-    const currentMonth = todayStr.slice(0, 7); // e.g. "2026-11"
+    const todayStr = getISTDateISO();
+    const currentMonth = todayStr.slice(0, 7); // e.g. "2026-12"
 
     return unifiedActivities.filter(act => {
       // Employee filter (for non-Sales Manager)
@@ -273,20 +273,84 @@ export const DailyActivitiesPage = () => {
 
           {/* Filter Bar */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+            {/* Quick Date Preset Pills (Today / This Month / Custom Range / All) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">Date Filter:</span>
+                {[
+                  { id: 'today', label: 'Today' },
+                  { id: 'month', label: 'This Month' },
+                  { id: 'range', label: 'Custom Date Range' },
+                  { id: 'all', label: 'All Time' }
+                ].map(opt => {
+                  const isActive = dateFilterMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        const todayIso = getISTDateISO();
+                        setDateFilterMode(opt.id);
+                        if (opt.id === 'today') {
+                          setStartDate(todayIso);
+                          setEndDate(todayIso);
+                        } else if (opt.id === 'month') {
+                          setStartDate(`${todayIso.slice(0, 7)}-01`);
+                          setEndDate(todayIso);
+                        } else if (opt.id === 'all') {
+                          setStartDate('');
+                          setEndDate('');
+                        }
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        isActive
+                          ? 'bg-burgundy-900 text-white shadow-sm'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+                title="Reset all filters to default"
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                <span>Reset Filters</span>
+              </button>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {/* Time Period Filter */}
+              {/* Custom Calendar From Date */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Time Period</label>
-                <select
-                  value={dateFilterMode}
-                  onChange={(e) => setDateFilterMode(e.target.value)}
+                <label className="block text-xs font-semibold text-slate-700 mb-1">From Date (Calendar)</label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => {
+                    setStartDate(e.target.value);
+                    setDateFilterMode(e.target.value || endDate ? 'range' : 'all');
+                  }}
                   className="w-full h-9 text-xs rounded-xl border border-slate-300 px-3 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-burgundy-800"
-                >
-                  <option value="today">Today's Records</option>
-                  <option value="month">This Month (November 2026)</option>
-                  <option value="range">Custom Date Range</option>
-                  <option value="all">All Lifetime Submissions</option>
-                </select>
+                />
+              </div>
+
+              {/* Custom Calendar To Date */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">To Date (Calendar)</label>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => {
+                    setEndDate(e.target.value);
+                    setDateFilterMode(startDate || e.target.value ? 'range' : 'all');
+                  }}
+                  className="w-full h-9 text-xs rounded-xl border border-slate-300 px-3 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-burgundy-800"
+                />
               </div>
 
               {/* Source Filter */}
@@ -318,47 +382,7 @@ export const DailyActivitiesPage = () => {
                   <option value="unknown">Unknown / Lead</option>
                 </select>
               </div>
-
-              {/* Reset Filters Button */}
-              <div>
-                <label className="block text-xs font-semibold text-transparent mb-1 select-none pointer-events-none">
-                  Reset
-                </label>
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="w-full h-9 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-700 px-4 text-xs font-bold transition shadow-sm"
-                  title="Reset all filters to default"
-                >
-                  <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Reset Filters</span>
-                </button>
-              </div>
             </div>
-
-            {/* Custom Date Range Row */}
-            {dateFilterMode === 'range' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Start Date</label>
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full h-9 text-xs rounded-xl border border-slate-300 px-3 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-burgundy-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">End Date</label>
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full h-9 text-xs rounded-xl border border-slate-300 px-3 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-burgundy-800"
-                  />
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Activities Table */}

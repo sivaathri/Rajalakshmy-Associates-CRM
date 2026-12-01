@@ -280,7 +280,7 @@ export const CustomerDatabasePage = () => {
     setIsExportModalOpen(false);
   };
 
-  // Export 3: Formatted Printable PDF (.pdf)
+  // Export 3: Direct PDF Download (.pdf) without popup
   const handleExportPDF = () => {
     const exportData = getExportData();
     if (!exportData.length) {
@@ -288,123 +288,69 @@ export const CustomerDatabasePage = () => {
       return;
     }
 
-    const printWindow = window.open('', '_blank', 'width=1100,height=850');
-    if (!printWindow) {
-      showToast('Please enable popups in your browser to download the PDF.', 'error');
-      return;
+    try {
+      const dbLabel = selectedDb === 'old' ? 'Old Database' : selectedDb === 'new' ? 'New Database (Field Sales & Inquiries)' : 'All Databases';
+      const typeLabel = selectedType === 'known' ? 'Known Customers' : selectedType === 'unknown' ? 'Unknown Leads' : 'All Classifications';
+      const dateRangeLabel = startDate && endDate
+        ? `${formatDateDDMMYYYY(startDate)} to ${formatDateDDMMYYYY(endDate)}`
+        : 'All Time';
+
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const tableHeaders = Object.keys(exportData[0] || {});
+      const tableBody = exportData.map(row => tableHeaders.map(h => String(row[h] ?? '-')));
+
+      doc.setFontSize(15);
+      doc.setTextColor(128, 0, 32);
+      doc.setFont('helvetica', 'bold');
+      doc.text('RAJALAKSHMY ASSOCIATES CRM - DATABASE EXPORT', 14, 15);
+
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
+      doc.setFont('helvetica', 'normal');
+      doc.text(
+        `Partition: ${dbLabel}  |  Classification: ${typeLabel}  |  Date: ${dateRangeLabel}  |  Total: ${exportData.length} Records`,
+        14,
+        22
+      );
+      doc.text(
+        `Exported By: ${currentUser?.name || 'Administrator'} (${currentUser?.role || 'Admin'})  |  Generated: ${new Date().toLocaleString('en-IN')}`,
+        14,
+        27
+      );
+
+      autoTable(doc, {
+        startY: 32,
+        head: [tableHeaders],
+        body: tableBody,
+        theme: 'grid',
+        styles: {
+          fontSize: 8.5,
+          cellPadding: 2.5,
+          textColor: [30, 41, 59],
+          lineColor: [203, 213, 225],
+          lineWidth: 0.2
+        },
+        headStyles: {
+          fillColor: [128, 0, 32],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          fontSize: 8.5
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252]
+        },
+        margin: { top: 32, left: 14, right: 14, bottom: 14 }
+      });
+
+      const dateTag = startDate && endDate ? `${startDate}_to_${endDate}` : 'all_dates';
+      const filename = `Rajalakshmy_Database_${selectedDb || 'all'}_${selectedType || 'all'}_${dateTag}.pdf`;
+      doc.save(filename);
+      showToast(`PDF downloaded successfully: ${filename}`, 'success');
+      setIsExportModalOpen(false);
+    } catch (err) {
+      console.error(err);
+      showToast('Failed to generate PDF file. Please try Excel or CSV.', 'error');
     }
-
-    const dbLabel = selectedDb === 'old' ? 'Old Database' : selectedDb === 'new' ? 'New Database (Field Sales & Inquiries)' : 'All Databases';
-    const typeLabel = selectedType === 'known' ? 'Known Customers' : selectedType === 'unknown' ? 'Unknown Leads (Direct Field Mobile Contacts)' : 'All Classifications';
-    const dateRangeLabel = startDate && endDate
-      ? `${formatDateDDMMYYYY(startDate)} to ${formatDateDDMMYYYY(endDate)}`
-      : 'All Time (No Date Filter)';
-
-    const tableHeaders = Object.keys(exportData[0] || {});
-
-    const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8" />
-          <title>Rajalakshmy Associates CRM - Database Export</title>
-          <style>
-            @page { size: landscape; margin: 10mm; }
-            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 10px; color: #1e293b; margin: 0; padding: 15px; }
-            .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #800020; padding-bottom: 12px; margin-bottom: 15px; }
-            .logo-title { display: flex; align-items: center; gap: 12px; }
-            .company-name { font-size: 18px; font-weight: 800; color: #800020; text-transform: uppercase; letter-spacing: 0.5px; }
-            .sub-title { font-size: 11px; color: #64748b; font-weight: 600; margin-top: 2px; }
-            .meta-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; margin-bottom: 15px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; font-size: 11px; }
-            .meta-item { display: flex; flex-direction: column; }
-            .meta-label { color: #64748b; font-size: 9px; font-weight: 700; text-transform: uppercase; }
-            .meta-val { font-weight: 700; color: #0f172a; margin-top: 2px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 9.5px; }
-            th { background: #800020; color: #ffffff; text-align: left; padding: 6px 7px; font-weight: 700; border: 1px solid #800020; text-transform: uppercase; font-size: 9px; letter-spacing: 0.5px; }
-            td { padding: 5px 7px; border: 1px solid #cbd5e1; }
-            tr:nth-child(even) { background-color: #f8fafc; }
-            .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 9px; background: #f1f5f9; color: #334155; }
-            .footer { margin-top: 20px; font-size: 9px; color: #94a3b8; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 8px; }
-            @media print {
-              body { padding: 0; }
-              .no-print { display: none; }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="header">
-            <div class="logo-title">
-              <div>
-                <div class="company-name">Rajalakshmy Associates CRM</div>
-              </div>
-            </div>
-            <div style="text-align: right; font-size: 10px; color: #64748b;">
-              <div><strong>Generated On:</strong> ${new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</div>
-              <div><strong>Exported By:</strong> ${currentUser?.name || 'Administrator'} (${currentUser?.role || 'Admin'})</div>
-            </div>
-          </div>
-
-          <div class="meta-box">
-            <div class="meta-item">
-              <span class="meta-label">Database Partition</span>
-              <span class="meta-val">${dbLabel}</span>
-            </div>
-            <div class="meta-item">
-              <span class="meta-label">Classification</span>
-              <span class="meta-val">${typeLabel}</span>
-            </div>
-            <div class="meta-item">
-              <span class="meta-label">Date Range</span>
-              <span class="meta-val">${dateRangeLabel}</span>
-            </div>
-            <div class="meta-item">
-              <span class="meta-label">Total Exported</span>
-              <span class="meta-val" style="color: #800020; font-size: 13px;">${exportData.length} Records</span>
-            </div>
-          </div>
-
-          <table>
-            <thead>
-              <tr>
-                ${tableHeaders.map(h => `<th>${h}</th>`).join('')}
-              </tr>
-            </thead>
-            <tbody>
-              ${exportData.map(row => `
-                <tr>
-                  ${tableHeaders.map(h => {
-                    const val = row[h] ?? '-';
-                    const style = h === 'Phone Number'
-                      ? 'font-family: monospace; font-weight: bold;'
-                      : h === 'Name'
-                        ? 'font-weight: bold;'
-                        : '';
-                    return `<td${style ? ` style="${style}"` : ''}>${val}</td>`;
-                  }).join('')}
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-
-          <div class="footer">
-            Confidential • Rajalakshmy Associates Financial Services • Master Database System
-          </div>
-
-          <script>
-            window.onload = function() {
-              setTimeout(function() {
-                window.print();
-              }, 400);
-            };
-          </script>
-        </body>
-      </html>
-    `;
-
-    printWindow.document.open();
-    printWindow.document.write(htmlContent);
-    printWindow.document.close();
-    setIsExportModalOpen(false);
   };
 
   return (
@@ -1028,8 +974,8 @@ export const CustomerDatabasePage = () => {
                       <Printer className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="font-bold text-rose-950 text-xs">Export as PDF Document (.pdf)</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">Formal corporate letterhead PDF ready to save or print</div>
+                      <div className="font-bold text-rose-950 text-xs">Download as PDF (.pdf)</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">Direct PDF file download with formatted corporate table</div>
                     </div>
                   </div>
                   <Download className="w-4 h-4 text-rose-700 group-hover:translate-x-0.5 transition" />
