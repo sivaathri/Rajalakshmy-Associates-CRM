@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
 import { CheckCircle2, MapPin, Search, Eye, Users, RotateCcw } from 'lucide-react';
@@ -16,6 +16,7 @@ export const OkFieldVisitsPage = () => {
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'OK' | 'Field Visit'
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [counts, setCounts] = useState({ ok: 0, fieldVisit: 0, total: 0 });
 
   useEffect(() => {
     if (location.state?.statusFilter) {
@@ -23,14 +24,23 @@ export const OkFieldVisitsPage = () => {
     }
   }, [location.state]);
 
-  const okCount = useMemo(
-    () => customers.filter(c => c.callingStatus === 'OK').length,
-    [customers]
-  );
-  const fieldVisitCount = useMemo(
-    () => customers.filter(c => c.callingStatus === 'Field Visit').length,
-    [customers]
-  );
+  useEffect(() => {
+    let cancelled = false;
+    api.customers.getAll({ callingStatus: 'ok_field_visit' })
+      .then((res) => {
+        if (cancelled || !res?.success || !Array.isArray(res.data)) return;
+        const ok = res.data.filter(c => c.callingStatus === 'OK').length;
+        const fieldVisit = res.data.filter(c => c.callingStatus === 'Field Visit').length;
+        setCounts({ ok, fieldVisit, total: ok + fieldVisit });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [customers.length]);
+
+  const okCount = counts.ok || customers.filter(c => c.callingStatus === 'OK').length;
+  const fieldVisitCount = counts.fieldVisit || customers.filter(c => c.callingStatus === 'Field Visit').length;
   const totalPositiveCount = okCount + fieldVisitCount;
 
   const {

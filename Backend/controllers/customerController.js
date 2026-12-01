@@ -80,6 +80,23 @@ const customerController = {
         );
       }
 
+      if (['ok_field_visit', 'OK', 'Field Visit', 'actioned'].includes(callingStatus)) {
+        const toTime = (rec) => {
+          const raw = rec.updatedAt || rec.createdAt || rec.lastCallDate || rec.submissionDate || '';
+          const ts = raw ? new Date(raw).getTime() : 0;
+          return Number.isFinite(ts) ? ts : 0;
+        };
+        const toNumId = (rec) => {
+          const m = String(rec.databaseId || rec.customerId || rec.id || '').match(/(\d+)$/);
+          return m ? Number(m[1]) : 0;
+        };
+        customers.sort((a, b) => {
+          const diff = toTime(b) - toTime(a);
+          if (diff !== 0) return diff;
+          return toNumId(b) - toNumId(a);
+        });
+      }
+
       const pagination = parsePagination(req);
       return res.json(paginateRows(customers, pagination));
     } catch (error) {
