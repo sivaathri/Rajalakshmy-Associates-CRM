@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth, isOpsOrAdmin } from './AuthContext';
-import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate, getISTDateDDMMYYYY, formatISTTime } from '../utils/formatters';
+import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate, getISTDateDDMMYYYY, getISTDateISO, formatISTTime } from '../utils/formatters';
 import { compressUploadFile, formatDocBytes } from '../utils/documentUtils';
 import { api } from '../services/api';
 import { initSocketClient, getSocket } from '../services/socket';
@@ -453,11 +453,12 @@ export const CRMProvider = ({ children }) => {
           setBankLogins(loginsRes.data);
         }
       } else if (path.startsWith('/dashboard') || path === '/' || path === '') {
-        // Lightweight dashboard fetch: attendance for punch status, holidays & active customers
-        const [attRes, custRes, holRes] = await Promise.all([
+        // Lightweight dashboard fetch: attendance, holidays, active customers & bank logins (for 2-day reminders)
+        const [attRes, custRes, holRes, loginsRes] = await Promise.all([
           api.attendance.getAll().catch(() => null),
           api.customers.getAll().catch(() => null),
-          api.holidays.getAll().catch(() => null)
+          api.holidays.getAll().catch(() => null),
+          api.bankLogins.getAll().catch(() => null)
         ]);
         applyAttendanceResponse(attRes);
         if (custRes && custRes.success && Array.isArray(custRes.data)) {
@@ -465,6 +466,9 @@ export const CRMProvider = ({ children }) => {
         }
         if (holRes && holRes.success && Array.isArray(holRes.data)) {
           setHolidays(holRes.data);
+        }
+        if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
+          setBankLogins(loginsRes.data);
         }
       }
     } catch (err) {
@@ -484,6 +488,7 @@ export const CRMProvider = ({ children }) => {
 
     // Reset session-scoped attendance/load flags whenever active user changes or logs out
     setAttendance([]);
+    setBankLogins([]);
     setIsAttendanceLoaded(false);
     setIsInitialLoadDone(false);
 
@@ -491,11 +496,15 @@ export const CRMProvider = ({ children }) => {
       const fetchAttendanceWithRetry = (attempt = 0) => {
         Promise.all([
           api.attendance.getAll().catch(() => null),
-          api.holidays.getAll().catch(() => null)
-        ]).then(([attRes, holRes]) => {
+          api.holidays.getAll().catch(() => null),
+          attempt === 0 ? api.bankLogins.getAll().catch(() => null) : Promise.resolve(null)
+        ]).then(([attRes, holRes, loginsRes]) => {
           if (cancelled) return;
           if (holRes && holRes.success && Array.isArray(holRes.data)) {
             setHolidays(holRes.data);
+          }
+          if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
+            setBankLogins(loginsRes.data);
           }
           const loaded = applyAttendanceResponse(attRes);
           if (!loaded && attempt < 2) {
@@ -2575,14 +2584,16 @@ export const CRMProvider = ({ children }) => {
   // BANK / FILE LOGINS & 2-DAY REMINDERS (Req 2, 4, 5, 6)
   // ----------------------------------------------------
   const addTwoDays = (dateStr) => {
-    const d = dateStr ? new Date(dateStr) : new Date();
-    d.setDate(d.getDate() + 2);
-    return d.toISOString().split('T')[0];
+    const raw = dateStr ? String(dateStr).slice(0, 10) : '';
+    const baseIso = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : getISTDateISO();
+    const [y, m, d] = baseIso.split('-').map(Number);
+    const target = new Date(Date.UTC(y, m - 1, d + 2));
+    return `${target.getUTCFullYear()}-${String(target.getUTCMonth() + 1).padStart(2, '0')}-${String(target.getUTCDate()).padStart(2, '0')}`;
   };
 
   // Add Bank Login (Generates Customer ID RA-CUST-X ONLY upon login & maps with databaseId DB-X)
   const addBankLogin = async (loginData) => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getISTDateISO();
     const cleanMobile = loginData.mobile ? loginData.mobile.replace(/\D/g, '').slice(-10) : '';
 
     // Find linked database/customer record
@@ -2987,7 +2998,7 @@ export const CRMProvider = ({ children }) => {
 
   // Add 2-Day Update / Note (Req 4: remind every 2 days for do next or wt today update)
   const addLoginUpdate = (loginId, updateNote) => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getISTDateISO();
     const nextDate = addTwoDays(todayStr);
     const login = bankLogins.find(l => l.id === loginId || l.loginId === loginId);
 

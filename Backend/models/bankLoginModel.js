@@ -60,7 +60,15 @@ const bankLoginModel = {
     const maxFileNum = custExistingLogins.reduce((max, l) => Math.max(max, Number(l.fileNumber || 0)), 0);
     const fileNumber = Math.max(maxFileNum + 1, custExistingLogins.length + 1);
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+    const w = new Date(Date.now() + IST_OFFSET_MS);
+    const todayStr = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+    const loginDateStr = item.loginDate && /^\d{4}-\d{2}-\d{2}$/.test(String(item.loginDate).slice(0, 10))
+      ? String(item.loginDate).slice(0, 10)
+      : todayStr;
+    const [ly, lm, ld] = loginDateStr.split('-').map(Number);
+    const plus2 = new Date(Date.UTC(ly, lm - 1, ld + 2));
+    const defaultNextFollowUp = `${plus2.getUTCFullYear()}-${String(plus2.getUTCMonth() + 1).padStart(2, '0')}-${String(plus2.getUTCDate()).padStart(2, '0')}`;
     const updatesJson = Array.isArray(item.updates)
       ? JSON.stringify(item.updates)
       : JSON.stringify([
@@ -99,9 +107,9 @@ const bankLoginModel = {
         item.branch || null,
         item.status || 'In Progress',
         item.remarks || item.notes || null,
-        item.nextFollowUpDate || null,
-        item.lastUpdateDate || item.loginDate || todayStr,
-        item.loginDate || todayStr,
+        item.nextFollowUpDate || defaultNextFollowUp,
+        item.lastUpdateDate || loginDateStr,
+        loginDateStr,
         item.createdBy || null,
         item.createdByName || null,
         item.createdByRole || null,

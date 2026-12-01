@@ -29,7 +29,7 @@ import {
   Edit3,
   Trash2
 } from 'lucide-react';
-import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch, getISTDateISO } from '../utils/formatters';
 import { api } from '../services/api';
 
 export const BankLoginPage = () => {
@@ -498,7 +498,7 @@ export const BankLoginPage = () => {
     return clean.startsWith('₹') ? clean : `₹ ${clean}`;
   };
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getISTDateISO();
 
   // Helper: check if a login is due for 2-day update
   // Rule: If no action of disburse or reject, every 2 days only show, or else don't show

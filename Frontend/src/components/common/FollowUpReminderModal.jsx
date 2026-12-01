@@ -205,10 +205,10 @@ export const FollowUpReminderModal = () => {
   const hasVisibleFollowUps = totalPendingFollowUps > 0 && (isMandatoryFollowUpRole || showFollowUpModal);
 
   // Mandatory modal behavior:
-  // 1) For RM / Sales Manager / Ops: if follow-ups exist -> complete all follow-ups first (no Close button)
-  // 2) For other roles (except Admin): every 24 hrs, without Punch In -> cannot close popup or start work until Punch In is completed
+  // 1) For RM / Sales Manager / Ops: if due follow-ups or 2-day bank login reminders exist -> complete all follow-ups first (no Close button)
+  // 2) For other roles (except Admin): every IST day, without Punch In -> cannot close popup or start work until Punch In is completed
   // 3) Admin role is completely exempted from mandatory punch in and reminder popup
-  const shouldForceOpen = Boolean(currentUser && !isAdmin && (isPunchDueForUser || (showFollowUpModal && hasMandatoryFollowUps)));
+  const shouldForceOpen = Boolean(currentUser && !isAdmin && (isPunchDueForUser || hasMandatoryFollowUps));
   const shouldOpen = shouldForceOpen || (showFollowUpModal && totalPendingFollowUps > 0);
 
   if (!currentUser || isAdmin || !isInitialLoadDone || !shouldOpen) return null;
