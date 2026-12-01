@@ -119,8 +119,8 @@ const customerModel = {
         mappedCust.databaseId = mappedCust.databaseId || n.id;
         mappedCust.databaseType = mappedCust.databaseType || 'new';
         mappedCust.location = mappedCust.location || n.location || '';
-        mappedCust.submittedBy = mappedCust.submittedBy || n.submittedBy;
-        mappedCust.submittedByName = mappedCust.submittedByName || n.submittedByName;
+        mappedCust.submittedBy = n.submittedBy || mappedCust.submittedBy;
+        mappedCust.submittedByName = n.submittedByName || mappedCust.submittedByName;
         continue;
       }
 
@@ -167,6 +167,8 @@ const customerModel = {
 
       if (mappedCust) {
         mappedCust.databaseId = mappedCust.databaseId || o.id;
+        mappedCust.submittedBy = o.submittedBy || mappedCust.submittedBy;
+        mappedCust.submittedByName = o.submittedByName || mappedCust.submittedByName;
         continue;
       }
 
@@ -237,20 +239,20 @@ const customerModel = {
 
     if (candidateId) {
       const nRows = await query(`SELECT * FROM new_database WHERE id = ? LIMIT 1`, [candidateId]).catch(() => []);
-      if (nRows[0]) return { databaseId: nRows[0].id, databaseType: 'new', record: nRows[0] };
+      if (nRows[0]) return { databaseId: nRows[0].id, databaseType: 'new', record: nRows[0], createdNew: false };
 
       const oRows = await query(`SELECT * FROM old_database WHERE id = ? LIMIT 1`, [candidateId]).catch(() => []);
-      if (oRows[0]) return { databaseId: oRows[0].id, databaseType: 'old', record: oRows[0] };
+      if (oRows[0]) return { databaseId: oRows[0].id, databaseType: 'old', record: oRows[0], createdNew: false };
     }
 
     if (mob10 && mob10.length === 10) {
       const nAll = await query(`SELECT * FROM new_database`).catch(() => []);
       const nMatch = nAll.find(r => clean10Digits(r.mobile) === mob10);
-      if (nMatch) return { databaseId: nMatch.id, databaseType: 'new', record: nMatch };
+      if (nMatch) return { databaseId: nMatch.id, databaseType: 'new', record: nMatch, createdNew: false };
 
       const oAll = await query(`SELECT * FROM old_database`).catch(() => []);
       const oMatch = oAll.find(r => clean10Digits(r.mobile) === mob10);
-      if (oMatch) return { databaseId: oMatch.id, databaseType: 'old', record: oMatch };
+      if (oMatch) return { databaseId: oMatch.id, databaseType: 'old', record: oMatch, createdNew: false };
     }
 
     // Create a sequential DB-X record in new_database
@@ -285,7 +287,7 @@ const customerModel = {
       ]
     );
     const created = await query(`SELECT * FROM new_database WHERE id = ? LIMIT 1`, [dbId]);
-    return { databaseId: dbId, databaseType: 'new', record: created[0] };
+    return { databaseId: dbId, databaseType: 'new', record: created[0], createdNew: true };
   },
 
   /**
@@ -293,7 +295,7 @@ const customerModel = {
    * and maps it to databaseId across customers, calls, leads, old_database, docs, and services.
    */
   async mapCustomerWithDatabase(data = {}) {
-    const { databaseId, databaseType, record: dbRec } = await this.ensureDatabaseRecord(data);
+    const { databaseId, databaseType, record: dbRec, createdNew } = await this.ensureDatabaseRecord(data);
     const mob10 = clean10Digits(data.mobile || dbRec?.mobile);
 
     // 1. Check if official customer already exists for this databaseId, customerId, or mobile
@@ -320,6 +322,13 @@ const customerModel = {
     const resolvedMobile = data.mobile || dbRec?.mobile || '';
     const resolvedBusiness = data.business || dbRec?.business || 'General Business';
     const resolvedCity = data.city || dbRec?.city || dbRec?.location || null;
+    // Preserve who originally added the number in the database rather than overwriting with Bank Login creator
+    const resolvedSubmittedBy = createdNew
+      ? (dbRec?.submittedBy || existingCust?.submittedBy || data.submittedBy || null)
+      : (dbRec?.submittedBy || existingCust?.submittedBy || null);
+    const resolvedSubmittedByName = createdNew
+      ? (dbRec?.submittedByName || existingCust?.submittedByName || data.submittedByName || null)
+      : (dbRec?.submittedByName || existingCust?.submittedByName || null);
 
     await query(
       `INSERT INTO customers (
@@ -337,6 +346,8 @@ const customerModel = {
         dob = COALESCE(NULLIF(VALUES(dob), ''), dob),
         business = COALESCE(NULLIF(VALUES(business), ''), business),
         city = COALESCE(NULLIF(VALUES(city), ''), city),
+        submittedBy = COALESCE(NULLIF(VALUES(submittedBy), ''), submittedBy),
+        submittedByName = COALESCE(NULLIF(VALUES(submittedByName), ''), submittedByName),
         updatedAt = CURRENT_TIMESTAMP`,
       [
         officialCustomerId,
@@ -353,16 +364,16 @@ const customerModel = {
         data.state || dbRec?.state || 'Tamil Nadu',
         data.address || dbRec?.address || null,
         databaseType || data.databaseType || 'new',
-        data.source || dbRec?.source || 'Bank Login',
+        dbRec?.source || existingCust?.source || data.source || 'Bank Login',
         data.assignedRMId || data.assignedTo || dbRec?.assignedTo || null,
         data.assignedRMName || data.assignedName || dbRec?.assignedName || null,
         data.callingStatus || 'OK',
         data.lastCallDate || dbRec?.lastCallDate || null,
         data.nextCallDate || dbRec?.nextCallDate || null,
         data.remarks || dbRec?.remarks || null,
-        data.submittedBy || dbRec?.submittedBy || null,
-        data.submittedByName || dbRec?.submittedByName || null,
-        data.referenceFrom || dbRec?.referenceFrom || null
+        resolvedSubmittedBy,
+        resolvedSubmittedByName,
+        dbRec?.referenceFrom || existingCust?.referenceFrom || data.referenceFrom || null
       ]
     );
 

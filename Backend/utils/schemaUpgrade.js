@@ -127,6 +127,16 @@ async function ensureSchemaUpgrades() {
       backfillMobile10('calls')
     ]);
 
+    // 5. Restore original database submitter on customers when converted from new_database / old_database
+    for (const srcTable of ['new_database', 'old_database']) {
+      await query(
+        `UPDATE customers c
+         INNER JOIN \`${srcTable}\` s ON (c.databaseId = s.id OR (c.mobile10 IS NOT NULL AND c.mobile10 != '' AND c.mobile10 = s.mobile10))
+         SET c.submittedBy = s.submittedBy, c.submittedByName = s.submittedByName
+         WHERE s.submittedBy IS NOT NULL AND s.submittedBy != '' AND (c.submittedBy IS NULL OR c.submittedBy != s.submittedBy)`
+      ).catch(() => {});
+    }
+
     await exportSchemaSql().catch((err) => {
       console.warn('[Schema Upgrade] Could not auto-update schema.sql:', err.message);
     });

@@ -627,8 +627,9 @@ export const TelecallingPage = () => {
   // Shows all added numbers by default; if user selects Database and/or Classification, filters accordingly
   const myAddedCustomers = useMemo(() => {
     return customers.filter(c => {
-      const isMine = (currentUser?.id && c.submittedBy === currentUser.id) ||
-                     (currentUser?.name && c.submittedByName === currentUser.name);
+      const isMine = currentUser?.id
+        ? (c.submittedBy === currentUser.id || (!c.submittedBy && currentUser?.name && c.submittedByName === currentUser.name))
+        : Boolean(currentUser?.name && c.submittedByName === currentUser.name);
       if (!isMine) return false;
       if (selectedDb && c.databaseType !== selectedDb) return false;
       if (selectedType && c.customerType !== selectedType) return false;
