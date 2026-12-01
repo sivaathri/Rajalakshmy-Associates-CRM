@@ -387,7 +387,7 @@ export const DailyActivitiesPage = () => {
                     </tr>
                   ) : (
                     paginatedActivities.map((act, index) => {
-                      const slNo = startIndex + index + 1;
+                      const slNo = (currentPage - 1) * itemsPerPage + index + 1;
                       return (
                         <tr key={act.id} className="hover:bg-[#FAF6EF]/60 transition">
                           <td className="px-4 py-3 text-center font-bold text-slate-700">{slNo}</td>

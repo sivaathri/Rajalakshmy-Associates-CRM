@@ -369,7 +369,7 @@ export const CustomerManagementPage = () => {
             )}
           </div>
           <span className="text-[11px] text-slate-500">
-            Page {currentPage} of {totalPages}
+            Page {currentPage} of {Math.max(1, Math.ceil(serverTotalCustomers / itemsPerPage))}
           </span>
         </div>
 

@@ -211,25 +211,23 @@ export const CustomerDatabasePage = () => {
     });
   }, [customers, selectedDb, selectedType, startDate, endDate, currentUser, searchTerm, selectedState, selectedCallingStatus, selectedSource]);
 
-  // Generate standardized export payload
+  // Generate standardized export payload based on Classification (Known vs Unknown)
   const getExportData = () => {
-    return filteredCustomers.map((c, idx) => ({
-      "Sl No": idx + 1,
-      "Customer ID": c.customerId || c.id || '-',
-      "Contact Name": c.name || '-',
-      "Mobile Number": formatMobileNumber(c.mobile),
-      "Alt Mobile": c.altMobile ? formatMobileNumber(c.altMobile) : '-',
-      "Business / Enterprise": c.business || '-',
-      "Location": c.location || c.city || '-',
-      "State": c.state || '-',
-      "Database Type": c.databaseType === 'old' ? 'Old Database' : 'New Database',
-      "Classification": c.customerType === 'known' ? 'Known' : 'Unknown',
-      "Calling Status": c.databaseType === 'new' ? '-' : (c.callingStatus || 'Pending'),
-      "Lead Source": c.source || '-',
-      "Created Date": c.createdAt ? formatDateDDMMYYYY(c.createdAt) : '-',
-      "Last Call Date": c.lastCallDate ? formatDateDDMMYYYY(c.lastCallDate) : '-',
-      "Assigned RM": c.assignedName || '-'
-    }));
+    const isUnknownExport = selectedType === 'unknown';
+    return filteredCustomers.map((c, idx) => {
+      const row = {
+        "Sl No": idx + 1
+      };
+      if (!isUnknownExport) {
+        row["Name"] = c.name || '-';
+      }
+      row["Phone Number"] = formatMobileNumber(c.mobile);
+      row["Business"] = c.business || '-';
+      row["Location"] = c.location || c.city || '-';
+      row["Database Source"] = c.source || '-';
+      row["Reference"] = c.referenceFrom || c.referenceName || '-';
+      return row;
+    });
   };
 
   // Export 1: Native Excel (.xlsx)
@@ -300,7 +298,7 @@ export const CustomerDatabasePage = () => {
       ? `${formatDateDDMMYYYY(startDate)} to ${formatDateDDMMYYYY(endDate)}`
       : 'All Time (No Date Filter)';
 
-    const tableHeaders = ["Sl", "Customer ID", "Contact Name", "Mobile Number", "Business", "City", "Partition", "Type", "Status", "Date"];
+    const tableHeaders = Object.keys(exportData[0] || {});
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -372,16 +370,15 @@ export const CustomerDatabasePage = () => {
             <tbody>
               ${exportData.map(row => `
                 <tr>
-                  <td>${row["Sl No"]}</td>
-                  <td style="font-family: monospace; font-weight: bold;">${row["Customer ID"]}</td>
-                  <td style="font-weight: bold;">${row["Contact Name"]}</td>
-                  <td style="font-family: monospace;">${row["Mobile Number"]}</td>
-                  <td>${row["Business / Enterprise"]}</td>
-                  <td>${row["City"]}</td>
-                  <td><span class="badge">${row["Database Type"]}</span></td>
-                  <td><span class="badge">${row["Classification"]}</span></td>
-                  <td>${row["Calling Status"]}</td>
-                  <td>${row["Created Date"]}</td>
+                  ${tableHeaders.map(h => {
+                    const val = row[h] ?? '-';
+                    const style = h === 'Phone Number'
+                      ? 'font-family: monospace; font-weight: bold;'
+                      : h === 'Name'
+                        ? 'font-weight: bold;'
+                        : '';
+                    return `<td${style ? ` style="${style}"` : ''}>${val}</td>`;
+                  }).join('')}
                 </tr>
               `).join('')}
             </tbody>
