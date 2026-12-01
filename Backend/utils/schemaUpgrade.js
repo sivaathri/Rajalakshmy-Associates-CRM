@@ -1,4 +1,5 @@
 const { query } = require('../config/db');
+const { exportSchemaSql } = require('./schemaExporter');
 
 async function columnExists(dbName, tableName, columnName) {
   const rows = await query(
@@ -125,6 +126,10 @@ async function ensureSchemaUpgrades() {
       backfillMobile10('bank_logins'),
       backfillMobile10('calls')
     ]);
+
+    await exportSchemaSql().catch((err) => {
+      console.warn('[Schema Upgrade] Could not auto-update schema.sql:', err.message);
+    });
   } catch (err) {
     console.warn('[Schema Upgrade] Warning during schema check:', err.message);
   }

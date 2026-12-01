@@ -1,6 +1,7 @@
 const mysql = require('mysql2/promise');
 const dotenv = require('dotenv');
 const path = require('path');
+const { exportSchemaSql } = require('../utils/schemaExporter');
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 
@@ -514,6 +515,8 @@ async function init() {
     console.log(`\n========================================================`);
     console.log(`  CLEAN MYSQL DATABASE INITIALIZATION COMPLETE!`);
     console.log(`========================================================\n`);
+
+    await exportSchemaSql().catch(() => {});
   } catch (err) {
     console.error(`Database initialization failed:`, err);
     process.exit(1);
