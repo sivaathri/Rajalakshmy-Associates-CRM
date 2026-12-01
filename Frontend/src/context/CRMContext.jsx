@@ -1040,7 +1040,7 @@ export const CRMProvider = ({ children }) => {
 
   const updateCustomer = async (id, updatedFields) => {
     const isTelecallingUpdate = Object.keys(updatedFields).every(k =>
-      ['callingStatus', 'reminderDate', 'reminderRemark', 'lastCallDate', 'lastCalledDate', 'assignedTo', 'assignedName', 'lastActionedBy', 'lastActionedByName'].includes(k)
+      ['callingStatus', 'reminderDate', 'reminderRemark', 'lastCallDate', 'lastCalledDate', 'assignedTo', 'assignedName', 'lastActionedBy', 'lastActionedByName', 'docCollectionStatus'].includes(k)
     );
     if (!isTelecallingUpdate && !checkCanEditOrDelete('edit customer records')) return;
     const normalizedFields = normalizeRecordContacts(updatedFields);

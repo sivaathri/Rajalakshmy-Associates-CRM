@@ -653,7 +653,7 @@ const customerModel = {
       'address', 'customerType', 'databaseType', 'source', 'assignedTo', 'assignedName',
       'callingStatus', 'lastCallDate', 'nextCallDate', 'remarks', 'reminderRemark',
       'reminderDate', 'reminderTime', 'isCustomer', 'customerId', 'databaseId',
-      'submittedBy', 'submittedByName', 'referenceFrom'
+      'submittedBy', 'submittedByName', 'referenceFrom', 'docCollectionStatus'
     ];
     const updates = [];
     const values = [];
@@ -676,7 +676,7 @@ const customerModel = {
         [...values, id, id]
       ).catch(() => {});
 
-      const newDbAllowed = ['name', 'mobile', 'business', 'customerType', 'source', 'referenceFrom', 'location'];
+      const newDbAllowed = ['name', 'mobile', 'business', 'customerType', 'source', 'referenceFrom', 'location', 'docCollectionStatus'];
       const newUpdates = [];
       const newValues = [];
       for (const k of Object.keys(fields)) {

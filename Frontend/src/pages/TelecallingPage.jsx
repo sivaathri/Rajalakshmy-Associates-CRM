@@ -28,10 +28,12 @@ import {
   MapPin,
   Plus,
   GitBranch,
-  Eye
+  Eye,
+  FileCheck2
 } from 'lucide-react';
 import { AddDatabaseRecordModal } from '../components/database/AddDatabaseRecordModal';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
+import { DocsCollectedConfirmModal } from '../components/common/DocsCollectedConfirmModal';
 import { NumberLifecycleModal } from '../components/common/NumberLifecycleModal';
 import {
   PieChart,
@@ -46,6 +48,7 @@ import {
   CartesianGrid
 } from 'recharts';
 import { formatDate, formatDateTime, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { Pagination } from '../components/common/Pagination';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
@@ -58,6 +61,7 @@ export const TelecallingPage = () => {
     leads = [],
     bankLogins = [],
     logCall,
+    updateCustomer,
     employees = [],
     setEmployees,
     callLocks,
@@ -112,6 +116,15 @@ export const TelecallingPage = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [searchMyNumbers, setSearchMyNumbers] = useState('');
   const [viewingQueueCustomer, setViewingQueueCustomer] = useState(null);
+  const [confirmDocsTarget, setConfirmDocsTarget] = useState(null);
+  const [docUpdateCounter, setDocUpdateCounter] = useState(0);
+
+  const handleMarkQueueDocsCollected = async (item) => {
+    await updateCustomer(item.id, { docCollectionStatus: 'Documents Collected' });
+    setDocUpdateCounter(c => c + 1);
+    setConfirmDocsTarget(null);
+    showToast(`Marked documents collected for ${item.name || item.mobile}`, 'success');
+  };
 
   // Manual Response Entry State for Focused Mode
   const [outcome, setOutcome] = useState('');
@@ -652,7 +665,7 @@ export const TelecallingPage = () => {
           customerType: selectedType || 'all',
           search: searchQueue.trim() || undefined
         },
-    syncKey: `${queueFilter}:${customers.length}:${leads.length}`
+    syncKey: `${queueFilter}:${customers.length}:${leads.length}:${bankLogins.length}:${docUpdateCounter}`
   });
 
   // Server-side Pagination for Call History (15 items per page)
@@ -1847,14 +1860,15 @@ export const TelecallingPage = () => {
                   <th className="px-4 py-3">Location</th>
                   <th className="px-4 py-3">Database</th>
                   <th className="px-4 py-3">Actioned By (RM)</th>
-                  <th className="px-4 py-3">Status &amp; Remarks</th>
-                  <th className="px-4 py-3 text-right">Details</th>
+                  <th className="px-4 py-3">Call Status &amp; Remarks</th>
+                  <th className="px-4 py-3">Docs &amp; Bank Flow</th>
+                  <th className="px-4 py-3 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {paginatedQueue.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-400 italic">
+                    <td colSpan={10} className="px-4 py-8 text-center text-xs text-slate-400 italic">
                       {queueFilter === 'reminders'
                         ? 'No due reminders found.'
                         : queueFilter === 'ok'
@@ -1867,6 +1881,7 @@ export const TelecallingPage = () => {
                 ) : (
                   paginatedQueue.map((item, idx) => {
                     const slNo = (queuePage - 1) * itemsPerPage + idx + 1;
+                    const flow = resolveContactFlowStatus(item, bankLogins, leads);
                     return (
                       <tr key={item.id} className="hover:bg-[#FAF6EF]/60 transition">
                         <td className="px-4 py-3 font-semibold text-slate-700">{slNo}</td>
@@ -1908,16 +1923,39 @@ export const TelecallingPage = () => {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setViewingQueueCustomer(item)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
-                            title="View Complete Contact Details"
-                          >
-                            <Eye className="w-3.5 h-3.5 text-burgundy-800" />
-                            <span>View</span>
-                          </button>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${flow.tone}`}>
+                            {flow.label}
+                          </span>
+                          {flow.subtext && (
+                            <div className="text-[10px] text-slate-500 mt-1 max-w-[180px] truncate" title={flow.subtext}>
+                              {flow.subtext}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <div className="inline-flex items-center justify-center gap-1.5">
+                            {['OK', 'Field Visit'].includes(item.callingStatus) && flow.canMarkCollected && (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDocsTarget(item)}
+                                className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 px-2.5 py-1 text-[11px] font-bold text-teal-800 transition cursor-pointer"
+                                title="Mark Documents as Collected"
+                              >
+                                <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+                                <span>Docs Collected</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setViewingQueueCustomer(item)}
+                              className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
+                              title="View Complete Contact Details"
+                            >
+                              <Eye className="w-3.5 h-3.5 shrink-0 text-burgundy-800" />
+                              <span>View</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -2349,6 +2387,12 @@ export const TelecallingPage = () => {
           onClose={() => setViewingQueueCustomer(null)}
         />
       )}
+
+      <DocsCollectedConfirmModal
+        target={confirmDocsTarget}
+        onCancel={() => setConfirmDocsTarget(null)}
+        onConfirm={handleMarkQueueDocsCollected}
+      />
     </div>
   );
 };

@@ -69,6 +69,9 @@ async function ensureSchemaUpgrades() {
     // 1. Ensure databaseId mapping column across customers, calls, assign_leads, bank_logins, docs, services
     await ensureColumn(dbName, 'users', 'active_session_id', 'VARCHAR(100) NULL');
     await ensureColumn(dbName, 'customers', 'databaseId', 'VARCHAR(50) NULL AFTER customerId');
+    await ensureColumn(dbName, 'customers', 'docCollectionStatus', 'VARCHAR(80) NULL');
+    await ensureColumn(dbName, 'old_database', 'docCollectionStatus', 'VARCHAR(80) NULL');
+    await ensureColumn(dbName, 'new_database', 'docCollectionStatus', 'VARCHAR(80) NULL');
     await ensureColumn(dbName, 'calls', 'databaseId', 'VARCHAR(50) NULL AFTER id');
     await ensureColumn(dbName, 'assign_leads', 'databaseId', 'VARCHAR(50) NULL AFTER id');
     await ensureColumn(dbName, 'bank_logins', 'databaseId', 'VARCHAR(50) NULL AFTER id');

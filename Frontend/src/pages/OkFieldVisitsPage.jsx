@@ -1,20 +1,33 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
-import { CheckCircle2, MapPin, Search, Eye, Users, RotateCcw } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { CheckCircle2, MapPin, Search, Eye, Users, RotateCcw, FileCheck2 } from 'lucide-react';
 import { Pagination } from '../components/common/Pagination';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
+import { DocsCollectedConfirmModal } from '../components/common/DocsCollectedConfirmModal';
 import { formatDate, formatMobileNumber, getStatusBadgeClass } from '../utils/formatters';
+import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
 export const OkFieldVisitsPage = () => {
   const location = useLocation();
-  const { customers } = useCRM();
+  const { customers, bankLogins = [], leads = [], updateCustomer } = useCRM();
+  const { showToast } = useAuth();
 
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'OK' | 'Field Visit'
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [confirmDocsTarget, setConfirmDocsTarget] = useState(null);
+  const [docUpdateCounter, setDocUpdateCounter] = useState(0);
+
+  const handleMarkDocsCollected = async (item) => {
+    await updateCustomer(item.id, { docCollectionStatus: 'Documents Collected' });
+    setDocUpdateCounter(c => c + 1);
+    setConfirmDocsTarget(null);
+    showToast(`Marked documents collected for ${item.name || item.mobile}`, 'success');
+  };
 
   useEffect(() => {
     if (location.state?.statusFilter) {
@@ -44,7 +57,7 @@ export const OkFieldVisitsPage = () => {
       callingStatus: statusFilter === 'All' ? 'ok_field_visit' : statusFilter,
       search: searchTerm.trim() || undefined
     },
-    syncKey: customers.length
+    syncKey: `${customers.length}:${bankLogins.length}:${docUpdateCounter}`
   });
 
   return (
@@ -181,14 +194,15 @@ export const OkFieldVisitsPage = () => {
                 <th className="px-4 py-3">Location</th>
                 <th className="px-4 py-3">Created By</th>
                 <th className="px-4 py-3">Actioned By</th>
-                <th className="px-4 py-3">Status &amp; Remarks</th>
-                <th className="px-4 py-3 text-right">Details</th>
+                <th className="px-4 py-3">Call Status</th>
+                <th className="px-4 py-3">Docs &amp; Bank Flow</th>
+                <th className="px-4 py-3 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {paginatedContacts.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-xs text-slate-400 italic">
+                  <td colSpan={10} className="px-4 py-12 text-center text-xs text-slate-400 italic">
                     No OK or Field Visit contacts found matching your filters.
                   </td>
                 </tr>
@@ -198,6 +212,7 @@ export const OkFieldVisitsPage = () => {
                   const createdByLabel = item.submittedByName || item.createdByName || 'Database Import';
                   const createdDateLabel = item.submissionDate || item.createdAt;
                   const actionedByLabel = item.actionedByName || item.assignedName || item.lastActionedByName || '-';
+                  const flow = resolveContactFlowStatus(item, bankLogins, leads);
 
                   return (
                     <tr key={item.id} className="hover:bg-[#FAF6EF]/60 transition">
@@ -256,16 +271,39 @@ export const OkFieldVisitsPage = () => {
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCustomer(item)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
-                          title="View Complete Contact Details"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-burgundy-800" />
-                          <span>View</span>
-                        </button>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${flow.tone}`}>
+                          {flow.label}
+                        </span>
+                        {flow.subtext && (
+                          <div className="text-[10px] text-slate-500 mt-1 max-w-[180px] truncate" title={flow.subtext}>
+                            {flow.subtext}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          {flow.canMarkCollected && (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDocsTarget(item)}
+                              className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 px-2.5 py-1 text-[11px] font-bold text-teal-800 transition cursor-pointer"
+                              title="Mark Documents as Collected"
+                            >
+                              <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Docs Collected</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCustomer(item)}
+                            className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
+                            title="View Complete Contact Details"
+                          >
+                            <Eye className="w-3.5 h-3.5 shrink-0 text-burgundy-800" />
+                            <span>View</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -290,6 +328,12 @@ export const OkFieldVisitsPage = () => {
           onClose={() => setSelectedCustomer(null)}
         />
       )}
+
+      <DocsCollectedConfirmModal
+        target={confirmDocsTarget}
+        onCancel={() => setConfirmDocsTarget(null)}
+        onConfirm={handleMarkDocsCollected}
+      />
     </div>
   );
 };
