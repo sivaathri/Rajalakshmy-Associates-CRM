@@ -11,6 +11,7 @@ import {
   Building,
   Tag,
   Share2,
+  MapPin,
   CheckCircle,
   AlertTriangle
 } from 'lucide-react';
@@ -29,7 +30,7 @@ export const AddDatabaseRecordModal = ({
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [business, setBusiness] = useState('');
-  const [source, setSource] = useState('Bills'); // 'Bills' | 'Open Source' | 'Reference'
+  const [source, setSource] = useState(''); // '' | 'Bills' | 'Open Source' | 'Reference' | 'Activities'
   const [referenceFrom, setReferenceFrom] = useState('');
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
@@ -101,8 +102,18 @@ export const AddDatabaseRecordModal = ({
       return;
     }
 
+    if (!source) {
+      alert('Please select a Database Source');
+      return;
+    }
+
     if (source === 'Reference' && !referenceFrom.trim()) {
       alert('Please specify who provided this reference');
+      return;
+    }
+
+    if (source === 'Activities' && !city.trim()) {
+      alert('Please enter location for Activities source');
       return;
     }
 
@@ -112,10 +123,12 @@ export const AddDatabaseRecordModal = ({
       name: customerType === 'known' ? (name.trim() || 'Contact Lead') : 'Unknown / Lead',
       mobile: formattedMobile,
       business: business.trim() || 'General Business',
+      city: source === 'Activities' ? city.trim() : '',
+      location: source === 'Activities' ? city.trim() : '',
       databaseType,
       customerType,
       source,
-      referenceFrom: source === 'Reference' ? referenceFrom.trim() : '',
+      referenceFrom: (source === 'Reference' || source === 'Bills') ? referenceFrom.trim() : '',
       isCustomer: false, // Explicitly not a verified customer profile (database lead only)
       submittedBy: currentUser?.id,
       submittedByName: currentUser?.name,
@@ -131,7 +144,9 @@ export const AddDatabaseRecordModal = ({
     setName('');
     setMobile('');
     setBusiness('');
+    setSource('');
     setReferenceFrom('');
+    setCity('');
     onClose();
   };
 
@@ -277,31 +292,59 @@ export const AddDatabaseRecordModal = ({
                   Database Source <span className="text-rose-500">*</span>
                 </label>
                 <select
+                  required
                   value={source}
                   onChange={(e) => setSource(e.target.value)}
-                  className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 bg-white focus:outline-none focus:border-burgundy-800"
+                  className={`w-full text-xs rounded-xl border border-slate-300 py-2 px-3 bg-white focus:outline-none focus:border-burgundy-800 cursor-pointer ${
+                    source ? 'text-slate-800' : 'text-slate-400'
+                  }`}
                 >
-                  <option value="Bills">1. Bills</option>
-                  <option value="Open Source">2. Open Source</option>
-                  <option value="Reference">3. Reference</option>
+                  <option value="" className="text-slate-400">Select</option>
+                  <option value="Bills" className="text-slate-800">1. Bills</option>
+                  <option value="Open Source" className="text-slate-800">2. Open Source</option>
+                  <option value="Reference" className="text-slate-800">3. Reference</option>
+                  <option value="Activities" className="text-slate-800">4. Activities</option>
                 </select>
               </div>
             </div>
 
-            {source === 'Reference' && (
+            {(source === 'Reference' || source === 'Bills') && (
               <div className="animate-fade-in">
                 <label className="block text-xs font-semibold text-amber-900 mb-1">
-                  Reference From / Who? <span className="text-rose-500">*</span>
+                  {source === 'Reference' ? (
+                    <>Reference From / Who? <span className="text-rose-500">*</span></>
+                  ) : (
+                    'Reference'
+                  )}
                 </label>
                 <div className="relative">
                   <Share2 className="absolute left-3 top-2.5 w-4 h-4 text-amber-600" />
                   <input
                     type="text"
-                    required
-                    placeholder="Name of recommender or client"
+                    required={source === 'Reference'}
+                    placeholder={source === 'Reference' ? 'Enter recommender or client name' : 'Enter reference'}
                     value={referenceFrom}
                     onChange={(e) => setReferenceFrom(e.target.value)}
                     className="w-full text-xs rounded-xl border border-amber-300 py-2 pl-9 pr-3 bg-amber-50/50 focus:outline-none focus:border-amber-600"
+                  />
+                </div>
+              </div>
+            )}
+
+            {source === 'Activities' && (
+              <div className="animate-fade-in">
+                <label className="block text-xs font-semibold text-emerald-900 mb-1">
+                  Location <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <MapPin className="absolute left-3 top-2.5 w-4 h-4 text-emerald-600" />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter location"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-emerald-300 py-2 pl-9 pr-3 bg-emerald-50/50 focus:outline-none focus:border-emerald-600"
                   />
                 </div>
               </div>

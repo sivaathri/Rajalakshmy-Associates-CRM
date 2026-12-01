@@ -132,7 +132,7 @@ export const Navbar = ({ pageTitle, toggleSidebar, isSidebarOpen }) => {
                 {currentUser?.id} • {currentUser?.role}
               </div>
             </div>
-            <ChevronDown className="w-3.5 h-3.5 text-white/80 hidden xl:block" />
+           
           </button>
 
           {profileOpen && (
