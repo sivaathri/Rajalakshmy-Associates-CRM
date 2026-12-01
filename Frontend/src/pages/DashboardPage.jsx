@@ -20,7 +20,8 @@ import {
   Filter,
   RotateCcw,
   Activity,
-  MapPin
+  MapPin,
+  RefreshCw
 } from 'lucide-react';
 import {
   BarChart,
@@ -40,11 +41,13 @@ import {
 import { formatCurrency, formatDate, getStatusBadgeClass, formatMobileNumber } from '../utils/formatters';
 import { CaseSubmissionModal } from '../components/performance/CaseSubmissionModal';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
+import { FadeArc } from '../components/common/FadeArc';
 
 export const DashboardPage = () => {
-  const { customers, calls, activities, performanceCases, bankLogins = [] } = useCRM();
+  const { customers, calls, activities, performanceCases, bankLogins = [], refreshMenuData } = useCRM();
   const { currentUser, setShowFollowUpModal, showToast } = useAuth();
   const navigate = useNavigate();
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const isRM = currentUser?.role === 'RM';
   const isSalesManager = currentUser?.role === 'Sales Manager';
@@ -284,17 +287,16 @@ export const DashboardPage = () => {
     return null;
   };
 
-  // Build rolling 6 months up to current month (e.g. Jun, Jul, Aug, Sep, Oct, Nov)
+  // Build all 12 months of the current year (Jan - Dec), plus any selected custom range
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const now = new Date();
   const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
   const userMonthKeysSet = new Set();
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    userMonthKeysSet.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  for (let m = 1; m <= 12; m++) {
+    userMonthKeysSet.add(`${now.getFullYear()}-${String(m).padStart(2, '0')}`);
   }
-  // Include any other months where this user has calls, bank logins, or daily activities
+  // Include any other months where records exist
   scopedCalls.forEach(c => {
     const k = getRecordMonthKey(c.callDate || c.date || c.createdAt);
     if (k) userMonthKeysSet.add(k);
@@ -314,8 +316,34 @@ export const DashboardPage = () => {
 
   const sortedMonthKeys = Array.from(userMonthKeysSet).sort();
 
-  // Actual monthly telecalling & disbursement data for this user (NO mock data)
-  const actualMonthlyRMData = sortedMonthKeys.map(mKey => {
+  const activeMonthKeys = (() => {
+    if (dateFilter === 'custom' && (customStartDate || customEndDate)) {
+      const startYm = (customStartDate || `${now.getFullYear()}-01-01`).slice(0, 7);
+      const endYm = (customEndDate || currentMonthKey).slice(0, 7);
+      const [sy, sm] = startYm.split('-').map(Number);
+      const [ey, em] = endYm.split('-').map(Number);
+      const keys = [];
+      if (sy && sm && ey && em) {
+        let y = sy;
+        let m = sm;
+        let guard = 0;
+        while ((y < ey || (y === ey && m <= em)) && guard < 36) {
+          keys.push(`${y}-${String(m).padStart(2, '0')}`);
+          m += 1;
+          if (m > 12) {
+            m = 1;
+            y += 1;
+          }
+          guard += 1;
+        }
+      }
+      if (keys.length > 0) return keys;
+    }
+    return sortedMonthKeys;
+  })();
+
+  // Actual monthly telecalling & disbursement data for RM (12 months / custom range)
+  const actualMonthlyRMData = activeMonthKeys.map(mKey => {
     const [, monthNum] = mKey.split('-').map(Number);
     const monthLabel = monthNames[monthNum - 1] || mKey;
 
@@ -372,8 +400,8 @@ export const DashboardPage = () => {
     };
   });
 
-  // Actual monthly contacts added & disbursement data for Sales Manager (NO mock data)
-  const actualMonthlySMData = sortedMonthKeys.map(mKey => {
+  // Actual monthly contacts added & disbursement data for Sales Manager (12 months / custom range)
+  const actualMonthlySMData = activeMonthKeys.map(mKey => {
     const [, monthNum] = mKey.split('-').map(Number);
     const monthLabel = monthNames[monthNum - 1] || mKey;
 
@@ -419,34 +447,8 @@ export const DashboardPage = () => {
     };
   });
 
-  // Actual monthly total customers & disbursement data for Ops (month-wise, respects custom date range)
-  const opsMonthKeys = (() => {
-    if (dateFilter === 'custom' && (customStartDate || customEndDate)) {
-      const startYm = (customStartDate || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`).slice(0, 7);
-      const endYm = (customEndDate || currentMonthKey).slice(0, 7);
-      const [sy, sm] = startYm.split('-').map(Number);
-      const [ey, em] = endYm.split('-').map(Number);
-      const keys = [];
-      if (sy && sm && ey && em) {
-        let y = sy;
-        let m = sm;
-        let guard = 0;
-        while ((y < ey || (y === ey && m <= em)) && guard < 36) {
-          keys.push(`${y}-${String(m).padStart(2, '0')}`);
-          m += 1;
-          if (m > 12) {
-            m = 1;
-            y += 1;
-          }
-          guard += 1;
-        }
-      }
-      if (keys.length > 0) return keys;
-    }
-    return sortedMonthKeys;
-  })();
-
-  const actualMonthlyOpsData = opsMonthKeys.map(mKey => {
+  // Actual monthly total customers & disbursement data for Ops (12 months / custom range)
+  const actualMonthlyOpsData = activeMonthKeys.map(mKey => {
     const [, monthNum] = mKey.split('-').map(Number);
     const monthLabel = monthNames[monthNum - 1] || mKey;
 
@@ -778,13 +780,34 @@ export const DashboardPage = () => {
          
         </div>
 
-        {/* Dashboard Filters (Executive Segmented Pills) */}
+        {/* Dashboard Filters & Refresh (All Roles) */}
         <div className="flex flex-col md:items-end gap-2.5">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 text-gold-300 text-xs font-bold uppercase tracking-wider">
               <Filter className="w-3.5 h-3.5 text-gold-400" />
               <span>Time Period:</span>
             </div>
+            <button
+              type="button"
+              onClick={async () => {
+                setIsRefreshing(true);
+                try {
+                  await refreshMenuData?.('/dashboard');
+                } finally {
+                  setIsRefreshing(false);
+                }
+              }}
+              disabled={isRefreshing}
+              className="flex items-center gap-1.5 text-[11px] font-bold text-white bg-white/15 hover:bg-white/25 px-3 py-1 rounded-lg border border-white/25 transition cursor-pointer disabled:opacity-60"
+              title="Refresh dashboard data"
+            >
+              {isRefreshing ? (
+                <FadeArc className="w-3.5 h-3.5 text-gold-300" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5 text-gold-300" />
+              )}
+              <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+            </button>
             {(dateFilter !== 'today' || customStartDate || customEndDate) && (
               <button
                 type="button"
