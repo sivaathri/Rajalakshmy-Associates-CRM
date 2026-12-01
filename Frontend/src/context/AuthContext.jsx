@@ -1,5 +1,4 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { INITIAL_EMPLOYEES } from '../data/mockData';
 import { formatMobileNumber } from '../utils/formatters';
 import { api } from '../services/api';
 import { initSocketClient, joinUserRoom, joinRoleRoom } from '../services/socket';
@@ -57,15 +56,12 @@ export const AuthProvider = ({ children }) => {
     }
   }, [currentUser]);
 
-  // Sync users directly from MySQL backend
+  // Clean up legacy local employee cache so user directory stays strictly in MySQL/React memory
   useEffect(() => {
-    api.users.getAll()
-      .then(res => {
-        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-          localStorage.setItem('rajalakshmy_employees_v2', JSON.stringify(res.data));
-        }
-      })
-      .catch(() => { });
+    try {
+      localStorage.removeItem('rajalakshmy_employees_v1');
+      localStorage.removeItem('rajalakshmy_employees_v2');
+    } catch (e) {}
   }, []);
 
   const showToast = (message, type = 'success') => {
@@ -75,18 +71,7 @@ export const AuthProvider = ({ children }) => {
     }, 4000);
   };
 
-  const getStoredEmployees = () => {
-    try {
-      const saved = localStorage.getItem('rajalakshmy_employees_v2');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(normalizeUserContact);
-      }
-    } catch (e) {
-      console.warn(e);
-    }
-    return INITIAL_EMPLOYEES.map(normalizeUserContact);
-  };
+  const getStoredEmployees = () => [];
 
   const login = async (employeeId, password) => {
     // 1. Try backend API login

@@ -23,37 +23,6 @@ import { formatDate, formatDateDDMMYYYY, formatMobileNumber, formatCurrency } fr
 
 const MANDATORY_ROLES = ['RM', 'Sales Manager', 'Ops'];
 const LOGIN_FOLLOWUP_ROLES = ['RM', 'Sales Manager'];
-const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
-
-const parseAttendanceTimestamp = (rec) => {
-  if (!rec) return null;
-  if (typeof rec.punchedAt === 'number' && !isNaN(rec.punchedAt)) return rec.punchedAt;
-  if (typeof rec.inTimestamp === 'number' && !isNaN(rec.inTimestamp)) return rec.inTimestamp;
-  if (rec.punchedAtIso) {
-    const t = new Date(rec.punchedAtIso).getTime();
-    if (!isNaN(t)) return t;
-  }
-  if (rec.date && /^\d{2}-\d{2}-\d{4}$/.test(rec.date)) {
-    const [dd, mm, yyyy] = rec.date.split('-').map(Number);
-    let hours = 9;
-    let minutes = 0;
-    let seconds = 0;
-    if (rec.inTime) {
-      const m = rec.inTime.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?/i);
-      if (m) {
-        hours = parseInt(m[1], 10);
-        minutes = parseInt(m[2], 10);
-        seconds = m[3] ? parseInt(m[3], 10) : 0;
-        const mer = (m[4] || '').toLowerCase();
-        if (mer === 'pm' && hours < 12) hours += 12;
-        if (mer === 'am' && hours === 12) hours = 0;
-      }
-    }
-    const parsed = new Date(yyyy, mm - 1, dd, hours, minutes, seconds).getTime();
-    if (!isNaN(parsed)) return parsed;
-  }
-  return null;
-};
 
 export const FollowUpReminderModal = () => {
   const { showFollowUpModal, setShowFollowUpModal, currentUser, showToast, loginSessionNonce } = useAuth();
@@ -171,15 +140,17 @@ export const FollowUpReminderModal = () => {
     currentUser &&
       (String(currentUser.role || '').toLowerCase().trim() === 'admin' ||
         String(currentUser.role || '').toLowerCase().includes('admin') ||
+        currentUser.id === 'admin' ||
         currentUser.id === 'EMP001')
   );
 
-  // Determine 24-hour Punch-In status for ANY logged-in user (Admin accounts are strictly exempted)
+  // Determine Daily Punch-In status for ANY logged-in user (one punch per calendar date DD-MM-YYYY; Admin & Sunday exempted)
   const punchStatus = useMemo(() => {
-    if (!currentUser || isAdmin) return { isPunchDue: false, lastPunch: null };
+    const nowDate = new Date(nowMs);
+    if (!currentUser || isAdmin || nowDate.getDay() === 0) return { isPunchDue: false, lastPunch: null };
 
     // Check session storage first - if user already punched today, do not show punch prompt
-    const todayFormatted = formatDateDDMMYYYY(new Date(nowMs));
+    const todayFormatted = formatDateDDMMYYYY(nowDate);
     try {
       const sessionPunched = sessionStorage.getItem(`rajalakshmy_punched_${currentUser.id}`);
       if (sessionPunched === todayFormatted) {
@@ -192,26 +163,22 @@ export const FollowUpReminderModal = () => {
       return { isPunchDue: false, lastPunch: null };
     }
 
-    const userPunches = (attendance || [])
-      .filter(a => a.employeeId === currentUser.id)
-      .map(rec => ({ rec, ts: parseAttendanceTimestamp(rec) }))
-      .filter(entry => entry.ts !== null)
-      .sort((a, b) => b.ts - a.ts);
-
-    const latest = userPunches[0] || null;
-    if (!latest) {
-      return { isPunchDue: true, lastPunch: null };
-    }
-    const elapsed = nowMs - latest.ts;
-    const isDue = elapsed >= TWENTY_FOUR_HOURS_MS;
-    if (!isDue) {
+    const todayPunch = (attendance || []).find(
+      a => a.employeeId === currentUser.id && a.date === todayFormatted
+    );
+    if (todayPunch) {
       try {
         sessionStorage.setItem(`rajalakshmy_punched_${currentUser.id}`, todayFormatted);
       } catch (e) {}
+      return {
+        isPunchDue: false,
+        lastPunch: todayPunch
+      };
     }
+
     return {
-      isPunchDue: isDue,
-      lastPunch: latest.rec
+      isPunchDue: true,
+      lastPunch: null
     };
   }, [attendance, currentUser, nowMs, isAdmin, isInitialLoadDone]);
 

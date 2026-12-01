@@ -1,19 +1,4 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import {
-  INITIAL_CUSTOMERS,
-  INITIAL_CALL_HISTORY,
-  INITIAL_DAILY_ACTIVITIES,
-  INITIAL_PERFORMANCE_CASES,
-  INITIAL_RESIGNATIONS,
-  INITIAL_ADVANCE_AMOUNTS,
-  INITIAL_ATTENDANCE,
-  INITIAL_EMPLOYEES,
-  INITIAL_WEBSITE_ENQUIRIES,
-  INITIAL_LEADS,
-  INITIAL_BANK_LOGINS,
-  INITIAL_LEAVES,
-  INITIAL_HOLIDAYS
-} from '../data/mockData';
 import { useAuth, isOpsOrAdmin } from './AuthContext';
 import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate } from '../utils/formatters';
 import { api } from '../services/api';
@@ -218,7 +203,7 @@ export const CRMProvider = ({ children }) => {
   const [leads, setLeads] = useState([]);
   const [bankLogins, setBankLogins] = useState([]);
   const [leaves, setLeaves] = useState([]);
-  const [holidays, setHolidays] = useState(INITIAL_HOLIDAYS);
+  const [holidays, setHolidays] = useState([]);
   const [regularizations, setRegularizations] = useState([]);
   const [auditTrail, setAuditTrail] = useState([]);
   const [isInitialLoadDone, setIsInitialLoadDone] = useState(false);
@@ -257,19 +242,8 @@ export const CRMProvider = ({ children }) => {
     return entry;
   };
 
-  // Corporate Staff & Personnel State (Persisted in LocalStorage)
-  const [employees, setEmployees] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.EMPLOYEES);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(normalizeRecordContacts);
-      }
-    } catch (e) {
-      console.warn('Could not load employees from storage:', e);
-    }
-    return INITIAL_EMPLOYEES.map(normalizeRecordContacts);
-  });
+  // Staff & Personnel State (Hydrated exclusively from MySQL Database — no static mock data)
+  const [employees, setEmployees] = useState([]);
 
   // Active call state for RM telecalling
   const [activeCallContact, setActiveCallContact] = useState(null);
@@ -488,8 +462,30 @@ export const CRMProvider = ({ children }) => {
   useEffect(() => {
     const socket = initSocketClient(currentUser);
 
-    // Initial state hydration directly from MySQL backend
-    refreshData();
+    if (currentUser) {
+      // Hydrate live users and user's attendance punch status from MySQL Database
+      api.users.getAll()
+        .then(res => {
+          if (res && res.success && Array.isArray(res.data)) {
+            setEmployees(res.data.map(normalizeRecordContacts));
+          }
+        })
+        .catch(() => {});
+
+      api.attendance.getAll()
+        .then(res => {
+          if (res && res.success && Array.isArray(res.data)) {
+            setAttendance(res.data.filter(a => a && !isSundayDate(a.date)));
+          }
+        })
+        .catch(() => {});
+
+      // Initial state hydration directly from MySQL backend
+      refreshData();
+    } else {
+      setEmployees([]);
+      setAttendance([]);
+    }
 
     if (socket) {
       socket.on('customer:created', (newCust) => {
@@ -775,7 +771,7 @@ export const CRMProvider = ({ children }) => {
       newId = getNextSequentialLocalId(customers, 'DB');
     }
 
-    const isSalesMgr = currentUser?.role === 'Sales Manager' || customerData.submittedBy === 'EMP005';
+    const isSalesMgr = currentUser?.role === 'Sales Manager';
     const resolvedDatabaseType = isSalesMgr ? 'new' : (customerData.databaseType || 'new');
     const resolvedDatabaseId = isOfficialCustomer ? (customerData.databaseId || getNextSequentialLocalId(customers, 'DB')) : newId;
 
@@ -1558,8 +1554,8 @@ export const CRMProvider = ({ children }) => {
           databaseType: 'new',
           customerType: type === 'unknown' ? 'unknown' : 'known',
           source: ['Bills', 'Open Source', 'Reference'].includes(source) ? source : 'Bills',
-          assignedTo: 'EMP004',
-          assignedName: 'Ananya Subramanian'
+          assignedTo: currentUser?.id || '',
+          assignedName: currentUser?.name || ''
         });
       }
 
@@ -1642,8 +1638,8 @@ export const CRMProvider = ({ children }) => {
           state: cust.state || 'Tamil Nadu',
           source: cust.source || 'Open Source',
           referenceFrom: cust.referenceFrom || '',
-          submittedBy: currentUser?.id || 'EMP005',
-          submittedByName: currentUser?.name || 'Murugan Velu',
+          submittedBy: currentUser?.id || '',
+          submittedByName: currentUser?.name || 'Staff',
           submissionDate: nowStr,
           submissionTime: timeStr,
           classifiedTo: cust.customerType === 'known' ? 'New Database - Known' : 'New Database - Unknown',
@@ -1668,8 +1664,8 @@ export const CRMProvider = ({ children }) => {
       caseAmount: Number(data.caseAmount) || 0,
       caseDate: data.caseDate || new Date().toISOString().split('T')[0],
       details: data.details || '',
-      submittedBy: currentUser?.id || 'EMP004',
-      submittedByName: currentUser?.name || 'Ananya Subramanian',
+      submittedBy: currentUser?.id || '',
+      submittedByName: currentUser?.name || 'Staff',
       status: 'Pending Approval',
       approvedBy: '',
       approvalDate: '',
@@ -1682,7 +1678,7 @@ export const CRMProvider = ({ children }) => {
 
   const approvePerformanceCase = (caseId) => {
     const now = new Date().toISOString().split('T')[0];
-    const approverName = currentUser?.name ? `${currentUser.name} (${currentUser.role})` : 'Rajesh Kannan (Admin)';
+    const approverName = currentUser?.name ? `${currentUser.name} (${currentUser.role})` : 'Admin';
 
     setPerformanceCases(prev => prev.map(c => {
       if (c.id === caseId) {
@@ -1700,7 +1696,7 @@ export const CRMProvider = ({ children }) => {
   };
 
   const rejectPerformanceCase = (caseId, remarks) => {
-    const approverName = currentUser?.name ? `${currentUser.name} (${currentUser.role})` : 'Priya Swaminathan (Manager)';
+    const approverName = currentUser?.name ? `${currentUser.name} (${currentUser.role})` : 'Admin';
 
     setPerformanceCases(prev => prev.map(c => {
       if (c.id === caseId) {
@@ -1723,10 +1719,10 @@ export const CRMProvider = ({ children }) => {
   const submitResignation = (data) => {
     const newRes = {
       id: `RES-${Date.now().toString().slice(-4)}`,
-      employeeId: currentUser?.id || 'EMP020',
-      employeeName: currentUser?.name || 'Senthil Nathan',
-      role: currentUser?.role || 'Sales Executive',
-      department: currentUser?.department || 'Field Sales',
+      employeeId: currentUser?.id || '',
+      employeeName: currentUser?.name || 'Staff',
+      role: currentUser?.role || 'Staff',
+      department: currentUser?.department || '',
       resignationDate: data.resignationDate || new Date().toISOString().split('T')[0],
       lastWorkingDate: data.lastWorkingDate,
       reason: data.reason,
@@ -1753,8 +1749,8 @@ export const CRMProvider = ({ children }) => {
     }
     const newAdv = {
       id: `ADV-${Date.now().toString().slice(-4)}`,
-      employeeId: currentUser?.id || 'EMP004',
-      employeeName: currentUser?.name || 'Ananya Subramanian',
+      employeeId: currentUser?.id || '',
+      employeeName: currentUser?.name || 'Staff',
       requestedAmount: Number(data.requestedAmount) || 0,
       requestDate: new Date().toISOString().split('T')[0],
       reason: data.reason,
@@ -1804,23 +1800,17 @@ export const CRMProvider = ({ children }) => {
       hour12: true
     });
 
-    // Check if user already punched in within the last 24 hours (or today if no punchedAt stored)
-    const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
-    const recentPunch = attendance.find(a => {
-      if (a.employeeId !== currentUser.id) return false;
-      const punchTime = typeof a.punchedAt === 'number' ? a.punchedAt : (typeof a.inTimestamp === 'number' ? a.inTimestamp : null);
-      if (punchTime !== null) {
-        return (nowMs - punchTime) < TWENTY_FOUR_HOURS_MS;
-      }
-      return a.date === todayDate;
-    });
+    // Check if user already punched in for TODAY's calendar date (DD-MM-YYYY)
+    const todayPunch = attendance.find(a =>
+      a.employeeId === currentUser.id && a.date === todayDate
+    );
 
-    if (recentPunch) {
+    if (todayPunch) {
       try {
         sessionStorage.setItem(`rajalakshmy_punched_${currentUser.id}`, todayDate);
       } catch (e) {}
-      showToast(`Already Punched In (${recentPunch.date} at ${recentPunch.inTime})`, 'info');
-      return { success: false, alreadyPunched: true, record: recentPunch };
+      showToast(`Already Punched In (${todayPunch.date} at ${todayPunch.inTime})`, 'info');
+      return { success: false, alreadyPunched: true, record: todayPunch };
     }
 
     try {
@@ -2154,8 +2144,8 @@ export const CRMProvider = ({ children }) => {
       message: data.message || '',
       submittedAt: `${formattedDate} ${timeStr}`,
       status: 'New',
-      assignedTo: data.assignedTo || 'EMP004',
-      assignedName: data.assignedName || 'Ananya Subramanian',
+      assignedTo: data.assignedTo || currentUser?.id || '',
+      assignedName: data.assignedName || currentUser?.name || '',
       notes: data.notes || ''
     });
 
