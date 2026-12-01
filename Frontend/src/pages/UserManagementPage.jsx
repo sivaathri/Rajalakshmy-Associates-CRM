@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useCRM } from '../context/CRMContext';
 import { Pagination } from '../components/common/Pagination';
+import { FadeArc } from '../components/common/FadeArc';
 import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
@@ -522,7 +523,11 @@ export const UserManagementPage = () => {
             className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-white/25 bg-white/15 hover:bg-white/25 text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-60"
             title="Refresh staff directory"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-gold-300 ${(isRefreshing || loading) ? 'animate-spin' : ''}`} />
+            {(isRefreshing || loading) ? (
+              <FadeArc className="w-3.5 h-3.5 text-gold-300" />
+            ) : (
+              <RefreshCw className="w-3.5 h-3.5 text-gold-300" />
+            )}
             <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
 

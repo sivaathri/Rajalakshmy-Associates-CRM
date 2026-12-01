@@ -9,9 +9,9 @@ import {
   XCircle,
   Download,
   Database,
-  ArrowRight,
-  RefreshCw
+  ArrowRight
 } from 'lucide-react';
+import { FadeArc } from '../common/FadeArc';
 
 export const ExcelBulkUploader = () => {
   const { processBulkExcelImport } = useCRM();
@@ -161,7 +161,7 @@ export const ExcelBulkUploader = () => {
       {/* Parse Progress */}
       {parsing && (
         <div className="text-center py-6">
-          <RefreshCw className="w-6 h-6 animate-spin text-burgundy-800 mx-auto mb-2" />
+          <FadeArc className="w-8 h-8 text-burgundy-800 mx-auto mb-2" />
           <p className="text-xs text-slate-600 font-semibold">
             Parsing Excel rows and scanning for duplicates...
           </p>

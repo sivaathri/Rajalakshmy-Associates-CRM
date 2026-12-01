@@ -31,6 +31,7 @@ import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUti
 import { AddCustomerModal, DOCUMENT_NAME_OPTIONS } from '../components/customers/AddCustomerModal';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { Pagination } from '../components/common/Pagination';
+import { FadeArc } from '../components/common/FadeArc';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
@@ -314,7 +315,11 @@ export const CustomerManagementPage = () => {
             className="flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/25 transition shadow-sm cursor-pointer disabled:opacity-60"
             title="Refresh customer directory"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-gold-300 ${(isRefreshing || loading) ? 'animate-spin' : ''}`} />
+            {(isRefreshing || loading) ? (
+              <FadeArc className="w-3.5 h-3.5 text-gold-300" />
+            ) : (
+              <RefreshCw className="w-3.5 h-3.5 text-gold-300" />
+            )}
             <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
 

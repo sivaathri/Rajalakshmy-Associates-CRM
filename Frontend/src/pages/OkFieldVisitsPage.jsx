@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
 import { CheckCircle2, MapPin, Search, Eye, Users, RotateCcw, RefreshCw } from 'lucide-react';
 import { Pagination } from '../components/common/Pagination';
+import { FadeArc } from '../components/common/FadeArc';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { formatDate, formatMobileNumber, getStatusBadgeClass } from '../utils/formatters';
 import { resolveContactFlowStatus } from '../utils/contactFlow';
@@ -97,7 +98,11 @@ export const OkFieldVisitsPage = () => {
           className="inline-flex items-center gap-2 self-start sm:self-center rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer disabled:opacity-60"
           title="Refresh contacts and live statuses"
         >
-          <RefreshCw className={`w-4 h-4 text-gold-300 ${(isRefreshing || loading) ? 'animate-spin' : ''}`} />
+          {(isRefreshing || loading) ? (
+            <FadeArc className="w-4 h-4 text-gold-300" />
+          ) : (
+            <RefreshCw className="w-4 h-4 text-gold-300" />
+          )}
           <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
         </button>
       </div>
@@ -330,6 +335,7 @@ export const OkFieldVisitsPage = () => {
           totalItems={serverTotalContacts}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
+          loading={loading}
           summaryLabel="contacts"
         />
       </div>

@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
 import { Pagination } from '../components/common/Pagination';
+import { FadeArc } from '../components/common/FadeArc';
 import { NumberLifecycleModal } from '../components/common/NumberLifecycleModal';
 import {
   FileCheck,
@@ -835,7 +836,11 @@ export const BankLoginPage = () => {
           className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition cursor-pointer disabled:opacity-60"
           title="Refresh bank logins"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-burgundy-800 ${(isRefreshing || loading) ? 'animate-spin' : ''}`} />
+          {(isRefreshing || loading) ? (
+            <FadeArc className="w-3.5 h-3.5 text-burgundy-800" />
+          ) : (
+            <RefreshCw className="w-3.5 h-3.5 text-burgundy-800" />
+          )}
           <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
         </button>
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { FadeArc } from './FadeArc';
 
 /**
  * Reusable Pagination Component for Rajalakshmy Associates CRM
@@ -20,6 +21,7 @@ export const Pagination = ({
   onPageChange,
   showSummary = true,
   summaryLabel = 'records',
+  loading = false,
   className = ''
 }) => {
   const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
@@ -49,9 +51,10 @@ export const Pagination = ({
     >
       {/* Summary Text */}
       {showSummary ? (
-        <div className="text-slate-600 font-medium text-center sm:text-left">
+        <div className="text-slate-600 font-medium text-center sm:text-left flex items-center gap-2">
+          {loading && <FadeArc className="w-4 h-4 text-burgundy-800" />}
           {totalItems === 0 ? (
-            <span>No {summaryLabel} found</span>
+            <span>{loading ? `Loading ${summaryLabel}...` : `No ${summaryLabel} found`}</span>
           ) : (
             <span>
               Showing <span className="font-extrabold text-slate-900">{startIndex}</span> to{' '}

@@ -33,6 +33,7 @@ import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, match
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { AddDatabaseRecordModal } from '../components/database/AddDatabaseRecordModal';
 import { Pagination } from '../components/common/Pagination';
+import { FadeArc } from '../components/common/FadeArc';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
@@ -404,7 +405,11 @@ export const CustomerDatabasePage = () => {
             className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 text-xs font-bold transition shadow-sm cursor-pointer disabled:opacity-60"
             title="Refresh database records"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-burgundy-800 ${(isRefreshing || loading) ? 'animate-spin' : ''}`} />
+            {(isRefreshing || loading) ? (
+              <FadeArc className="w-3.5 h-3.5 text-burgundy-800" />
+            ) : (
+              <RefreshCw className="w-3.5 h-3.5 text-burgundy-800" />
+            )}
             <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
 
