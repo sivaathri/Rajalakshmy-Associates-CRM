@@ -77,17 +77,15 @@ export const NotificationsMenu = () => {
 
   // Sync read IDs
   const markAsRead = (id) => {
-    setReadIds(prev => {
-      if (prev.includes(id)) return prev;
-      const updated = [...prev, id];
-      try {
-        sessionStorage.setItem(storageKey, JSON.stringify(updated));
-        window.dispatchEvent(new Event('notifications-read-updated'));
-      } catch (err) {
-        console.warn(err);
-      }
-      return updated;
-    });
+    if (readIds.includes(id)) return;
+    const updated = [...readIds, id];
+    setReadIds(updated);
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(updated));
+      window.dispatchEvent(new Event('notifications-read-updated'));
+    } catch (err) {
+      console.warn(err);
+    }
   };
 
   const markAllAsRead = () => {
