@@ -69,14 +69,15 @@ const callModel = {
     }
 
     await query(
-      `INSERT INTO calls (id, databaseId, customerId, customerName, mobile, type, outcome, remarks, reminderDate, reminderTime, reminderRemark, duration, calledAt, callerId, callerName)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO calls (id, databaseId, customerId, customerName, mobile, mobile10, type, outcome, remarks, reminderDate, reminderTime, reminderRemark, duration, calledAt, callerId, callerName)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         resolvedDatabaseId || null,
         resolvedCustomerId || null,
         call.customerName || null,
         call.mobile || null,
+        clean10Digits(call.mobile) || null,
         call.type || 'Outgoing',
         call.outcome || null,
         call.remarks || null,

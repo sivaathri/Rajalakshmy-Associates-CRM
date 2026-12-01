@@ -238,6 +238,7 @@ async function init() {
         customerName VARCHAR(150),
         dob VARCHAR(50),
         mobile VARCHAR(30),
+        mobile10 VARCHAR(10),
         business VARCHAR(150),
         city VARCHAR(100),
         loanType VARCHAR(100),
@@ -265,6 +266,7 @@ async function init() {
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
         updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_bank_mob (mobile),
+        INDEX idx_bank_logins_mobile10 (mobile10),
         INDEX idx_bank_databaseId (databaseId),
         INDEX idx_bank_customerId (customerId)
       ) ENGINE=InnoDB;
@@ -326,6 +328,7 @@ async function init() {
         customerId VARCHAR(50),
         customerName VARCHAR(150),
         mobile VARCHAR(30),
+        mobile10 VARCHAR(10),
         type VARCHAR(50),
         outcome VARCHAR(100),
         remarks TEXT,
@@ -338,7 +341,8 @@ async function init() {
         callerName VARCHAR(150),
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_calls_databaseId (databaseId),
-        INDEX idx_calls_customerId (customerId)
+        INDEX idx_calls_customerId (customerId),
+        INDEX idx_calls_mobile10 (mobile10)
       ) ENGINE=InnoDB;
     `);
 

@@ -42,6 +42,15 @@ const customerController = {
     }
   },
 
+  async lookupMobile(req, res) {
+    try {
+      const result = await customerModel.lookupByMobile(req.params.mobile, req.user);
+      return res.json({ success: true, ...result });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
   async create(req, res) {
     try {
       const customer = await customerModel.create(req.body);

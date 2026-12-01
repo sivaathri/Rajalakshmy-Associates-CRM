@@ -107,17 +107,23 @@ async function ensureSchemaUpgrades() {
     await ensureColumn(dbName, 'old_database', 'mobile10', 'VARCHAR(10) NULL AFTER mobile');
     await ensureColumn(dbName, 'customers', 'mobile10', 'VARCHAR(10) NULL AFTER mobile');
     await ensureColumn(dbName, 'assign_leads', 'mobile10', 'VARCHAR(10) NULL AFTER mobile');
+    await ensureColumn(dbName, 'bank_logins', 'mobile10', 'VARCHAR(10) NULL AFTER mobile');
+    await ensureColumn(dbName, 'calls', 'mobile10', 'VARCHAR(10) NULL AFTER mobile');
 
     await ensureIndex(dbName, 'new_database', 'idx_new_mobile10', 'mobile10');
     await ensureIndex(dbName, 'old_database', 'idx_old_mobile10', 'mobile10');
     await ensureIndex(dbName, 'customers', 'idx_cust_mobile10', 'mobile10');
     await ensureIndex(dbName, 'assign_leads', 'idx_assign_leads_mobile10', 'mobile10');
+    await ensureIndex(dbName, 'bank_logins', 'idx_bank_logins_mobile10', 'mobile10');
+    await ensureIndex(dbName, 'calls', 'idx_calls_mobile10', 'mobile10');
 
     await Promise.all([
       backfillMobile10('new_database'),
       backfillMobile10('old_database'),
       backfillMobile10('customers'),
-      backfillMobile10('assign_leads')
+      backfillMobile10('assign_leads'),
+      backfillMobile10('bank_logins'),
+      backfillMobile10('calls')
     ]);
   } catch (err) {
     console.warn('[Schema Upgrade] Warning during schema check:', err.message);

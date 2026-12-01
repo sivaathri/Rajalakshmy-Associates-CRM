@@ -30,6 +30,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { api } from '../services/api';
 
 export const BankLoginPage = () => {
   const location = useLocation();
@@ -106,6 +107,8 @@ export const BankLoginPage = () => {
   const [initialNotes, setInitialNotes] = useState('');
   const [showNumberSuggestions, setShowNumberSuggestions] = useState(false);
   const [isNumberConfirmed, setIsNumberConfirmed] = useState(false);
+  const [remoteLookupResult, setRemoteLookupResult] = useState(null);
+  const [isCheckingLookup, setIsCheckingLookup] = useState(false);
   const [profileLocks, setProfileLocks] = useState({
     name: false,
     dob: false,
@@ -210,6 +213,7 @@ export const BankLoginPage = () => {
     setCustomerCity(cust.city || '');
 
     setViewHistoryLogin(null);
+    setRemoteLookupResult(null);
     setIsNumberConfirmed(true);
     setIsAddModalOpen(true);
   };
@@ -262,8 +266,8 @@ export const BankLoginPage = () => {
     return results.slice(0, 6);
   }, [enteredDigits, entered10, customers, bankLogins, currentUser, customerLoginsCountMap]);
 
-  // Exact match lookup in Database (customers, activities, leads, bankLogins)
-  const lookupResult = useMemo(() => {
+  // Exact match lookup in Database (API lookup across all tables first, local fallback)
+  const localLookupResult = useMemo(() => {
     if (entered10.length !== 10) return null;
 
     const matchedCustomer = customers.find(
@@ -333,6 +337,34 @@ export const BankLoginPage = () => {
       alerts
     };
   }, [entered10, customers, activities, leads, bankLogins, currentUser]);
+
+  const lookupResult = remoteLookupResult || localLookupResult;
+
+  const handleCheckDetails = async (mobileOverride = null) => {
+    const digits = mobileOverride ? clean10Digits(mobileOverride) : entered10;
+    if (digits.length !== 10) return;
+
+    setShowNumberSuggestions(false);
+    setIsCheckingLookup(true);
+    try {
+      const res = await api.customers.lookupMobile(digits);
+      if (res && res.success) {
+        setRemoteLookupResult({
+          foundInDb: Boolean(res.foundInDb),
+          matchedCustomer: res.matchedCustomer || null,
+          matchedLead: res.matchedLead || null,
+          matchedLogins: Array.isArray(res.matchedLogins) ? res.matchedLogins : [],
+          alerts: Array.isArray(res.alerts) ? res.alerts : []
+        });
+      }
+    } catch (err) {
+      console.warn('[BankLogin] Mobile lookup API failed, using local fallback:', err.message);
+      setRemoteLookupResult(null);
+    } finally {
+      setIsCheckingLookup(false);
+      setIsNumberConfirmed(true);
+    }
+  };
 
   const hasConflict = Boolean(lookupResult?.alerts?.some(a => a.severity === 'danger'));
   const isExistingCustomer = Boolean(lookupResult?.foundInDb || selectedCustomerId || lookupResult?.matchedCustomer);
@@ -431,13 +463,13 @@ export const BankLoginPage = () => {
       setSourceCustomerId('');
       setProfileLocks({ name: false, dob: false, business: false, city: false });
     }
-  }, [isAddModalOpen, isNumberConfirmed, entered10, lookupResult?.foundInDb, hasConflict]);
+  }, [isAddModalOpen, isNumberConfirmed, entered10, lookupResult?.foundInDb, hasConflict, remoteLookupResult]);
 
   // Handle selecting a number from suggestions
   const handleSelectSuggestedRecord = (rec) => {
     setCustomerMobile(formatMobileNumber(rec.mobile));
-    setShowNumberSuggestions(false);
-    setIsNumberConfirmed(true);
+    setRemoteLookupResult(null);
+    handleCheckDetails(rec.mobile);
   };
 
   // Helper: Format customer ID starting with 1 (supports 1,00,000+ IDs without collisions)
@@ -670,6 +702,8 @@ export const BankLoginPage = () => {
     setIsAddModalOpen(false);
     setSelectedCustomerId('');
     setSourceCustomerId('');
+    setRemoteLookupResult(null);
+    setIsNumberConfirmed(false);
     setCustomerName('');
     setCustomerDob('');
     setCustomerMobile('');
@@ -1566,6 +1600,7 @@ export const BankLoginPage = () => {
                       onChange={(e) => {
                         setCustomerMobile(e.target.value);
                         setIsNumberConfirmed(false);
+                        setRemoteLookupResult(null);
                         setShowNumberSuggestions(true);
                       }}
                       onFocus={() => setShowNumberSuggestions(true)}
@@ -1574,20 +1609,17 @@ export const BankLoginPage = () => {
                   </div>
                   <button
                     type="button"
-                    disabled={entered10.length !== 10}
-                    onClick={() => {
-                      setIsNumberConfirmed(true);
-                      setShowNumberSuggestions(false);
-                    }}
+                    disabled={entered10.length !== 10 || isCheckingLookup}
+                    onClick={() => handleCheckDetails()}
                     className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap shrink-0 ${
-                      entered10.length === 10
+                      entered10.length === 10 && !isCheckingLookup
                         ? isNumberConfirmed
                           ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs'
                           : 'bg-burgundy-900 hover:bg-burgundy-800 text-white shadow-xs'
                         : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                     }`}
                   >
-                    {isNumberConfirmed ? '✓ Verified' : 'Check & Show Details'}
+                    {isCheckingLookup ? 'Checking...' : isNumberConfirmed ? '✓ Verified' : 'Check & Show Details'}
                   </button>
                 </div>
 

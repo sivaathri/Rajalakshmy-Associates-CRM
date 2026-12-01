@@ -720,6 +720,140 @@ const customerModel = {
     }
 
     return { exists: false };
+  },
+
+  async lookupByMobile(mobile, currentUser = null) {
+    const m10 = clean10Digits(mobile);
+    if (!m10 || m10.length !== 10) {
+      return {
+        foundInDb: false,
+        matchedCustomer: null,
+        matchedLead: null,
+        matchedLogins: [],
+        alerts: []
+      };
+    }
+
+    // Parallel B-Tree indexed queries across all tables (scales cleanly to 10+ lakh records)
+    const [custRows, newRows, oldRows, leadRows, loginRows, callRows] = await Promise.all([
+      query(`SELECT * FROM customers WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => []),
+      query(`SELECT * FROM new_database WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => []),
+      query(`SELECT * FROM old_database WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => []),
+      query(`SELECT * FROM assign_leads WHERE mobile10 = ? ORDER BY createdAt DESC LIMIT 5`, [m10]).catch(() => []),
+      query(`SELECT * FROM bank_logins WHERE mobile10 = ? ORDER BY createdAt DESC`, [m10]).catch(() => []),
+      query(`SELECT * FROM calls WHERE mobile10 = ? ORDER BY createdAt DESC, calledAt DESC LIMIT 1`, [m10]).catch(() => [])
+    ]);
+
+    const cust = custRows[0] || null;
+    const newRec = newRows[0] || null;
+    const oldRec = oldRows[0] || null;
+    const matchedLead = leadRows[0] || null;
+    const lastCall = callRows[0] || null;
+
+    let matchedCustomer = null;
+    if (cust) {
+      const isOff = Boolean(cust.isCustomer) && String(cust.customerId || cust.id || '').startsWith('RA-CUST-');
+      matchedCustomer = {
+        ...cust,
+        databaseId: cust.databaseId || newRec?.id || oldRec?.id || (!String(cust.id || '').startsWith('RA-CUST-') ? cust.id : null),
+        customerId: isOff ? (cust.customerId || cust.id) : null,
+        isCustomer: isOff,
+        city: cust.city || newRec?.location || oldRec?.city || oldRec?.location || ''
+      };
+    } else if (oldRec) {
+      const isOff = Boolean(oldRec.isCustomer) && String(oldRec.customerId || '').startsWith('RA-CUST-');
+      matchedCustomer = {
+        ...oldRec,
+        databaseId: oldRec.id,
+        customerId: isOff ? oldRec.customerId : null,
+        databaseType: 'old',
+        isCustomer: isOff
+      };
+    } else if (newRec) {
+      const lastOutcome = lastCall?.outcome || '';
+      const isOpenShared = lastOutcome === 'Not Attend' || lastOutcome === 'No Need';
+      matchedCustomer = {
+        ...newRec,
+        databaseId: newRec.id,
+        customerId: null,
+        databaseType: 'new',
+        isCustomer: false,
+        city: newRec.location || '',
+        callingStatus: lastOutcome || 'Pending',
+        reminderDate: lastCall?.reminderDate || '',
+        assignedTo: isOpenShared ? '' : (matchedLead?.assignedToId || lastCall?.callerId || ''),
+        assignedName: isOpenShared ? '' : (matchedLead?.assignedToName || lastCall?.callerName || ''),
+        actionedBy: isOpenShared ? '' : (matchedLead?.actionedBy || lastCall?.callerId || '')
+      };
+    }
+
+    const foundInDb = Boolean(matchedCustomer || matchedLead || loginRows.length > 0);
+    const alerts = [];
+    const currentUserId = currentUser?.id;
+
+    const otherUserLogin = loginRows.find(
+      b => currentUserId && b.assignedRMId && b.assignedRMId !== currentUserId
+    );
+    if (otherUserLogin) {
+      alerts.push({
+        type: 'login',
+        severity: 'danger',
+        message: `Alert: Another user (${otherUserLogin.assignedRMName || 'RM'}) is managing a Bank Login for this customer (${otherUserLogin.bankName} — Status: ${otherUserLogin.status}).`
+      });
+    } else if (loginRows.length > 0) {
+      alerts.push({
+        type: 'existing-logins',
+        severity: 'info',
+        count: loginRows.length,
+        logins: loginRows,
+        message: `Customer already has ${loginRows.length} Bank Login${loginRows.length > 1 ? 's' : ''} on file: ${loginRows.map(l => `${l.bankName} (${l.status})`).join(', ')}. You can add an additional bank login below.`
+      });
+    }
+
+    const isTransferredToCurrentUser = Boolean(
+      currentUserId &&
+      matchedLead?.assignmentType === 'transfer_case' &&
+      matchedLead?.assignedToId === currentUserId
+    );
+
+    const isOpenSharedFollow =
+      matchedCustomer?.callingStatus === 'Not Attend' ||
+      matchedCustomer?.callingStatus === 'No Need';
+    const followerId = isOpenSharedFollow ? '' : (matchedCustomer?.assignedTo || matchedCustomer?.actionedBy);
+    const followerName = matchedCustomer?.assignedName || matchedCustomer?.actionedByName;
+
+    if (!isTransferredToCurrentUser && followerId && currentUserId && followerId !== currentUserId) {
+      alerts.push({
+        type: 'follow',
+        severity: 'danger',
+        message: `Alert: Another user (${followerName || followerId}) is following this customer (Status: ${matchedCustomer.callingStatus || 'Active'}${matchedCustomer.reminderDate ? `, Follow-up: ${matchedCustomer.reminderDate}` : ''}).`
+      });
+    } else if (!isTransferredToCurrentUser && matchedLead && matchedLead.assignedToId && currentUserId && matchedLead.assignedToId !== currentUserId) {
+      alerts.push({
+        type: 'follow',
+        severity: 'danger',
+        message: `Alert: Another user (${matchedLead.assignedToName || matchedLead.assignedToId}) is following this customer in Leads (${matchedLead.status}).`
+      });
+    }
+
+    const hasDanger = alerts.some(a => a.severity === 'danger');
+    if (hasDanger) {
+      return {
+        foundInDb: true,
+        matchedCustomer: null,
+        matchedLead: null,
+        matchedLogins: [],
+        alerts
+      };
+    }
+
+    return {
+      foundInDb,
+      matchedCustomer,
+      matchedLead,
+      matchedLogins: loginRows,
+      alerts
+    };
   }
 };
 
