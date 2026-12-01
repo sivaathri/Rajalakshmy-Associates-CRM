@@ -68,7 +68,7 @@ export const TelecallingPage = () => {
 
   // State
   const [activeTab, setActiveTab] = useState('focused'); // 'focused' | 'queue' | 'my-numbers' | 'history' | 'analytics'
-  const [queueFilter, setQueueFilter] = useState('reminders'); // 'reminders' | 'completed'
+  const [queueFilter, setQueueFilter] = useState('completed'); // 'completed' | 'reminders' | 'assigned-flow'
   const [queueOutcomeFilter, setQueueOutcomeFilter] = useState('fresh'); // 'fresh' | 'Not Attend' | 'No Need'
   const [searchQueue, setSearchQueue] = useState('');
   const [selectedContactId, setSelectedContactId] = useState(null);
