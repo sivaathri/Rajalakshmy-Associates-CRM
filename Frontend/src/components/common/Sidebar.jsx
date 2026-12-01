@@ -130,7 +130,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         regularizations
       });
       const storageKey = `rajalakshmy_read_notifications_${currentUser?.id || 'guest'}`;
-      const read = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      const read = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
       return all.filter(n => !read.includes(n.id)).length;
     } catch {
       return 0;

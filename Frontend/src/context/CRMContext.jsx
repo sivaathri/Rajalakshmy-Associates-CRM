@@ -55,7 +55,7 @@ const pruneExpiredCallLocks = (locksObj) => {
 
 const readCallLocksFromStorage = () => {
   try {
-    const saved = localStorage.getItem(STORAGE_KEYS.CALL_LOCKS);
+    const saved = sessionStorage.getItem(STORAGE_KEYS.CALL_LOCKS);
     return saved ? pruneExpiredCallLocks(JSON.parse(saved)) : {};
   } catch {
     return {};
@@ -64,7 +64,7 @@ const readCallLocksFromStorage = () => {
 
 const writeCallLocksToStorage = (locksObj) => {
   try {
-    localStorage.setItem(STORAGE_KEYS.CALL_LOCKS, JSON.stringify(locksObj));
+    sessionStorage.setItem(STORAGE_KEYS.CALL_LOCKS, JSON.stringify(locksObj));
   } catch (e) {
     console.warn('Could not persist call locks:', e);
   }

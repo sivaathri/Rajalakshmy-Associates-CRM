@@ -61,24 +61,9 @@ export const StatementPage = () => {
   const { currentUser, showToast, canEditOrDelete } = useAuth();
   const fileInputRef = useRef(null);
 
-  const [statements, setStatements] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_STATEMENTS);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [statements, setStatements] = useState([]);
 
-  const [activeStatementId, setActiveStatementId] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_STATEMENTS);
-      const parsed = saved ? JSON.parse(saved) : [];
-      return parsed[0]?.id || null;
-    } catch {
-      return null;
-    }
-  });
+  const [activeStatementId, setActiveStatementId] = useState(null);
 
   // In-session Object URLs so uploaded PDFs can also be viewed in exact original document view
   const [originalPdfUrls, setOriginalPdfUrls] = useState({});
@@ -99,14 +84,6 @@ export const StatementPage = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [copiedFull, setCopiedFull] = useState(false);
   const itemsPerPage = 50;
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_STATEMENTS, JSON.stringify(statements));
-    } catch (e) {
-      console.warn('Could not persist full statements to localStorage:', e);
-    }
-  }, [statements]);
 
   const activeStatement = useMemo(() => {
     return statements.find(s => s.id === activeStatementId) || statements[0] || null;

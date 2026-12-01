@@ -26,10 +26,10 @@ export const NotificationsPage = () => {
 
   const storageKey = `rajalakshmy_read_notifications_${currentUser?.id || 'guest'}`;
 
-  // Stored read notification IDs in localStorage (scoped per user)
+  // Stored read notification IDs in sessionStorage (scoped per user, cleared on browser close)
   const [readIds, setReadIds] = useState(() => {
     try {
-      const saved = localStorage.getItem(storageKey);
+      const saved = sessionStorage.getItem(storageKey);
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
@@ -39,7 +39,7 @@ export const NotificationsPage = () => {
   React.useEffect(() => {
     const syncReadIds = () => {
       try {
-        const saved = localStorage.getItem(storageKey);
+        const saved = sessionStorage.getItem(storageKey);
         setReadIds(saved ? JSON.parse(saved) : []);
       } catch {
         setReadIds([]);
@@ -79,7 +79,7 @@ export const NotificationsPage = () => {
       if (prev.includes(id)) return prev;
       const updated = [...prev, id];
       try {
-        localStorage.setItem(storageKey, JSON.stringify(updated));
+        sessionStorage.setItem(storageKey, JSON.stringify(updated));
         window.dispatchEvent(new Event('notifications-read-updated'));
       } catch (err) {
         console.warn(err);
@@ -92,7 +92,7 @@ export const NotificationsPage = () => {
     const allIds = allNotifications.map(n => n.id);
     setReadIds(allIds);
     try {
-      localStorage.setItem(storageKey, JSON.stringify(allIds));
+      sessionStorage.setItem(storageKey, JSON.stringify(allIds));
       window.dispatchEvent(new Event('notifications-read-updated'));
     } catch (err) {
       console.warn(err);
@@ -103,7 +103,7 @@ export const NotificationsPage = () => {
   const clearAllRead = () => {
     setReadIds([]);
     try {
-      localStorage.removeItem(storageKey);
+      sessionStorage.removeItem(storageKey);
       window.dispatchEvent(new Event('notifications-read-updated'));
     } catch (err) {
       console.warn(err);
