@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useCRM } from '../../context/CRMContext';
 import { formatDate, formatMobileNumber } from '../../utils/formatters';
+import { api } from '../../services/api';
 
 const clean10 = (val) => String(val || '').replace(/\D/g, '').slice(-10);
 
@@ -89,6 +90,42 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
     auditTrail = []
   } = useCRM();
 
+  const [freshCalls, setFreshCalls] = useState(null);
+  const [freshLeads, setFreshLeads] = useState(null);
+  const [freshActivities, setFreshActivities] = useState(null);
+  const [freshLogins, setFreshLogins] = useState(null);
+
+  useEffect(() => {
+    if (!target) {
+      setFreshCalls(null);
+      setFreshLeads(null);
+      setFreshActivities(null);
+      setFreshLogins(null);
+      return;
+    }
+    let cancelled = false;
+    Promise.all([
+      api.telecalling.getAllCalls().catch(() => null),
+      api.leads.getAll().catch(() => null),
+      api.dailyActivities.getAll().catch(() => null),
+      api.bankLogins.getAll().catch(() => null)
+    ]).then(([callsRes, leadsRes, actRes, loginsRes]) => {
+      if (cancelled) return;
+      if (callsRes?.success && Array.isArray(callsRes.data)) setFreshCalls(callsRes.data);
+      if (leadsRes?.success && Array.isArray(leadsRes.data)) setFreshLeads(leadsRes.data);
+      if (actRes?.success && Array.isArray(actRes.data)) setFreshActivities(actRes.data);
+      if (loginsRes?.success && Array.isArray(loginsRes.data)) setFreshLogins(loginsRes.data);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [target]);
+
+  const effectiveCalls = freshCalls ?? calls;
+  const effectiveLeads = freshLeads ?? leads;
+  const effectiveActivities = freshActivities ?? activities;
+  const effectiveLogins = freshLogins ?? bankLogins;
+
   const lifecycle = useMemo(() => {
     if (!target) return null;
 
@@ -114,10 +151,31 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
     };
 
     const linkedCustomer = customers.find(matchesRecord);
-    const linkedActivities = activities.filter(matchesRecord);
-    const linkedCalls = calls.filter(matchesRecord);
-    const linkedLeads = leads.filter(matchesRecord);
-    const linkedLogins = bankLogins.filter(matchesRecord);
+    const linkedActivities = effectiveActivities.filter(matchesRecord);
+    const rawLinkedCalls = effectiveCalls.filter(matchesRecord);
+    const linkedLeads = effectiveLeads.filter(matchesRecord);
+    const linkedLogins = effectiveLogins.filter(matchesRecord);
+
+    const hasActionedStatus = linkedCustomer && ['OK', 'Not Attend', 'No Need', 'Field Visit', 'Reminder'].includes(linkedCustomer.callingStatus);
+    const linkedCalls = rawLinkedCalls.length > 0
+      ? rawLinkedCalls.map(c => ({
+          ...c,
+          employeeName: c.employeeName || c.callerName || 'RM',
+          employeeId: c.employeeId || c.callerId || '',
+          callDate: c.callDate || (c.calledAt ? String(c.calledAt).slice(0, 10) : ''),
+          callTime: c.callTime || ''
+        }))
+      : (hasActionedStatus
+          ? [{
+              id: `cust-call-${linkedCustomer.id}`,
+              employeeName: linkedCustomer.actionedByName || linkedCustomer.assignedName || linkedCustomer.lastActionedByName || 'RM',
+              employeeId: linkedCustomer.actionedBy || linkedCustomer.assignedTo || linkedCustomer.lastActionedBy || '',
+              outcome: linkedCustomer.callingStatus,
+              callDate: linkedCustomer.lastCallDate || linkedCustomer.createdAt || '',
+              callTime: '',
+              remarks: linkedCustomer.reminderRemark || linkedCustomer.remarks || ''
+            }]
+          : []);
 
     const officialCustId =
       linkedCustomer?.isCustomer
@@ -270,7 +328,16 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
     });
 
     const primaryLogin = linkedLogins[0];
-    const primaryLead = linkedLeads[0];
+    const primaryLead = linkedLeads[0] || (
+      (linkedCustomer?.assignedTo || linkedCustomer?.assignedName)
+        ? {
+            assignedToName: linkedCustomer.assignedName || linkedCustomer.assignedTo,
+            assignedToRole: 'RM',
+            status: linkedCustomer.status || linkedCustomer.callingStatus || 'Assigned',
+            assignedByName: linkedCustomer.submittedByName || ''
+          }
+        : null
+    );
 
     const createdBySummary =
       firstActivity?.submittedByName ||
@@ -297,7 +364,7 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
       linkedLogins,
       timeline: combined
     };
-  }, [target, customers, activities, calls, leads, bankLogins, auditTrail]);
+  }, [target, customers, effectiveActivities, effectiveCalls, effectiveLeads, effectiveLogins, auditTrail]);
 
   if (!target || !lifecycle) return null;
 

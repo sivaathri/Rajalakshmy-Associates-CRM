@@ -12,6 +12,11 @@ export const useServerPagination = (
   const paramsKey = JSON.stringify(params || {});
   const prevParamsKeyRef = useRef(paramsKey);
   const requestSeqRef = useRef(0);
+  const fetchFnRef = useRef(fetchFn);
+  const transformRef = useRef(transform);
+
+  fetchFnRef.current = fetchFn;
+  transformRef.current = transform;
 
   // Reset back to page 1 when filters/search params change
   useEffect(() => {
@@ -22,19 +27,21 @@ export const useServerPagination = (
   }, [paramsKey]);
 
   const loadPage = useCallback(async (targetPage = currentPage) => {
-    if (!enabled || typeof fetchFn !== 'function') return;
+    const fn = fetchFnRef.current;
+    if (!enabled || typeof fn !== 'function') return;
     const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const parsedParams = JSON.parse(paramsKey);
-      const res = await fetchFn({
+      const res = await fn({
         ...parsedParams,
         page: targetPage,
         limit: pageSize
       });
       if (seq !== requestSeqRef.current) return;
       if (res && res.success && Array.isArray(res.data)) {
-        const nextRows = typeof transform === 'function' ? transform(res.data) : res.data;
+        const transformer = transformRef.current;
+        const nextRows = typeof transformer === 'function' ? transformer(res.data) : res.data;
         setRows(nextRows);
         setTotalItems(typeof res.total === 'number' ? res.total : nextRows.length);
       }
@@ -47,7 +54,7 @@ export const useServerPagination = (
         setLoading(false);
       }
     }
-  }, [enabled, fetchFn, pageSize, paramsKey, currentPage, transform]);
+  }, [enabled, pageSize, paramsKey, currentPage]);
 
   useEffect(() => {
     loadPage(currentPage);
