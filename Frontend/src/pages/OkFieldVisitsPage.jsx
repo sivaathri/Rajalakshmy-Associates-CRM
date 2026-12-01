@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
-import { useAuth } from '../context/AuthContext';
-import { CheckCircle2, MapPin, Search, Eye, Users, RotateCcw, FileCheck2 } from 'lucide-react';
+import { CheckCircle2, MapPin, Search, Eye, Users, RotateCcw } from 'lucide-react';
 import { Pagination } from '../components/common/Pagination';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
-import { DocsCollectedConfirmModal } from '../components/common/DocsCollectedConfirmModal';
 import { formatDate, formatMobileNumber, getStatusBadgeClass } from '../utils/formatters';
 import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { api } from '../services/api';
@@ -13,21 +11,11 @@ import { useServerPagination } from '../hooks/useServerPagination';
 
 export const OkFieldVisitsPage = () => {
   const location = useLocation();
-  const { customers, bankLogins = [], leads = [], updateCustomer } = useCRM();
-  const { showToast } = useAuth();
+  const { customers, bankLogins = [], leads = [] } = useCRM();
 
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'OK' | 'Field Visit'
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
-  const [confirmDocsTarget, setConfirmDocsTarget] = useState(null);
-  const [docUpdateCounter, setDocUpdateCounter] = useState(0);
-
-  const handleMarkDocsCollected = async (item) => {
-    await updateCustomer(item.id, { docCollectionStatus: 'Documents Collected' });
-    setDocUpdateCounter(c => c + 1);
-    setConfirmDocsTarget(null);
-    showToast(`Marked documents collected for ${item.name || item.mobile}`, 'success');
-  };
 
   useEffect(() => {
     if (location.state?.statusFilter) {
@@ -57,7 +45,7 @@ export const OkFieldVisitsPage = () => {
       callingStatus: statusFilter === 'All' ? 'ok_field_visit' : statusFilter,
       search: searchTerm.trim() || undefined
     },
-    syncKey: `${customers.length}:${bankLogins.length}:${docUpdateCounter}`
+    syncKey: `${customers.length}:${bankLogins.length}`
   });
 
   return (
@@ -282,28 +270,15 @@ export const OkFieldVisitsPage = () => {
                         )}
                       </td>
                       <td className="px-4 py-3 text-center">
-                        <div className="inline-flex items-center justify-center gap-1.5">
-                          {flow.canMarkCollected && (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDocsTarget(item)}
-                              className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 px-2.5 py-1 text-[11px] font-bold text-teal-800 transition cursor-pointer"
-                              title="Mark Documents as Collected"
-                            >
-                              <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
-                              <span>Docs Collected</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setSelectedCustomer(item)}
-                            className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
-                            title="View Complete Contact Details"
-                          >
-                            <Eye className="w-3.5 h-3.5 shrink-0 text-burgundy-800" />
-                            <span>View</span>
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCustomer(item)}
+                          className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
+                          title="View Complete Contact Details"
+                        >
+                          <Eye className="w-3.5 h-3.5 shrink-0 text-burgundy-800" />
+                          <span>View</span>
+                        </button>
                       </td>
                     </tr>
                   );
@@ -328,12 +303,6 @@ export const OkFieldVisitsPage = () => {
           onClose={() => setSelectedCustomer(null)}
         />
       )}
-
-      <DocsCollectedConfirmModal
-        target={confirmDocsTarget}
-        onCancel={() => setConfirmDocsTarget(null)}
-        onConfirm={handleMarkDocsCollected}
-      />
     </div>
   );
 };
