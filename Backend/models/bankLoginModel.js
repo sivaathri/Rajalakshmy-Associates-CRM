@@ -1,47 +1,133 @@
 const { query } = require('../config/db');
+const { getNextSequentialId, clean10Digits } = require('../utils/idGenerator');
+const customerModel = require('./customerModel');
+
+const parseJsonSafe = (val, fallback) => {
+  if (Array.isArray(val) || (val && typeof val === 'object')) return val;
+  if (typeof val === 'string' && val.trim()) {
+    try {
+      return JSON.parse(val);
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
+};
+
+const normalizeBankLogin = (row) => {
+  if (!row) return row;
+  return {
+    ...row,
+    loginId: row.id,
+    fileNumber: Number(row.fileNumber || 1),
+    lastUpdateDate: row.lastUpdateDate || row.loginDate || '',
+    updates: parseJsonSafe(row.updates, []),
+    disbursementDetails: parseJsonSafe(row.disbursementDetails, null)
+  };
+};
 
 const bankLoginModel = {
   async getAll() {
-    return query(`SELECT * FROM bank_logins ORDER BY createdAt DESC`);
+    const rows = await query(`SELECT * FROM bank_logins ORDER BY createdAt DESC`);
+    return rows.map(normalizeBankLogin);
   },
 
   async getById(id) {
     const rows = await query(`SELECT * FROM bank_logins WHERE id = ? LIMIT 1`, [id]);
-    return rows[0] || null;
+    return rows[0] ? normalizeBankLogin(rows[0]) : null;
   },
 
   async create(item) {
-    const id = item.id || `LOGIN-${Date.now().toString().slice(-4)}`;
+    // 1. ONLY upon Bank Login: generate official RA-CUST-X (starting from 1) and map with databaseId (DB-X)
+    const mapped = await customerModel.mapCustomerWithDatabase({
+      ...item,
+      isCustomer: true,
+      name: item.customerName || item.name
+    });
+    const officialCustomerId = mapped.customerId;
+    const mappedDatabaseId = mapped.databaseId;
+
+    // 2. Generate sequential LOGIN-1, LOGIN-2, ... starting from 1
+    const id = await getNextSequentialId('bank_logins', 'LOGIN');
+
+    // 3. Determine sequential fileNumber for this customer
+    const mob10 = clean10Digits(item.mobile);
+    const allLogins = await query(`SELECT id, customerId, mobile, fileNumber FROM bank_logins`).catch(() => []);
+    const custExistingLogins = allLogins.filter(b =>
+      (b.customerId && b.customerId === officialCustomerId) ||
+      (mob10 && clean10Digits(b.mobile) === mob10)
+    );
+    const maxFileNum = custExistingLogins.reduce((max, l) => Math.max(max, Number(l.fileNumber || 0)), 0);
+    const fileNumber = Math.max(maxFileNum + 1, custExistingLogins.length + 1);
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const updatesJson = Array.isArray(item.updates)
+      ? JSON.stringify(item.updates)
+      : JSON.stringify([
+          {
+            id: `UPD-1`,
+            date: item.loginDate || todayStr,
+            note: item.notes || `File logged in with ${item.bankName || 'Bank'}`,
+            updatedBy: item.createdByName || 'RM'
+          }
+        ]);
+
     await query(
-      `INSERT INTO bank_logins (id, customerId, customerName, mobile, loanType, loanAmount, bankName, branch, status, remarks, nextFollowUpDate, loginDate, createdBy, createdByName, assignedRMId, assignedRMName, submittedBy)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO bank_logins (
+        id, databaseId, customerId, fileNumber, customerName, dob, mobile, business, city,
+        loanType, loanAmount, bankName, bankId, interestRate, branch, status, remarks,
+        nextFollowUpDate, lastUpdateDate, loginDate, createdBy, createdByName, createdByRole,
+        assignedRMId, assignedRMName, assignedToRole, submittedBy, submittedByName,
+        updates, disbursementDetails, rejectionRemarks
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
-        item.customerId || null,
-        item.customerName || null,
-        item.mobile || null,
+        mappedDatabaseId || null,
+        officialCustomerId,
+        fileNumber,
+        item.customerName || mapped.customer?.name || null,
+        item.dob || null,
+        item.mobile || mapped.customer?.mobile || null,
+        item.business || mapped.customer?.business || null,
+        item.city || mapped.customer?.city || null,
         item.loanType || null,
         item.loanAmount || null,
         item.bankName || null,
+        item.bankId || null,
+        item.interestRate || null,
         item.branch || null,
         item.status || 'In Progress',
-        item.remarks || null,
+        item.remarks || item.notes || null,
         item.nextFollowUpDate || null,
-        item.loginDate || new Date().toISOString().split('T')[0],
+        item.lastUpdateDate || item.loginDate || todayStr,
+        item.loginDate || todayStr,
         item.createdBy || null,
         item.createdByName || null,
+        item.createdByRole || null,
         item.assignedRMId || null,
         item.assignedRMName || null,
-        item.submittedBy || null
+        item.assignedToRole || null,
+        item.submittedBy || item.createdBy || null,
+        item.submittedByName || item.createdByName || null,
+        updatesJson,
+        item.disbursementDetails ? JSON.stringify(item.disbursementDetails) : null,
+        item.rejectionRemarks || null
       ]
     );
-    return this.getById(id);
+
+    const loginRecord = await this.getById(id);
+    return {
+      ...loginRecord,
+      mappedCustomer: mapped.customer
+    };
   },
 
   async update(id, fields) {
     const allowed = [
-      'customerName', 'mobile', 'loanType', 'loanAmount', 'bankName', 'branch',
-      'status', 'remarks', 'nextFollowUpDate', 'loginDate', 'assignedRMId', 'assignedRMName'
+      'customerName', 'dob', 'mobile', 'business', 'city', 'loanType', 'loanAmount',
+      'bankName', 'bankId', 'interestRate', 'branch', 'status', 'remarks',
+      'nextFollowUpDate', 'lastUpdateDate', 'loginDate', 'assignedRMId', 'assignedRMName',
+      'assignedToRole', 'rejectionRemarks'
     ];
     const updates = [];
     const values = [];
@@ -50,6 +136,12 @@ const bankLoginModel = {
       if (allowed.includes(key)) {
         updates.push(`${key} = ?`);
         values.push(fields[key]);
+      } else if (key === 'updates' && fields.updates !== undefined) {
+        updates.push(`updates = ?`);
+        values.push(typeof fields.updates === 'string' ? fields.updates : JSON.stringify(fields.updates));
+      } else if (key === 'disbursementDetails' && fields.disbursementDetails !== undefined) {
+        updates.push(`disbursementDetails = ?`);
+        values.push(fields.disbursementDetails ? (typeof fields.disbursementDetails === 'string' ? fields.disbursementDetails : JSON.stringify(fields.disbursementDetails)) : null);
       }
     }
 

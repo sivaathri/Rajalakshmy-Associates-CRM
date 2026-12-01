@@ -1,4 +1,5 @@
 const { query } = require('../config/db');
+const { getNextSequentialId, clean10Digits } = require('../utils/idGenerator');
 
 const leadModel = {
   async getAll() {
@@ -11,18 +12,62 @@ const leadModel = {
   },
 
   async create(item) {
-    const id = item.id || `LEAD-${Date.now().toString().slice(-4)}`;
+    const id = await getNextSequentialId('leads', 'LEAD');
+
+    // Preserve databaseId; only set customerId if already an official RA-CUST-* customer
+    let resolvedDatabaseId = item.databaseId || item.sourceCustomerId || null;
+    let resolvedCustomerId = null;
+
+    if (item.customerId && String(item.customerId).startsWith('RA-CUST-')) {
+      const custRows = await query(
+        `SELECT id, customerId, databaseId FROM customers WHERE (id = ? OR customerId = ?) AND isCustomer = 1 LIMIT 1`,
+        [item.customerId, item.customerId]
+      ).catch(() => []);
+      if (custRows[0]) {
+        resolvedCustomerId = custRows[0].customerId || custRows[0].id;
+        resolvedDatabaseId = resolvedDatabaseId || custRows[0].databaseId || null;
+      }
+    } else if (item.customerId && !resolvedDatabaseId) {
+      resolvedDatabaseId = item.customerId;
+    }
+
+    if (!resolvedCustomerId && item.mobile) {
+      const mob10 = clean10Digits(item.mobile);
+      if (mob10 && mob10.length === 10) {
+        const allCust = await query(`SELECT id, customerId, databaseId FROM customers WHERE isCustomer = 1`).catch(() => []);
+        const matched = allCust.find(c => clean10Digits(c.mobile) === mob10);
+        if (matched) {
+          resolvedCustomerId = matched.customerId || matched.id;
+          resolvedDatabaseId = resolvedDatabaseId || matched.databaseId || null;
+        }
+      }
+    }
+
     await query(
-      `INSERT INTO leads (id, customerId, customerName, mobile, email, city, business, assignmentType, docCollectionAssigneeId, docCollectionAssigneeName, docCollectionAssignedById, docCollectionAssignedByName, docCollectionAssignedAt, docCollectionStatus, docCollectionNote, assignedToId, assignedToName, assignedById, assignedByName, assignedAt, originalRmId, originalRmName, originalRmMobile, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO leads (
+        id, databaseId, customerId, customerName, mobile, email, city, business,
+        databaseType, customerType, source, referenceFrom, requiredService, estimatedAmount, remarks,
+        assignmentType, docCollectionAssigneeId, docCollectionAssigneeName, docCollectionAssignedById,
+        docCollectionAssignedByName, docCollectionAssignedAt, docCollectionStatus, docCollectionNote,
+        assignedToId, assignedToName, assignedToRole, assignedById, assignedByName, assignedAt,
+        originalRmId, originalRmName, originalRmRole, originalRmMobile, actionedBy, actionedByName, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
-        item.customerId || null,
+        resolvedDatabaseId || null,
+        resolvedCustomerId || null,
         item.customerName || null,
         item.mobile || null,
         item.email || null,
         item.city || null,
         item.business || null,
+        item.databaseType || null,
+        item.customerType || null,
+        item.source || null,
+        item.referenceFrom || null,
+        item.requiredService || null,
+        Number(item.estimatedAmount) || 0,
+        item.remarks || null,
         item.assignmentType || null,
         item.docCollectionAssigneeId || null,
         item.docCollectionAssigneeName || null,
@@ -33,12 +78,16 @@ const leadModel = {
         item.docCollectionNote || null,
         item.assignedToId || null,
         item.assignedToName || null,
-        item.assignedById || null,
+        item.assignedToRole || null,
+        item.assignedById || item.assignedBy || null,
         item.assignedByName || null,
         item.assignedAt || new Date().toISOString().split('T')[0],
         item.originalRmId || null,
         item.originalRmName || null,
+        item.originalRmRole || null,
         item.originalRmMobile || null,
+        item.actionedBy || null,
+        item.actionedByName || null,
         item.status || 'New'
       ]
     );
@@ -47,11 +96,12 @@ const leadModel = {
 
   async update(id, fields) {
     const allowed = [
-      'customerName', 'mobile', 'email', 'city', 'business', 'assignmentType',
-      'docCollectionAssigneeId', 'docCollectionAssigneeName', 'docCollectionAssignedById',
-      'docCollectionAssignedByName', 'docCollectionAssignedAt', 'docCollectionStatus',
-      'docCollectionNote', 'assignedToId', 'assignedToName', 'assignedById', 'assignedByName',
-      'assignedAt', 'status'
+      'customerId', 'databaseId', 'customerName', 'mobile', 'email', 'city', 'business',
+      'databaseType', 'customerType', 'source', 'referenceFrom', 'requiredService', 'estimatedAmount',
+      'remarks', 'assignmentType', 'docCollectionAssigneeId', 'docCollectionAssigneeName',
+      'docCollectionAssignedById', 'docCollectionAssignedByName', 'docCollectionAssignedAt',
+      'docCollectionStatus', 'docCollectionNote', 'assignedToId', 'assignedToName', 'assignedToRole',
+      'assignedById', 'assignedByName', 'assignedAt', 'actionedBy', 'actionedByName', 'status'
     ];
     const updates = [];
     const values = [];

@@ -122,7 +122,12 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     setShowAddService(false);
   };
 
-  const customerCalls = calls.filter(c => c.customerId === customer.id);
+  const custMob10 = String(customer.mobile || '').replace(/\D/g, '').slice(-10);
+  const customerCalls = calls.filter(c =>
+    (c.databaseId && (c.databaseId === customer.id || c.databaseId === customer.databaseId)) ||
+    (c.customerId && (c.customerId === customer.id || c.customerId === customer.customerId)) ||
+    (custMob10 && custMob10.length === 10 && String(c.mobile || '').replace(/\D/g, '').slice(-10) === custMob10)
+  );
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 animate-fade-in">
@@ -141,7 +146,10 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                 </span>
               </div>
               <div className="text-xs text-white/70">
-                {(customer.isCustomer || (customer.services && customer.services.length > 0)) ? (
+                {customer.databaseId && (
+                  <>Database ID: <span className="font-mono text-white/95 font-semibold">{customer.databaseId}</span> • </>
+                )}
+                {(customer.isCustomer && (customer.customerId || String(customer.id || '').startsWith('RA-CUST-'))) ? (
                   <>Customer ID: <span className="font-mono text-gold-300 font-semibold">{customer.customerId || customer.id}</span> • </>
                 ) : null}
                 Assigned to: <span className="text-white font-medium">{customer.assignedName || 'General Pool'}</span>

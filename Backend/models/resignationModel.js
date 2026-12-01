@@ -1,4 +1,5 @@
 const { query } = require('../config/db');
+const { getNextSequentialId } = require('../utils/idGenerator');
 
 const resignationModel = {
   async getAll() {
@@ -11,7 +12,7 @@ const resignationModel = {
   },
 
   async create(item) {
-    const id = item.id || `RES-${Date.now().toString().slice(-4)}`;
+    const id = await getNextSequentialId('resignations', 'RES');
     await query(
       `INSERT INTO resignations (id, employeeId, employeeName, employeeRole, resignationDate, expectedLastWorkingDate, reason, status)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending Approval')`,

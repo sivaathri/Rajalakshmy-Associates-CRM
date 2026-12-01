@@ -99,7 +99,12 @@ export const ActiveCallModal = () => {
   };
 
   // Find customer's previous call history
-  const customerPastCalls = calls.filter(c => c.customerId === activeCallContact.id);
+  const activeMob10 = String(activeCallContact.mobile || '').replace(/\D/g, '').slice(-10);
+  const customerPastCalls = calls.filter(c =>
+    (c.databaseId && (c.databaseId === activeCallContact.id || c.databaseId === activeCallContact.databaseId)) ||
+    (c.customerId && (c.customerId === activeCallContact.id || c.customerId === activeCallContact.customerId)) ||
+    (activeMob10 && activeMob10.length === 10 && String(c.mobile || '').replace(/\D/g, '').slice(-10) === activeMob10)
+  );
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-md p-4 animate-fade-in">

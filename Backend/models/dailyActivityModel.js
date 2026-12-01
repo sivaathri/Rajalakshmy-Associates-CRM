@@ -1,10 +1,13 @@
 const { query } = require('../config/db');
+const { getNextDatabaseId } = require('../utils/idGenerator');
 
 const dailyActivityModel = {
   // Query records directly from new_database table
   async getAll() {
     return query(`
       SELECT *, 
+        id AS databaseId,
+        NULL AS customerId,
         name AS customerName, 
         CONCAT('New Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo 
       FROM new_database 
@@ -12,9 +15,9 @@ const dailyActivityModel = {
     `);
   },
 
-  // Save field activities exclusively into new_database table
+  // Save field activities exclusively into new_database table with sequential DB-X IDs starting from 1
   async create(act) {
-    const id = act.id || `ACT-${Date.now().toString().slice(-4)}`;
+    const id = await getNextDatabaseId();
     const now = new Date();
     const dateStr = act.submissionDate || act.date || now.toISOString().split('T')[0];
     const timeStr = act.submissionTime || act.submittedAt || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
@@ -48,8 +51,8 @@ const dailyActivityModel = {
         act.source || 'Activities',
         act.referenceFrom || null,
         act.location || act.city || null,
-        act.submittedBy || 'EMP005',
-        act.submittedByName || 'Murugan Velu',
+        act.submittedBy || 'admin',
+        act.submittedByName || 'Admin',
         dateStr,
         timeStr
       ]
@@ -57,6 +60,8 @@ const dailyActivityModel = {
 
     const rows = await query(`
       SELECT *, 
+        id AS databaseId,
+        NULL AS customerId,
         name AS customerName, 
         CONCAT('New Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo 
       FROM new_database 

@@ -1,4 +1,5 @@
 const { query } = require('../config/db');
+const { getNextSequentialId, getNextDatabaseId, getNextCustomerId, clean10Digits } = require('../utils/idGenerator');
 
 const customerModel = {
   async getAll(userId, userRole, userName) {
@@ -15,8 +16,8 @@ const customerModel = {
            ORDER BY createdAt DESC`,
           [userId, userId]
         );
-        newDbRecords = await query(`SELECT * FROM new_database WHERE submittedBy = ? ORDER BY createdAt DESC`, [userId]).catch(() => []);
-        oldDbRecords = await query(`SELECT * FROM old_database WHERE assignedTo = ? OR submittedBy = ? ORDER BY createdAt DESC`, [userId, userId]).catch(() => []);
+        newDbRecords = await query(`SELECT * FROM new_database ORDER BY createdAt DESC`).catch(() => []);
+        oldDbRecords = await query(`SELECT * FROM old_database ORDER BY createdAt DESC`).catch(() => []);
       } else if (userRole === 'Sales Manager') {
         customers = await query(
           `SELECT * FROM customers 
@@ -39,39 +40,120 @@ const customerModel = {
       newDbRecords = await query(`SELECT * FROM new_database ORDER BY createdAt DESC`).catch(() => []);
       oldDbRecords = await query(`SELECT * FROM old_database ORDER BY createdAt DESC`).catch(() => []);
     }
-    const documents = await query(`SELECT * FROM customer_documents ORDER BY createdAt ASC`);
-    const services = await query(`SELECT * FROM customer_services ORDER BY createdAt ASC`);
+
+    const [documents, services, recentCalls, recentLeads] = await Promise.all([
+      query(`SELECT * FROM customer_documents ORDER BY createdAt ASC`).catch(() => []),
+      query(`SELECT * FROM customer_services ORDER BY createdAt ASC`).catch(() => []),
+      query(`SELECT * FROM calls ORDER BY createdAt DESC, calledAt DESC`).catch(() => []),
+      query(`SELECT * FROM leads ORDER BY createdAt DESC`).catch(() => [])
+    ]);
 
     const docMap = {};
     for (const d of documents) {
-      if (!docMap[d.customerId]) docMap[d.customerId] = [];
-      docMap[d.customerId].push(d);
+      const keys = [d.customerId, d.databaseId].filter(Boolean);
+      keys.forEach(k => {
+        if (!docMap[k]) docMap[k] = [];
+        if (!docMap[k].some(x => x.id === d.id)) docMap[k].push(d);
+      });
     }
 
     const srvMap = {};
     for (const s of services) {
-      if (!srvMap[s.customerId]) srvMap[s.customerId] = [];
-      srvMap[s.customerId].push(s);
-    }
-
-    // Merge records uniquely by id/mobile
-    const recordMap = new Map();
-    for (const c of customers) {
-      recordMap.set(c.id, {
-        ...c,
-        isCustomer: Boolean(c.isCustomer),
-        documents: docMap[c.id] || [],
-        services: srvMap[c.id] || []
+      const keys = [s.customerId, s.databaseId].filter(Boolean);
+      keys.forEach(k => {
+        if (!srvMap[k]) srvMap[k] = [];
+        if (!srvMap[k].some(x => x.id === s.id)) srvMap[k].push(s);
       });
     }
 
-    // Include new_database records
+    // Build latest telecalling state map by databaseId and 10-digit mobile for new_database records
+    const latestCallByKey = new Map();
+    for (const call of recentCalls) {
+      const mob10 = clean10Digits(call.mobile);
+      if (call.databaseId && !latestCallByKey.has(call.databaseId)) {
+        latestCallByKey.set(call.databaseId, call);
+      }
+      if (call.customerId && !latestCallByKey.has(call.customerId)) {
+        latestCallByKey.set(call.customerId, call);
+      }
+      if (mob10 && !latestCallByKey.has(`MOB:${mob10}`)) {
+        latestCallByKey.set(`MOB:${mob10}`, call);
+      }
+    }
+
+    const leadByKey = new Map();
+    for (const lead of recentLeads) {
+      const mob10 = clean10Digits(lead.mobile);
+      if (lead.databaseId && !leadByKey.has(lead.databaseId)) leadByKey.set(lead.databaseId, lead);
+      if (lead.customerId && !leadByKey.has(lead.customerId)) leadByKey.set(lead.customerId, lead);
+      if (mob10 && !leadByKey.has(`MOB:${mob10}`)) leadByKey.set(`MOB:${mob10}`, lead);
+    }
+
+    // Index official customers (logged-in / registered customers)
+    const recordMap = new Map();
+    const customerByDbId = new Map();
+    const customerByMob = new Map();
+
+    for (const c of customers) {
+      const isOff = Boolean(c.isCustomer) && String(c.customerId || c.id || '').startsWith('RA-CUST-');
+      const normalized = {
+        ...c,
+        databaseId: c.databaseId || (!String(c.id || '').startsWith('RA-CUST-') ? c.id : null),
+        customerId: isOff ? (c.customerId || c.id) : null,
+        isCustomer: isOff,
+        documents: docMap[c.id] || (c.databaseId ? docMap[c.databaseId] : []) || [],
+        services: srvMap[c.id] || (c.databaseId ? srvMap[c.databaseId] : []) || []
+      };
+      recordMap.set(c.id, normalized);
+      if (normalized.databaseId) customerByDbId.set(normalized.databaseId, normalized);
+      const mob10 = clean10Digits(c.mobile);
+      if (mob10) customerByMob.set(mob10, normalized);
+    }
+
+    // Include new_database records (database contacts, or enrich mapped official customer)
     for (const n of newDbRecords) {
+      const mob10 = clean10Digits(n.mobile);
+      const mappedCust = customerByDbId.get(n.id) || (mob10 ? customerByMob.get(mob10) : null);
+
+      if (mappedCust) {
+        mappedCust.databaseId = mappedCust.databaseId || n.id;
+        mappedCust.databaseType = mappedCust.databaseType || 'new';
+        mappedCust.location = mappedCust.location || n.location || '';
+        mappedCust.submittedBy = mappedCust.submittedBy || n.submittedBy;
+        mappedCust.submittedByName = mappedCust.submittedByName || n.submittedByName;
+        continue;
+      }
+
       if (!recordMap.has(n.id)) {
+        const lastCall = latestCallByKey.get(n.id) || (mob10 ? latestCallByKey.get(`MOB:${mob10}`) : null);
+        const linkedLead = leadByKey.get(n.id) || (mob10 ? leadByKey.get(`MOB:${mob10}`) : null);
+        const lastOutcome = lastCall?.outcome || '';
+        const isOpenShared = lastOutcome === 'Not Attend' || lastOutcome === 'No Need';
+
+        // RM scope filter on new_database records when calling
+        if (isStaff && userRole === 'RM') {
+          const isAssignedToOther = linkedLead?.assignedToId && linkedLead.assignedToId !== userId && !isOpenShared;
+          const isClaimedByOther = lastCall && !isOpenShared && lastCall.callerId && lastCall.callerId !== userId;
+          if (isAssignedToOther || isClaimedByOther) {
+            continue;
+          }
+        }
+
         recordMap.set(n.id, {
           ...n,
+          databaseId: n.id,
+          customerId: null,
           databaseType: 'new',
-          isCustomer: Boolean(n.isCustomer),
+          isCustomer: false,
+          callingStatus: lastOutcome || 'Pending',
+          lastCallDate: lastCall?.calledAt ? String(lastCall.calledAt).slice(0, 10) : '',
+          reminderDate: lastCall?.reminderDate || '',
+          reminderRemark: lastCall?.reminderRemark || '',
+          assignedTo: isOpenShared ? '' : (linkedLead?.assignedToId || lastCall?.callerId || ''),
+          assignedName: isOpenShared ? '' : (linkedLead?.assignedToName || lastCall?.callerName || ''),
+          actionedBy: isOpenShared ? '' : (linkedLead?.actionedBy || lastCall?.callerId || ''),
+          lastActionedBy: lastCall?.callerId || '',
+          status: (lastOutcome === 'OK' || lastOutcome === 'Field Visit' || linkedLead) ? 'Lead' : '',
           documents: docMap[n.id] || [],
           services: srvMap[n.id] || []
         });
@@ -80,13 +162,33 @@ const customerModel = {
 
     // Include old_database records
     for (const o of oldDbRecords) {
+      const mob10 = clean10Digits(o.mobile);
+      const mappedCust = customerByDbId.get(o.id) || (o.customerId ? recordMap.get(o.customerId) : null) || (mob10 ? customerByMob.get(mob10) : null);
+
+      if (mappedCust) {
+        mappedCust.databaseId = mappedCust.databaseId || o.id;
+        continue;
+      }
+
       if (!recordMap.has(o.id)) {
+        const isOpenShared = o.callingStatus === 'Not Attend' || o.callingStatus === 'No Need';
+        if (isStaff && userRole === 'RM') {
+          const isFresh = (o.callingStatus === 'Pending' || !o.callingStatus) && (!o.assignedTo || o.assignedTo === userId);
+          const isMine = o.assignedTo === userId || o.submittedBy === userId;
+          if (!isFresh && !isMine && !isOpenShared) {
+            continue;
+          }
+        }
+
+        const isOff = Boolean(o.isCustomer) && String(o.customerId || '').startsWith('RA-CUST-');
         recordMap.set(o.id, {
           ...o,
+          databaseId: o.id,
+          customerId: isOff ? o.customerId : null,
           databaseType: 'old',
-          isCustomer: Boolean(o.isCustomer),
-          documents: docMap[o.id] || [],
-          services: srvMap[o.id] || []
+          isCustomer: isOff,
+          documents: docMap[o.id] || (o.customerId ? docMap[o.customerId] : []) || [],
+          services: srvMap[o.id] || (o.customerId ? srvMap[o.customerId] : []) || []
         });
       }
     }
@@ -95,7 +197,7 @@ const customerModel = {
   },
 
   async getById(id) {
-    let rows = await query(`SELECT * FROM customers WHERE id = ? OR customerId = ? LIMIT 1`, [id, id]);
+    let rows = await query(`SELECT * FROM customers WHERE id = ? OR customerId = ? OR databaseId = ? LIMIT 1`, [id, id, id]);
     if (!rows || rows.length === 0) {
       rows = await query(`SELECT * FROM new_database WHERE id = ? LIMIT 1`, [id]);
     }
@@ -104,181 +206,352 @@ const customerModel = {
     }
     if (!rows || !rows[0]) return null;
     const c = rows[0];
-    const documents = await query(`SELECT * FROM customer_documents WHERE customerId = ?`, [c.id]).catch(() => []);
-    const services = await query(`SELECT * FROM customer_services WHERE customerId = ?`, [c.id]).catch(() => []);
+    const isOff = Boolean(c.isCustomer) && String(c.customerId || '').startsWith('RA-CUST-');
+    const databaseId = c.databaseId || (!String(c.id || '').startsWith('RA-CUST-') ? c.id : null);
+    const documents = await query(`SELECT * FROM customer_documents WHERE customerId = ? OR databaseId = ?`, [c.id, databaseId || c.id]).catch(() => []);
+    const services = await query(`SELECT * FROM customer_services WHERE customerId = ? OR databaseId = ?`, [c.id, databaseId || c.id]).catch(() => []);
     return {
       ...c,
-      isCustomer: Boolean(c.isCustomer),
+      databaseId,
+      customerId: isOff ? (c.customerId || c.id) : null,
+      isCustomer: isOff,
       documents: documents || [],
       services: services || []
     };
   },
 
   async getNextCustomerId() {
-    const rows = await query(`SELECT id, customerId FROM customers WHERE customerId LIKE 'RA-CUST-%' OR id LIKE 'RA-CUST-%'`);
-    let maxNum = 0;
-    rows.forEach(r => {
-      const match = (r.customerId || r.id || '').match(/RA-CUST-(\d+)/i);
-      if (match) {
-        const num = parseInt(match[1], 10);
-        if (!isNaN(num) && num > maxNum) maxNum = num;
-      }
-    });
-    return `RA-CUST-${maxNum + 1}`;
+    return getNextCustomerId();
   },
 
-  async create(c) {
-    const nextId = c.customerId || (await this.getNextCustomerId());
-    const id = c.id || nextId;
-    const custType = (c.customerType === 'unknown') ? 'unknown' : 'known';
-    const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
-    const isNewDb = c.databaseType === 'new';
-    const resolvedDbTable = isNewDb ? 'new_database' : 'old_database';
+  async getNextDatabaseId() {
+    return getNextDatabaseId();
+  },
 
-    // 1. Insert into dedicated partition table: new_database or old_database
-    try {
-      if (isNewDb) {
-        await query(
-          `INSERT INTO new_database (
-            id, name, mobile, business, customerType, contactType,
-            source, referenceFrom, location,
-            submittedBy, submittedByName, submissionDate, submissionTime
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON DUPLICATE KEY UPDATE
-            name = VALUES(name),
-            business = VALUES(business),
-            customerType = VALUES(customerType),
-            contactType = VALUES(contactType),
-            source = VALUES(source),
-            referenceFrom = VALUES(referenceFrom),
-            location = VALUES(location),
-            updatedAt = CURRENT_TIMESTAMP`,
-          [
-            id,
-            c.name,
-            c.mobile,
-            c.business || null,
-            custType,
-            contactTypeLabel,
-            c.source || 'Database',
-            c.referenceFrom || null,
-            c.location || c.city || null,
-            c.submittedBy || 'EMP005',
-            c.submittedByName || 'Murugan Velu',
-            c.submissionDate || new Date().toISOString().split('T')[0],
-            c.submissionTime || null
-          ]
-        );
-      } else {
-        await query(
-          `INSERT INTO old_database (
-            id, customerId, isCustomer, name, mobile, altMobile, dob, panNumber, business,
-            city, state, address, customerType, contactType, databaseType, source, referenceFrom,
-            location, submittedBy, submittedByName, submissionDate, submissionTime, assignedTo,
-            assignedName, callingStatus, lastCallDate, nextCallDate, remarks, reminderRemark,
-            reminderDate, reminderTime
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'old', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON DUPLICATE KEY UPDATE
-            name = VALUES(name),
-            business = VALUES(business),
-            customerType = VALUES(customerType),
-            contactType = VALUES(contactType),
-            source = VALUES(source),
-            referenceFrom = VALUES(referenceFrom),
-            updatedAt = CURRENT_TIMESTAMP`,
-          [
-            id,
-            nextId,
-            Boolean(c.isCustomer),
-            c.name,
-            c.mobile,
-            c.altMobile || null,
-            c.dob || null,
-            c.panNumber || null,
-            c.business || null,
-            c.city || null,
-            c.state || 'Tamil Nadu',
-            c.address || null,
-            custType,
-            contactTypeLabel,
-            c.source || null,
-            c.referenceFrom || null,
-            c.location || c.city || null,
-            c.submittedBy || null,
-            c.submittedByName || null,
-            c.submissionDate || new Date().toISOString().split('T')[0],
-            c.submissionTime || null,
-            c.assignedTo || null,
-            c.assignedName || null,
-            c.callingStatus || 'Fresh',
-            c.lastCallDate || null,
-            c.nextCallDate || null,
-            c.remarks || null,
-            c.reminderRemark || null,
-            c.reminderDate || null,
-            c.reminderTime || null
-          ]
-        );
-      }
-    } catch (err) {
-      console.warn(`[Customer Model] Failed to insert into partition table:`, err.message);
+  /**
+   * Finds existing databaseId (in new_database / old_database) by id or mobile, or creates one in new_database.
+   */
+  async ensureDatabaseRecord(data = {}) {
+    const candidateId = data.databaseId || data.sourceCustomerId || (!String(data.id || '').startsWith('RA-CUST-') ? data.id : null);
+    const mob10 = clean10Digits(data.mobile);
+
+    if (candidateId) {
+      const nRows = await query(`SELECT * FROM new_database WHERE id = ? LIMIT 1`, [candidateId]).catch(() => []);
+      if (nRows[0]) return { databaseId: nRows[0].id, databaseType: 'new', record: nRows[0] };
+
+      const oRows = await query(`SELECT * FROM old_database WHERE id = ? LIMIT 1`, [candidateId]).catch(() => []);
+      if (oRows[0]) return { databaseId: oRows[0].id, databaseType: 'old', record: oRows[0] };
     }
 
-    // 2. Insert into unified customers table
+    if (mob10 && mob10.length === 10) {
+      const nAll = await query(`SELECT * FROM new_database`).catch(() => []);
+      const nMatch = nAll.find(r => clean10Digits(r.mobile) === mob10);
+      if (nMatch) return { databaseId: nMatch.id, databaseType: 'new', record: nMatch };
+
+      const oAll = await query(`SELECT * FROM old_database`).catch(() => []);
+      const oMatch = oAll.find(r => clean10Digits(r.mobile) === mob10);
+      if (oMatch) return { databaseId: oMatch.id, databaseType: 'old', record: oMatch };
+    }
+
+    // Create a sequential DB-X record in new_database
+    const dbId = await getNextDatabaseId();
+    const custType = data.customerType === 'unknown' ? 'unknown' : 'known';
+    const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
+    const now = new Date();
+    const dateStr = data.submissionDate || now.toISOString().split('T')[0];
+    const timeStr = data.submissionTime || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
     await query(
-      `INSERT INTO customers (id, customerId, isCustomer, name, mobile, altMobile, dob, panNumber, business, city, state, address, customerType, databaseType, source, assignedTo, assignedName, callingStatus, lastCallDate, nextCallDate, remarks, reminderRemark, reminderDate, reminderTime, submittedBy, submittedByName, referenceFrom)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         name = VALUES(name),
-         business = VALUES(business),
-         customerType = VALUES(customerType),
-         source = VALUES(source),
-         referenceFrom = VALUES(referenceFrom),
-         updatedAt = CURRENT_TIMESTAMP`,
+      `INSERT INTO new_database (
+        id, name, mobile, business, customerType, contactType,
+        source, referenceFrom, location,
+        submittedBy, submittedByName, submissionDate, submissionTime
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        id,
-        nextId,
-        Boolean(c.isCustomer),
-        c.name,
-        c.mobile,
-        c.altMobile || null,
-        c.dob || null,
-        c.panNumber || null,
-        c.business || null,
-        c.city || null,
-        c.state || 'Tamil Nadu',
-        c.address || null,
+        dbId,
+        data.name || data.customerName || 'Customer',
+        data.mobile || '',
+        data.business || null,
         custType,
-        c.databaseType || 'old',
-        c.source || null,
-        c.assignedTo || null,
-        c.assignedName || null,
-        c.callingStatus || 'Fresh',
-        c.lastCallDate || null,
-        c.nextCallDate || null,
-        c.remarks || null,
-        c.reminderRemark || null,
-        c.reminderDate || null,
-        c.reminderTime || null,
-        c.submittedBy || null,
-        c.submittedByName || null,
-        c.referenceFrom || null
+        contactTypeLabel,
+        data.source || 'Bank Login',
+        data.referenceFrom || null,
+        data.location || data.city || null,
+        data.submittedBy || data.createdBy || 'admin',
+        data.submittedByName || data.createdByName || 'Admin',
+        dateStr,
+        timeStr
+      ]
+    );
+    const created = await query(`SELECT * FROM new_database WHERE id = ? LIMIT 1`, [dbId]);
+    return { databaseId: dbId, databaseType: 'new', record: created[0] };
+  },
+
+  /**
+   * Generates official RA-CUST-X customerId ONLY when converting/logging in (Bank Login or Customer registration),
+   * and maps it to databaseId across customers, calls, leads, old_database, docs, and services.
+   */
+  async mapCustomerWithDatabase(data = {}) {
+    const { databaseId, databaseType, record: dbRec } = await this.ensureDatabaseRecord(data);
+    const mob10 = clean10Digits(data.mobile || dbRec?.mobile);
+
+    // 1. Check if official customer already exists for this databaseId, customerId, or mobile
+    let existingCust = null;
+    if (data.customerId && String(data.customerId).startsWith('RA-CUST-')) {
+      const r = await query(`SELECT * FROM customers WHERE id = ? OR customerId = ? LIMIT 1`, [data.customerId, data.customerId]);
+      if (r[0]) existingCust = r[0];
+    }
+    if (!existingCust && databaseId) {
+      const r = await query(`SELECT * FROM customers WHERE databaseId = ? LIMIT 1`, [databaseId]);
+      if (r[0]) existingCust = r[0];
+    }
+    if (!existingCust && mob10 && mob10.length === 10) {
+      const allCust = await query(`SELECT * FROM customers`);
+      existingCust = allCust.find(c => clean10Digits(c.mobile) === mob10) || null;
+    }
+
+    let officialCustomerId = existingCust?.customerId || existingCust?.id;
+    if (!officialCustomerId || !String(officialCustomerId).startsWith('RA-CUST-')) {
+      officialCustomerId = await getNextCustomerId();
+    }
+
+    const resolvedName = data.customerName || data.name || dbRec?.name || 'Customer';
+    const resolvedMobile = data.mobile || dbRec?.mobile || '';
+    const resolvedBusiness = data.business || dbRec?.business || 'General Business';
+    const resolvedCity = data.city || dbRec?.city || dbRec?.location || null;
+
+    await query(
+      `INSERT INTO customers (
+        id, customerId, databaseId, isCustomer, name, mobile, altMobile, dob, panNumber,
+        business, city, state, address, customerType, databaseType, source,
+        assignedTo, assignedName, callingStatus, lastCallDate, nextCallDate, remarks,
+        submittedBy, submittedByName, referenceFrom
+      ) VALUES (?, ?, ?, TRUE, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'known', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        customerId = VALUES(customerId),
+        databaseId = COALESCE(databaseId, VALUES(databaseId)),
+        isCustomer = TRUE,
+        name = COALESCE(NULLIF(VALUES(name), ''), name),
+        dob = COALESCE(NULLIF(VALUES(dob), ''), dob),
+        business = COALESCE(NULLIF(VALUES(business), ''), business),
+        city = COALESCE(NULLIF(VALUES(city), ''), city),
+        updatedAt = CURRENT_TIMESTAMP`,
+      [
+        officialCustomerId,
+        officialCustomerId,
+        databaseId,
+        resolvedName,
+        resolvedMobile,
+        data.altMobile || dbRec?.altMobile || null,
+        data.dob || dbRec?.dob || null,
+        data.panNumber || dbRec?.panNumber || null,
+        resolvedBusiness,
+        resolvedCity,
+        data.state || dbRec?.state || 'Tamil Nadu',
+        data.address || dbRec?.address || null,
+        databaseType || data.databaseType || 'new',
+        data.source || dbRec?.source || 'Bank Login',
+        data.assignedRMId || data.assignedTo || dbRec?.assignedTo || null,
+        data.assignedRMName || data.assignedName || dbRec?.assignedName || null,
+        data.callingStatus || 'OK',
+        data.lastCallDate || dbRec?.lastCallDate || null,
+        data.nextCallDate || dbRec?.nextCallDate || null,
+        data.remarks || dbRec?.remarks || null,
+        data.submittedBy || dbRec?.submittedBy || null,
+        data.submittedByName || dbRec?.submittedByName || null,
+        data.referenceFrom || dbRec?.referenceFrom || null
       ]
     );
 
-    if (Array.isArray(c.documents) && c.documents.length > 0) {
-      for (const d of c.documents) {
-        await this.addDocument(id, d);
+    // 2. Map customerId <-> databaseId across old_database, calls, leads, docs, services
+    if (databaseId) {
+      await query(
+        `UPDATE old_database SET customerId = ?, isCustomer = TRUE WHERE id = ?`,
+        [officialCustomerId, databaseId]
+      ).catch(() => {});
+
+      await query(
+        `UPDATE calls SET customerId = ?, databaseId = COALESCE(databaseId, ?) WHERE databaseId = ? OR customerId = ?`,
+        [officialCustomerId, databaseId, databaseId, databaseId]
+      ).catch(() => {});
+
+      await query(
+        `UPDATE leads SET customerId = ?, databaseId = COALESCE(databaseId, ?) WHERE databaseId = ? OR customerId = ?`,
+        [officialCustomerId, databaseId, databaseId, databaseId]
+      ).catch(() => {});
+
+      await query(
+        `UPDATE customer_documents SET customerId = ?, databaseId = COALESCE(databaseId, ?) WHERE customerId = ? OR databaseId = ?`,
+        [officialCustomerId, databaseId, databaseId, databaseId]
+      ).catch(() => {});
+
+      await query(
+        `UPDATE customer_services SET customerId = ?, databaseId = COALESCE(databaseId, ?) WHERE customerId = ? OR databaseId = ?`,
+        [officialCustomerId, databaseId, databaseId, databaseId]
+      ).catch(() => {});
+    }
+
+    // Also map any prior calls/leads that matched this mobile number before customerId existed
+    if (mob10 && mob10.length === 10) {
+      const matchingCalls = await query(`SELECT id, mobile FROM calls WHERE customerId IS NULL OR customerId = ''`).catch(() => []);
+      const callIdsToUpdate = matchingCalls.filter(r => clean10Digits(r.mobile) === mob10).map(r => r.id);
+      if (callIdsToUpdate.length > 0) {
+        const placeholders = callIdsToUpdate.map(() => '?').join(',');
+        await query(
+          `UPDATE calls SET customerId = ?, databaseId = COALESCE(databaseId, ?) WHERE id IN (${placeholders})`,
+          [officialCustomerId, databaseId, ...callIdsToUpdate]
+        ).catch(() => {});
+      }
+
+      const matchingLeads = await query(`SELECT id, mobile FROM leads WHERE customerId IS NULL OR customerId = ''`).catch(() => []);
+      const leadIdsToUpdate = matchingLeads.filter(r => clean10Digits(r.mobile) === mob10).map(r => r.id);
+      if (leadIdsToUpdate.length > 0) {
+        const placeholders = leadIdsToUpdate.map(() => '?').join(',');
+        await query(
+          `UPDATE leads SET customerId = ?, databaseId = COALESCE(databaseId, ?) WHERE id IN (${placeholders})`,
+          [officialCustomerId, databaseId, ...leadIdsToUpdate]
+        ).catch(() => {});
       }
     }
 
-    if (Array.isArray(c.services) && c.services.length > 0) {
-      for (const s of c.services) {
-        await this.addService(id, s);
+    const customer = await this.getById(officialCustomerId);
+    return { customerId: officialCustomerId, databaseId, customer };
+  },
+
+  async create(c) {
+    const custType = (c.customerType === 'unknown') ? 'unknown' : 'known';
+    const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
+    const isNewDb = c.databaseType === 'new';
+    const isOfficialCustomer = Boolean(c.isCustomer);
+
+    // If explicitly registering an Official Customer (from Customer Management or Bank Login)
+    if (isOfficialCustomer) {
+      const mapped = await this.mapCustomerWithDatabase(c);
+      if (Array.isArray(c.documents) && c.documents.length > 0) {
+        for (const d of c.documents) {
+          await this.addDocument(mapped.customerId, d, mapped.databaseId);
+        }
       }
+      if (Array.isArray(c.services) && c.services.length > 0) {
+        for (const s of c.services) {
+          await this.addService(mapped.customerId, s, mapped.databaseId);
+        }
+      }
+      return this.getById(mapped.customerId);
     }
 
-    return this.getById(id);
+    // Raw database contact (New Database or Old Database): DO NOT generate customerId yet!
+    const dbId = (c.databaseId && /^DB-\d+$/i.test(c.databaseId))
+      ? c.databaseId
+      : (c.id && /^DB-\d+$/i.test(c.id))
+      ? c.id
+      : await getNextDatabaseId();
+
+    const now = new Date();
+    const dateStr = c.submissionDate || now.toISOString().split('T')[0];
+    const timeStr = c.submissionTime || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+    if (isNewDb) {
+      await query(
+        `INSERT INTO new_database (
+          id, name, mobile, business, customerType, contactType,
+          source, referenceFrom, location,
+          submittedBy, submittedByName, submissionDate, submissionTime
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          name = VALUES(name),
+          business = VALUES(business),
+          customerType = VALUES(customerType),
+          contactType = VALUES(contactType),
+          source = VALUES(source),
+          referenceFrom = VALUES(referenceFrom),
+          location = VALUES(location),
+          updatedAt = CURRENT_TIMESTAMP`,
+        [
+          dbId,
+          c.name,
+          c.mobile,
+          c.business || null,
+          custType,
+          contactTypeLabel,
+          c.source || 'Database',
+          c.referenceFrom || null,
+          c.location || c.city || null,
+          c.submittedBy || 'admin',
+          c.submittedByName || 'Admin',
+          dateStr,
+          timeStr
+        ]
+      );
+      const rows = await query(`SELECT * FROM new_database WHERE id = ? LIMIT 1`, [dbId]);
+      return {
+        ...rows[0],
+        databaseId: dbId,
+        customerId: null,
+        databaseType: 'new',
+        isCustomer: false,
+        documents: [],
+        services: []
+      };
+    } else {
+      await query(
+        `INSERT INTO old_database (
+          id, customerId, isCustomer, name, mobile, altMobile, dob, panNumber, business,
+          city, state, address, customerType, contactType, databaseType, source, referenceFrom,
+          location, submittedBy, submittedByName, submissionDate, submissionTime, assignedTo,
+          assignedName, callingStatus, lastCallDate, nextCallDate, remarks, reminderRemark,
+          reminderDate, reminderTime
+        ) VALUES (?, NULL, FALSE, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'old', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          name = VALUES(name),
+          business = VALUES(business),
+          customerType = VALUES(customerType),
+          contactType = VALUES(contactType),
+          source = VALUES(source),
+          referenceFrom = VALUES(referenceFrom),
+          updatedAt = CURRENT_TIMESTAMP`,
+        [
+          dbId,
+          c.name,
+          c.mobile,
+          c.altMobile || null,
+          c.dob || null,
+          c.panNumber || null,
+          c.business || null,
+          c.city || null,
+          c.state || 'Tamil Nadu',
+          c.address || null,
+          custType,
+          contactTypeLabel,
+          c.source || null,
+          c.referenceFrom || null,
+          c.location || c.city || null,
+          c.submittedBy || null,
+          c.submittedByName || null,
+          dateStr,
+          timeStr,
+          c.assignedTo || null,
+          c.assignedName || null,
+          c.callingStatus || 'Pending',
+          c.lastCallDate || null,
+          c.nextCallDate || null,
+          c.remarks || null,
+          c.reminderRemark || null,
+          c.reminderDate || null,
+          c.reminderTime || null
+        ]
+      );
+      const rows = await query(`SELECT * FROM old_database WHERE id = ? LIMIT 1`, [dbId]);
+      return {
+        ...rows[0],
+        databaseId: dbId,
+        customerId: null,
+        databaseType: 'old',
+        isCustomer: false,
+        documents: [],
+        services: []
+      };
+    }
   },
 
   async update(id, fields) {
@@ -286,7 +559,8 @@ const customerModel = {
       'name', 'mobile', 'altMobile', 'dob', 'panNumber', 'business', 'city', 'state',
       'address', 'customerType', 'databaseType', 'source', 'assignedTo', 'assignedName',
       'callingStatus', 'lastCallDate', 'nextCallDate', 'remarks', 'reminderRemark',
-      'reminderDate', 'reminderTime', 'isCustomer', 'customerId', 'submittedBy', 'submittedByName', 'referenceFrom'
+      'reminderDate', 'reminderTime', 'isCustomer', 'customerId', 'databaseId',
+      'submittedBy', 'submittedByName', 'referenceFrom'
     ];
     const updates = [];
     const values = [];
@@ -299,10 +573,15 @@ const customerModel = {
     }
 
     if (updates.length > 0) {
-      values.push(id);
-      values.push(id);
-      await query(`UPDATE customers SET ${updates.join(', ')} WHERE id = ? OR customerId = ?`, values).catch(() => {});
-      await query(`UPDATE old_database SET ${updates.join(', ')} WHERE id = ? OR customerId = ?`, values).catch(() => {});
+      await query(
+        `UPDATE customers SET ${updates.join(', ')} WHERE id = ? OR customerId = ? OR databaseId = ?`,
+        [...values, id, id, id]
+      ).catch(() => {});
+
+      await query(
+        `UPDATE old_database SET ${updates.join(', ')} WHERE id = ? OR customerId = ?`,
+        [...values, id, id]
+      ).catch(() => {});
 
       const newDbAllowed = ['name', 'mobile', 'business', 'customerType', 'source', 'referenceFrom', 'location'];
       const newUpdates = [];
@@ -322,22 +601,23 @@ const customerModel = {
   },
 
   async delete(id) {
-    await query(`DELETE FROM customer_documents WHERE customerId = ?`, [id]);
-    await query(`DELETE FROM customer_services WHERE customerId = ?`, [id]);
-    await query(`DELETE FROM customers WHERE id = ? OR customerId = ?`, [id, id]);
-    await query(`DELETE FROM new_database WHERE id = ? OR customerId = ?`, [id, id]).catch(() => {});
+    await query(`DELETE FROM customer_documents WHERE customerId = ? OR databaseId = ?`, [id, id]);
+    await query(`DELETE FROM customer_services WHERE customerId = ? OR databaseId = ?`, [id, id]);
+    await query(`DELETE FROM customers WHERE id = ? OR customerId = ? OR databaseId = ?`, [id, id, id]);
+    await query(`DELETE FROM new_database WHERE id = ?`, [id]).catch(() => {});
     await query(`DELETE FROM old_database WHERE id = ? OR customerId = ?`, [id, id]).catch(() => {});
     return true;
   },
 
-  async addDocument(customerId, doc) {
-    const docId = doc.id || `DOC-${Date.now().toString().slice(-4)}-${Math.floor(Math.random() * 900 + 100)}`;
+  async addDocument(customerId, doc, databaseId = null) {
+    const docId = await getNextSequentialId('customer_documents', 'DOC');
     await query(
-      `INSERT INTO customer_documents (id, customerId, category, name, docTitle, size, uploadDate, url)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO customer_documents (id, customerId, databaseId, category, name, docTitle, size, uploadDate, url)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         docId,
         customerId,
+        databaseId || doc.databaseId || (!String(customerId || '').startsWith('RA-CUST-') ? customerId : null),
         doc.category || 'KYC',
         doc.name || 'document.pdf',
         doc.docTitle || doc.name || 'Document',
@@ -351,18 +631,19 @@ const customerModel = {
   },
 
   async deleteDocument(customerId, docId) {
-    await query(`DELETE FROM customer_documents WHERE id = ? AND customerId = ?`, [docId, customerId]);
+    await query(`DELETE FROM customer_documents WHERE id = ? AND (customerId = ? OR databaseId = ?)`, [docId, customerId, customerId]);
     return true;
   },
 
-  async addService(customerId, service) {
-    const serviceId = service.id || `SRV-${Date.now().toString().slice(-4)}`;
+  async addService(customerId, service, databaseId = null) {
+    const serviceId = await getNextSequentialId('customer_services', 'SRV');
     await query(
-      `INSERT INTO customer_services (id, customerId, serviceName, details, remarks, createdBy, createdByName)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO customer_services (id, customerId, databaseId, serviceName, details, remarks, createdBy, createdByName)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         serviceId,
         customerId,
+        databaseId || service.databaseId || (!String(customerId || '').startsWith('RA-CUST-') ? customerId : null),
         service.serviceName || service.name || 'Financial Service',
         service.details || null,
         service.remarks || null,

@@ -62,9 +62,9 @@ export const DashboardPage = () => {
     : customers;
 
   const scopedCalls = isSalesManager
-    ? calls.filter(c => c.employeeId === currentUser?.id || scopedCustomers.some(cust => cust.id === c.customerId))
+    ? calls.filter(c => (c.callerId || c.employeeId) === currentUser?.id || scopedCustomers.some(cust => (c.customerId && cust.id === c.customerId) || (c.databaseId && (cust.databaseId === c.databaseId || cust.id === c.databaseId))))
     : (isRM
-        ? calls.filter(c => (currentUser?.id && c.employeeId === currentUser.id) || (currentUser?.name && c.employeeName === currentUser.name))
+        ? calls.filter(c => (currentUser?.id && (c.callerId || c.employeeId) === currentUser.id) || (currentUser?.name && (c.callerName || c.employeeName) === currentUser.name))
         : calls);
 
   // Scoped Bank Logins for RM & Sales Manager (strictly their assigned, created, or submitted bank files)

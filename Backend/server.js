@@ -9,6 +9,7 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 const { testConnection } = require('./config/db');
 const { initSocket } = require('./socket/socketHandler');
 const userModel = require('./models/userModel');
+const { ensureSchemaUpgrades } = require('./utils/schemaUpgrade');
 
 // Import modular routes
 const authRoutes = require('./routes/authRoutes');
@@ -152,6 +153,7 @@ app.use((err, req, res, next) => {
 // Start Server
 const startServer = async () => {
   await testConnection();
+  await ensureSchemaUpgrades();
   await userModel.ensureDefaultAdmin();
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`\n========================================================`);

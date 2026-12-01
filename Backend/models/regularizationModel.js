@@ -1,5 +1,6 @@
 const { query } = require('../config/db');
 const attendanceModel = require('./attendanceModel');
+const { getNextSequentialId } = require('../utils/idGenerator');
 
 const regularizationModel = {
   async getAll() {
@@ -12,7 +13,7 @@ const regularizationModel = {
   },
 
   async create(item) {
-    const id = item.id || `REG-${Date.now().toString().slice(-4)}`;
+    const id = await getNextSequentialId('attendance_regularizations', 'REG');
     await query(
       `INSERT INTO attendance_regularizations (id, employeeId, employeeName, employeeRole, missedDate, formattedDate, reason, remarks, status, requestedAt)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending Approval', ?)`,

@@ -1,5 +1,6 @@
 const { query } = require('../config/db');
 const customerModel = require('../models/customerModel');
+const { getNextDatabaseId } = require('../utils/idGenerator');
 const { emitEvent } = require('../socket/socketHandler');
 
 const databaseController = {
@@ -9,11 +10,29 @@ const databaseController = {
       const user = req.user;
       let records;
       if (user && user.role !== 'Admin' && user.role !== 'Ops') {
-        records = await query(`SELECT * FROM new_database WHERE submittedBy = ? ORDER BY createdAt DESC`, [user.id]);
+        records = await query(
+          `SELECT n.*, n.id AS databaseId, c.customerId AS customerId, IF(c.id IS NOT NULL, TRUE, FALSE) AS isCustomer
+           FROM new_database n
+           LEFT JOIN customers c ON c.databaseId = n.id
+           WHERE n.submittedBy = ?
+           ORDER BY n.createdAt DESC`,
+          [user.id]
+        );
       } else {
-        records = await query(`SELECT * FROM new_database ORDER BY createdAt DESC`);
+        records = await query(
+          `SELECT n.*, n.id AS databaseId, c.customerId AS customerId, IF(c.id IS NOT NULL, TRUE, FALSE) AS isCustomer
+           FROM new_database n
+           LEFT JOIN customers c ON c.databaseId = n.id
+           ORDER BY n.createdAt DESC`
+        );
       }
-      return res.json({ success: true, count: records.length, data: records });
+      const normalized = records.map(r => ({
+        ...r,
+        databaseId: r.databaseId || r.id,
+        customerId: r.customerId || null,
+        isCustomer: Boolean(r.isCustomer)
+      }));
+      return res.json({ success: true, count: normalized.length, data: normalized });
     } catch (error) {
       console.error('[New Database Error]', error);
       return res.status(500).json({ success: false, message: error.message });
@@ -23,19 +42,25 @@ const databaseController = {
   // Get all records from old_database table
   async getOldDatabase(req, res) {
     try {
-      const records = await query(`SELECT * FROM old_database ORDER BY createdAt DESC`);
-      return res.json({ success: true, count: records.length, data: records });
+      const records = await query(`SELECT *, id AS databaseId FROM old_database ORDER BY createdAt DESC`);
+      const normalized = records.map(r => ({
+        ...r,
+        databaseId: r.databaseId || r.id,
+        customerId: (r.isCustomer && String(r.customerId || '').startsWith('RA-CUST-')) ? r.customerId : null,
+        isCustomer: Boolean(r.isCustomer) && String(r.customerId || '').startsWith('RA-CUST-')
+      }));
+      return res.json({ success: true, count: normalized.length, data: normalized });
     } catch (error) {
       console.error('[Old Database Error]', error);
       return res.status(500).json({ success: false, message: error.message });
     }
   },
 
-  // Insert directly into new_database table
+  // Insert directly into new_database table (sequential DB-X ID, no customerId until Bank Login)
   async createNewRecord(req, res) {
     try {
       const data = req.body;
-      const id = data.id || `ACT-${Date.now().toString().slice(-4)}`;
+      const id = await getNextDatabaseId();
       const now = new Date();
       const dateStr = data.submissionDate || now.toISOString().split('T')[0];
       const timeStr = data.submissionTime || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
@@ -67,14 +92,14 @@ const databaseController = {
           data.source || 'Activities',
           data.referenceFrom || null,
           data.location || data.city || null,
-          data.submittedBy || 'EMP005',
-          data.submittedByName || 'Murugan Velu',
+          data.submittedBy || req.user?.id || 'admin',
+          data.submittedByName || req.user?.name || 'Admin',
           dateStr,
           timeStr
         ]
       );
 
-      const rows = await query(`SELECT * FROM new_database WHERE id = ?`, [id]);
+      const rows = await query(`SELECT *, id AS databaseId, NULL AS customerId, FALSE AS isCustomer FROM new_database WHERE id = ?`, [id]);
       emitEvent('database:new_created', rows[0]);
       return res.status(201).json({ success: true, message: 'Saved to New Database', data: rows[0] });
     } catch (error) {
@@ -83,12 +108,11 @@ const databaseController = {
     }
   },
 
-  // Insert directly into old_database table
+  // Insert directly into old_database table (sequential DB-X ID, no customerId until Bank Login)
   async createOldRecord(req, res) {
     try {
       const data = req.body;
-      const nextId = data.customerId || data.id || (await customerModel.getNextCustomerId());
-      const id = data.id || nextId;
+      const id = await getNextDatabaseId();
       const now = new Date();
       const dateStr = data.submissionDate || now.toISOString().split('T')[0];
       const timeStr = data.submissionTime || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
@@ -102,7 +126,7 @@ const databaseController = {
           location, submittedBy, submittedByName, submissionDate, submissionTime, assignedTo,
           assignedName, callingStatus, lastCallDate, nextCallDate, remarks, reminderRemark,
           reminderDate, reminderTime
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'old', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, NULL, FALSE, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'old', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE
           name = VALUES(name),
           business = VALUES(business),
@@ -113,8 +137,6 @@ const databaseController = {
           updatedAt = CURRENT_TIMESTAMP`,
         [
           id,
-          nextId,
-          Boolean(data.isCustomer),
           data.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer'),
           data.mobile || '',
           data.altMobile || null,
@@ -129,8 +151,8 @@ const databaseController = {
           data.source || 'Database',
           data.referenceFrom || null,
           data.location || data.city || null,
-          data.submittedBy || null,
-          data.submittedByName || null,
+          data.submittedBy || req.user?.id || null,
+          data.submittedByName || req.user?.name || null,
           dateStr,
           timeStr,
           data.assignedTo || null,
@@ -145,16 +167,7 @@ const databaseController = {
         ]
       );
 
-      // Sync to customers table for unified access
-      await customerModel.create({
-        ...data,
-        id,
-        customerId: nextId,
-        databaseType: 'old',
-        customerType: custType
-      }).catch(() => {});
-
-      const rows = await query(`SELECT * FROM old_database WHERE id = ?`, [id]);
+      const rows = await query(`SELECT *, id AS databaseId FROM old_database WHERE id = ?`, [id]);
       emitEvent('database:old_created', rows[0]);
       return res.status(201).json({ success: true, message: 'Saved to Old Database', data: rows[0] });
     } catch (error) {

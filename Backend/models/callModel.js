@@ -1,18 +1,77 @@
 const { query } = require('../config/db');
+const { getNextSequentialId, clean10Digits } = require('../utils/idGenerator');
+
+const normalizeCallRow = (row) => {
+  if (!row) return row;
+  const calledAtStr = row.calledAt || row.createdAt || '';
+  const callDate = calledAtStr ? String(calledAtStr).slice(0, 10) : '';
+  return {
+    ...row,
+    employeeId: row.callerId || row.employeeId || '',
+    employeeName: row.callerName || row.employeeName || '',
+    callDate
+  };
+};
 
 const callModel = {
   async getAll() {
-    return query(`SELECT * FROM calls ORDER BY calledAt DESC`);
+    const rows = await query(`SELECT * FROM calls ORDER BY createdAt DESC, calledAt DESC`);
+    return rows.map(normalizeCallRow);
   },
 
   async create(call) {
-    const id = call.id || `CALL-${Date.now().toString().slice(-4)}`;
+    // Always generate sequential CALL-1, CALL-2, ... starting from 1
+    const id = await getNextSequentialId('calls', 'CALL');
+
+    // Resolve databaseId and official customerId:
+    // customerId MUST remain NULL unless the contact has already logged in (isCustomer & RA-CUST-*)!
+    let resolvedDatabaseId = call.databaseId || null;
+    let resolvedCustomerId = null;
+
+    if (call.customerId && String(call.customerId).startsWith('RA-CUST-')) {
+      const custRows = await query(
+        `SELECT id, customerId, databaseId, isCustomer FROM customers WHERE (id = ? OR customerId = ?) AND isCustomer = 1 LIMIT 1`,
+        [call.customerId, call.customerId]
+      ).catch(() => []);
+      if (custRows[0]) {
+        resolvedCustomerId = custRows[0].customerId || custRows[0].id;
+        resolvedDatabaseId = resolvedDatabaseId || custRows[0].databaseId || null;
+      }
+    } else if (call.customerId && !resolvedDatabaseId) {
+      // If caller passed a database record ID (e.g. DB-1 / ACT-1) under customerId field, treat it strictly as databaseId
+      resolvedDatabaseId = call.customerId;
+    }
+
+    // Also check if this databaseId or mobile already converted to an official customer
+    if (!resolvedCustomerId && resolvedDatabaseId) {
+      const custRows = await query(
+        `SELECT customerId, id FROM customers WHERE databaseId = ? AND isCustomer = 1 LIMIT 1`,
+        [resolvedDatabaseId]
+      ).catch(() => []);
+      if (custRows[0]) {
+        resolvedCustomerId = custRows[0].customerId || custRows[0].id;
+      }
+    }
+
+    if (!resolvedCustomerId && call.mobile) {
+      const mob10 = clean10Digits(call.mobile);
+      if (mob10 && mob10.length === 10) {
+        const allCust = await query(`SELECT id, customerId, databaseId FROM customers WHERE isCustomer = 1`).catch(() => []);
+        const matched = allCust.find(c => clean10Digits(c.mobile) === mob10);
+        if (matched) {
+          resolvedCustomerId = matched.customerId || matched.id;
+          resolvedDatabaseId = resolvedDatabaseId || matched.databaseId || null;
+        }
+      }
+    }
+
     await query(
-      `INSERT INTO calls (id, customerId, customerName, mobile, type, outcome, remarks, reminderDate, reminderTime, reminderRemark, duration, calledAt, callerId, callerName)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO calls (id, databaseId, customerId, customerName, mobile, type, outcome, remarks, reminderDate, reminderTime, reminderRemark, duration, calledAt, callerId, callerName)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
-        call.customerId || null,
+        resolvedDatabaseId || null,
+        resolvedCustomerId || null,
         call.customerName || null,
         call.mobile || null,
         call.type || 'Outgoing',
@@ -28,40 +87,43 @@ const callModel = {
       ]
     );
 
-    // If call has customerId and outcome, update customer record in customers & old_database tables
-    if (call.customerId && call.outcome) {
+    // Update callingStatus / reminders on old_database (and customers if already logged in)
+    if (call.outcome && (resolvedDatabaseId || resolvedCustomerId)) {
       const callDateStr = call.calledAt ? String(call.calledAt).slice(0, 10) : new Date().toISOString().slice(0, 10);
-      await query(
-        `UPDATE customers SET callingStatus = ?, lastCallDate = ?, nextCallDate = ?, reminderRemark = ?, reminderDate = ?, reminderTime = ? WHERE id = ? OR customerId = ?`,
-        [
-          call.outcome,
-          callDateStr,
-          call.reminderDate || null,
-          call.reminderRemark || null,
-          call.reminderDate || null,
-          call.reminderTime || null,
-          call.customerId,
-          call.customerId
-        ]
-      ).catch(() => {});
+      if (resolvedCustomerId) {
+        await query(
+          `UPDATE customers SET callingStatus = ?, lastCallDate = ?, nextCallDate = ?, reminderRemark = ?, reminderDate = ?, reminderTime = ? WHERE id = ? OR customerId = ?`,
+          [
+            call.outcome,
+            callDateStr,
+            call.reminderDate || null,
+            call.reminderRemark || null,
+            call.reminderDate || null,
+            call.reminderTime || null,
+            resolvedCustomerId,
+            resolvedCustomerId
+          ]
+        ).catch(() => {});
+      }
 
-      await query(
-        `UPDATE old_database SET callingStatus = ?, lastCallDate = ?, nextCallDate = ?, reminderRemark = ?, reminderDate = ?, reminderTime = ? WHERE id = ? OR customerId = ?`,
-        [
-          call.outcome,
-          callDateStr,
-          call.reminderDate || null,
-          call.reminderRemark || null,
-          call.reminderDate || null,
-          call.reminderTime || null,
-          call.customerId,
-          call.customerId
-        ]
-      ).catch(() => {});
+      if (resolvedDatabaseId) {
+        await query(
+          `UPDATE old_database SET callingStatus = ?, lastCallDate = ?, nextCallDate = ?, reminderRemark = ?, reminderDate = ?, reminderTime = ? WHERE id = ?`,
+          [
+            call.outcome,
+            callDateStr,
+            call.reminderDate || null,
+            call.reminderRemark || null,
+            call.reminderDate || null,
+            call.reminderTime || null,
+            resolvedDatabaseId
+          ]
+        ).catch(() => {});
+      }
     }
 
     const rows = await query(`SELECT * FROM calls WHERE id = ?`, [id]);
-    return rows[0];
+    return normalizeCallRow(rows[0]);
   }
 };
 

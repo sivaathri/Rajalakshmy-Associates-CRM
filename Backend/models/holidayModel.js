@@ -1,4 +1,5 @@
 const { query } = require('../config/db');
+const { getNextSequentialId } = require('../utils/idGenerator');
 
 const holidayModel = {
   async getAll() {
@@ -11,7 +12,7 @@ const holidayModel = {
   },
 
   async create(item) {
-    const id = item.id || `HOL-${Date.now().toString().slice(-4)}`;
+    const id = await getNextSequentialId('holidays', 'HOL');
     await query(
       `INSERT INTO holidays (id, date, name, type, description, createdBy)
        VALUES (?, ?, ?, ?, ?, ?)`,

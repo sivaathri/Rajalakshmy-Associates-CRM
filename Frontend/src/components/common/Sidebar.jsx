@@ -33,7 +33,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
 
   const isSalesManager = currentUser?.role === 'Sales Manager';
   const roleLower = String(currentUser?.role || '').toLowerCase();
-  const isAdmin = roleLower === 'admin' || roleLower.includes('admin') || currentUser?.id === 'EMP001';
+  const isAdmin = roleLower === 'admin' || roleLower.includes('admin') || currentUser?.id === 'admin' || currentUser?.id === 'EMP001';
   const isOpsOrAdmin = isAdmin || roleLower === 'ops' || roleLower === 'operations';
 
   // Compute pending counts (strictly scoped to logged-in user)
@@ -533,7 +533,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
           </NavLink>
         )}
 
-        {/* 8. User Management / users details */}
+        {/* 8. User Management */}
         {canAccessRoute('users') && (
           <NavLink
             to="/users"
@@ -548,7 +548,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
           >
             <div className="flex items-center gap-3 truncate">
               <UserCog className="w-4 h-4 shrink-0 text-gold-400" />
-              {isExpanded && <span>{isAdmin ? 'users details' : 'User Management'}</span>}
+              {isExpanded && <span>{isAdmin ? 'User Management' : 'User Management'}</span>}
             </div>
           </NavLink>
         )}

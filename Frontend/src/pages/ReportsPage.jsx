@@ -85,8 +85,13 @@ export const ReportsPage = () => {
 
   const scopedCalls = useMemo(() => {
     if (isSalesManager) {
-      const custIds = new Set(scopedCustomers.map(c => c.id));
-      return calls.filter(c => c.employeeId === currentUser?.id || custIds.has(c.customerId));
+      const custIds = new Set();
+      scopedCustomers.forEach(c => {
+        if (c.id) custIds.add(c.id);
+        if (c.databaseId) custIds.add(c.databaseId);
+        if (c.customerId) custIds.add(c.customerId);
+      });
+      return calls.filter(c => (c.callerId || c.employeeId) === currentUser?.id || custIds.has(c.customerId) || custIds.has(c.databaseId));
     }
     return calls;
   }, [calls, scopedCustomers, isSalesManager, currentUser]);

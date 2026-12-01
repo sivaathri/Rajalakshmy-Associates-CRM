@@ -93,16 +93,20 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
     if (!target) return null;
 
     const targetMobile = clean10(target.mobile);
-    const targetCustId = target.customerId || (target.id?.startsWith('RA-CUST-') ? target.id : '');
+    const targetCustId = (target.customerId && String(target.customerId).startsWith('RA-CUST-'))
+      ? target.customerId
+      : (target.id?.startsWith('RA-CUST-') ? target.id : '');
+    const targetDbId = target.databaseId || (!target.id?.startsWith('RA-CUST-') && !target.id?.startsWith('LEAD-') && !target.id?.startsWith('LOGIN-') && !target.id?.includes('-BL-') ? target.id : '');
     const targetLeadId = target.leadId || (target.id?.startsWith('LEAD-') ? target.id : '');
-    const targetLoginId = target.loginId || (target.id?.includes('-BL-') ? target.id : '');
-    const targetSourceCustId = target.sourceCustomerId || (!target.id?.startsWith('LEAD-') ? target.id : '');
+    const targetLoginId = target.loginId || ((target.id?.includes('-BL-') || target.id?.startsWith('LOGIN-')) ? target.id : '');
+    const targetSourceCustId = target.sourceCustomerId || targetDbId || (!target.id?.startsWith('LEAD-') ? target.id : '');
 
     const matchesRecord = (rec) => {
       if (!rec) return false;
       const recMob = clean10(rec.mobile);
       if (targetMobile && recMob && recMob === targetMobile) return true;
       if (targetCustId && (rec.customerId === targetCustId || rec.id === targetCustId)) return true;
+      if (targetDbId && (rec.databaseId === targetDbId || rec.id === targetDbId)) return true;
       if (targetSourceCustId && (rec.id === targetSourceCustId || rec.sourceCustomerId === targetSourceCustId)) return true;
       if (targetLeadId && (rec.id === targetLeadId || rec.leadId === targetLeadId)) return true;
       if (targetLoginId && (rec.id === targetLoginId || rec.loginId === targetLoginId)) return true;

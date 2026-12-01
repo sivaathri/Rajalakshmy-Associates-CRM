@@ -85,62 +85,84 @@ const writeCallLocksToStorage = (locksObj) => {
   }
 };
 
-// Helper to guarantee strictly unique RA-CUST- IDs across all records (starting from 1)
+// Sequential ID helper starting from 1 (supports 1,00,000+ records cleanly)
+const getNextSequentialLocalId = (list, prefix) => {
+  let maxNum = 0;
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^${escaped}-(\\d+)$`, 'i');
+  (list || []).forEach(item => {
+    const candidates = [item?.id, item?.customerId, item?.databaseId, item?.loginId];
+    candidates.forEach(val => {
+      if (val && typeof val === 'string') {
+        const m = val.match(re);
+        if (m) {
+          const num = parseInt(m[1], 10);
+          if (!isNaN(num) && num > maxNum) maxNum = num;
+        }
+      }
+    });
+  });
+  return `${prefix}-${maxNum + 1}`;
+};
+
+// Helper to guarantee strictly unique IDs while preserving DB-X vs RA-CUST-X distinction:
+// - Database contacts use DB-1, DB-2... (customerId stays empty/null until Bank Login)
+// - Official logged-in customers use RA-CUST-1, RA-CUST-2... mapped with databaseId
 export const ensureUniqueCustomerIds = (customerList) => {
   const seenIds = new Set();
-  let maxNum = 0;
+  let maxDbNum = 0;
+  let maxCustNum = 0;
 
-  // Normalize all IDs to RA-CUST- format (starting from 1)
-  const normalizedList = (customerList || []).map(c => {
-    let item = c;
-    if (c.id && typeof c.id === 'string') {
-      let nid = c.id.replace('CUST-', 'RA-CUST-');
-      const legacyMatch = nid.match(/^RA-CUST-(\d+)$/i);
-      if (legacyMatch) {
-        const n = parseInt(legacyMatch[1], 10);
-        if (n >= 1000) {
-          nid = `RA-CUST-${n - 1000 === 0 ? 1 : n - 1000}`;
-        }
-      }
-      item = { ...c, id: nid };
-      if (item.customerId) {
-        const cMatch = item.customerId.match(/^RA-CUST-(\d+)$/i);
-        if (cMatch) {
-          const cn = parseInt(cMatch[1], 10);
-          if (cn >= 1000) {
-            item.customerId = `RA-CUST-${cn - 1000 === 0 ? 1 : cn - 1000}`;
-          }
-        }
-      }
-    }
-    // Remove auto-injected 'Chennai, Tamil Nadu' for field activities if no actual address was entered
+  const normalizedList = (customerList || []).filter(Boolean).map(c => {
+    let item = { ...c };
+    const isOff = Boolean(item.isCustomer) && String(item.customerId || item.id || '').startsWith('RA-CUST-');
+    const databaseId = item.databaseId || (!String(item.id || '').startsWith('RA-CUST-') ? item.id : null);
+
+    item.isCustomer = isOff;
+    item.databaseId = databaseId || null;
+    item.customerId = isOff ? (item.customerId || item.id) : null;
+
     if (item.city === 'Chennai' && !item.address && (item.submittedBy || item.referenceFrom)) {
-      item = { ...item, city: '', state: '' };
+      item.city = '';
+      item.state = '';
     }
     return item;
   });
 
-  // First pass: find maximum numeric ID among valid unique RA-CUST- numbers
   normalizedList.forEach(c => {
-    if (c.id && typeof c.id === 'string') {
-      const match = c.id.match(/\d+/);
-      if (match) {
-        let num = parseInt(match[0], 10);
-        if (num >= 1000) num = num - 1000 || 1;
-        if (!isNaN(num) && num > maxNum) {
-          maxNum = num;
+    [c.id, c.databaseId].forEach(val => {
+      if (val && typeof val === 'string') {
+        const m = val.match(/^DB-(\d+)$/i);
+        if (m) {
+          const num = parseInt(m[1], 10);
+          if (!isNaN(num) && num > maxDbNum) maxDbNum = num;
         }
       }
-    }
+    });
+    [c.id, c.customerId].forEach(val => {
+      if (val && typeof val === 'string') {
+        const m = val.match(/^RA-CUST-(\d+)$/i);
+        if (m) {
+          const num = parseInt(m[1], 10);
+          if (!isNaN(num) && num > maxCustNum) maxCustNum = num;
+        }
+      }
+    });
   });
 
-  // Second pass: assign new unique ID to any record with missing or duplicate ID
   return normalizedList.map(c => {
     if (!c.id || seenIds.has(c.id)) {
-      maxNum += 1;
-      const assignedId = `RA-CUST-${maxNum}`;
-      seenIds.add(assignedId);
-      return { ...c, id: assignedId, customerId: c.customerId || assignedId };
+      if (c.isCustomer) {
+        maxCustNum += 1;
+        const assignedId = `RA-CUST-${maxCustNum}`;
+        seenIds.add(assignedId);
+        return { ...c, id: assignedId, customerId: c.customerId || assignedId };
+      } else {
+        maxDbNum += 1;
+        const assignedDbId = `DB-${maxDbNum}`;
+        seenIds.add(assignedDbId);
+        return { ...c, id: assignedDbId, databaseId: c.databaseId || assignedDbId, customerId: null };
+      }
     }
     seenIds.add(c.id);
     return c;
@@ -349,10 +371,29 @@ export const CRMProvider = ({ children }) => {
         if (regRes && regRes.success && Array.isArray(regRes.data)) {
           setRegularizations(regRes.data);
         }
-      } else if (path.startsWith('/customers') || path.startsWith('/telecalling')) {
+      } else if (path.startsWith('/customers')) {
         const res = await api.customers.getAll();
         if (res && res.success && Array.isArray(res.data)) {
           setCustomers(ensureUniqueCustomerIds(res.data));
+        }
+      } else if (path.startsWith('/telecalling')) {
+        const [custRes, callsRes, leadsRes, loginsRes] = await Promise.all([
+          api.customers.getAll().catch(() => null),
+          api.telecalling.getAllCalls().catch(() => null),
+          api.leads.getAll().catch(() => null),
+          api.bankLogins.getAll().catch(() => null)
+        ]);
+        if (custRes && custRes.success && Array.isArray(custRes.data)) {
+          setCustomers(ensureUniqueCustomerIds(custRes.data));
+        }
+        if (callsRes && callsRes.success && Array.isArray(callsRes.data)) {
+          setCalls(callsRes.data);
+        }
+        if (leadsRes && leadsRes.success && Array.isArray(leadsRes.data)) {
+          setLeads(leadsRes.data);
+        }
+        if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
+          setBankLogins(loginsRes.data);
         }
       } else if (path.startsWith('/database') || path.startsWith('/customer-database')) {
         const [newRes, oldRes] = await Promise.all([
@@ -402,6 +443,25 @@ export const CRMProvider = ({ children }) => {
         if (res && res.success && Array.isArray(res.data)) {
           setAdvanceAmounts(res.data);
         }
+      } else if (path.startsWith('/users') || path.startsWith('/user-management')) {
+        const [usersRes, callsRes, actRes, loginsRes] = await Promise.all([
+          api.users.getAll().catch(() => null),
+          api.telecalling.getAllCalls().catch(() => null),
+          api.dailyActivities.getAll().catch(() => null),
+          api.bankLogins.getAll().catch(() => null)
+        ]);
+        if (usersRes && usersRes.success && Array.isArray(usersRes.data)) {
+          setEmployees(usersRes.data.map(normalizeRecordContacts));
+        }
+        if (callsRes && callsRes.success && Array.isArray(callsRes.data)) {
+          setCalls(callsRes.data);
+        }
+        if (actRes && actRes.success && Array.isArray(actRes.data)) {
+          setActivities(actRes.data);
+        }
+        if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
+          setBankLogins(loginsRes.data);
+        }
       } else if (path.startsWith('/dashboard') || path === '/' || path === '') {
         // Lightweight dashboard fetch: attendance for punch status & active customers
         const [attRes, custRes] = await Promise.all([
@@ -444,6 +504,35 @@ export const CRMProvider = ({ children }) => {
         if (!data || !data.id) return;
         const { id } = data;
         setCustomers(prev => (prev || []).filter(c => c && c.id !== id && c.customerId !== id));
+      });
+      socket.on('customer:mapped', (payload) => {
+        if (!payload || !payload.customerId) return;
+        const { customerId, databaseId, mobile, customer } = payload;
+        const mob10 = getClean10Digits(mobile);
+        if (customer && customer.id) {
+          setCustomers(prev => {
+            const filtered = (prev || []).filter(c => c && c.id !== customer.id && (!databaseId || c.id !== databaseId));
+            return [customer, ...filtered];
+          });
+        }
+        setCalls(prev => (prev || []).map(call => {
+          if (!call) return call;
+          const matchesDb = databaseId && (call.databaseId === databaseId || call.customerId === databaseId);
+          const matchesMob = mob10 && getClean10Digits(call.mobile) === mob10;
+          if (matchesDb || matchesMob) {
+            return { ...call, customerId, databaseId: call.databaseId || databaseId || null };
+          }
+          return call;
+        }));
+        setLeads(prev => (prev || []).map(lead => {
+          if (!lead) return lead;
+          const matchesDb = databaseId && (lead.databaseId === databaseId || lead.sourceCustomerId === databaseId);
+          const matchesMob = mob10 && getClean10Digits(lead.mobile) === mob10;
+          if (matchesDb || matchesMob) {
+            return { ...lead, customerId, databaseId: lead.databaseId || databaseId || null, status: 'Converted to Login' };
+          }
+          return lead;
+        }));
       });
       socket.on('customer:doc_added', (payload) => {
         if (!payload || !payload.customerId || !payload.document) return;
@@ -554,6 +643,10 @@ export const CRMProvider = ({ children }) => {
         if (!item || !item.id) return;
         setEmployees(prev => (prev || []).map(e => (e && e.id === item.id) ? item : e));
       });
+      socket.on('user:deleted', (data) => {
+        if (!data || !data.id) return;
+        setEmployees(prev => (prev || []).filter(e => e && e.id !== data.id));
+      });
     }
   }, [currentUser]);
 
@@ -656,10 +749,9 @@ export const CRMProvider = ({ children }) => {
       if (c.isCustomer || (c.services && c.services.length > 0)) {
         const refId = c.customerId || c.id;
         if (refId && typeof refId === 'string') {
-          const match = refId.match(/\d+/);
+          const match = refId.match(/^RA-CUST-(\d+)$/i);
           if (match) {
-            let num = parseInt(match[0], 10);
-            if (num >= 1000) num = num - 1000 || 1;
+            const num = parseInt(match[1], 10);
             if (!isNaN(num) && num > maxNum) maxNum = num;
           }
         }
@@ -676,30 +768,22 @@ export const CRMProvider = ({ children }) => {
     let newId = customerData.id;
 
     if (isOfficialCustomer) {
-      if (!newId || customers.some(c => c.id === newId || c.customerId === newId)) {
+      if (!newId || !String(newId).startsWith('RA-CUST-') || customers.some(c => c.id === newId || c.customerId === newId)) {
         newId = generateOfficialCustomerId(customers);
       }
-    } else if (!newId || customers.some(c => c.id === newId)) {
-      let maxDbNum = 1000;
-      customers.forEach(c => {
-        if (c.id && typeof c.id === 'string') {
-          const match = c.id.match(/\d+/);
-          if (match) {
-            const num = parseInt(match[0], 10);
-            if (!isNaN(num) && num > maxDbNum) maxDbNum = num;
-          }
-        }
-      });
-      newId = `DB-${maxDbNum + 1}`;
+    } else if (!newId || !/^DB-\d+$/i.test(String(newId)) || customers.some(c => c.id === newId)) {
+      newId = getNextSequentialLocalId(customers, 'DB');
     }
 
     const isSalesMgr = currentUser?.role === 'Sales Manager' || customerData.submittedBy === 'EMP005';
     const resolvedDatabaseType = isSalesMgr ? 'new' : (customerData.databaseType || 'new');
+    const resolvedDatabaseId = isOfficialCustomer ? (customerData.databaseId || getNextSequentialLocalId(customers, 'DB')) : newId;
 
     let newCustomer = normalizeRecordContacts({
       id: newId,
+      databaseId: resolvedDatabaseId,
       isCustomer: isOfficialCustomer,
-      customerId: isOfficialCustomer ? (customerData.customerId || newId) : '',
+      customerId: isOfficialCustomer ? (customerData.customerId || newId) : null,
       name: customerData.name || (customerData.customerType === 'unknown' ? 'Unknown / Lead' : 'Customer'),
       mobile: customerData.mobile,
       altMobile: customerData.altMobile || '',
@@ -713,8 +797,8 @@ export const CRMProvider = ({ children }) => {
       referenceFrom: customerData.referenceFrom || '',
       assignedTo: customerData.assignedTo !== undefined ? customerData.assignedTo : (isSalesMgr ? '' : (currentUser?.id || '')),
       assignedName: customerData.assignedName !== undefined ? customerData.assignedName : (isSalesMgr ? '' : (currentUser?.name || '')),
-      submittedBy: customerData.submittedBy || currentUser?.id || 'EMP005',
-      submittedByName: customerData.submittedByName || currentUser?.name || 'Murugan Velu',
+      submittedBy: customerData.submittedBy || currentUser?.id || 'admin',
+      submittedByName: customerData.submittedByName || currentUser?.name || 'Admin',
       callingStatus: 'Pending',
       lastCallDate: '',
       reminderDate: '',
@@ -724,14 +808,15 @@ export const CRMProvider = ({ children }) => {
       services: customerData.services || []
     });
 
+    const tempId = newCustomer.id;
     setCustomers(prev => [newCustomer, ...prev]);
 
-    // Persist Customer to MySQL Backend
+    // Persist Customer / Database contact to MySQL Backend
     try {
       const res = await api.customers.create(newCustomer);
       if (res && res.success && res.data) {
         newCustomer = { ...newCustomer, ...res.data };
-        setCustomers(prev => [newCustomer, ...prev.filter(c => c.id !== res.data.id && c.id !== newCustomer.id)]);
+        setCustomers(prev => [newCustomer, ...prev.filter(c => c.id !== res.data.id && c.id !== tempId)]);
       }
     } catch (err) {
       console.warn('[CRM Context] Failed to persist customer to MySQL:', err.message);
@@ -886,17 +971,17 @@ export const CRMProvider = ({ children }) => {
     showToast(`Assigned ${customerIds.length} contact(s) to ${rm.name}`, 'success');
   };
 
-  // User Management Actions (Add, Edit, Delete, Toggle Status)
-  const addEmployee = (employeeData) => {
+  // User Management Actions (Add, Edit, Delete, Toggle Status — persisted to MySQL)
+  const addEmployee = async (employeeData) => {
     let empId = (employeeData.id || '').trim().toUpperCase();
 
-    // Auto-generate sequential ID if empty (e.g. EMP006, EMP007)
+    // Auto-generate sequential ID if empty (e.g. EMP001, EMP002)
     if (!empId) {
       let maxNum = 0;
       employees.forEach(e => {
-        const match = e.id?.match(/\d+/);
+        const match = e.id?.match(/^EMP(\d+)$/i);
         if (match) {
-          const num = parseInt(match[0], 10);
+          const num = parseInt(match[1], 10);
           if (num > maxNum) maxNum = num;
         }
       });
@@ -909,7 +994,7 @@ export const CRMProvider = ({ children }) => {
       return { success: false, message: 'Employee ID already exists' };
     }
 
-    const newEmp = {
+    let newEmp = {
       id: empId,
       name: (employeeData.name || '').trim() || 'New Staff',
       role: employeeData.role || 'RM',
@@ -918,12 +1003,26 @@ export const CRMProvider = ({ children }) => {
       email: (employeeData.email || '').trim() || `${empId.toLowerCase()}@rajalakshmy.com`,
       mobile: employeeData.mobile?.trim() ? formatMobileNumber(employeeData.mobile.trim()) : '+91 9840000000',
       location: (employeeData.location || '').trim() || 'Chennai Head Office',
-      password: employeeData.password || 'password123',
+      password: employeeData.password || 'admin123',
       status: employeeData.status || 'Active',
       createdAt: new Date().toISOString()
     };
 
     setEmployees(prev => [newEmp, ...prev]);
+
+    try {
+      const res = await api.users.create(newEmp);
+      if (res && res.success && res.data) {
+        newEmp = { ...newEmp, ...normalizeRecordContacts(res.data) };
+        setEmployees(prev => [newEmp, ...prev.filter(e => e.id !== newEmp.id)]);
+      }
+    } catch (err) {
+      console.warn('[CRM Context] Failed to persist new user to MySQL:', err.message);
+      setEmployees(prev => prev.filter(e => e.id !== empId));
+      showToast(err.message || 'Failed to create user in database', 'error');
+      return { success: false, message: err.message };
+    }
+
     showToast(`Staff member ${newEmp.name} (${newEmp.id}) added successfully`, 'success');
     return { success: true, employee: newEmp };
   };
@@ -942,7 +1041,7 @@ export const CRMProvider = ({ children }) => {
     try {
       const res = await api.users.update(id, updatedFields);
       if (res && res.data) {
-        setEmployees(prev => prev.map(e => e.id === id ? { ...e, ...res.data } : e));
+        setEmployees(prev => prev.map(e => e.id === id ? { ...e, ...normalizeRecordContacts(res.data) } : e));
       }
     } catch (err) {
       console.warn('[CRM Context] Failed to persist user update to database:', err.message);
@@ -952,30 +1051,41 @@ export const CRMProvider = ({ children }) => {
     return true;
   };
 
-  const deleteEmployee = (id) => {
+  const deleteEmployee = async (id) => {
     if (!checkCanEditOrDelete('delete staff accounts')) return false;
-    if (id === 'EMP001') {
-      showToast('Cannot delete Managing Director (Principal Admin)', 'error');
+    if (id === 'admin' || id === currentUser?.id) {
+      showToast('Cannot delete primary Admin or your active account', 'error');
       return false;
     }
     setEmployees(prev => prev.filter(e => e.id !== id));
+    try {
+      await api.users.delete(id);
+    } catch (err) {
+      console.warn('[CRM Context] Failed to delete user from MySQL:', err.message);
+    }
     showToast(`User ${id} removed from system`, 'info');
     return true;
   };
 
-  const toggleEmployeeStatus = (id) => {
-    if (id === 'EMP001') {
-      showToast('Cannot deactivate Principal Admin', 'error');
+  const toggleEmployeeStatus = async (id) => {
+    if (id === 'admin' || id === currentUser?.id) {
+      showToast('Cannot deactivate primary Admin or your active account', 'error');
       return;
     }
+    const target = employees.find(e => e.id === id);
+    const nextStatus = target?.status === 'Active' ? 'Inactive' : 'Active';
     setEmployees(prev => prev.map(e => {
       if (e.id === id) {
-        const nextStatus = e.status === 'Active' ? 'Inactive' : 'Active';
         showToast(`User ${e.name} account is now ${nextStatus}`, 'info');
         return { ...e, status: nextStatus };
       }
       return e;
     }));
+    try {
+      await api.users.update(id, { status: nextStatus });
+    } catch (err) {
+      console.warn('[CRM Context] Failed to update user status in MySQL:', err.message);
+    }
   };
 
   // ----------------------------------------------------
@@ -991,26 +1101,36 @@ export const CRMProvider = ({ children }) => {
     assigneeId = '',
     docCollectionNote = ''
   }) => {
-    const customer = customers.find(c => c.id === customerId);
+    const customer = customers.find(c => c.id === customerId || c.databaseId === customerId || c.customerId === customerId);
     if (!customer) return;
 
     const now = new Date();
     const callDate = now.toISOString().split('T')[0];
     const callTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-    const actionUser = currentUser || { id: 'EMP004', name: 'Ananya Subramanian', role: 'RM' };
+    const actionUser = currentUser || { id: 'admin', name: 'Admin', role: 'Admin' };
     const isPositiveLead = outcome === 'OK' || outcome === 'Field Visit';
     const targetAssignee = isPositiveLead && (assignmentType === 'collect_docs' || assignmentType === 'transfer_case') && assigneeId
       ? employees.find(e => e.id === assigneeId)
       : null;
     const effectiveAssign = targetAssignee ? assignmentType : 'none';
 
-    const newCall = {
-      id: `CALL-${Date.now().toString().slice(-4)}`,
-      customerId,
+    // Only set customerId in calls if the contact has ALREADY converted/logged in (RA-CUST-*);
+    // otherwise keep customerId null and track via databaseId (DB-*)!
+    const isOfficialCust = Boolean(customer.isCustomer && String(customer.customerId || customer.id || '').startsWith('RA-CUST-'));
+    const officialCustomerId = isOfficialCust ? (customer.customerId || customer.id) : null;
+    const mappedDatabaseId = customer.databaseId || (!String(customer.id || '').startsWith('RA-CUST-') ? customer.id : null);
+
+    const tempCallId = getNextSequentialLocalId(calls, 'CALL');
+    let newCall = {
+      id: tempCallId,
+      databaseId: mappedDatabaseId,
+      customerId: officialCustomerId,
       customerName: customer.name,
       mobile: customer.mobile,
       employeeId: actionUser.id,
       employeeName: actionUser.name,
+      callerId: actionUser.id,
+      callerName: actionUser.name,
       callDate,
       callTime,
       duration,
@@ -1027,7 +1147,7 @@ export const CRMProvider = ({ children }) => {
     const prevCallingStatus = customer.callingStatus || 'Pending';
     recordLifecycleEvent({
       mobile: customer.mobile,
-      customerId: customer.isCustomer ? (customer.customerId || customer.id) : '',
+      customerId: officialCustomerId || '',
       customerName: customer.name,
       stage: 'Telecalling',
       action: `Call Attended (${outcome})`,
@@ -1092,14 +1212,14 @@ export const CRMProvider = ({ children }) => {
       customerUpdates.isLead = true;
     }
 
-    setCustomers(prev => prev.map(c => c.id === customerId ? { ...c, ...customerUpdates } : c));
-    releaseCallLock(customerId);
+    setCustomers(prev => prev.map(c => (c.id === customer.id || c.id === customerId) ? { ...c, ...customerUpdates } : c));
+    releaseCallLock(customer.id);
 
     // Persist call log and customer updates directly into MySQL Backend Database
     try {
-      await api.telecalling.logCall({
-        id: newCall.id,
-        customerId: customer.id,
+      const callRes = await api.telecalling.logCall({
+        databaseId: mappedDatabaseId,
+        customerId: officialCustomerId,
         customerName: customer.name,
         mobile: customer.mobile,
         type: 'Outgoing',
@@ -1112,7 +1232,10 @@ export const CRMProvider = ({ children }) => {
         callerId: actionUser.id,
         callerName: actionUser.name
       });
-      await api.customers.update(customerId, customerUpdates);
+      if (callRes && callRes.success && callRes.data) {
+        setCalls(prev => [callRes.data, ...prev.filter(x => x.id !== tempCallId && x.id !== callRes.data.id)]);
+      }
+      await api.customers.update(customer.id, customerUpdates);
     } catch (err) {
       console.warn('[CRM Context] Failed to persist telecalling action to MySQL:', err.message);
     }
@@ -1171,57 +1294,63 @@ export const CRMProvider = ({ children }) => {
             callOutcome: outcome
           };
 
-      setLeads(prevLeads => {
-        // Check if lead already exists for this customer or mobile number
-        const existingIndex = prevLeads.findIndex(l =>
-          (l.sourceCustomerId && l.sourceCustomerId === customerId) ||
-          (l.customerId && l.customerId === customerId) ||
-          (cleanCustomerMobile && l.mobile && l.mobile.replace(/\D/g, '') === cleanCustomerMobile)
-        );
+      const existingLead = leads.find(l =>
+        (mappedDatabaseId && (l.databaseId === mappedDatabaseId || l.sourceCustomerId === mappedDatabaseId)) ||
+        (officialCustomerId && l.customerId === officialCustomerId) ||
+        (cleanCustomerMobile && l.mobile && l.mobile.replace(/\D/g, '') === cleanCustomerMobile)
+      );
 
-        if (existingIndex >= 0) {
-          const updated = [...prevLeads];
-          updated[existingIndex] = {
-            ...updated[existingIndex],
-            sourceCustomerId: updated[existingIndex].sourceCustomerId || customer.id,
-            status: leadStatus,
-            actionedBy: effectiveAssign === 'transfer_case' ? targetAssignee.id : actionUser.id,
-            actionedByName: effectiveAssign === 'transfer_case' ? targetAssignee.name : actionUser.name,
-            remarks: currentLeadRemarks || updated[existingIndex].remarks || '',
-            ...assignmentLeadFields
-          };
-          return updated;
-        } else {
-          const isUnknown = customer.customerType === 'unknown' || customer.name === 'Unknown / Lead';
-          const newLead = {
-            id: `LEAD-${Date.now().toString().slice(-4)}`,
-            sourceCustomerId: customer.id,
-            customerId: customer.isCustomer ? (customer.customerId || customer.id) : '',
-            customerName: isUnknown ? 'Unknown / Lead' : (customer.name || 'Prospect Client'),
-            customerType: customer.customerType || (isUnknown ? 'unknown' : 'known'),
-            mobile: customer.mobile,
-            business: customer.business || '',
-            city: customer.city || '',
-            state: customer.state || '',
-            databaseType: customer.databaseType || '',
-            referenceFrom: customer.referenceFrom || '',
-            documents: customer.documents || [],
-            requiredService: customer.services?.[0]?.name || customer.requiredService || '',
-            estimatedAmount: Number(customer.loanRequirement) || Number(customer.estimatedAmount) || 0,
-            source: customer.source || 'Database',
-            status: leadStatus,
-            actionedBy: effectiveAssign === 'transfer_case' ? targetAssignee.id : actionUser.id,
-            actionedByName: effectiveAssign === 'transfer_case' ? targetAssignee.name : actionUser.name,
-            remarks: currentLeadRemarks,
-            ...assignmentLeadFields
-          };
-          // Persist converted lead to MySQL backend
-          api.leads.create(newLead).catch(err => {
+      if (existingLead) {
+        const updatedLeadObj = {
+          ...existingLead,
+          databaseId: existingLead.databaseId || mappedDatabaseId,
+          sourceCustomerId: existingLead.sourceCustomerId || mappedDatabaseId || customer.id,
+          customerId: officialCustomerId || existingLead.customerId || null,
+          status: leadStatus,
+          actionedBy: effectiveAssign === 'transfer_case' ? targetAssignee.id : actionUser.id,
+          actionedByName: effectiveAssign === 'transfer_case' ? targetAssignee.name : actionUser.name,
+          remarks: currentLeadRemarks || existingLead.remarks || '',
+          ...assignmentLeadFields
+        };
+        setLeads(prevLeads => prevLeads.map(l => l.id === existingLead.id ? updatedLeadObj : l));
+        api.leads.update(existingLead.id, updatedLeadObj).catch(() => {});
+      } else {
+        const isUnknown = customer.customerType === 'unknown' || customer.name === 'Unknown / Lead';
+        const tempLeadId = getNextSequentialLocalId(leads, 'LEAD');
+        const newLead = {
+          id: tempLeadId,
+          databaseId: mappedDatabaseId,
+          sourceCustomerId: mappedDatabaseId || customer.id,
+          customerId: officialCustomerId,
+          customerName: isUnknown ? 'Unknown / Lead' : (customer.name || 'Prospect Client'),
+          customerType: customer.customerType || (isUnknown ? 'unknown' : 'known'),
+          mobile: customer.mobile,
+          business: customer.business || '',
+          city: customer.city || '',
+          state: customer.state || '',
+          databaseType: customer.databaseType || '',
+          referenceFrom: customer.referenceFrom || '',
+          documents: customer.documents || [],
+          requiredService: customer.services?.[0]?.name || customer.requiredService || '',
+          estimatedAmount: Number(customer.loanRequirement) || Number(customer.estimatedAmount) || 0,
+          source: customer.source || 'Database',
+          status: leadStatus,
+          actionedBy: effectiveAssign === 'transfer_case' ? targetAssignee.id : actionUser.id,
+          actionedByName: effectiveAssign === 'transfer_case' ? targetAssignee.name : actionUser.name,
+          remarks: currentLeadRemarks,
+          ...assignmentLeadFields
+        };
+        setLeads(prevLeads => [newLead, ...prevLeads]);
+        api.leads.create(newLead)
+          .then(res => {
+            if (res && res.success && res.data) {
+              setLeads(prevLeads => [res.data, ...prevLeads.filter(l => l.id !== tempLeadId && l.id !== res.data.id)]);
+            }
+          })
+          .catch(err => {
             console.warn('[CRM Context] Failed to persist converted lead to MySQL:', err.message);
           });
-          return [newLead, ...prevLeads];
-        }
-      });
+      }
 
       if (effectiveAssign === 'collect_docs') {
         recordLifecycleEvent({
@@ -1317,8 +1446,11 @@ export const CRMProvider = ({ children }) => {
     const resolvedReference = (activity.source === 'Reference' || activity.source === 'Bills') ? (activity.referenceFrom || '') : '';
     const resolvedCity = activity.city || activity.location || '';
 
+    const tempDbId = getNextSequentialLocalId(customers, 'DB');
     let newActivity = normalizeRecordContacts({
-      id: `ACT-${Date.now().toString().slice(-4)}`,
+      id: tempDbId,
+      databaseId: tempDbId,
+      customerId: null,
       customerName: isKnown ? (activity.customerName || 'Customer') : 'Unknown / Lead',
       mobile: activity.mobile,
       business: activity.business || 'Business / Trading',
@@ -1328,8 +1460,8 @@ export const CRMProvider = ({ children }) => {
       state: activity.state || '',
       source: activity.source,
       referenceFrom: resolvedReference,
-      submittedBy: currentUser?.id || 'EMP005',
-      submittedByName: currentUser?.name || 'Murugan Velu',
+      submittedBy: currentUser?.id || 'admin',
+      submittedByName: currentUser?.name || 'Admin',
       submissionDate: dateStr,
       submissionTime: timeStr,
       classifiedTo: classification,
@@ -1343,16 +1475,17 @@ export const CRMProvider = ({ children }) => {
       const res = await api.dailyActivities.create(newActivity);
       if (res && res.success && res.data) {
         newActivity = { ...newActivity, ...res.data };
-        setActivities(prev => [newActivity, ...prev.filter(a => a.id !== res.data.id && a.id !== newActivity.id)]);
+        setActivities(prev => [newActivity, ...prev.filter(a => a.id !== res.data.id && a.id !== tempDbId)]);
       }
     } catch (err) {
       console.warn('[CRM Context] Failed to persist daily activity to MySQL:', err.message);
     }
 
-    // Keep in-memory database view updated for CustomerDatabasePage (as raw contact, NOT official customer)
+    // Keep in-memory database view updated for CustomerDatabasePage (as raw database contact, NOT official customer)
     const newDbContact = {
       id: newActivity.id,
-      customerId: newActivity.id,
+      databaseId: newActivity.databaseId || newActivity.id,
+      customerId: null,
       isCustomer: false,
       name: newActivity.customerName,
       mobile: newActivity.mobile,
@@ -1369,7 +1502,7 @@ export const CRMProvider = ({ children }) => {
       submissionTime: timeStr,
       createdAt: dateStr
     };
-    setCustomers(prev => [newDbContact, ...prev.filter(c => c.id !== newDbContact.id)]);
+    setCustomers(prev => [newDbContact, ...prev.filter(c => c.id !== newDbContact.id && c.id !== tempDbId)]);
 
     showToast(`Activity saved to New Database (${isKnown ? 'Known' : 'Unknown'})`, 'success');
     return newActivity;
@@ -1454,24 +1587,30 @@ export const CRMProvider = ({ children }) => {
       commitImport: () => {
         setCustomers(prev => {
           let currentList = [...prev];
-          let maxNum = 1000;
+          let maxNum = 0;
           currentList.forEach(c => {
-            if (c.id && typeof c.id === 'string') {
-              const match = c.id.match(/\d+/);
-              if (match) {
-                const num = parseInt(match[0], 10);
-                if (!isNaN(num) && num > maxNum) maxNum = num;
+            [c.id, c.databaseId].forEach(val => {
+              if (val && typeof val === 'string') {
+                const match = val.match(/^DB-(\d+)$/i);
+                if (match) {
+                  const num = parseInt(match[1], 10);
+                  if (!isNaN(num) && num > maxNum) maxNum = num;
+                }
               }
-            }
+            });
           });
 
           const importedCustomers = newCustomersToAdd.map(cust => {
             maxNum += 1;
+            const dbId = `DB-${maxNum}`;
             return {
               ...cust,
-              id: `RA-CUST-${maxNum}`,
-              submittedBy: currentUser?.id || 'EMP005',
-              submittedByName: currentUser?.name || 'Murugan Velu',
+              id: dbId,
+              databaseId: dbId,
+              customerId: null,
+              isCustomer: false,
+              submittedBy: currentUser?.id || 'admin',
+              submittedByName: currentUser?.name || 'Admin',
               callingStatus: 'Pending',
               lastCallDate: '',
               reminderDate: '',
@@ -1480,6 +1619,11 @@ export const CRMProvider = ({ children }) => {
               documents: cust.documents || [],
               services: cust.services || []
             };
+          });
+
+          // Persist imported records to MySQL new_database sequentially
+          importedCustomers.forEach(item => {
+            api.dailyActivities.create(item).catch(() => {});
           });
 
           return [...importedCustomers, ...currentList];
@@ -2059,11 +2203,16 @@ export const CRMProvider = ({ children }) => {
   // ----------------------------------------------------
   // LEADS PIPELINE MANAGEMENT (Req 2 & 7)
   // ----------------------------------------------------
-  const addLead = (leadData) => {
-    const newId = `LEAD-${Date.now().toString().slice(-4)}`;
-    const newLead = normalizeRecordContacts({
-      id: newId,
-      customerId: leadData.customerId || '',
+  const addLead = async (leadData) => {
+    const tempId = getNextSequentialLocalId(leads, 'LEAD');
+    const resolvedCustId = (leadData.customerId && String(leadData.customerId).startsWith('RA-CUST-')) ? leadData.customerId : null;
+    const resolvedDbId = leadData.databaseId || leadData.sourceCustomerId || (!String(leadData.customerId || '').startsWith('RA-CUST-') ? leadData.customerId : null);
+
+    let newLead = normalizeRecordContacts({
+      id: tempId,
+      databaseId: resolvedDbId || null,
+      sourceCustomerId: resolvedDbId || null,
+      customerId: resolvedCustId,
       customerName: leadData.customerName || 'Prospect Lead',
       mobile: leadData.mobile,
       altMobile: leadData.altMobile || '',
@@ -2075,15 +2224,25 @@ export const CRMProvider = ({ children }) => {
       source: leadData.source || 'Direct',
       status: leadData.status || 'New Lead',
       assignedToRole: leadData.assignedToRole || (currentUser?.role === 'Sales Manager' ? 'Sales Manager' : 'RM'),
-      assignedToId: leadData.assignedToId || currentUser?.id || 'EMP004',
-      assignedToName: leadData.assignedToName || currentUser?.name || 'Ananya Subramanian',
-      assignedBy: currentUser?.id || 'EMP004',
-      assignedByName: currentUser?.name || 'Ananya Subramanian',
+      assignedToId: leadData.assignedToId || currentUser?.id || 'admin',
+      assignedToName: leadData.assignedToName || currentUser?.name || 'Admin',
+      assignedBy: currentUser?.id || 'admin',
+      assignedByName: currentUser?.name || 'Admin',
       assignedAt: new Date().toISOString().split('T')[0],
       remarks: leadData.remarks || 'New lead registered'
     });
 
     setLeads(prev => [newLead, ...prev]);
+    try {
+      const res = await api.leads.create(newLead);
+      if (res && res.success && res.data) {
+        newLead = { ...newLead, ...res.data };
+        setLeads(prev => [newLead, ...prev.filter(l => l.id !== tempId && l.id !== res.data.id)]);
+      }
+    } catch (err) {
+      console.warn('[CRM Context] Failed to persist lead to MySQL:', err.message);
+    }
+
     recordLifecycleEvent({
       mobile: newLead.mobile,
       customerId: newLead.customerId || '',
@@ -2092,8 +2251,8 @@ export const CRMProvider = ({ children }) => {
       stage: 'Lead Pipeline',
       action: 'Lead Created',
       toStatus: newLead.status,
-      actorId: currentUser?.id || 'EMP004',
-      actorName: currentUser?.name || 'Ananya Subramanian',
+      actorId: currentUser?.id || 'admin',
+      actorName: currentUser?.name || 'Admin',
       actorRole: currentUser?.role || '',
       assigneeId: newLead.assignedToId,
       assigneeName: newLead.assignedToName,
@@ -2107,6 +2266,10 @@ export const CRMProvider = ({ children }) => {
   // Assign Lead (Req 7: RM can assign to himself or assign person of the Sales Manager role)
   const assignLead = (leadId, assigneeId, assigneeName, assigneeRole) => {
     const existingLead = leads.find(l => l.id === leadId);
+    const assignedAt = new Date().toISOString().split('T')[0];
+    const nextRemarks = existingLead
+      ? `${existingLead.remarks ? existingLead.remarks + ' | ' : ''}Assigned to ${assigneeName} (${assigneeRole}) by ${currentUser?.name || 'RM'}`
+      : '';
     setLeads(prev => prev.map(l => {
       if (l.id === leadId) {
         return {
@@ -2114,14 +2277,23 @@ export const CRMProvider = ({ children }) => {
           assignedToId: assigneeId,
           assignedToName: assigneeName,
           assignedToRole: assigneeRole,
-          assignedBy: currentUser?.id || 'EMP004',
-          assignedByName: currentUser?.name || 'Ananya Subramanian',
-          assignedAt: new Date().toISOString().split('T')[0],
+          assignedBy: currentUser?.id || 'admin',
+          assignedByName: currentUser?.name || 'Admin',
+          assignedAt,
           remarks: `${l.remarks ? l.remarks + ' | ' : ''}Assigned to ${assigneeName} (${assigneeRole}) by ${currentUser?.name || 'RM'}`
         };
       }
       return l;
     }));
+    api.leads.update(leadId, {
+      assignedToId: assigneeId,
+      assignedToName: assigneeName,
+      assignedToRole: assigneeRole,
+      assignedById: currentUser?.id || 'admin',
+      assignedByName: currentUser?.name || 'Admin',
+      assignedAt,
+      remarks: nextRemarks
+    }).catch(() => {});
     if (existingLead) {
       recordLifecycleEvent({
         mobile: existingLead.mobile,
@@ -2132,8 +2304,8 @@ export const CRMProvider = ({ children }) => {
         action: existingLead.assignedToId ? 'Lead Reassigned' : 'Lead Assigned',
         fromStatus: existingLead.assignedToName || 'Unassigned',
         toStatus: `${assigneeName} (${assigneeRole})`,
-        actorId: currentUser?.id || 'EMP004',
-        actorName: currentUser?.name || 'Ananya Subramanian',
+        actorId: currentUser?.id || 'admin',
+        actorName: currentUser?.name || 'Admin',
         actorRole: currentUser?.role || 'RM',
         assigneeId,
         assigneeName,
@@ -2149,6 +2321,7 @@ export const CRMProvider = ({ children }) => {
     const normalizedUpdates = normalizeRecordContacts(updates);
     const existingLead = leads.find(l => l.id === leadId);
     setLeads(prev => prev.map(l => l.id === leadId ? { ...l, ...normalizedUpdates } : l));
+    api.leads.update(leadId, normalizedUpdates).catch(() => {});
 
     if (existingLead) {
       const statusChanged = normalizedUpdates.status && normalizedUpdates.status !== existingLead.status;
@@ -2161,14 +2334,14 @@ export const CRMProvider = ({ children }) => {
         action: statusChanged ? `Lead Status Changed to ${normalizedUpdates.status}` : 'Lead Profile Updated',
         fromStatus: statusChanged ? (existingLead.status || '') : '',
         toStatus: statusChanged ? normalizedUpdates.status : '',
-        actorId: currentUser?.id || 'EMP004',
-        actorName: currentUser?.name || 'Ananya Subramanian',
+        actorId: currentUser?.id || 'admin',
+        actorName: currentUser?.name || 'Admin',
         actorRole: currentUser?.role || '',
         details: normalizedUpdates.remarks || (statusChanged ? `Status updated from ${existingLead.status} to ${normalizedUpdates.status}` : 'Customer/service details updated in Lead profile')
       });
     }
 
-    const linkedCustId = existingLead?.sourceCustomerId || existingLead?.customerId;
+    const linkedCustId = existingLead?.databaseId || existingLead?.sourceCustomerId || existingLead?.customerId;
     if (linkedCustId) {
       const custUpdates = {};
       if (normalizedUpdates.customerName !== undefined) custUpdates.name = normalizedUpdates.customerName;
@@ -2183,7 +2356,7 @@ export const CRMProvider = ({ children }) => {
       if (normalizedUpdates.documents !== undefined) custUpdates.documents = normalizedUpdates.documents;
 
       if (Object.keys(custUpdates).length > 0) {
-        setCustomers(prev => prev.map(c => (c.id === linkedCustId || c.customerId === linkedCustId) ? { ...c, ...custUpdates } : c));
+        setCustomers(prev => prev.map(c => (c.id === linkedCustId || c.databaseId === linkedCustId || c.customerId === linkedCustId) ? { ...c, ...custUpdates } : c));
       }
     }
 
@@ -2193,6 +2366,7 @@ export const CRMProvider = ({ children }) => {
   const deleteLead = (leadId) => {
     if (!checkCanEditOrDelete('delete leads')) return;
     setLeads(prev => prev.filter(l => l.id !== leadId));
+    api.leads.delete(leadId).catch(() => {});
     showToast('Lead record removed', 'info');
   };
 
@@ -2205,38 +2379,49 @@ export const CRMProvider = ({ children }) => {
     return d.toISOString().split('T')[0];
   };
 
-  // Add Bank Login (Req 4, 6: Ensure person is added as a customer with auto-generated Customer ID, NOT a login ID)
-  const addBankLogin = (loginData) => {
+  // Add Bank Login (Generates Customer ID RA-CUST-X ONLY upon login & maps with databaseId DB-X)
+  const addBankLogin = async (loginData) => {
     const todayStr = new Date().toISOString().split('T')[0];
+    const cleanMobile = loginData.mobile ? loginData.mobile.replace(/\D/g, '').slice(-10) : '';
 
-    // Ensure customer exists in Customer Directory (Req 6: Login persons all are as a customers)
-    let custId = loginData.customerId;
+    // Find linked database/customer record
     const existingCust = customers.find(c =>
-      (loginData.sourceCustomerId && c.id === loginData.sourceCustomerId) ||
-      (custId && (c.id === custId || c.customerId === custId)) ||
-      (loginData.mobile && c.mobile?.replace(/\D/g, '').slice(-10) === loginData.mobile?.replace(/\D/g, '').slice(-10))
+      (loginData.databaseId && (c.databaseId === loginData.databaseId || c.id === loginData.databaseId)) ||
+      (loginData.sourceCustomerId && (c.id === loginData.sourceCustomerId || c.databaseId === loginData.sourceCustomerId)) ||
+      (loginData.customerId && String(loginData.customerId).startsWith('RA-CUST-') && (c.id === loginData.customerId || c.customerId === loginData.customerId)) ||
+      (cleanMobile && c.mobile?.replace(/\D/g, '').slice(-10) === cleanMobile)
     );
 
-    if (existingCust) {
-      custId = (existingCust.isCustomer && (existingCust.customerId || existingCust.id))
-        ? (existingCust.customerId || existingCust.id)
-        : (custId || generateOfficialCustomerId(customers));
+    const resolvedDbId =
+      loginData.databaseId ||
+      existingCust?.databaseId ||
+      (existingCust && !String(existingCust.id || '').startsWith('RA-CUST-') ? existingCust.id : null) ||
+      (loginData.sourceCustomerId && !String(loginData.sourceCustomerId).startsWith('RA-CUST-') ? loginData.sourceCustomerId : null) ||
+      getNextSequentialLocalId(customers, 'DB');
 
+    let custId = (loginData.customerId && String(loginData.customerId).startsWith('RA-CUST-'))
+      ? loginData.customerId
+      : (existingCust?.isCustomer && String(existingCust.customerId || existingCust.id || '').startsWith('RA-CUST-'))
+      ? (existingCust.customerId || existingCust.id)
+      : generateOfficialCustomerId(customers);
+
+    if (existingCust) {
       setCustomers(prev => prev.map(c => c.id === existingCust.id ? {
         ...c,
+        id: custId,
         isCustomer: true,
         customerId: custId,
+        databaseId: resolvedDbId,
         name: loginData.customerName || c.name,
         dob: loginData.dob || c.dob,
         business: loginData.business || c.business,
         city: loginData.city || c.city
       } : c));
     } else {
-      custId = custId || generateOfficialCustomerId(customers);
-
-      addCustomer({
+      const optimisticCustomer = normalizeRecordContacts({
         id: custId,
         customerId: custId,
+        databaseId: resolvedDbId,
         isCustomer: true,
         name: loginData.customerName || 'New Loan Client',
         dob: loginData.dob || '',
@@ -2246,12 +2431,29 @@ export const CRMProvider = ({ children }) => {
         state: loginData.state || '',
         customerType: 'known',
         databaseType: 'new',
-        source: 'Bank Login'
+        source: loginData.source || 'Bank Login',
+        createdAt: todayStr
       });
+      setCustomers(prev => [optimisticCustomer, ...prev]);
     }
 
+    // Map generated customerId with databaseId across local calls & leads immediately
+    setCalls(prev => prev.map(call => {
+      const matchesDb = resolvedDbId && (call.databaseId === resolvedDbId || call.customerId === resolvedDbId);
+      const matchesMob = cleanMobile && getClean10Digits(call.mobile) === cleanMobile;
+      return (matchesDb || matchesMob)
+        ? { ...call, customerId: custId, databaseId: call.databaseId || resolvedDbId }
+        : call;
+    }));
+    setLeads(prev => prev.map(lead => {
+      const matchesDb = resolvedDbId && (lead.databaseId === resolvedDbId || lead.sourceCustomerId === resolvedDbId);
+      const matchesMob = cleanMobile && getClean10Digits(lead.mobile) === cleanMobile;
+      return (matchesDb || matchesMob)
+        ? { ...lead, customerId: custId, databaseId: lead.databaseId || resolvedDbId }
+        : lead;
+    }));
+
     // Determine sequential file number for this customer (1st created: 1, 2nd: 2, 3rd: 3...)
-    const cleanMobile = loginData.mobile ? loginData.mobile.replace(/\D/g, '').slice(-10) : '';
     const custExistingLogins = bankLogins.filter(b => {
       const bMobile = b.mobile ? b.mobile.replace(/\D/g, '').slice(-10) : '';
       return (cleanMobile && bMobile === cleanMobile) || (b.customerId && b.customerId === custId);
@@ -2259,11 +2461,13 @@ export const CRMProvider = ({ children }) => {
     const maxExistingFileNum = custExistingLogins.reduce((max, l) => Math.max(max, l.fileNumber || 0), 0);
     const nextFileNumber = Math.max(maxExistingFileNum + 1, custExistingLogins.length + 1);
 
-    const loginUniqueId = loginData.id || `${custId}-BL-${Date.now().toString().slice(-4)}`;
-    const newLogin = {
-      id: loginUniqueId,
-      loginId: loginUniqueId,
+    const tempLoginId = getNextSequentialLocalId(bankLogins, 'LOGIN');
+    let newLogin = {
+      id: tempLoginId,
+      loginId: tempLoginId,
+      databaseId: resolvedDbId,
       customerId: custId,
+      sourceCustomerId: existingCust?.id || loginData.sourceCustomerId || resolvedDbId,
       fileNumber: nextFileNumber,
       createdAt: new Date().toISOString(),
       customerName: loginData.customerName,
@@ -2284,17 +2488,17 @@ export const CRMProvider = ({ children }) => {
       lastUpdateDate: todayStr,
       nextFollowUpDate: addTwoDays(loginData.loginDate || todayStr), // Every 2 days reminder (Req 4)
       status: 'In Progress',
-      assignedRMId: loginData.assignedRMId || currentUser?.id || 'EMP004',
-      assignedRMName: loginData.assignedRMName || currentUser?.name || 'Ananya Subramanian',
-      assignedToRole: loginData.assignedToRole || currentUser?.role || 'RM',
-      createdBy: loginData.createdBy || currentUser?.id || 'EMP004',
-      createdByName: loginData.createdByName || currentUser?.name || 'Ananya Subramanian',
-      createdByRole: loginData.createdByRole || currentUser?.role || 'RM',
-      submittedBy: loginData.submittedBy || currentUser?.id || 'EMP004',
-      submittedByName: loginData.submittedByName || currentUser?.name || 'Ananya Subramanian',
+      assignedRMId: loginData.assignedRMId || currentUser?.id || 'admin',
+      assignedRMName: loginData.assignedRMName || currentUser?.name || 'Admin',
+      assignedToRole: loginData.assignedToRole || currentUser?.role || 'Admin',
+      createdBy: loginData.createdBy || currentUser?.id || 'admin',
+      createdByName: loginData.createdByName || currentUser?.name || 'Admin',
+      createdByRole: loginData.createdByRole || currentUser?.role || 'Admin',
+      submittedBy: loginData.submittedBy || currentUser?.id || 'admin',
+      submittedByName: loginData.submittedByName || currentUser?.name || 'Admin',
       updates: [
         {
-          id: `UPD-${Date.now().toString().slice(-4)}`,
+          id: 'UPD-1',
           date: todayStr,
           note: loginData.notes || `File logged in with ${loginData.bankName || 'Bank'}`,
           updatedBy: currentUser?.name || 'RM'
@@ -2305,11 +2509,49 @@ export const CRMProvider = ({ children }) => {
     };
 
     setBankLogins(prev => [newLogin, ...prev]);
+
+    // Persist Bank Login to MySQL (Backend generates/confirms sequential RA-CUST-X and maps databaseId across all tables)
+    try {
+      const res = await api.bankLogins.create({
+        ...newLogin,
+        notes: loginData.notes || `File logged in with ${newLogin.bankName}`
+      });
+      if (res && res.success && res.data) {
+        newLogin = { ...newLogin, ...res.data };
+        custId = res.data.customerId || custId;
+        const confirmedDbId = res.data.databaseId || resolvedDbId;
+
+        setBankLogins(prev => [newLogin, ...prev.filter(b => b.id !== tempLoginId && b.id !== newLogin.id)]);
+        if (res.mappedCustomer && res.mappedCustomer.id) {
+          setCustomers(prev => [
+            res.mappedCustomer,
+            ...prev.filter(c => c.id !== res.mappedCustomer.id && c.id !== custId && (!confirmedDbId || c.id !== confirmedDbId))
+          ]);
+        }
+        setCalls(prev => prev.map(call => {
+          const matchesDb = confirmedDbId && (call.databaseId === confirmedDbId || call.customerId === confirmedDbId);
+          const matchesMob = cleanMobile && getClean10Digits(call.mobile) === cleanMobile;
+          return (matchesDb || matchesMob)
+            ? { ...call, customerId: custId, databaseId: call.databaseId || confirmedDbId }
+            : call;
+        }));
+        setLeads(prev => prev.map(lead => {
+          const matchesDb = confirmedDbId && (lead.databaseId === confirmedDbId || lead.sourceCustomerId === confirmedDbId);
+          const matchesMob = cleanMobile && getClean10Digits(lead.mobile) === cleanMobile;
+          return (matchesDb || matchesMob)
+            ? { ...lead, customerId: custId, databaseId: lead.databaseId || confirmedDbId }
+            : lead;
+        }));
+      }
+    } catch (err) {
+      console.warn('[CRM Context] Failed to persist bank login to MySQL:', err.message);
+    }
+
     if (!loginData._skipAudit) {
       recordLifecycleEvent({
         mobile: newLogin.mobile,
         customerId: custId,
-        loginId: loginUniqueId,
+        loginId: newLogin.id,
         customerName: newLogin.customerName,
         stage: 'Bank Login',
         action: `Logged In with ${newLogin.bankName}`,
@@ -2329,70 +2571,33 @@ export const CRMProvider = ({ children }) => {
     return newLogin;
   };
 
-  // Convert Lead to Login (Auto-generates Customer ID RA-CUST-XXXX, NOT a login ID)
-  const convertLeadToLogin = (leadId, loginData) => {
+  // Convert Lead to Login (Auto-generates Customer ID RA-CUST-X upon Bank Login & maps with databaseId)
+  const convertLeadToLogin = async (leadId, loginData) => {
     const lead = leads.find(l => l.id === leadId);
     if (!lead) return;
 
-    // Check if customer already exists or auto-generate official RA-CUST- ID
-    let custId = lead.customerId;
+    const cleanLeadMob = getClean10Digits(lead.mobile);
     const existingCust = customers.find(c =>
-      (lead.sourceCustomerId && c.id === lead.sourceCustomerId) ||
-      (custId && (c.id === custId || c.customerId === custId)) ||
-      (lead.mobile && c.mobile?.replace(/\D/g, '').slice(-10) === lead.mobile?.replace(/\D/g, '').slice(-10))
+      (lead.databaseId && (c.databaseId === lead.databaseId || c.id === lead.databaseId)) ||
+      (lead.sourceCustomerId && (c.id === lead.sourceCustomerId || c.databaseId === lead.sourceCustomerId)) ||
+      (lead.customerId && String(lead.customerId).startsWith('RA-CUST-') && (c.id === lead.customerId || c.customerId === lead.customerId)) ||
+      (cleanLeadMob && getClean10Digits(c.mobile) === cleanLeadMob)
     );
 
-    if (existingCust) {
-      custId = (existingCust.isCustomer && (existingCust.customerId || existingCust.id))
-        ? (existingCust.customerId || existingCust.id)
-        : generateOfficialCustomerId(customers);
-
-      setCustomers(prev => prev.map(c => c.id === existingCust.id ? {
-        ...c,
-        isCustomer: true,
-        customerId: custId,
-        name: lead.customerName || c.name,
-        business: lead.business || c.business,
-        city: lead.city || c.city,
-        state: lead.state || c.state,
-        altMobile: lead.altMobile || c.altMobile || '',
-        address: lead.address || c.address || '',
-        documents: (lead.documents && lead.documents.length > 0) ? lead.documents : (c.documents || [])
-      } : c));
-    } else {
-      custId = generateOfficialCustomerId(customers);
-
-      // Automatically register into Customer Management directory
-      addCustomer({
-        id: custId,
-        customerId: custId,
-        isCustomer: true,
-        name: lead.customerName || 'Customer',
-        mobile: lead.mobile,
-        business: lead.business || 'General Business',
-        city: lead.city || 'Chennai',
-        state: lead.state || 'Tamil Nadu',
-        altMobile: lead.altMobile || '',
-        address: lead.address || '',
-        documents: lead.documents || [],
-        customerType: 'known',
-        databaseType: 'new',
-        source: lead.source || 'Lead Pipeline'
-      });
-    }
-
+    const databaseId = lead.databaseId || existingCust?.databaseId || (existingCust && !String(existingCust.id || '').startsWith('RA-CUST-') ? existingCust.id : null) || lead.sourceCustomerId || null;
     const targetAssigneeId = loginData.assignedRMId || currentUser?.id || lead.assignedToId;
     const targetAssigneeName = loginData.assignedRMName || currentUser?.name || lead.assignedToName;
     const targetAssigneeRole = loginData.assignedToRole || currentUser?.role || lead.assignedToRole || 'RM';
 
-    const createdLogin = addBankLogin({
-      id: custId,
-      customerId: custId,
-      sourceCustomerId: existingCust?.id || lead.sourceCustomerId || custId,
+    const createdLogin = await addBankLogin({
+      databaseId,
+      customerId: (lead.customerId && String(lead.customerId).startsWith('RA-CUST-')) ? lead.customerId : undefined,
+      sourceCustomerId: existingCust?.id || lead.sourceCustomerId || databaseId,
       customerName: lead.customerName,
       mobile: lead.mobile,
       business: lead.business,
       city: lead.city,
+      state: lead.state,
       bankName: loginData.bankName,
       loanType: loginData.loanType || lead.requiredService,
       loanAmount: loginData.loanAmount || lead.estimatedAmount,
@@ -2400,37 +2605,41 @@ export const CRMProvider = ({ children }) => {
       assignedRMId: targetAssigneeId,
       assignedRMName: targetAssigneeName,
       assignedToRole: targetAssigneeRole,
-      createdBy: currentUser?.id || lead.assignedBy || 'EMP004',
-      createdByName: currentUser?.name || lead.assignedByName || 'Ananya Subramanian',
+      createdBy: currentUser?.id || lead.assignedBy || 'admin',
+      createdByName: currentUser?.name || lead.assignedByName || 'Admin',
       createdByRole: currentUser?.role || 'RM',
-      submittedBy: currentUser?.id || 'EMP004',
-      submittedByName: currentUser?.name || 'Ananya Subramanian',
+      submittedBy: currentUser?.id || 'admin',
+      submittedByName: currentUser?.name || 'Admin',
       notes: loginData.notes || `Converted from Lead #${lead.id}`,
       _skipAudit: true
     });
 
-    setLeads(prev => prev.map(l => l.id === leadId ? {
-      ...l,
-      customerId: custId, // Auto-assign the generated Customer ID to the lead!
+    const custId = createdLogin?.customerId || lead.customerId || generateOfficialCustomerId(customers);
+    const updatedLeadPayload = {
+      customerId: custId,
+      databaseId: createdLogin?.databaseId || databaseId,
       assignedToId: targetAssigneeId,
       assignedToName: targetAssigneeName,
       assignedToRole: targetAssigneeRole,
       status: 'Converted to Login',
-      remarks: `${l.remarks ? l.remarks + ' | ' : ''}Customer ID: ${custId} (Bank Login with ${loginData.bankName})`
-    } : l));
+      remarks: `${lead.remarks ? lead.remarks + ' | ' : ''}Customer ID: ${custId} (Bank Login with ${loginData.bankName})`
+    };
+
+    setLeads(prev => prev.map(l => l.id === leadId ? { ...l, ...updatedLeadPayload } : l));
+    api.leads.update(leadId, updatedLeadPayload).catch(() => {});
 
     recordLifecycleEvent({
       mobile: lead.mobile,
       customerId: custId,
       leadId: lead.id,
-      loginId: createdLogin?.id || custId,
+      loginId: createdLogin?.id || '',
       customerName: lead.customerName,
       stage: 'Bank Login',
       action: `Status Changed to Login (${loginData.bankName})`,
       fromStatus: lead.status || 'Lead',
       toStatus: 'Converted to Login',
-      actorId: currentUser?.id || 'EMP004',
-      actorName: currentUser?.name || 'Ananya Subramanian',
+      actorId: currentUser?.id || 'admin',
+      actorName: currentUser?.name || 'Admin',
       actorRole: currentUser?.role || 'RM',
       assigneeId: targetAssigneeId,
       assigneeName: targetAssigneeName,
@@ -2571,23 +2780,31 @@ export const CRMProvider = ({ children }) => {
     const nextDate = addTwoDays(todayStr);
     const login = bankLogins.find(l => l.id === loginId || l.loginId === loginId);
 
+    const newUpdate = {
+      id: `UPD-${((login?.updates?.length || 0) + 1)}`,
+      date: todayStr,
+      note: updateNote,
+      updatedBy: currentUser?.name || 'RM'
+    };
+    const nextUpdates = [newUpdate, ...(login?.updates || [])];
+
     setBankLogins(prev => prev.map(l => {
       if (l.id === loginId || l.loginId === loginId) {
-        const newUpdate = {
-          id: `UPD-${Date.now().toString().slice(-4)}`,
-          date: todayStr,
-          note: updateNote,
-          updatedBy: currentUser?.name || 'RM'
-        };
         return {
           ...l,
           lastUpdateDate: todayStr,
           nextFollowUpDate: nextDate,
-          updates: [newUpdate, ...(l.updates || [])]
+          updates: nextUpdates
         };
       }
       return l;
     }));
+
+    api.bankLogins.update(login?.id || loginId, {
+      lastUpdateDate: todayStr,
+      nextFollowUpDate: nextDate,
+      updates: nextUpdates
+    }).catch(() => {});
 
     if (login) {
       recordLifecycleEvent({
@@ -2599,7 +2816,7 @@ export const CRMProvider = ({ children }) => {
         action: '2-Day Bank File Update',
         fromStatus: login.status,
         toStatus: login.status,
-        actorId: currentUser?.id || 'EMP004',
+        actorId: currentUser?.id || 'admin',
         actorName: currentUser?.name || 'RM',
         actorRole: currentUser?.role || 'RM',
         bankName: login.bankName,
@@ -2626,7 +2843,7 @@ export const CRMProvider = ({ children }) => {
       interestRate: resolvedInterestRate,
       disbursementDate: disbursementDate || todayStr,
       disbursedTime: timeStr,
-      disbursedById: currentUser?.id || 'EMP004',
+      disbursedById: currentUser?.id || 'admin',
       disbursedByName: currentUser?.name || 'RM',
       disbursedByRole: currentUser?.role || 'RM',
       remarks: remarks || ''
@@ -2642,25 +2859,35 @@ export const CRMProvider = ({ children }) => {
       ? disburseData.loanAmount
       : `₹ ${disburseData.loanAmount}`;
 
+    const disburseUpdate = {
+      id: `UPD-${((login.updates?.length || 0) + 1)}`,
+      date: todayStr,
+      note: `Loan Disbursed: ${displayAmt} via ${disburseData.bankName} (${disburseData.loanType}${resolvedInterestRate ? ` @ ${resolvedInterestRate}` : ''})${remarks ? `. ${remarks}` : ''}`,
+      updatedBy: currentUser?.name || 'RM'
+    };
+    const nextUpdates = [disburseUpdate, ...(login.updates || [])];
+
     setBankLogins(prev => prev.map(l => {
       if (l.id === loginId || l.loginId === loginId) {
-        const disburseUpdate = {
-          id: `UPD-${Date.now().toString().slice(-4)}`,
-          date: todayStr,
-          note: `Loan Disbursed: ${displayAmt} via ${disburseData.bankName} (${disburseData.loanType}${resolvedInterestRate ? ` @ ${resolvedInterestRate}` : ''})${remarks ? `. ${remarks}` : ''}`,
-          updatedBy: currentUser?.name || 'RM'
-        };
         return {
           ...l,
           status: 'Disbursed',
           interestRate: resolvedInterestRate || l.interestRate || '',
           lastUpdateDate: todayStr,
           disbursementDetails: disburseData,
-          updates: [disburseUpdate, ...(l.updates || [])]
+          updates: nextUpdates
         };
       }
       return l;
     }));
+
+    api.bankLogins.update(login.id || loginId, {
+      status: 'Disbursed',
+      interestRate: resolvedInterestRate || login.interestRate || '',
+      lastUpdateDate: todayStr,
+      disbursementDetails: disburseData,
+      updates: nextUpdates
+    }).catch(() => {});
 
     recordLifecycleEvent({
       mobile: login.mobile,
@@ -2673,7 +2900,7 @@ export const CRMProvider = ({ children }) => {
       toStatus: 'Disbursed',
       date: disburseData.disbursementDate,
       time: timeStr,
-      actorId: currentUser?.id || 'EMP004',
+      actorId: currentUser?.id || 'admin',
       actorName: currentUser?.name || 'RM',
       actorRole: currentUser?.role || 'RM',
       bankName: disburseData.bankName,
@@ -2700,29 +2927,38 @@ export const CRMProvider = ({ children }) => {
     const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     const login = bankLogins.find(l => l.id === loginId || l.loginId === loginId);
 
+    const rejectUpdate = {
+      id: `UPD-${((login?.updates?.length || 0) + 1)}`,
+      date: todayStr,
+      note: `File Rejected: ${remarks}`,
+      updatedBy: currentUser?.name || 'RM'
+    };
+    const nextUpdates = [rejectUpdate, ...(login?.updates || [])];
+
     setBankLogins(prev => prev.map(l => {
       if (l.id === loginId || l.loginId === loginId) {
-        const rejectUpdate = {
-          id: `UPD-${Date.now().toString().slice(-4)}`,
-          date: todayStr,
-          note: `File Rejected: ${remarks}`,
-          updatedBy: currentUser?.name || 'RM'
-        };
         return {
           ...l,
           status: 'Rejected',
           lastUpdateDate: todayStr,
           rejectionRemarks: remarks,
-          rejectedById: currentUser?.id || 'EMP004',
+          rejectedById: currentUser?.id || 'admin',
           rejectedByName: currentUser?.name || 'RM',
           rejectedByRole: currentUser?.role || 'RM',
           rejectedDate: todayStr,
           rejectedTime: timeStr,
-          updates: [rejectUpdate, ...(l.updates || [])]
+          updates: nextUpdates
         };
       }
       return l;
     }));
+
+    api.bankLogins.update(login?.id || loginId, {
+      status: 'Rejected',
+      lastUpdateDate: todayStr,
+      rejectionRemarks: remarks,
+      updates: nextUpdates
+    }).catch(() => {});
 
     if (login) {
       recordLifecycleEvent({
@@ -2736,7 +2972,7 @@ export const CRMProvider = ({ children }) => {
         toStatus: 'Rejected',
         date: todayStr,
         time: timeStr,
-        actorId: currentUser?.id || 'EMP004',
+        actorId: currentUser?.id || 'admin',
         actorName: currentUser?.name || 'RM',
         actorRole: currentUser?.role || 'RM',
         bankName: login.bankName,
@@ -2752,6 +2988,7 @@ export const CRMProvider = ({ children }) => {
   const deleteBankLogin = (loginId) => {
     if (!checkCanEditOrDelete('delete bank login records')) return;
     setBankLogins(prev => prev.filter(b => b.id !== loginId && b.loginId !== loginId));
+    api.bankLogins.delete(loginId).catch(() => {});
     showToast('Bank login record removed', 'info');
   };
 

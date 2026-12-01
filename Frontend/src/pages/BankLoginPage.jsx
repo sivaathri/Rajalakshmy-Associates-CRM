@@ -440,17 +440,13 @@ export const BankLoginPage = () => {
     setIsNumberConfirmed(true);
   };
 
-  // Helper: Format customer ID so it starts with 1 (e.g. RA-CUST-1 instead of RA-CUST-1001)
+  // Helper: Format customer ID starting with 1 (supports 1,00,000+ IDs without collisions)
   const formatDisplayCustomerId = (id) => {
     if (!id) return 'RA-CUST-1';
     const str = String(id).trim();
     const match = str.match(/^RA-CUST-(\d+)$/i);
     if (match) {
-      const num = parseInt(match[1], 10);
-      if (num >= 1000) {
-        return `RA-CUST-${num - 1000 === 0 ? 1 : num - 1000}`;
-      }
-      return `RA-CUST-${num}`;
+      return `RA-CUST-${parseInt(match[1], 10)}`;
     }
     return str;
   };
@@ -646,6 +642,7 @@ export const BankLoginPage = () => {
 
     addBankLogin({
       customerId: selectedCustomerId,
+      databaseId: sourceCustomerId && !String(sourceCustomerId).startsWith('RA-CUST-') ? sourceCustomerId : '',
       sourceCustomerId,
       customerName: customerName.trim() || 'New Loan Client',
       dob: customerDob,

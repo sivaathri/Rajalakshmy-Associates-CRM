@@ -555,23 +555,26 @@ export const TelecallingPage = () => {
 
   // Filtered Call History for Reports
   const filteredCalls = useMemo(() => {
-    const todayStr = '2026-11-16'; // Current local system date
+    const todayIso = new Date().toISOString().split('T')[0];
+    const currentMonthPrefix = todayIso.slice(0, 7);
     return calls.filter(call => {
+      const empId = call.callerId || call.employeeId;
+      const cDate = call.callDate || (call.calledAt ? String(call.calledAt).slice(0, 10) : '');
       // Role scope: RM strictly sees only calls they personally logged
-      if (currentUser?.role === 'RM' && call.employeeId !== currentUser.id) {
+      if (currentUser?.role === 'RM' && empId !== currentUser.id) {
         return false;
       }
 
       // Date range filters
       if (reportDateRange === 'today') {
-        if (call.callDate !== todayStr && call.callDate !== new Date().toISOString().split('T')[0]) {
+        if (cDate !== todayIso) {
           return false;
         }
       } else if (reportDateRange === 'range') {
-        if (customStartDate && call.callDate < customStartDate) return false;
-        if (customEndDate && call.callDate > customEndDate) return false;
+        if (customStartDate && cDate < customStartDate) return false;
+        if (customEndDate && cDate > customEndDate) return false;
       } else if (reportDateRange === 'this-month') {
-        if (!call.callDate.startsWith('2026-11')) return false;
+        if (!cDate.startsWith(currentMonthPrefix)) return false;
       }
 
       // Outcome filter
@@ -651,8 +654,10 @@ export const TelecallingPage = () => {
     return filteredMyNumbers.slice(start, start + itemsPerPage);
   }, [filteredMyNumbers, myNumbersPage, itemsPerPage]);
   const todayCallsCount = calls.filter(c => {
-    const isToday = c.callDate === '2026-11-16' || c.callDate === new Date().toISOString().split('T')[0];
-    return currentUser?.role === 'RM' ? (isToday && c.employeeId === currentUser.id) : isToday;
+    const cDate = c.callDate || (c.calledAt ? String(c.calledAt).slice(0, 10) : '');
+    const empId = c.callerId || c.employeeId;
+    const isToday = cDate === new Date().toISOString().split('T')[0];
+    return currentUser?.role === 'RM' ? (isToday && empId === currentUser.id) : isToday;
   }).length;
 
   const outcomeCounts = {
@@ -1375,21 +1380,31 @@ export const TelecallingPage = () => {
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
                     Prior Telecalling Records for this Contact
                   </h4>
-                  {calls.filter(c => c.customerId === currentFocusedContact.id).length === 0 ? (
-                    <div className="text-center py-6 text-xs text-slate-400 italic bg-slate-50 rounded-xl border border-slate-200">
-                      No previous calls logged for this customer. Enter response above after dialing on personal mobile.
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {calls.filter(c => c.customerId === currentFocusedContact.id).map(c => (
+                  {(() => {
+                    const focusedMob = String(currentFocusedContact.mobile || '').replace(/\D/g, '').slice(-10);
+                    const focusedCalls = calls.filter(c =>
+                      (c.databaseId && (c.databaseId === currentFocusedContact.id || c.databaseId === currentFocusedContact.databaseId)) ||
+                      (c.customerId && (c.customerId === currentFocusedContact.id || c.customerId === currentFocusedContact.customerId)) ||
+                      (focusedMob.length === 10 && String(c.mobile || '').replace(/\D/g, '').slice(-10) === focusedMob)
+                    );
+                    if (focusedCalls.length === 0) {
+                      return (
+                        <div className="text-center py-6 text-xs text-slate-400 italic bg-slate-50 rounded-xl border border-slate-200">
+                          No previous calls logged for this customer. Enter response above after dialing on personal mobile.
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="space-y-2">
+                        {focusedCalls.map(c => (
                         <div key={c.id} className="p-3 rounded-xl border border-slate-200 bg-white text-xs space-y-1">
                           <div className="flex items-center justify-between gap-2 flex-wrap">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-bold text-slate-800">{formatDate(c.callDate)} ({c.callTime})</span>
-                              {(c.employeeName || c.employeeId) && (
+                              <span className="font-bold text-slate-800">{formatDate(c.callDate || c.calledAt)} {c.callTime ? `(${c.callTime})` : ''}</span>
+                              {(c.employeeName || c.callerName || c.employeeId || c.callerId) && (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-burgundy-50 text-burgundy-900 border border-burgundy-200 text-[10px] font-bold">
-                                  <span>{c.employeeName || 'User'}</span>
-                                  {c.employeeId && <span className="font-mono text-burgundy-700">({c.employeeId})</span>}
+                                  <span>{c.employeeName || c.callerName || 'User'}</span>
+                                  {(c.employeeId || c.callerId) && <span className="font-mono text-burgundy-700">({c.employeeId || c.callerId})</span>}
                                 </span>
                               )}
                             </div>
@@ -1399,9 +1414,10 @@ export const TelecallingPage = () => {
                           </div>
                           <div className="text-slate-600 italic">"{c.remarks}"</div>
                         </div>
-                      ))}
-                    </div>
-                  )}
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             ) : displayQueue.length > 0 ? (

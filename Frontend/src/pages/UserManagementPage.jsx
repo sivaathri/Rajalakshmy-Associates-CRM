@@ -54,10 +54,10 @@ export const UserManagementPage = () => {
     toggleEmployeeStatus
   } = useCRM();
 
-  const isAdmin = currentUser?.role === 'Admin';
+  const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
 
-  // Sub-tabs for Admin: 'activities' (Employee Work Dossier) vs 'accounts' (Directory & User Management)
-  const [activeAdminTab, setActiveAdminTab] = useState(isAdmin ? 'activities' : 'accounts');
+  // Sub-tabs for Admin: 'accounts' (Directory & Create Users) vs 'activities' (Employee Work Dossier)
+  const [activeAdminTab, setActiveAdminTab] = useState('accounts');
 
   // ========================================================
   // EMPLOYEE WORK & DAILY ACTIVITIES STATE
@@ -328,7 +328,7 @@ export const UserManagementPage = () => {
     location: 'Chennai Head Office',
     email: '',
     mobile: '',
-    password: 'password123',
+    password: 'admin123',
     status: 'Active'
   };
 
@@ -336,13 +336,22 @@ export const UserManagementPage = () => {
 
   const handleOpenAddModal = () => {
     setEditingUserId(null);
-    const nextNum = employees.length + 1;
+    let maxNum = 0;
+    (employees || []).forEach(e => {
+      const m = e.id?.match(/^EMP(\d+)$/i);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (!isNaN(n) && n > maxNum) maxNum = n;
+      }
+    });
+    const nextNum = maxNum + 1;
     const generatedId = `EMP${String(nextNum).padStart(3, '0')}`;
     setFormData({
       ...initialForm,
       id: generatedId,
       title: 'Relationship Manager',
-      email: `emp${String(nextNum).padStart(3, '0')}@rajalakshmy.com`
+      email: `emp${String(nextNum).padStart(3, '0')}@rajalakshmy.com`,
+      password: 'admin123'
     });
     setIsModalOpen(true);
   };
@@ -362,13 +371,13 @@ export const UserManagementPage = () => {
       location: emp.location || 'Chennai Head Office',
       email: emp.email || '',
       mobile: emp.mobile ? formatMobileNumber(emp.mobile) : '',
-      password: emp.password || 'password123',
+      password: emp.password || '',
       status: emp.status || 'Active'
     });
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name?.trim()) {
       showToast('Please enter employee full name', 'error');
@@ -377,7 +386,7 @@ export const UserManagementPage = () => {
     const formattedMobile = formData.mobile.trim() ? formatMobileNumber(formData.mobile.trim()) : '';
 
     if (editingUserId) {
-      updateEmployee(editingUserId, {
+      const updatePayload = {
         name: formData.name.trim(),
         role: formData.role,
         title: formData.title.trim(),
@@ -385,12 +394,15 @@ export const UserManagementPage = () => {
         location: formData.location.trim(),
         email: formData.email.trim(),
         mobile: formattedMobile,
-        password: formData.password || 'password123',
         status: formData.status
-      });
+      };
+      if (formData.password && formData.password.trim()) {
+        updatePayload.password = formData.password.trim();
+      }
+      await updateEmployee(editingUserId, updatePayload);
       setIsModalOpen(false);
     } else {
-      const res = addEmployee({
+      const res = await addEmployee({
         id: formData.id.trim().toUpperCase(),
         name: formData.name.trim(),
         role: formData.role,
@@ -399,7 +411,7 @@ export const UserManagementPage = () => {
         location: formData.location.trim(),
         email: formData.email.trim() || `${formData.id.toLowerCase()}@rajalakshmy.com`,
         mobile: formattedMobile,
-        password: formData.password || 'password123',
+        password: formData.password?.trim() || 'admin123',
         status: formData.status
       });
       if (res?.success) {
@@ -413,8 +425,8 @@ export const UserManagementPage = () => {
       showToast('Permission denied: Only Admin and Ops roles can delete staff accounts.', 'error');
       return;
     }
-    if (emp.id === 'EMP001') {
-      showToast('Managing Director (Principal Admin) cannot be deleted', 'error');
+    if (emp.id === 'admin' || emp.id === currentUser?.id) {
+      showToast('Primary Admin or your active account cannot be deleted', 'error');
       return;
     }
     if (window.confirm(`Are you sure you want to delete staff account ${emp.name} (${emp.id})?`)) {
@@ -474,44 +486,53 @@ export const UserManagementPage = () => {
       {/* Top Banner */}
       <div className="rounded-2xl bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 p-6 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          
           <h2 className="text-xl md:text-2xl font-extrabold text-white font-corporate">
-            {isAdmin ? 'Employee Details & Daily Activity Tracker' : 'Staff Directory & Access Control'}
+            {isAdmin ? 'User Management & Employee Directory' : 'Staff Directory & Access Control'}
           </h2>
-         
         </div>
 
-        {/* Tab Switcher for Admin */}
+        {/* Actions & Tab Switcher for Admin */}
         {isAdmin && (
-          <div className="flex items-center gap-2 bg-black/30 p-1.5 rounded-2xl border border-white/10 self-start md:self-auto">
+          <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
             <button
               type="button"
-              onClick={() => {
-                setActiveAdminTab('activities');
-              }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
-                activeAdminTab === 'activities'
-                  ? 'bg-gold-500 text-amber-950 shadow-md'
-                  : 'text-white/80 hover:bg-white/10'
-              }`}
+              onClick={handleOpenAddModal}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-md transition"
             >
-              <Activity className="w-4 h-4" />
-              <span>Employee Work Dossier</span>
+              <UserPlus className="w-4 h-4" />
+              <span>Create User</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveAdminTab('accounts');
-              }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
-                activeAdminTab === 'accounts'
-                  ? 'bg-gold-500 text-amber-950 shadow-md'
-                  : 'text-white/80 hover:bg-white/10'
-              }`}
-            >
-              <UserCog className="w-4 h-4" />
-              <span>User Accounts Directory</span>
-            </button>
+
+            <div className="flex items-center gap-2 bg-black/30 p-1.5 rounded-2xl border border-white/10">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveAdminTab('accounts');
+                }}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                  activeAdminTab === 'accounts'
+                    ? 'bg-gold-500 text-amber-950 shadow-md'
+                    : 'text-white/80 hover:bg-white/10'
+                }`}
+              >
+                <UserCog className="w-4 h-4" />
+                <span>User Accounts Directory</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveAdminTab('activities');
+                }}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                  activeAdminTab === 'activities'
+                    ? 'bg-gold-500 text-amber-950 shadow-md'
+                    : 'text-white/80 hover:bg-white/10'
+                }`}
+              >
+                <Activity className="w-4 h-4" />
+                <span>Employee Work Dossier</span>
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -1420,6 +1441,24 @@ export const UserManagementPage = () => {
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Login Password */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  {editingUserId ? 'Reset Password (leave blank to keep current)' : 'Login Password *'}
+                </label>
+                <div className="relative">
+                  <Key className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    required={!editingUserId}
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
+                    placeholder={editingUserId ? 'Enter new password to reset' : 'admin123'}
+                  />
                 </div>
               </div>
 

@@ -69,10 +69,9 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       if (c.isCustomer || (c.services && c.services.length > 0)) {
         const refId = c.customerId || c.id;
         if (refId && typeof refId === 'string') {
-          const match = refId.match(/\d+/);
+          const match = refId.match(/^RA-CUST-(\d+)$/i);
           if (match) {
-            let num = parseInt(match[0], 10);
-            if (num >= 1000) num = num - 1000 || 1;
+            const num = parseInt(match[1], 10);
             if (!isNaN(num) && num > maxNum) {
               maxNum = num;
             }
@@ -291,7 +290,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                     required
                     readOnly
                     value={customerId}
-                    placeholder="e.g. RA-CUST-1051"
+                    placeholder="e.g. RA-CUST-1"
                     className="w-full text-xs font-mono font-bold rounded-xl border py-2 pl-8 pr-3 shadow-sm border-slate-300 bg-slate-100 text-slate-700 cursor-not-allowed select-none focus:outline-none"
                     title="System auto-generated unique ID (Read-only, cannot be edited)"
                   />

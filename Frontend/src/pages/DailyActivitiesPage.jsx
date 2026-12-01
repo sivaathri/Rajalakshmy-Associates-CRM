@@ -91,7 +91,8 @@ export const DailyActivitiesPage = () => {
       if (!cleanMobile || !seenMobiles.has(cleanMobile)) {
         if (cleanMobile) seenMobiles.add(cleanMobile);
         combined.push({
-          id: `ACT-${c.id}`,
+          id: c.databaseId || c.id,
+          databaseId: c.databaseId || c.id,
           customerName: c.name,
           mobile: c.mobile,
           business: c.business || 'General Business',

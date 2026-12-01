@@ -1,4 +1,5 @@
 const { query } = require('../config/db');
+const { getNextSequentialId } = require('../utils/idGenerator');
 
 const performanceModel = {
   async getAll() {
@@ -11,7 +12,7 @@ const performanceModel = {
   },
 
   async create(item) {
-    const id = item.id || `CASE-${Date.now().toString().slice(-4)}`;
+    const id = await getNextSequentialId('performance_cases', 'CASE');
     await query(
       `INSERT INTO performance_cases (id, employeeId, employeeName, employeeRole, customerName, customerMobile, caseType, caseAmount, bankName, caseDate, status, remarks)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending Approval', ?)`,

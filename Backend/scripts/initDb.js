@@ -89,6 +89,7 @@ async function init() {
       CREATE TABLE IF NOT EXISTS customers (
         id VARCHAR(50) PRIMARY KEY,
         customerId VARCHAR(50),
+        databaseId VARCHAR(50),
         isCustomer BOOLEAN DEFAULT TRUE,
         name VARCHAR(150) NOT NULL,
         mobile VARCHAR(30) NOT NULL,
@@ -117,6 +118,7 @@ async function init() {
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
         updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_mobile (mobile),
+        INDEX idx_databaseId (databaseId),
         INDEX idx_db_type (databaseType),
         INDEX idx_cust_type (customerType)
       ) ENGINE=InnoDB;
@@ -191,6 +193,7 @@ async function init() {
       CREATE TABLE IF NOT EXISTS customer_documents (
         id VARCHAR(50) PRIMARY KEY,
         customerId VARCHAR(50) NOT NULL,
+        databaseId VARCHAR(50),
         category VARCHAR(100),
         name VARCHAR(255) NOT NULL,
         docTitle VARCHAR(255),
@@ -207,6 +210,7 @@ async function init() {
       CREATE TABLE IF NOT EXISTS customer_services (
         id VARCHAR(50) PRIMARY KEY,
         customerId VARCHAR(50) NOT NULL,
+        databaseId VARCHAR(50),
         serviceName VARCHAR(200) NOT NULL,
         details TEXT,
         remarks TEXT,
@@ -221,25 +225,41 @@ async function init() {
     await pool.query(`
       CREATE TABLE IF NOT EXISTS bank_logins (
         id VARCHAR(50) PRIMARY KEY,
+        databaseId VARCHAR(50),
         customerId VARCHAR(50),
+        fileNumber INT DEFAULT 1,
         customerName VARCHAR(150),
+        dob VARCHAR(50),
         mobile VARCHAR(30),
+        business VARCHAR(150),
+        city VARCHAR(100),
         loanType VARCHAR(100),
         loanAmount VARCHAR(50),
         bankName VARCHAR(150),
+        bankId VARCHAR(100),
+        interestRate VARCHAR(50),
         branch VARCHAR(150),
         status VARCHAR(50) DEFAULT 'In Progress',
         remarks TEXT,
         nextFollowUpDate VARCHAR(50),
+        lastUpdateDate VARCHAR(50),
         loginDate VARCHAR(50),
         createdBy VARCHAR(50),
         createdByName VARCHAR(150),
+        createdByRole VARCHAR(50),
         assignedRMId VARCHAR(50),
         assignedRMName VARCHAR(150),
+        assignedToRole VARCHAR(50),
         submittedBy VARCHAR(50),
+        submittedByName VARCHAR(150),
+        updates LONGTEXT,
+        disbursementDetails LONGTEXT,
+        rejectionRemarks TEXT,
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
         updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        INDEX idx_bank_mob (mobile)
+        INDEX idx_bank_mob (mobile),
+        INDEX idx_bank_databaseId (databaseId),
+        INDEX idx_bank_customerId (customerId)
       ) ENGINE=InnoDB;
     `);
 
@@ -247,12 +267,20 @@ async function init() {
     await pool.query(`
       CREATE TABLE IF NOT EXISTS leads (
         id VARCHAR(50) PRIMARY KEY,
+        databaseId VARCHAR(50),
         customerId VARCHAR(50),
         customerName VARCHAR(150),
         mobile VARCHAR(30),
         email VARCHAR(150),
         city VARCHAR(100),
         business VARCHAR(150),
+        databaseType VARCHAR(30),
+        customerType VARCHAR(30),
+        source VARCHAR(100),
+        referenceFrom VARCHAR(150),
+        requiredService VARCHAR(150),
+        estimatedAmount DECIMAL(15,2) DEFAULT 0,
+        remarks TEXT,
         assignmentType VARCHAR(50),
         docCollectionAssigneeId VARCHAR(50),
         docCollectionAssigneeName VARCHAR(150),
@@ -263,15 +291,21 @@ async function init() {
         docCollectionNote TEXT,
         assignedToId VARCHAR(50),
         assignedToName VARCHAR(150),
+        assignedToRole VARCHAR(50),
         assignedById VARCHAR(50),
         assignedByName VARCHAR(150),
         assignedAt VARCHAR(50),
         originalRmId VARCHAR(50),
         originalRmName VARCHAR(150),
+        originalRmRole VARCHAR(50),
         originalRmMobile VARCHAR(50),
+        actionedBy VARCHAR(50),
+        actionedByName VARCHAR(150),
         status VARCHAR(50) DEFAULT 'New',
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-        updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_leads_databaseId (databaseId),
+        INDEX idx_leads_customerId (customerId)
       ) ENGINE=InnoDB;
     `);
 
@@ -279,6 +313,7 @@ async function init() {
     await pool.query(`
       CREATE TABLE IF NOT EXISTS calls (
         id VARCHAR(50) PRIMARY KEY,
+        databaseId VARCHAR(50),
         customerId VARCHAR(50),
         customerName VARCHAR(150),
         mobile VARCHAR(30),
@@ -292,7 +327,9 @@ async function init() {
         calledAt VARCHAR(50),
         callerId VARCHAR(50),
         callerName VARCHAR(150),
-        createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
+        createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_calls_databaseId (databaseId),
+        INDEX idx_calls_customerId (customerId)
       ) ENGINE=InnoDB;
     `);
 

@@ -845,8 +845,13 @@ export const CustomerDatabasePage = () => {
 
                       <td className="px-4 py-3">
                         <div className="font-bold text-slate-900">{cust.name || 'Unnamed Prospect'}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">
-                          {cust.customerId || cust.id}
+                        <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-mono mt-0.5">
+                          <span className="text-slate-500">{cust.databaseId || cust.id}</span>
+                          {cust.customerId && (
+                            <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
+                              {cust.customerId}
+                            </span>
+                          )}
                         </div>
                       </td>
 

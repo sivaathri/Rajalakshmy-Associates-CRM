@@ -1,4 +1,5 @@
 const { query } = require('../config/db');
+const { getNextSequentialId } = require('../utils/idGenerator');
 
 const leaveModel = {
   async getAll() {
@@ -11,7 +12,7 @@ const leaveModel = {
   },
 
   async create(leave) {
-    const id = leave.id || `LV-${Date.now().toString().slice(-4)}`;
+    const id = await getNextSequentialId('leaves', 'LV');
     await query(
       `INSERT INTO leaves (id, employeeId, employeeName, employeeRole, leaveType, startDate, endDate, duration, reason, status, appliedOn)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending Approval', ?)`,
