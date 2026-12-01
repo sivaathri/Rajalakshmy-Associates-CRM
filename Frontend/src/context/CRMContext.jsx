@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth, isOpsOrAdmin } from './AuthContext';
-import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate } from '../utils/formatters';
+import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate, getISTDateDDMMYYYY, formatISTTime } from '../utils/formatters';
 import { api } from '../services/api';
 import { initSocketClient, getSocket } from '../services/socket';
 
@@ -1939,13 +1939,8 @@ export const CRMProvider = ({ children }) => {
     }
 
     const nowMs = Date.now();
-    const todayDate = formatDateDDMMYYYY(new Date(nowMs)); // e.g. "30-11-2026"
-    const nowTime = new Date(nowMs).toLocaleTimeString('en-IN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: true
-    });
+    const todayDate = getISTDateDDMMYYYY(nowMs); // Strictly IST (UTC+05:30) DD-MM-YYYY
+    const nowTime = formatISTTime(nowMs, true);
 
     // Check if user already punched in for TODAY's calendar date (DD-MM-YYYY) directly from MySQL state
     const todayPunch = attendance.find(a =>

@@ -19,7 +19,18 @@ import {
   FileCheck,
   IndianRupee
 } from 'lucide-react';
-import { formatDate, formatDateDDMMYYYY, formatMobileNumber, formatCurrency, isHolidayDate } from '../../utils/formatters';
+import {
+  formatDate,
+  formatDateDDMMYYYY,
+  formatMobileNumber,
+  formatCurrency,
+  isHolidayDate,
+  getISTDateISO,
+  getISTDateDDMMYYYY,
+  isISTSunday,
+  getNextISTMidnightMs,
+  formatISTTime
+} from '../../utils/formatters';
 
 const MANDATORY_ROLES = ['RM', 'Sales Manager', 'Ops'];
 const LOGIN_FOLLOWUP_ROLES = ['RM', 'Sales Manager'];
@@ -53,7 +64,7 @@ export const FollowUpReminderModal = () => {
   const [selectedLoginActions, setSelectedLoginActions] = useState({}); // { [loginId]: 'update' | 'disburse' | 'reject' }
   const [loginForms, setLoginForms] = useState({});
 
-  // Live clock to trigger 24-hour Punch In check automatically
+  // Live clock + exact IST midnight (12:00 AM IST / 24h cycle) trigger
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -62,6 +73,14 @@ export const FollowUpReminderModal = () => {
     }, 30000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    const msUntilISTMidnight = Math.max(1000, getNextISTMidnightMs(nowMs) - Date.now() + 250);
+    const midnightTimer = setTimeout(() => {
+      setNowMs(Date.now());
+    }, msUntilISTMidnight);
+    return () => clearTimeout(midnightTimer);
+  }, [nowMs]);
 
   // Reset per-login session state whenever user changes or re-logs in
   useEffect(() => {
@@ -77,7 +96,7 @@ export const FollowUpReminderModal = () => {
 
   const isMandatoryFollowUpRole = Boolean(currentUser && MANDATORY_ROLES.includes(currentUser.role));
   const isLoginFollowUpRole = Boolean(currentUser && LOGIN_FOLLOWUP_ROLES.includes(currentUser.role));
-  const todayIsoStr = new Date(nowMs).toISOString().split('T')[0];
+  const todayIsoStr = getISTDateISO(nowMs);
 
   // Filter pending telecalling follow-up reminders scoped to current user (mandatory step on login for RM, Sales Manager, Ops)
   const myReminders = useMemo(() => {
@@ -146,10 +165,9 @@ export const FollowUpReminderModal = () => {
         currentUser.id === 'EMP001')
   );
 
-  // Determine Daily Punch-In status strictly from MySQL attendance state (Admin, Sunday & Holidays exempted)
+  // Determine Daily Punch-In status strictly in IST (Asia/Kolkata) — Admin, IST Sunday & Holidays exempted
   const punchStatus = useMemo(() => {
-    const nowDate = new Date(nowMs);
-    if (!currentUser || isAdmin || nowDate.getDay() === 0 || isHolidayDate(nowDate, holidays)) {
+    if (!currentUser || isAdmin || isISTSunday(nowMs) || isHolidayDate(todayIsoStr, holidays)) {
       return { isPunchDue: false, lastPunch: null };
     }
 
@@ -158,23 +176,28 @@ export const FollowUpReminderModal = () => {
       return { isPunchDue: false, lastPunch: null };
     }
 
-    const todayFormatted = formatDateDDMMYYYY(nowDate);
+    const todayFormatted = getISTDateDDMMYYYY(nowMs);
     const myEmpId = currentUser.id || currentUser.employeeId;
-    const todayPunch = (attendance || []).find(
-      a => a && (a.employeeId === myEmpId || a.employeeId === currentUser.id) && formatDateDDMMYYYY(a.date) === todayFormatted
+    const myRecords = (attendance || []).filter(
+      a => a && (a.employeeId === myEmpId || a.employeeId === currentUser.id)
     );
+    const todayPunch = myRecords.find(
+      a => formatDateDDMMYYYY(a.date) === todayFormatted
+    );
+    const latestPunch = todayPunch || myRecords[0] || null;
+
     if (todayPunch) {
       return {
         isPunchDue: false,
-        lastPunch: todayPunch
+        lastPunch: latestPunch
       };
     }
 
     return {
       isPunchDue: true,
-      lastPunch: null
+      lastPunch: latestPunch
     };
-  }, [attendance, holidays, currentUser, nowMs, isAdmin, isInitialLoadDone, isAttendanceLoaded]);
+  }, [attendance, holidays, currentUser, nowMs, todayIsoStr, isAdmin, isInitialLoadDone, isAttendanceLoaded]);
 
   const totalPendingFollowUps = myReminders.length + myDueBankLogins.length;
   const isPunchDueForUser = Boolean(currentUser && !isAdmin && punchStatus.isPunchDue);
@@ -371,12 +394,8 @@ export const FollowUpReminderModal = () => {
     }
   };
 
-  const todayDisplay = formatDateDDMMYYYY(new Date(nowMs));
-  const liveClockStr = new Date(nowMs).toLocaleTimeString('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true
-  });
+  const todayDisplay = getISTDateDDMMYYYY(nowMs);
+  const liveClockStr = formatISTTime(nowMs, false);
 
   return createPortal(
     <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/70 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
@@ -976,31 +995,31 @@ export const FollowUpReminderModal = () => {
                 <div>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-950 border border-amber-300">
                     <Clock className="w-3 h-3" />
-                    <span>24-Hour Attendance Check</span>
+                    <span>Daily IST Attendance Check</span>
                   </span>
                   <h3 className="text-xl font-extrabold text-slate-900 mt-2 font-corporate">
                     Mandatory Daily Punch In
                   </h3>
                   <p className="text-xs text-slate-600 max-w-md mx-auto mt-1">
-                    Hello <strong>{currentUser?.name}</strong>, please register your attendance Punch In to access the workspace. This prompt appears every 24 hours.
+                    Hello <strong>{currentUser?.name}</strong>, please register your attendance Punch In for <strong>{todayDisplay} (IST)</strong>. After punching in today, the next prompt will appear automatically once the 24-hour IST day completes at <strong>12:00 AM IST</strong>.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-lg mx-auto text-xs pt-2">
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block">Date</span>
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block">IST Date</span>
                     <span className="font-mono font-bold text-slate-900">{todayDisplay}</span>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <span className="text-[10px] font-bold uppercase text-slate-400 block">Current Time</span>
-                    <span className="font-mono font-bold text-burgundy-900">{liveClockStr}</span>
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block">Current IST Time</span>
+                    <span className="font-mono font-bold text-burgundy-900">{liveClockStr} IST</span>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <span className="text-[10px] font-bold uppercase text-slate-400 block">Last Punch In</span>
                     <span className="font-semibold text-slate-700">
                       {punchStatus.lastPunch
                         ? `${punchStatus.lastPunch.date} • ${punchStatus.lastPunch.inTime}`
-                        : 'Over 24h / None'}
+                        : 'None'}
                     </span>
                   </div>
                 </div>

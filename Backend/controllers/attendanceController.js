@@ -1,6 +1,22 @@
 const attendanceModel = require('../models/attendanceModel');
 const { emitEvent } = require('../socket/socketHandler');
 
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+const getISTDateDDMMYYYY = (ms = Date.now()) => {
+  const w = new Date(ms + IST_OFFSET_MS);
+  return `${String(w.getUTCDate()).padStart(2, '0')}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${w.getUTCFullYear()}`;
+};
+
+const getISTTime12Hr = (ms = Date.now()) =>
+  new Date(ms).toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true
+  });
+
 const attendanceController = {
   async getAll(req, res) {
     try {
@@ -29,17 +45,23 @@ const attendanceController = {
   async punchIn(req, res) {
     try {
       const { employeeId, employeeName, employeeRole, date, inTime, inTimestamp, remarks } = req.body;
-      if (!employeeId || !date) {
-        return res.status(400).json({ success: false, message: 'Employee ID and date are required' });
+      if (!employeeId) {
+        return res.status(400).json({ success: false, message: 'Employee ID is required' });
       }
 
-      // Check if Sunday (Sundays are always holidays)
+      const nowMs = Date.now();
+      const targetDate = date || getISTDateDDMMYYYY(nowMs);
+
+      // Check if Sunday (Sundays are always holidays) using explicit calendar day
       let isSunday = false;
-      if (/^\d{2}-\d{2}-\d{4}$/.test(date)) {
-        const [d, m, y] = date.split('-').map(Number);
-        isSunday = new Date(y, m - 1, d).getDay() === 0;
+      if (/^\d{2}-\d{2}-\d{4}$/.test(targetDate)) {
+        const [d, m, y] = targetDate.split('-').map(Number);
+        isSunday = new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0;
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+        const [y, m, d] = targetDate.split('-').map(Number);
+        isSunday = new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0;
       } else {
-        const dObj = new Date(date);
+        const dObj = new Date(targetDate);
         isSunday = !isNaN(dObj.getTime()) && dObj.getDay() === 0;
       }
       if (isSunday) {
@@ -50,9 +72,9 @@ const attendanceController = {
         employeeId,
         employeeName,
         employeeRole,
-        date,
-        inTime: inTime || new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-        inTimestamp: inTimestamp || Date.now(),
+        date: targetDate,
+        inTime: inTime || getISTTime12Hr(nowMs),
+        inTimestamp: inTimestamp || nowMs,
         remarks: remarks || 'Punch In Completed'
       });
 

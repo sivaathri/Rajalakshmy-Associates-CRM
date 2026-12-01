@@ -155,6 +155,52 @@ export const isHolidayDate = (dateInput, holidays = []) => {
   return Boolean(getHolidayForDate(dateInput, holidays));
 };
 
+// Indian Standard Time (IST, UTC+05:30) helpers — independent of browser/server timezone
+export const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+const toISTWallDate = (dateInput = Date.now()) => {
+  const ms = dateInput instanceof Date ? dateInput.getTime() : Number(dateInput);
+  const safeMs = Number.isFinite(ms) ? ms : Date.now();
+  return new Date(safeMs + IST_OFFSET_MS);
+};
+
+export const getISTDateISO = (dateInput = Date.now()) => {
+  const w = toISTWallDate(dateInput);
+  const y = w.getUTCFullYear();
+  const m = String(w.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(w.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+export const getISTDateDDMMYYYY = (dateInput = Date.now()) => {
+  const w = toISTWallDate(dateInput);
+  const d = String(w.getUTCDate()).padStart(2, '0');
+  const m = String(w.getUTCMonth() + 1).padStart(2, '0');
+  const y = w.getUTCFullYear();
+  return `${d}-${m}-${y}`;
+};
+
+export const isISTSunday = (dateInput = Date.now()) => {
+  return toISTWallDate(dateInput).getUTCDay() === 0;
+};
+
+export const getNextISTMidnightMs = (dateInput = Date.now()) => {
+  const w = toISTWallDate(dateInput);
+  return Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + 1, 0, 0, 0, 0) - IST_OFFSET_MS;
+};
+
+export const formatISTTime = (dateInput = Date.now(), withSeconds = true) => {
+  const ms = dateInput instanceof Date ? dateInput.getTime() : Number(dateInput);
+  const safeDate = Number.isFinite(ms) ? new Date(ms) : new Date();
+  return safeDate.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(withSeconds ? { second: '2-digit' } : {}),
+    hour12: true
+  });
+};
+
 // CSV Export Utility
 export const exportToCSV = (data, filename = 'export.csv') => {
   if (!data || !data.length) return;

@@ -1,4 +1,4 @@
-import { formatDateDDMMYYYY, formatMobileNumber } from './formatters';
+import { formatDateDDMMYYYY, formatMobileNumber, getISTDateISO, getISTDateDDMMYYYY, isISTSunday } from './formatters';
 
 export const getSystemNotifications = ({
   currentUser,
@@ -18,8 +18,8 @@ export const getSystemNotifications = ({
   if (!currentUser) return [];
 
   const notifications = [];
-  const todayIso = new Date().toISOString().split('T')[0];
-  const todayFormatted = formatDateDDMMYYYY(new Date());
+  const todayIso = getISTDateISO();
+  const todayFormatted = getISTDateDDMMYYYY();
   const roleLower = String(currentUser.role || '').toLowerCase();
   const isOpsOrAdmin = roleLower === 'admin' || roleLower === 'ops' || roleLower === 'operations';
 
@@ -187,10 +187,10 @@ export const getSystemNotifications = ({
     userTitle.includes('managing director') ||
     userTitle === 'md' ||
     userIdUpper === 'EMP001';
-  const isSunday = new Date().getDay() === 0;
+  const isSunday = isISTSunday();
   const isDeclaredHoliday = (holidays || []).some(h => h.date === todayIso);
   const userTodayPunched = (attendance || []).some(
-    a => (a.employeeId === currentUser.id || a.employeeId === currentUser.employeeId) && a.date === todayFormatted
+    a => (a.employeeId === currentUser.id || a.employeeId === currentUser.employeeId) && formatDateDDMMYYYY(a.date) === todayFormatted
   );
 
   if (isAttendanceLoaded && !isAdmin && !isSunday && !isDeclaredHoliday && !userTodayPunched) {

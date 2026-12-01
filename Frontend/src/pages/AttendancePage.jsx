@@ -34,7 +34,10 @@ import {
   isSundayDate,
   isHolidayDate,
   getHolidayForDate,
-  toIsoDateString
+  toIsoDateString,
+  getISTDateDDMMYYYY,
+  getISTDateISO,
+  isISTSunday
 } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
 
@@ -84,10 +87,10 @@ export const AttendancePage = ({ initialTab }) => {
     return () => clearInterval(timer);
   }, []);
 
-  // Today's formatted date strictly in DD-MM-YYYY
-  const todayFormatted = useMemo(() => formatDateDDMMYYYY(currentTime), [currentTime]);
-  const todayIso = new Date().toISOString().split('T')[0];
-  const isTodaySunday = currentTime.getDay() === 0;
+  // Today's date strictly in Indian Standard Time (IST, DD-MM-YYYY / YYYY-MM-DD)
+  const todayFormatted = useMemo(() => getISTDateDDMMYYYY(currentTime), [currentTime]);
+  const todayIso = useMemo(() => getISTDateISO(currentTime), [currentTime]);
+  const isTodaySunday = isISTSunday(currentTime);
 
   // Check if today is a company declared holiday
   const todayHoliday = useMemo(() => getHolidayForDate(todayIso, holidays), [todayIso, holidays]);
@@ -98,11 +101,11 @@ export const AttendancePage = ({ initialTab }) => {
     return (holidays || []).filter(h => h.date && h.date.startsWith(currentMonthPrefix));
   }, [holidays, todayIso]);
 
-  // Check if logged-in user has punched in for today
+  // Check if logged-in user has punched in for today (IST)
   const userTodayPunch = useMemo(() => {
     if (!currentUser) return null;
     return attendance.find(
-      a => a.employeeId === currentUser.id && a.date === todayFormatted
+      a => a.employeeId === currentUser.id && formatDateDDMMYYYY(a.date) === todayFormatted
     );
   }, [attendance, currentUser, todayFormatted]);
 

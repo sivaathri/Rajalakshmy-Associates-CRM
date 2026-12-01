@@ -24,7 +24,7 @@ import {
   Bell,
   X
 } from 'lucide-react';
-import { formatDateDDMMYYYY } from '../../utils/formatters';
+import { formatDateDDMMYYYY, getISTDateDDMMYYYY, getISTDateISO } from '../../utils/formatters';
 import { getSystemNotifications } from '../../utils/notifications';
 
 export const Sidebar = ({ isOpen, setIsOpen }) => {
@@ -60,10 +60,10 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
     ? (regularizations || []).filter(r => r.status === 'Pending Approval').length
     : 0;
 
-  // Check if current user has punched in for today (format: DD-MM-YYYY)
-  const todayFormatted = formatDateDDMMYYYY(new Date());
+  // Check if current user has punched in for today (IST DD-MM-YYYY)
+  const todayFormatted = getISTDateDDMMYYYY();
   const userTodayPunched = (attendance || []).some(
-    a => a.employeeId === currentUser?.id && a.date === todayFormatted
+    a => a.employeeId === currentUser?.id && formatDateDDMMYYYY(a.date) === todayFormatted
   );
 
   // Customer menu badge count (strictly verified/converted customers)
@@ -76,8 +76,8 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         ? customerOnlyList.filter(c => c.assignedTo === currentUser?.id).length
         : customerOnlyList.length);
 
-  // Bank Logins 2-Day Updates Due count
-  const todayIso = new Date().toISOString().split('T')[0];
+  // Bank Logins 2-Day Updates Due count (IST)
+  const todayIso = getISTDateISO();
   const loginUpdatesDueCount = bankLogins.filter(
     b => b.status === 'In Progress' && (!b.nextFollowUpDate || b.nextFollowUpDate <= todayIso)
   ).length;
