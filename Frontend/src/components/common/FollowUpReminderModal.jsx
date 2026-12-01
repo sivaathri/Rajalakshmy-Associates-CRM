@@ -36,7 +36,8 @@ export const FollowUpReminderModal = () => {
     rejectLogin,
     attendance = [],
     punchIn,
-    isInitialLoadDone
+    isInitialLoadDone,
+    isAttendanceLoaded
   } = useCRM();
 
   // Per-contact selected outcome state
@@ -144,32 +145,21 @@ export const FollowUpReminderModal = () => {
         currentUser.id === 'EMP001')
   );
 
-  // Determine Daily Punch-In status for ANY logged-in user (one punch per calendar date DD-MM-YYYY; Admin & Sunday exempted)
+  // Determine Daily Punch-In status strictly from MySQL attendance state (Admin & Sunday exempted)
   const punchStatus = useMemo(() => {
     const nowDate = new Date(nowMs);
     if (!currentUser || isAdmin || nowDate.getDay() === 0) return { isPunchDue: false, lastPunch: null };
 
-    // Check session storage first - if user already punched today, do not show punch prompt
-    const todayFormatted = formatDateDDMMYYYY(nowDate);
-    try {
-      const sessionPunched = sessionStorage.getItem(`rajalakshmy_punched_${currentUser.id}`);
-      if (sessionPunched === todayFormatted) {
-        return { isPunchDue: false, lastPunch: null };
-      }
-    } catch (e) {}
-
-    // If initial MySQL load has not completed yet, suppress punch due check to prevent 1-second popup flash
-    if (!isInitialLoadDone) {
+    // Wait until attendance data has been hydrated from MySQL before checking punch status
+    if (!isInitialLoadDone || !isAttendanceLoaded) {
       return { isPunchDue: false, lastPunch: null };
     }
 
+    const todayFormatted = formatDateDDMMYYYY(nowDate);
     const todayPunch = (attendance || []).find(
       a => a.employeeId === currentUser.id && a.date === todayFormatted
     );
     if (todayPunch) {
-      try {
-        sessionStorage.setItem(`rajalakshmy_punched_${currentUser.id}`, todayFormatted);
-      } catch (e) {}
       return {
         isPunchDue: false,
         lastPunch: todayPunch
@@ -180,7 +170,7 @@ export const FollowUpReminderModal = () => {
       isPunchDue: true,
       lastPunch: null
     };
-  }, [attendance, currentUser, nowMs, isAdmin, isInitialLoadDone]);
+  }, [attendance, currentUser, nowMs, isAdmin, isInitialLoadDone, isAttendanceLoaded]);
 
   const totalPendingFollowUps = myReminders.length + myDueBankLogins.length;
   const isPunchDueForUser = Boolean(currentUser && !isAdmin && punchStatus.isPunchDue);
@@ -372,10 +362,6 @@ export const FollowUpReminderModal = () => {
   const handleMandatoryPunchIn = async () => {
     const res = await punchIn();
     if (res?.success || res?.alreadyPunched) {
-      try {
-        const todayFormatted = formatDateDDMMYYYY(new Date());
-        sessionStorage.setItem(`rajalakshmy_punched_${currentUser?.id}`, todayFormatted);
-      } catch (e) {}
       setNowMs(Date.now());
       setShowFollowUpModal(false);
     }

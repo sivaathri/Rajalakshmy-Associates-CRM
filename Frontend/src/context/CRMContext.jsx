@@ -207,6 +207,7 @@ export const CRMProvider = ({ children }) => {
   const [regularizations, setRegularizations] = useState([]);
   const [auditTrail, setAuditTrail] = useState([]);
   const [isInitialLoadDone, setIsInitialLoadDone] = useState(false);
+  const [isAttendanceLoaded, setIsAttendanceLoaded] = useState(false);
 
   const recordLifecycleEvent = (eventData = {}) => {
     const now = new Date();
@@ -339,6 +340,7 @@ export const CRMProvider = ({ children }) => {
         if (attRes && attRes.success && Array.isArray(attRes.data)) {
           setAttendance(attRes.data.filter(a => !isSundayDate(a.date)));
         }
+        setIsAttendanceLoaded(true);
         if (levRes && levRes.success && Array.isArray(levRes.data)) {
           setLeaves(levRes.data);
         }
@@ -445,6 +447,7 @@ export const CRMProvider = ({ children }) => {
         if (attRes && attRes.success && Array.isArray(attRes.data)) {
           setAttendance(attRes.data.filter(a => a && !isSundayDate(a.date)));
         }
+        setIsAttendanceLoaded(true);
         if (custRes && custRes.success && Array.isArray(custRes.data)) {
           setCustomers(ensureUniqueCustomerIds(custRes.data));
         }
@@ -472,11 +475,15 @@ export const CRMProvider = ({ children }) => {
               setAttendance(res.data.filter(a => a && !isSundayDate(a.date)));
             }
           })
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => {
+            setIsAttendanceLoaded(true);
+          });
       }
     } else {
       setEmployees([]);
       setAttendance([]);
+      setIsAttendanceLoaded(false);
     }
 
     if (socket) {
@@ -1792,22 +1799,15 @@ export const CRMProvider = ({ children }) => {
       hour12: true
     });
 
-    // Check if user already punched in for TODAY's calendar date (DD-MM-YYYY)
+    // Check if user already punched in for TODAY's calendar date (DD-MM-YYYY) directly from MySQL state
     const todayPunch = attendance.find(a =>
       a.employeeId === currentUser.id && a.date === todayDate
     );
 
     if (todayPunch) {
-      try {
-        sessionStorage.setItem(`rajalakshmy_punched_${currentUser.id}`, todayDate);
-      } catch (e) {}
       showToast(`Already Punched In (${todayPunch.date} at ${todayPunch.inTime})`, 'info');
       return { success: false, alreadyPunched: true, record: todayPunch };
     }
-
-    try {
-      sessionStorage.setItem(`rajalakshmy_punched_${currentUser.id}`, todayDate);
-    } catch (e) {}
 
     let savedRecord = {
       id: `ATT-${currentUser.id}-${todayDate}`,
@@ -3060,7 +3060,8 @@ export const CRMProvider = ({ children }) => {
         isLockedByOther,
         refreshData,
         refreshMenuData,
-        isInitialLoadDone
+        isInitialLoadDone,
+        isAttendanceLoaded
       }}
     >
       {children}

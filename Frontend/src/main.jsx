@@ -23,6 +23,13 @@ try {
     'rajalakshmy_auth_user', 'rajalakshmy_token'
   ];
   keysToPurge.forEach(k => localStorage.removeItem(k));
+  // Also purge any legacy rajalakshmy_punched_* flags from localStorage or sessionStorage
+  Object.keys(localStorage).forEach(k => {
+    if (k.startsWith('rajalakshmy_punched_')) localStorage.removeItem(k);
+  });
+  Object.keys(sessionStorage).forEach(k => {
+    if (k.startsWith('rajalakshmy_punched_')) sessionStorage.removeItem(k);
+  });
 } catch (e) {
   console.warn('LocalStorage cleanup:', e);
 }
