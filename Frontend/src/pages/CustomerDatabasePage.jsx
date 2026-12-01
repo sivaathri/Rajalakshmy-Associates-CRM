@@ -440,8 +440,8 @@ export const CustomerDatabasePage = () => {
       {/* ==================================================== */}
       {/* 3-STEP FILTER CARD: DB -> TYPE -> CALENDAR RANGE     */}
       {/* ==================================================== */}
-      <div className="rounded-2xl border-2 border-burgundy-100 bg-white p-5 shadow-sm space-y-5">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+      <div className="rounded-2xl border-2 border-burgundy-100 bg-white p-4 sm:p-5 shadow-sm space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
             <Filter className="w-4 h-4 text-burgundy-900" />
             <span>Database Selection &amp; Calendar Date Range Filters</span>
@@ -481,7 +481,7 @@ export const CustomerDatabasePage = () => {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -555,7 +555,7 @@ export const CustomerDatabasePage = () => {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
                 type="button"
                 disabled={!selectedDb}
@@ -937,8 +937,8 @@ export const CustomerDatabasePage = () => {
       {/* EXPORT OPTIONS MODAL (Excel / PDF / CSV)             */}
       {/* ==================================================== */}
       {isExportModalOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+          <div className="relative my-auto w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             {/* Header */}
             <div className="bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 p-4 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">

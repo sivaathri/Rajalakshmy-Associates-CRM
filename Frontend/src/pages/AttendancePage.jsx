@@ -2159,7 +2159,7 @@ export const AttendancePage = ({ initialTab }) => {
       {/* MODAL 1: REQUEST LEAVE APPLICATION                   */}
       {/* ==================================================== */}
       {!isStrictAdmin && showRequestModal && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-950 p-4 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2358,7 +2358,7 @@ export const AttendancePage = ({ initialTab }) => {
       {/* MODAL 2: ADMIN REJECT LEAVE REASON MODAL             */}
       {/* ==================================================== */}
       {rejectingLeave && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-rose-700 p-4 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2426,7 +2426,7 @@ export const AttendancePage = ({ initialTab }) => {
       {/* MODAL 3: ADMIN APPROVE LEAVE CONFIRMATION MODAL      */}
       {/* ==================================================== */}
       {approvingLeave && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-emerald-700 to-teal-800 p-4 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2497,7 +2497,7 @@ export const AttendancePage = ({ initialTab }) => {
       {/* MODAL: REQUEST ATTENDANCE REGULARIZATION              */}
       {/* ==================================================== */}
       {!isStrictAdmin && showRegularizeModal && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-amber-700 via-amber-800 to-amber-900 p-4 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2626,7 +2626,7 @@ export const AttendancePage = ({ initialTab }) => {
       {/* MODAL: ADMIN APPROVE REGULARIZATION                  */}
       {/* ==================================================== */}
       {approvingReg && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-emerald-700 to-emerald-900 p-4 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2705,7 +2705,7 @@ export const AttendancePage = ({ initialTab }) => {
       {/* MODAL: ADMIN REJECT REGULARIZATION                   */}
       {/* ==================================================== */}
       {rejectingReg && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-rose-700 to-rose-900 p-4 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2780,7 +2780,7 @@ export const AttendancePage = ({ initialTab }) => {
       {/* MODAL 4: COMPANY HOLIDAY MANAGEMENT (Admin & Users) */}
       {/* ==================================================== */}
       {showHolidayModal && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
             {/* Modal Header */}
             <div className="bg-gradient-to-r from-burgundy-900 via-burgundy-950 to-slate-900 p-4 text-white flex items-center justify-between shrink-0">
@@ -2901,7 +2901,7 @@ export const AttendancePage = ({ initialTab }) => {
                   </span>
                 </div>
 
-                <div className="mt-3 rounded-xl border border-slate-200 overflow-hidden">
+                <div className="mt-3 rounded-xl border border-slate-200 overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-700 min-w-[600px]">
                     <thead className="bg-[#FAF6EF] text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200">
                       <tr>

@@ -8,8 +8,8 @@ export const LogoutConfirmModal = () => {
   if (!showLogoutConfirmModal) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-      <div className="relative w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden p-6 text-center">
+    <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+      <div className="relative my-auto w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden p-5 sm:p-6 text-center">
         <button
           onClick={() => setShowLogoutConfirmModal(false)}
           className="absolute top-3.5 right-3.5 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"

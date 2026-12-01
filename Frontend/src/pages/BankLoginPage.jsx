@@ -1533,7 +1533,7 @@ export const BankLoginPage = () => {
       {/* MODAL 1: ADD BANK LOGIN (Req 4, 6)                   */}
       {/* ---------------------------------------------------- */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-3xl md:max-w-4xl xl:max-w-5xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-950 px-6 py-4 text-white flex items-center justify-between">
               <div>
@@ -1554,7 +1554,7 @@ export const BankLoginPage = () => {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   1. Mobile Number <span className="text-rose-500">*</span>
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
                     <input
@@ -1974,7 +1974,7 @@ export const BankLoginPage = () => {
       {/* MODAL 2: 2-DAY UPDATE & NEXT ACTION (Req 4)          */}
       {/* ---------------------------------------------------- */}
       {updatingLogin && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-amber-600 to-amber-800 px-6 py-4 text-white flex items-center justify-between">
               <div>
@@ -2040,7 +2040,7 @@ export const BankLoginPage = () => {
       {/* MODAL 3: CONVERT TO DISBURSEMENT (Req 5)             */}
       {/* ---------------------------------------------------- */}
       {disbursingLogin && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-emerald-800 to-emerald-950 px-6 py-4 text-white flex items-center justify-between">
               <div>
@@ -2177,7 +2177,7 @@ export const BankLoginPage = () => {
       {/* MODAL 4: REJECT LOGIN WITH REMARKS (Req 5)          */}
       {/* ---------------------------------------------------- */}
       {rejectingLogin && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-rose-800 to-rose-950 px-6 py-4 text-white flex items-center justify-between">
               <div>
@@ -2236,7 +2236,7 @@ export const BankLoginPage = () => {
       {/* MODAL 5: COMPLETE CUSTOMER & BANK FILE DETAILS       */}
       {/* ---------------------------------------------------- */}
       {viewHistoryLogin && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-4xl xl:max-w-5xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             {/* Modal Header */}
             <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-950 px-6 py-4 text-white flex items-center justify-between">

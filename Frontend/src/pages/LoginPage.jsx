@@ -61,7 +61,7 @@ export const LoginPage = () => {
 
       {/* Floating Interactive White Login Card */}
       <div className="relative z-20 w-full max-w-[420px]">
-        <div className="rounded-[32px] bg-white shadow-[0_30px_70px_rgba(0,0,0,0.5)] border border-white/40 px-8 pt-8 pb-0 overflow-hidden">
+        <div className="rounded-2xl sm:rounded-[32px] bg-white shadow-[0_30px_70px_rgba(0,0,0,0.5)] border border-white/40 px-5 sm:px-8 pt-6 sm:pt-8 pb-0 overflow-hidden">
           {/* Logo & Branding */}
           <div className="text-center">
             <img

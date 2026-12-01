@@ -20,9 +20,9 @@ export const RejectCaseModal = ({ caseItem, onClose }) => {
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 animate-fade-in">
-      <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-rose-200 overflow-hidden">
-        <div className="bg-rose-900 px-6 py-4 text-white flex items-center justify-between">
+    <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/65 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+      <div className="relative my-auto w-full max-w-md rounded-2xl bg-white shadow-2xl border border-rose-200 overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="bg-rose-900 px-4 sm:px-6 py-3.5 sm:py-4 text-white flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-3">
             <AlertCircle className="w-5 h-5 text-rose-300" />
             <h3 className="text-base font-bold">Reject Case Submission</h3>

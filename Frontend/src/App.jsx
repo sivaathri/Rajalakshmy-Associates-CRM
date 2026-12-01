@@ -32,7 +32,9 @@ import { NotificationsPage } from './pages/NotificationsPage';
 const ProtectedLayout = ({ children, requiredRoute }) => {
   const { currentUser, canAccessRoute, showToast } = useAuth();
   const { refreshData } = useCRM();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const location = useLocation();
 
   // Hit selected sidebar menu API on route change/refresh to display most recent MySQL data
@@ -84,14 +86,14 @@ const ProtectedLayout = ({ children, requiredRoute }) => {
       <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
         <Navbar
           pageTitle={getPageTitle(location.pathname)}
           isSidebarOpen={sidebarOpen}
           toggleSidebar={() => setSidebarOpen(!sidebarOpen)}
         />
 
-        <main className="flex-1 p-4 md:p-6 w-full">
+        <main className="flex-1 p-3 sm:p-4 md:p-6 w-full min-w-0">
           {children}
         </main>
       </div>

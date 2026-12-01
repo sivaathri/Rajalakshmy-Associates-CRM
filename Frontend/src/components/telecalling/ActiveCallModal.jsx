@@ -107,10 +107,10 @@ export const ActiveCallModal = () => {
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-md p-4 animate-fade-in">
-      <div className="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-burgundy-200 overflow-hidden">
+    <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/70 backdrop-blur-md p-3 sm:p-4 animate-fade-in">
+      <div className="relative my-auto w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-burgundy-200 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Top Header */}
-        <div className="bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 px-6 py-4 text-white">
+        <div className="bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 px-4 sm:px-6 py-3.5 sm:py-4 text-white shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-gold-600/30 border border-gold-300/40 text-white shadow-lg">
@@ -163,7 +163,7 @@ export const ActiveCallModal = () => {
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 max-h-[65vh] overflow-y-auto space-y-5">
+        <div className="p-4 sm:p-6 flex-1 overflow-y-auto space-y-5">
           {/* Outcome Selection Required */}
           <div>
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">

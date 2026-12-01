@@ -177,7 +177,7 @@ export const NotificationsMenu = () => {
 
       {/* Notification Dropdown Menu */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-2xl z-50 overflow-hidden animate-fade-in text-slate-800">
+        <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-2xl z-50 overflow-hidden animate-fade-in text-slate-800">
           {/* Header */}
           <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-950 p-4 text-white flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -205,7 +205,7 @@ export const NotificationsMenu = () => {
           </div>
 
           {/* Quick Filter Tabs */}
-          <div className="flex items-center border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold gap-1.5">
+          <div className="flex flex-wrap items-center border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold gap-1.5">
             <button
               type="button"
               onClick={() => setActiveFilter('all')}

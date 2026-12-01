@@ -54,9 +54,22 @@ export const Navbar = ({ pageTitle, toggleSidebar, isSidebarOpen }) => {
   const isAdmin = currentUser?.role === 'Admin' || String(currentUser?.role || '').toLowerCase() === 'admin';
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-burgundy-950/40 bg-gradient-to-r from-[#600516] via-[#79091D] to-[#45020F] text-white px-3 sm:px-4 md:px-6 shadow-md">
-      {/* Left spacer to keep right controls aligned */}
-      <div className="flex items-center min-w-0" />
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between gap-2 border-b border-burgundy-950/40 bg-gradient-to-r from-[#600516] via-[#79091D] to-[#45020F] text-white px-3 sm:px-4 md:px-6 shadow-md">
+      {/* Left Mobile Hamburger + Dynamic Page Title */}
+      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          className="md:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 transition"
+          aria-label={isSidebarOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          title={isSidebarOpen ? 'Close Menu' : 'Open Menu'}
+        >
+          {isSidebarOpen ? <X className="w-5 h-5 text-gold-300" /> : <Menu className="w-5 h-5 text-gold-300" />}
+        </button>
+        <h1 className="truncate text-sm sm:text-base font-bold text-white font-corporate tracking-tight">
+          {pageTitle}
+        </h1>
+      </div>
 
       {/* Right Controls */}
       <div className="flex items-center gap-1.5 sm:gap-2 md:gap-3 shrink-0">
@@ -123,7 +136,7 @@ export const Navbar = ({ pageTitle, toggleSidebar, isSidebarOpen }) => {
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl z-50">
+            <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl z-50">
               <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
                 <div className="w-10 h-10 rounded-xl bg-burgundy-900 text-gold-300 font-bold flex items-center justify-center border border-gold-400 shadow-sm shrink-0 overflow-hidden">
                   {currentUser?.avatar ? (

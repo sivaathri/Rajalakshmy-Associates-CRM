@@ -887,7 +887,7 @@ export const LeadsPage = () => {
       {/* MODAL 1: ADD NEW LEAD                                */}
       {/* ---------------------------------------------------- */}
       {isAddLeadModalOpen && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-950 px-6 py-4 text-white flex items-center justify-between">
               <div>
@@ -1036,7 +1036,7 @@ export const LeadsPage = () => {
       {/* MODAL 2: ASSIGN LEAD (Req 7)                          */}
       {/* ---------------------------------------------------- */}
       {assigningLead && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-950 px-6 py-4 text-white flex items-center justify-between">
               <div>
@@ -1128,7 +1128,7 @@ export const LeadsPage = () => {
       {/* MODAL 3A-1: STEP 1 - ASSIGN BEFORE LOGIN             */}
       {/* ---------------------------------------------------- */}
       {loginAssignLead && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-950 px-6 py-4 text-white flex items-center justify-between">
               <div>
@@ -1292,7 +1292,7 @@ export const LeadsPage = () => {
       {/* MODAL 3A-2: STEP 2 - CONFIRM LOGIN CONVERSION        */}
       {/* ---------------------------------------------------- */}
       {confirmConvertData && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden p-6 text-center">
             <button
               type="button"
@@ -1339,7 +1339,7 @@ export const LeadsPage = () => {
       {/* MODAL 3: CONVERT LEAD TO BANK LOGIN                  */}
       {/* ---------------------------------------------------- */}
       {convertingLeadData && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-emerald-800 to-emerald-950 px-6 py-4 text-white flex items-center justify-between">
               <div>
@@ -1465,7 +1465,7 @@ export const LeadsPage = () => {
       {/* MODAL 4: LEAD DETAILS (VIEW & INLINE EDIT MODE)      */}
       {/* ---------------------------------------------------- */}
       {viewingLead && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-950 px-6 py-4 text-white flex items-center justify-between">
               <div>
@@ -1799,7 +1799,7 @@ export const LeadsPage = () => {
                 </div>
 
                 {/* Requirement & Value */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Requested Service</span>
                     <span className="text-xs font-bold text-slate-800 block mt-0.5">{viewingLead.requiredService || '-'}</span>
@@ -1813,7 +1813,7 @@ export const LeadsPage = () => {
                 </div>
 
                 {/* Lead Origin & Assignment */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Lead Source</span>
                     <span className="text-xs font-semibold text-slate-700 block mt-0.5">{viewingLead.source || '-'}</span>

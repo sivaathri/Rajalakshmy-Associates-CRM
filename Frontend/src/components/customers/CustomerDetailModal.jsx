@@ -130,17 +130,17 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 animate-fade-in">
-      <div className="relative w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/65 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+      <div className="relative my-auto w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="bg-gradient-to-r from-burgundy-900 via-burgundy-800 to-burgundy-950 px-6 py-4 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gold-400 text-burgundy-950 shadow-md font-bold text-lg">
+        <div className="bg-gradient-to-r from-burgundy-900 via-burgundy-800 to-burgundy-950 px-4 sm:px-6 py-3.5 sm:py-4 text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-gold-400 text-burgundy-950 shadow-md font-bold text-lg">
               {customer.name ? customer.name.charAt(0) : 'C'}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold">{customer.name}</h2>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h2 className="text-base sm:text-lg font-bold truncate">{customer.name}</h2>
                 <span className="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full border border-white/30 text-gold-300">
                   {customer.databaseType} / {customer.customerType}
                 </span>
@@ -168,7 +168,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 bg-[#FAF6EF] px-6 text-xs font-bold">
+        <div className="flex border-b border-slate-200 bg-[#FAF6EF] px-3 sm:px-6 text-xs font-bold overflow-x-auto whitespace-nowrap shrink-0">
           <button
             onClick={() => setActiveTab('details')}
             className={`py-3 px-4 border-b-2 transition flex items-center gap-2 ${

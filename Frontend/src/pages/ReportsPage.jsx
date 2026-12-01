@@ -360,7 +360,7 @@ export const ReportsPage = () => {
             <p className="text-xs text-slate-500">Live counts across all 4 customer database partitions</p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="p-4 rounded-xl border border-burgundy-200 bg-burgundy-50/40">
               <span className="text-[10px] font-bold uppercase text-burgundy-900 block">Old Known Customers</span>
               <span className="text-2xl font-black text-burgundy-950">{oldKnown}</span>
@@ -420,7 +420,7 @@ export const ReportsPage = () => {
             </ResponsiveContainer>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 text-center text-xs pt-2 border-t border-slate-100">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-xs pt-2 border-t border-slate-100">
             <span className="text-burgundy-900 font-bold">Bills: {billsCount}</span>
             <span className="text-amber-800 font-bold">Open Source: {openSourceCount}</span>
             <span className="text-blue-800 font-bold">Reference: {referenceCount}</span>
@@ -430,7 +430,7 @@ export const ReportsPage = () => {
 
       {/* Employee Productivity & Case Approval Leaderboard */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 bg-[#FAF6EF] border-b border-slate-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 sm:px-6 py-4 bg-[#FAF6EF] border-b border-slate-200">
           <div>
             <h4 className="text-sm font-bold text-burgundy-900 font-corporate">
               Employee Performance & Case Approval Leaderboard (20 Personnel)
