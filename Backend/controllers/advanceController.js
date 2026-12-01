@@ -23,11 +23,13 @@ const advanceController = {
       const item = await advanceModel.create(req.body);
       emitEvent('advance:requested', item);
       const notifPayload = {
+        id: `notif-adv-${item.id}`,
         type: 'approval',
         category: 'Advance Request',
         title: `Advance Request: ${item.employeeName}`,
-        message: `Requested ₹${Number(item.requestedAmount).toLocaleString('en-IN')} - ${item.reason || 'Pending'}`,
-        link: '/advance-requests'
+        message: `₹${Number(item.requestedAmount).toLocaleString('en-IN')} - ${item.reason || 'Pending'}`,
+        link: '/advance',
+        priority: 'medium'
       };
       emitToRole('admin', 'notification:new', notifPayload);
       emitToRole('manager', 'notification:new', notifPayload);
@@ -42,13 +44,19 @@ const advanceController = {
       const { status, actionedBy, actionRemarks } = req.body;
       const item = await advanceModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
       emitEvent('advance:status_updated', item);
+      const isAppr = status === 'Approved';
       emitToUser(item.employeeId, 'notification:new', {
-        type: status === 'Approved' ? 'status' : 'alert',
+        id: `notif-adv-stat-${item.id}`,
+        type: isAppr ? 'status' : 'alert',
         category: 'Advance Request',
-        title: `Advance Request ${status}`,
-        message: status === 'Approved'
-          ? `Your advance request for ₹${Number(item.requestedAmount).toLocaleString('en-IN')} has been approved!`
-          : `Your request was rejected.${actionRemarks ? ` Remarks: ${actionRemarks}` : ''}`
+        title: isAppr
+          ? `Advance Request Approved: ₹${Number(item.requestedAmount || 0).toLocaleString('en-IN')}`
+          : 'Advance Request Rejected',
+        message: isAppr
+          ? `Your advance request for ₹${Number(item.requestedAmount || 0).toLocaleString('en-IN')} has been approved!`
+          : `Your advance request was rejected.${actionRemarks ? ` Remarks: ${actionRemarks}` : ''}`,
+        link: '/advance',
+        priority: isAppr ? 'medium' : 'high'
       });
       return res.json({ success: true, message: `Advance request marked as ${status}`, data: item });
     } catch (error) {

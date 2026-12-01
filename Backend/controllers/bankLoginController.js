@@ -70,16 +70,30 @@ const bankLoginController = {
         });
       }
 
-      emitToRole('admin', 'notification:new', {
+      const cleanMob = String(item.mobile || '').replace(/\D/g, '').slice(-10);
+      const queryParts = [];
+      if (item.customerId) queryParts.push(`customerId=${encodeURIComponent(item.customerId)}`);
+      if (cleanMob) queryParts.push(`mobile=${encodeURIComponent(cleanMob)}`);
+      const targetLink = `/customers${queryParts.length ? `?${queryParts.join('&')}` : ''}`;
+      const amountNum = Number(String(item.loanAmount || '').replace(/[^\d.]/g, '') || 0);
+      const amountText = item.loanAmount ? ` • ₹${amountNum.toLocaleString('en-IN')}` : '';
+      const creatorText = item.createdByName
+        ? ` • Created by ${item.createdByName}${item.createdBy ? ` (${item.createdBy})` : ''}`
+        : '';
+
+      const newLoginNotif = {
+        id: `notif-new-login-${item.id}`,
         type: 'new_login',
-        title: `New Login: ${item.customerName}`,
-        message: `${item.bankName} (${item.loanType}) created by ${item.createdByName || 'RM'}`
-      });
-      emitToRole('ops', 'notification:new', {
-        type: 'new_login',
-        title: `New Login: ${item.customerName}`,
-        message: `${item.bankName} (${item.loanType}) created by ${item.createdByName || 'RM'}`
-      });
+        category: 'New Login',
+        title: `New Login Created: ${item.customerName || 'Customer'}`,
+        message: `${item.bankName || 'Bank'} (${item.loanType || 'Loan'}${amountText})${creatorText} — Click to view in Customer menu`,
+        link: targetLink,
+        customerId: item.customerId || '',
+        priority: 'high',
+        createdAt: item.createdAt || item.loginDate || new Date().toISOString()
+      };
+      emitToRole('admin', 'notification:new', newLoginNotif);
+      emitToRole('ops', 'notification:new', newLoginNotif);
       return res.status(201).json({
         success: true,
         message: 'Bank login file created and mapped with Customer ID',
@@ -98,11 +112,13 @@ const bankLoginController = {
         emitEvent('bankLogin:updated', item);
         if (item.assignedRMId && ['Disbursed', 'Rejected'].includes(item.status)) {
           emitToUser(item.assignedRMId, 'notification:new', {
+            id: `notif-bank-status-${item.id}-${item.status}`,
             type: item.status === 'Disbursed' ? 'status' : 'alert',
             category: 'Bank File',
             title: `Bank Login ${item.status}: ${item.customerName}`,
             message: `${item.bankName} (${item.loanType || 'Loan'}) marked as ${item.status}.`,
-            link: '/bank-logins'
+            link: '/bank-logins',
+            priority: item.status === 'Rejected' ? 'high' : 'medium'
           });
         }
       }

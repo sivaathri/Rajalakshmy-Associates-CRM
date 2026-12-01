@@ -23,11 +23,13 @@ const leaveController = {
       const leave = await leaveModel.create(req.body);
       emitEvent('leave:applied', leave);
       const notifPayload = {
+        id: `notif-leave-${leave.id}`,
         type: 'approval',
         category: 'Leave Approval',
         title: `Leave Application: ${leave.employeeName}`,
-        message: `${leave.leaveType} (${leave.duration}) - ${leave.reason || 'Pending review'}`,
-        link: '/approve-leaves'
+        message: `${leave.leaveType} (${leave.duration || leave.startDate}) - ${leave.reason || 'Pending review'}`,
+        link: '/attendance',
+        priority: 'medium'
       };
       emitToRole('admin', 'notification:new', notifPayload);
       emitToRole('manager', 'notification:new', notifPayload);
@@ -42,11 +44,15 @@ const leaveController = {
       const { status, actionedBy, actionRemarks } = req.body;
       const leave = await leaveModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
       emitEvent('leave:status_updated', leave);
+      const isAppr = status === 'Approved';
       emitToUser(leave.employeeId, 'notification:new', {
-        type: 'status',
-        category: 'Leave Approval',
-        title: `Leave ${status}: ${leave.leaveType}`,
-        message: `Your leave application was ${status.toLowerCase()} by ${actionedBy || 'Admin'}.`
+        id: `notif-leave-status-${leave.id}`,
+        type: isAppr ? 'status' : 'alert',
+        category: 'Leave Application',
+        title: isAppr ? 'Leave Application Approved' : 'Leave Application Rejected',
+        message: `Your leave application (${leave.leaveType}) was ${status.toLowerCase()} by ${actionedBy || 'Admin'}.`,
+        link: '/attendance',
+        priority: isAppr ? 'medium' : 'high'
       });
       return res.json({ success: true, message: `Leave application marked as ${status}`, data: leave });
     } catch (error) {

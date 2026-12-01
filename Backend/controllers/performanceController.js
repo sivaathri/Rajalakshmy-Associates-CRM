@@ -23,10 +23,13 @@ const performanceController = {
       const item = await performanceModel.create(req.body);
       emitEvent('performance:created', item);
       emitToRole('admin', 'notification:new', {
+        id: `notif-case-${item.id}`,
         type: 'approval',
-        category: 'Performance',
-        title: `Case Proposal: ${item.customerName || 'Client'}`,
-        message: `₹${Number(item.caseAmount || 0).toLocaleString('en-IN')} (${item.caseType}) submitted by ${item.employeeName}`
+        category: 'Case Approval',
+        title: `Case Approval: ${item.customerName || 'Client'}`,
+        message: `₹${Number(item.caseAmount || 0).toLocaleString('en-IN')} submitted by ${item.submittedByName || item.employeeName || 'RM'}`,
+        link: '/performance',
+        priority: 'medium'
       });
       return res.status(201).json({ success: true, message: 'Case proposal submitted for approval', data: item });
     } catch (error) {
@@ -39,13 +42,17 @@ const performanceController = {
       const { status, actionedBy, approvalDate, remarks } = req.body;
       const item = await performanceModel.updateStatus(req.params.id, { status, actionedBy, approvalDate, remarks });
       emitEvent('performance:status_updated', item);
+      const isAppr = status === 'Approved';
       emitToUser(item.employeeId, 'notification:new', {
-        type: status === 'Approved' ? 'status' : 'alert',
+        id: isAppr ? `notif-case-appr-${item.id}` : `notif-case-rej-${item.id}`,
+        type: isAppr ? 'status' : 'alert',
         category: 'Performance',
-        title: `Proposal ${status}: ${item.customerName}`,
-        message: status === 'Approved'
-          ? `Your case proposal for ₹${Number(item.caseAmount || 0).toLocaleString('en-IN')} was approved by Admin!`
-          : `Your case proposal was declined.${remarks ? ` Feedback: ${remarks}` : ''}`
+        title: isAppr ? `Case Approved: ${item.customerName}` : `Proposal ${status}: ${item.customerName}`,
+        message: isAppr
+          ? `Your proposal for ₹${Number(item.caseAmount || 0).toLocaleString('en-IN')} was approved!`
+          : `Your case proposal was declined.${remarks ? ` Feedback: ${remarks}` : ''}`,
+        link: '/performance',
+        priority: isAppr ? 'low' : 'high'
       });
       return res.json({ success: true, message: `Proposal marked as ${status}`, data: item });
     } catch (error) {

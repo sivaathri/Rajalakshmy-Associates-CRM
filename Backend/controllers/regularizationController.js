@@ -23,11 +23,13 @@ const regularizationController = {
       const item = await regularizationModel.create(req.body);
       emitEvent('regularization:requested', item);
       const notifPayload = {
+        id: `notif-reg-${item.id}`,
         type: 'approval',
         category: 'Attendance Regularization',
         title: `Regularization Request: ${item.employeeName}`,
-        message: `${item.formattedDate || item.missedDate} • ${item.reason} - Pending review`,
-        link: '/attendance'
+        message: `${item.formattedDate || item.missedDate} • ${item.reason}${item.remarks ? ` — "${item.remarks}"` : ''}`,
+        link: '/attendance',
+        priority: 'high'
       };
       emitToRole('admin', 'notification:new', notifPayload);
       emitToRole('manager', 'notification:new', notifPayload);
@@ -45,13 +47,17 @@ const regularizationController = {
       if (status === 'Approved') {
         emitEvent('attendance:punched', { employeeId: item.employeeId, date: item.missedDate, status: 'Present' });
       }
+      const isAppr = status === 'Approved';
       emitToUser(item.employeeId, 'notification:new', {
-        type: status === 'Approved' ? 'status' : 'alert',
+        id: `notif-reg-status-${item.id}`,
+        type: isAppr ? 'status' : 'alert',
         category: 'Attendance Regularization',
-        title: status === 'Approved' ? 'Attendance Regularized & Marked Present!' : 'Regularization Request Rejected',
-        message: status === 'Approved'
-          ? `Your missed punch for ${item.formattedDate || item.missedDate} (${item.reason}) was approved by Admin. You are marked Present!`
-          : `Your request was rejected.${actionRemarks ? ` Remarks: ${actionRemarks}` : ''}`
+        title: isAppr ? 'Attendance Regularized & Marked Present!' : 'Regularization Request Rejected',
+        message: isAppr
+          ? `Your missed punch for ${item.formattedDate || item.missedDate} (${item.reason}) was approved by ${actionedBy || 'Admin'}. You are marked Present!`
+          : `Your regularization request for ${item.formattedDate || item.missedDate} was rejected by ${actionedBy || 'Admin'}. Remarks: ${actionRemarks || 'Declined'}`,
+        link: '/attendance',
+        priority: isAppr ? 'medium' : 'high'
       });
       return res.json({ success: true, message: `Regularization marked as ${status}`, data: item });
     } catch (error) {

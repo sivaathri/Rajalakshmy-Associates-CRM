@@ -16,10 +16,13 @@ const holidayController = {
       const item = await holidayModel.create(req.body);
       emitEvent('holiday:published', item);
       emitEvent('notification:new', {
+        id: `notif-holiday-${item.id}`,
         type: 'holiday',
         category: 'Company Holiday',
-        title: `Official Holiday: ${item.name}`,
-        message: `Company declared official holiday on ${item.date}. ${item.description || 'Enjoy your holiday!'}`
+        title: `Official Holiday Declared: ${item.name}`,
+        message: `${item.date} (${item.type || 'Holiday'}) • Declared by ${item.declaredBy || 'Admin'}${item.notes ? ` — ${item.notes}` : ''} • Office closed`,
+        link: '/attendance',
+        priority: 'high'
       });
       return res.status(201).json({ success: true, message: 'Company holiday published to all users', data: item });
     } catch (error) {

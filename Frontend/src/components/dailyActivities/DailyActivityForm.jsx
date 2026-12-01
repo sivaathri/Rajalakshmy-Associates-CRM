@@ -101,7 +101,7 @@ export const DailyActivityForm = () => {
   const [remoteDuplicateMatch, setRemoteDuplicateMatch] = useState(null);
 
   useEffect(() => {
-    if (cleanEnteredMobile.length !== 10) {
+    if (cleanEnteredMobile.length !== 10 || isSubmitting) {
       setRemoteDuplicateMatch(null);
       return;
     }
@@ -169,7 +169,7 @@ export const DailyActivityForm = () => {
     return null;
   })();
 
-  const duplicateMatch = localDuplicateMatch || remoteDuplicateMatch;
+  const duplicateMatch = isSubmitting ? null : (localDuplicateMatch || remoteDuplicateMatch);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -229,6 +229,7 @@ export const DailyActivityForm = () => {
       setSource('');
       setReferenceFrom('');
       setLocation('');
+      setRemoteDuplicateMatch(null);
     } catch (err) {
       console.error('Error submitting activity:', err);
     } finally {

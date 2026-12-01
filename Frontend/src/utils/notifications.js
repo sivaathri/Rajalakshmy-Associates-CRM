@@ -477,8 +477,36 @@ export const getSystemNotifications = ({
     });
 
   // 6. Merge instant Socket.IO liveNotifications (deduplicating against derived state items)
+  const pendingRules = [
+    { prefix: 'notif-leave-', excludes: ['notif-leave-status-'], list: leaves },
+    { prefix: 'notif-reg-', excludes: ['notif-reg-status-'], list: regularizations },
+    { prefix: 'notif-adv-', excludes: ['notif-adv-stat-'], list: advanceAmounts },
+    { prefix: 'notif-case-', excludes: ['notif-case-appr-', 'notif-case-rej-'], list: performanceCases },
+    { prefix: 'notif-res-', excludes: ['notif-res-stat-'], list: resignations }
+  ];
+  const leadPrefixes = ['notif-assign-doc-', 'notif-assign-case-'];
+
+  const isStaleLiveNotification = (liveId) => {
+    if (!liveId) return false;
+    for (const rule of pendingRules) {
+      if (liveId.startsWith(rule.prefix) && !rule.excludes.some(ex => liveId.startsWith(ex))) {
+        const entityId = liveId.slice(rule.prefix.length);
+        return (rule.list || []).some(item => String(item.id) === entityId && item.status !== 'Pending Approval');
+      }
+    }
+    const leadPrefix = leadPrefixes.find(prefix => liveId.startsWith(prefix));
+    if (leadPrefix) {
+      const entityId = liveId.slice(leadPrefix.length);
+      return (leads || []).some(item => String(item.id) === entityId);
+    }
+    return false;
+  };
+
   (liveNotifications || []).forEach(live => {
     if (!live || !live.title) return;
+    const liveId = String(live.id || '');
+    if (isStaleLiveNotification(liveId)) return;
+
     const existsInDerived = notifications.some(
       n => n.id === live.id || (n.title && live.title && n.title.toLowerCase() === live.title.toLowerCase())
     );

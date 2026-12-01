@@ -23,10 +23,13 @@ const resignationController = {
       const item = await resignationModel.create(req.body);
       emitEvent('resignation:submitted', item);
       emitToRole('admin', 'notification:new', {
+        id: `notif-res-${item.id}`,
         type: 'approval',
         category: 'Resignation',
         title: `Resignation Notice: ${item.employeeName}`,
-        message: `${item.resignationDate} - ${item.reason || 'Pending review'}`
+        message: `${item.department || 'Operations'} - ${item.reason || 'Notice submitted'}`,
+        link: '/resignation',
+        priority: 'high'
       });
       return res.status(201).json({ success: true, message: 'Resignation notice submitted', data: item });
     } catch (error) {
@@ -39,13 +42,17 @@ const resignationController = {
       const { status, actionedBy, actionRemarks } = req.body;
       const item = await resignationModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
       emitEvent('resignation:status_updated', item);
+      const isAppr = status === 'Approved';
       emitToUser(item.employeeId, 'notification:new', {
-        type: status === 'Approved' ? 'status' : 'alert',
+        id: `notif-res-stat-${item.id}`,
+        type: isAppr ? 'status' : 'alert',
         category: 'Resignation',
-        title: status === 'Approved' ? 'Resignation Accepted' : 'Resignation Declined',
-        message: status === 'Approved'
-          ? `Your resignation notice submitted on ${item.resignationDate} was accepted.`
-          : `Your notice was declined.${actionRemarks ? ` Remarks: ${actionRemarks}` : ''}`
+        title: isAppr ? 'Resignation Notice Accepted' : 'Resignation Notice Declined',
+        message: isAppr
+          ? `Your resignation notice submitted on ${item.resignationDate || 'recent date'} has been accepted.`
+          : `Your resignation notice was declined.${actionRemarks ? ` Remarks: ${actionRemarks}` : ''}`,
+        link: '/resignation',
+        priority: isAppr ? 'medium' : 'high'
       });
       return res.json({ success: true, message: `Resignation notice marked as ${status}`, data: item });
     } catch (error) {

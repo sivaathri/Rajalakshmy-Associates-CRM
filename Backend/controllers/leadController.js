@@ -37,12 +37,17 @@ const leadController = {
       emitEvent('lead:created', lead);
       const targetUserId = lead.docCollectionAssigneeId || lead.assignedToId;
       if (targetUserId) {
+        const isCollectDocs = lead.assignmentType === 'collect_docs';
         emitToUser(targetUserId, 'notification:new', {
+          id: isCollectDocs ? `notif-assign-doc-${lead.id}` : `notif-assign-case-${lead.id}`,
           type: 'lead_assign',
           category: 'Assign Lead',
-          title: `New Assigned Lead: ${lead.customerName}`,
+          title: isCollectDocs
+            ? `Collect Documents Only: ${lead.customerName}`
+            : `Assigned Lead: ${lead.customerName}`,
           message: `${lead.mobile} assigned to you${lead.assignedByName ? ` by ${lead.assignedByName}` : ''}.`,
-          link: '/assigned-leads'
+          link: '/assigned-leads',
+          priority: 'high'
         });
       }
       return res.status(201).json({ success: true, message: 'Lead created successfully', data: lead });
@@ -56,16 +61,22 @@ const leadController = {
       const lead = await leadModel.update(req.params.id, req.body);
       emitEvent('lead:updated', lead);
       if (lead && lead.assignedToId && req.body.assignedToId) {
+        const isCollectDocs = lead.assignmentType === 'collect_docs';
         emitToUser(lead.assignedToId, 'notification:new', {
+          id: isCollectDocs ? `notif-assign-doc-${lead.id}` : `notif-assign-case-${lead.id}`,
           type: 'lead_assign',
           category: 'Assign Lead',
-          title: `Lead Assigned: ${lead.customerName}`,
+          title: isCollectDocs
+            ? `Collect Documents Only: ${lead.customerName}`
+            : `Assigned Lead: ${lead.customerName}`,
           message: `${lead.mobile} (${lead.status || 'Assigned'})`,
-          link: '/assigned-leads'
+          link: '/assigned-leads',
+          priority: 'high'
         });
       }
       if (lead && lead.docCollectionStatus === 'Documents Collected' && lead.docCollectionAssignedById) {
         emitToUser(lead.docCollectionAssignedById, 'notification:new', {
+          id: `notif-doc-collected-${lead.id}`,
           type: 'status',
           category: 'Assign Lead',
           title: `Documents Collected: ${lead.customerName}`,
