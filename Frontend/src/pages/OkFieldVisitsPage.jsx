@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
-import { CheckCircle2, MapPin, Search, Eye, Users, RotateCcw } from 'lucide-react';
+import { CheckCircle2, MapPin, Search, Eye, Users, RotateCcw, RefreshCw } from 'lucide-react';
 import { Pagination } from '../components/common/Pagination';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { formatDate, formatMobileNumber, getStatusBadgeClass } from '../utils/formatters';
@@ -11,12 +11,13 @@ import { useServerPagination } from '../hooks/useServerPagination';
 
 export const OkFieldVisitsPage = () => {
   const location = useLocation();
-  const { customers, bankLogins = [], leads = [] } = useCRM();
+  const { customers, bankLogins = [], leads = [], refreshMenuData } = useCRM();
 
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'OK' | 'Field Visit'
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [counts, setCounts] = useState({ ok: 0, fieldVisit: 0, total: 0 });
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
     if (location.state?.statusFilter) {
@@ -24,20 +25,20 @@ export const OkFieldVisitsPage = () => {
     }
   }, [location.state]);
 
-  useEffect(() => {
-    let cancelled = false;
-    api.customers.getAll({ callingStatus: 'ok_field_visit' })
-      .then((res) => {
-        if (cancelled || !res?.success || !Array.isArray(res.data)) return;
+  const loadCounts = useCallback(async () => {
+    try {
+      const res = await api.customers.getAll({ callingStatus: 'ok_field_visit' });
+      if (res?.success && Array.isArray(res.data)) {
         const ok = res.data.filter(c => c.callingStatus === 'OK').length;
         const fieldVisit = res.data.filter(c => c.callingStatus === 'Field Visit').length;
         setCounts({ ok, fieldVisit, total: ok + fieldVisit });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [customers.length]);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    loadCounts();
+  }, [loadCounts, customers.length]);
 
   const okCount = counts.ok || customers.filter(c => c.callingStatus === 'OK').length;
   const fieldVisitCount = counts.fieldVisit || customers.filter(c => c.callingStatus === 'Field Visit').length;
@@ -48,7 +49,9 @@ export const OkFieldVisitsPage = () => {
     totalItems: serverTotalContacts,
     currentPage,
     setCurrentPage,
-    itemsPerPage
+    itemsPerPage,
+    loading,
+    reload
   } = useServerPagination(api.customers.getAll, {
     pageSize: 15,
     params: {
@@ -57,6 +60,19 @@ export const OkFieldVisitsPage = () => {
     },
     syncKey: `${customers.length}:${bankLogins.length}`
   });
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([
+        reload(),
+        loadCounts(),
+        refreshMenuData?.('/bank-logins')
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -73,6 +89,17 @@ export const OkFieldVisitsPage = () => {
             Complete details of all contacts marked as OK or Field Visit, including who created and who actioned each contact.
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={handleRefresh}
+          disabled={isRefreshing || loading}
+          className="inline-flex items-center gap-2 self-start sm:self-center rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer disabled:opacity-60"
+          title="Refresh contacts and live statuses"
+        >
+          <RefreshCw className={`w-4 h-4 text-gold-300 ${(isRefreshing || loading) ? 'animate-spin' : ''}`} />
+          <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+        </button>
       </div>
 
       {/* Summary KPI Cards */}
