@@ -301,8 +301,6 @@ rajalakshmy-associates-crm/
 │   ├── context/
 │   │   ├── AuthContext.jsx               # Authentication, user roles, and permissions
 │   │   └── CRMContext.jsx                # Centralized state & LocalStorage persistence
-│   ├── data/
-│   │   └── mockData.js                   # Employee credentials & default structures
 │   ├── pages/
 │   │   ├── AdvanceAmountPage.jsx         # Salary advances
 │   │   ├── AttendancePage.jsx            # Daily In-Punch & Leave Management
