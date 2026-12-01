@@ -231,31 +231,38 @@ export const TelecallingPage = () => {
     return baseCustomers.filter(c => c.databaseType === selectedDb && c.customerType === selectedType);
   }, [baseCustomers, selectedDb, selectedType]);
 
+  const isContactActedByCurrentUser = (c) => {
+    if (isAdminOrOps) return true;
+    const uid = currentUser?.id;
+    return (
+      c.actionedBy === uid ||
+      c.assignedTo === uid ||
+      (['Not Attend', 'No Need'].includes(c.callingStatus) && c.lastActionedBy === uid)
+    );
+  };
+
   const myRemindersCount = useMemo(() => {
     return assignedCustomers.filter(c =>
-      c.callingStatus === 'Reminder' &&
-      (isAdminOrOps || c.actionedBy === currentUser?.id || c.assignedTo === currentUser?.id)
+      c.callingStatus === 'Reminder' && isContactActedByCurrentUser(c)
     ).length;
   }, [assignedCustomers, currentUser, isAdminOrOps]);
 
   const myActionedCount = useMemo(() => {
-    return assignedCustomers.filter(c => {
-      if (!['OK', 'Not Attend', 'No Need', 'Field Visit'].includes(c.callingStatus)) return false;
-      if (isAdminOrOps) return true;
-      const actedByMe = c.actionedBy === currentUser?.id || (['Not Attend', 'No Need'].includes(c.callingStatus) && c.lastActionedBy === currentUser?.id);
-      return actedByMe;
-    }).length;
+    return assignedCustomers.filter(c =>
+      ['OK', 'Not Attend', 'No Need', 'Field Visit'].includes(c.callingStatus) &&
+      isContactActedByCurrentUser(c)
+    ).length;
   }, [assignedCustomers, currentUser, isAdminOrOps]);
 
   const okContactsCount = useMemo(() => {
     return assignedCustomers.filter(c =>
-      c.callingStatus === 'OK' && (isAdminOrOps || c.actionedBy === currentUser?.id)
+      c.callingStatus === 'OK' && isContactActedByCurrentUser(c)
     ).length;
   }, [assignedCustomers, currentUser, isAdminOrOps]);
 
   const fieldVisitContactsCount = useMemo(() => {
     return assignedCustomers.filter(c =>
-      c.callingStatus === 'Field Visit' && (isAdminOrOps || c.actionedBy === currentUser?.id)
+      c.callingStatus === 'Field Visit' && isContactActedByCurrentUser(c)
     ).length;
   }, [assignedCustomers, currentUser, isAdminOrOps]);
 
