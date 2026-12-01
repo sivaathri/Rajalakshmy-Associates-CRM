@@ -4,7 +4,7 @@ const { emitEvent } = require('../socket/socketHandler');
 const telecallingController = {
   async getAllCalls(req, res) {
     try {
-      const calls = await callModel.getAll();
+      const calls = await callModel.getAll(req.user?.id, req.user?.role);
       return res.json({ success: true, count: calls.length, data: calls });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

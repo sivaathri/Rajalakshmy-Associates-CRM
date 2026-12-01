@@ -14,8 +14,11 @@ const normalizeCallRow = (row) => {
 };
 
 const callModel = {
-  async getAll() {
-    const rows = await query(`SELECT * FROM calls ORDER BY createdAt DESC, calledAt DESC`);
+  async getAll(userId = null, userRole = null) {
+    const isStaff = userId && userRole !== 'Admin' && userRole !== 'Ops';
+    const rows = isStaff
+      ? await query(`SELECT * FROM calls WHERE callerId = ? ORDER BY createdAt DESC, calledAt DESC`, [userId])
+      : await query(`SELECT * FROM calls ORDER BY createdAt DESC, calledAt DESC`);
     return rows.map(normalizeCallRow);
   },
 

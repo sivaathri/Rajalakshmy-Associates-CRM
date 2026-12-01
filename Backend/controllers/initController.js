@@ -39,7 +39,7 @@ const initController = {
         customerModel.getAll(user?.id, user?.role, user?.name),
         isStaff ? query(`SELECT * FROM bank_logins WHERE assignedRMId = ? OR createdBy = ? OR submittedBy = ? ORDER BY createdAt DESC`, [user.id, user.id, user.id]) : bankLoginModel.getAll(),
         isStaff ? query(`SELECT * FROM assign_leads WHERE assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? OR originalRmId = ? ORDER BY createdAt DESC`, [user.id, user.id, user.id, user.id]) : leadModel.getAll(),
-        callModel.getAll(),
+        callModel.getAll(user?.id, user?.role),
         isStaff ? query(`SELECT * FROM new_database WHERE submittedBy = ? ORDER BY createdAt DESC`, [user.id]) : dailyActivityModel.getAll(),
         isStaff ? attendanceModel.getByEmployee(user.id) : attendanceModel.getAll(),
         isStaff ? query(`SELECT * FROM leaves WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]) : leaveModel.getAll(),

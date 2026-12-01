@@ -61,7 +61,8 @@ export const TelecallingPage = () => {
     claimCallLock,
     releaseCallLock,
     refreshCallLock,
-    isLockedByOther
+    isLockedByOther,
+    refreshMenuData
   } = useCRM();
   const { currentUser, showToast } = useAuth();
 
@@ -724,6 +725,7 @@ export const TelecallingPage = () => {
                 setSelectedDb(null);
                 setSelectedType(null);
                 clearSelectedContact();
+                refreshMenuData?.('/telecalling');
               }}
               className="text-xs font-bold text-burgundy-900 hover:text-burgundy-700 underline self-start sm:self-auto flex items-center gap-1"
             >
@@ -760,6 +762,7 @@ export const TelecallingPage = () => {
                   setSelectedDb(nextDb);
                   if (!nextDb) setSelectedType(null);
                   clearSelectedContact();
+                  refreshMenuData?.('/telecalling');
                 }}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
                   selectedDb === 'old'
@@ -783,6 +786,7 @@ export const TelecallingPage = () => {
                   setSelectedDb(nextDb);
                   if (!nextDb) setSelectedType(null);
                   clearSelectedContact();
+                  refreshMenuData?.('/telecalling');
                 }}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
                   selectedDb === 'new'
@@ -840,6 +844,7 @@ export const TelecallingPage = () => {
                   }
                   setSelectedType(selectedType === 'known' ? null : 'known');
                   clearSelectedContact();
+                  refreshMenuData?.('/telecalling');
                 }}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
                   !selectedDb
@@ -873,6 +878,7 @@ export const TelecallingPage = () => {
                   }
                   setSelectedType(selectedType === 'unknown' ? null : 'unknown');
                   clearSelectedContact();
+                  refreshMenuData?.('/telecalling');
                 }}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
                   !selectedDb
@@ -904,7 +910,10 @@ export const TelecallingPage = () => {
       {/* Module Tabs */}
       <div className="flex border-b border-slate-200 bg-white rounded-2xl px-2 sm:px-4 text-xs font-bold shadow-sm overflow-x-auto whitespace-nowrap">
         <button
-          onClick={() => setActiveTab('focused')}
+          onClick={() => {
+            setActiveTab('focused');
+            refreshMenuData?.('/telecalling');
+          }}
           className={`py-3 px-4 border-b-2 transition flex items-center gap-2 ${
             activeTab === 'focused'
               ? 'border-burgundy-800 text-burgundy-900 bg-[#FAF6EF]/50'
@@ -916,7 +925,10 @@ export const TelecallingPage = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('queue')}
+          onClick={() => {
+            setActiveTab('queue');
+            refreshMenuData?.('/telecalling');
+          }}
           className={`py-3 px-4 border-b-2 transition flex items-center gap-2 ${
             activeTab === 'queue'
               ? 'border-burgundy-800 text-burgundy-900 bg-[#FAF6EF]/50'
@@ -928,7 +940,10 @@ export const TelecallingPage = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('my-numbers')}
+          onClick={() => {
+            setActiveTab('my-numbers');
+            refreshMenuData?.('/telecalling');
+          }}
           className={`py-3 px-4 border-b-2 transition flex items-center gap-2 ${
             activeTab === 'my-numbers'
               ? 'border-burgundy-800 text-burgundy-900 bg-[#FAF6EF]/50'
@@ -940,7 +955,10 @@ export const TelecallingPage = () => {
         </button>
 
         <button
-          onClick={() => setActiveTab('history')}
+          onClick={() => {
+            setActiveTab('history');
+            refreshMenuData?.('/telecalling');
+          }}
           className={`py-3 px-4 border-b-2 transition flex items-center gap-2 ${
             activeTab === 'history'
               ? 'border-burgundy-800 text-burgundy-900 bg-[#FAF6EF]/50'
