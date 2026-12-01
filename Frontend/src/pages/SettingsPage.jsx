@@ -42,7 +42,7 @@ const resizeImageToDataUrl = (file, maxSize = 600) =>
     reader.readAsDataURL(file);
   });
 
-export const settingssPage = () => {
+export const SettingsPage = () => {
   const { employees, updateEmployee } = useCRM();
   const { currentUser, updateCurrentUser, showToast } = useAuth();
 
@@ -105,7 +105,7 @@ export const settingssPage = () => {
     e.target.value = '';
   };
 
-  const handleSaveProfilesettingss = async (e) => {
+  const handleSaveProfileSettings = async (e) => {
     e.preventDefault();
     if (!profileForm.name.trim()) {
       alert('Please enter your Name');
@@ -141,7 +141,7 @@ export const settingssPage = () => {
         await updateCurrentUser(updatedPayload);
         setIsEditing(false);
         setShowPassword(false);
-        showToast('Profile image & settingss saved to database successfully', 'success');
+        showToast('Profile image & settings saved to database successfully', 'success');
       } catch (err) {
         showToast('Failed to save to database: ' + (err.message || 'Error'), 'error');
       } finally {
@@ -159,13 +159,13 @@ export const settingssPage = () => {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 p-6 text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 p-4 sm:p-6 text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl md:text-2xl font-extrabold text-white mt-1 font-corporate">
-            settings
+            Settings
           </h2>
         </div>
-        <div className="flex items-center gap-2 text-xs bg-white/10 border border-white/20 rounded-xl px-3.5 py-2">
+        <div className="flex items-center gap-2 text-xs bg-white/10 border border-white/20 rounded-xl px-3.5 py-2 self-start sm:self-auto">
           <BadgeCheck className="w-4 h-4 text-gold-300" />
           <span className="font-mono font-bold">{profileForm.id || currentUser?.id}</span>
           <span>•</span>
@@ -173,10 +173,10 @@ export const settingssPage = () => {
         </div>
       </div>
 
-      {/* User Profile & settingss Form (Visible to All Roles) */}
+      {/* User Profile & Settings Form (Visible to All Roles) */}
       <form
-        onSubmit={handleSaveProfilesettingss}
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-6"
+        onSubmit={handleSaveProfileSettings}
+        className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm space-y-6"
       >
         {/* Profile Image Header Row */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-5 border-b border-slate-100">
@@ -396,7 +396,7 @@ export const settingssPage = () => {
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
           {!isEditing ? (
             <button
               type="button"
@@ -423,7 +423,7 @@ export const settingssPage = () => {
                   }`}
               >
                 <CheckCircle className="w-4 h-4 text-gold-300" />
-                <span>{saving ? 'Saving...' : 'Save Profile settingss'}</span>
+                <span>{saving ? 'Saving...' : 'Save Profile Settings'}</span>
               </button>
             </>
           )}

@@ -265,7 +265,7 @@ export const AuthProvider = ({ children }) => {
         return ['Admin', 'Manager', 'Sales Manager', 'Sales Executive'].includes(role);
       case 'reports':
         return ['Admin', 'Manager', 'Ops', 'Sales Manager', 'RM'].includes(role);
-      case 'settingss':
+      case 'settings':
         return true;
       case 'users':
       case 'user-management':
