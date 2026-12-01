@@ -48,6 +48,7 @@ export const DashboardPage = () => {
 
   const isRM = currentUser?.role === 'RM';
   const isSalesManager = currentUser?.role === 'Sales Manager';
+  const isOps = ['ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase());
 
   // Scoped datasets for Sales Manager (strictly created / submitted by them)
   const scopedActivities = isSalesManager
@@ -559,6 +560,62 @@ export const DashboardPage = () => {
           state: { routineTab: 'rejected', statusFilter: 'Rejected', dateRangeType: dateFilter, customStartDate, customEndDate }
         }
       ]
+    : isOps
+    ? [
+        {
+          title: 'Total Customers',
+          value: totalCustomers,
+          sub: 'All active CRM database records',
+          icon: <Users className="w-5 h-5 text-burgundy-900" />,
+          color: 'bg-white border-slate-200',
+          link: '/customers'
+        },
+        {
+          title: 'Total OK',
+          value: okContactsCount,
+          sub: 'Interested / positive contacts',
+          icon: <CheckCircle className="w-5 h-5 text-emerald-700" />,
+          color: 'bg-emerald-50/60 border-emerald-200',
+          link: '/ok-field-visits',
+          state: { statusFilter: 'OK' }
+        },
+        {
+          title: 'Total Field Visit',
+          value: fieldVisitContactsCount,
+          sub: 'Contacts scheduled for field visit',
+          icon: <MapPin className="w-5 h-5 text-purple-700" />,
+          color: 'bg-purple-50/60 border-purple-200',
+          link: '/ok-field-visits',
+          state: { statusFilter: 'Field Visit' }
+        },
+        {
+          title: 'Total Disbursed ("Disposement")',
+          value: `${totalDisbursedCount} (${formatCurrency(totalDisbursedAmount)})`,
+          sub: 'Approved & disbursed bank files',
+          icon: <TrendingUp className="w-5 h-5 text-emerald-700" />,
+          color: 'bg-emerald-50/50 border-emerald-300',
+          link: '/bank-logins',
+          state: { routineTab: 'disbursed', statusFilter: 'Disbursed', dateRangeType: dateFilter, customStartDate, customEndDate }
+        },
+        {
+          title: 'Total Bank Login',
+          value: totalBankLogins,
+          sub: 'All bank file logins submitted',
+          icon: <Layers className="w-5 h-5 text-blue-700" />,
+          color: 'bg-blue-50/50 border-blue-200',
+          link: '/bank-logins',
+          state: { routineTab: 'all', statusFilter: 'All', dateRangeType: dateFilter, customStartDate, customEndDate }
+        },
+        {
+          title: 'Total Rejected',
+          value: totalRejectedCount,
+          sub: 'Declined bank file submissions',
+          icon: <XCircle className="w-5 h-5 text-rose-700" />,
+          color: 'bg-rose-50/50 border-rose-200',
+          link: '/bank-logins',
+          state: { routineTab: 'rejected', statusFilter: 'Rejected', dateRangeType: dateFilter, customStartDate, customEndDate }
+        }
+      ]
     : [
         {
           title: 'Total Customers',
@@ -746,7 +803,7 @@ export const DashboardPage = () => {
         
         </div>
 
-        <div className={`grid grid-cols-2 ${(isRM || isSalesManager) ? 'lg:grid-cols-4' : 'sm:grid-cols-3 lg:grid-cols-4'} gap-3`}>
+        <div className={`grid grid-cols-2 ${(isRM || isSalesManager) ? 'lg:grid-cols-4' : isOps ? 'sm:grid-cols-3 lg:grid-cols-3' : 'sm:grid-cols-3 lg:grid-cols-4'} gap-3`}>
           {statCards.map((card, idx) => (
             <div
               key={idx}
