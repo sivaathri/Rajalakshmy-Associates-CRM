@@ -1336,7 +1336,7 @@ export const UserManagementPage = () => {
                   >
                     <option value="RM">RM (Relationship Manager - Telecalling)</option>
                     <option value="Sales Manager">Sales Manager (Field & Approvals)</option>
-                    <option value="Sales Executive">Sales Executive (Field Activities)</option>
+                   
                     <option value="Ops">Ops (Database & Distribution)</option>
                     <option value="Manager">Manager (Branch Operations)</option>
                     <option value="Admin">Admin (Executive Partner)</option>
