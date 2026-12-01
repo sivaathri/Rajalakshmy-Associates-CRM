@@ -206,8 +206,11 @@ async function init() {
         name VARCHAR(255) NOT NULL,
         docTitle VARCHAR(255),
         size VARCHAR(50),
+        mimeType VARCHAR(120),
+        compression VARCHAR(20),
         uploadDate VARCHAR(50),
         url TEXT,
+        fileData LONGBLOB,
         createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_cust_docs (customerId)
       ) ENGINE=InnoDB;

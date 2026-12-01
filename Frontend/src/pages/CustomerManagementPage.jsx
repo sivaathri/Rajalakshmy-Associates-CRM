@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { formatDate, exportToCSV, getStatusBadgeClass, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
 import { AddCustomerModal, DOCUMENT_NAME_OPTIONS } from '../components/customers/AddCustomerModal';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { Pagination } from '../components/common/Pagination';
@@ -103,7 +104,7 @@ export const CustomerManagementPage = () => {
     setEditingCustomer(c);
   };
 
-  const handleUploadDocInEditModal = (e) => {
+  const handleUploadDocInEditModal = async (e) => {
     e.preventDefault();
     if (!liveEditingCustomer) return;
     const resolvedDocName = editDocName === 'Others'
@@ -115,6 +116,11 @@ export const CustomerManagementPage = () => {
       return;
     }
 
+    if (editDocFile && editDocFile.size > MAX_KYC_FILE_BYTES) {
+      showToast(`"${editDocFile.name}" exceeds the 15 MB binary upload limit.`, 'error');
+      return;
+    }
+
     const fileName = editDocFile
       ? editDocFile.name
       : `${resolvedDocName.replace(/[^\w.-]/g, '_')}.pdf`;
@@ -123,13 +129,14 @@ export const CustomerManagementPage = () => {
       ? (editDocFile.size > 1024 * 1024
           ? `${(editDocFile.size / (1024 * 1024)).toFixed(1)} MB`
           : `${(editDocFile.size / 1024).toFixed(1)} KB`)
-      : '1.2 MB';
+      : '—';
 
-    addCustomerDocument(liveEditingCustomer.id, {
+    await addCustomerDocument(liveEditingCustomer.id, {
       category: editDocCategory,
       name: fileName,
       docTitle: resolvedDocName,
       size: sizeStr,
+      file: editDocFile || null,
       uploadDate: new Date().toISOString().split('T')[0]
     });
 
@@ -841,7 +848,28 @@ export const CustomerManagementPage = () => {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {doc.hasFile && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Binary
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openOrDownloadDocument({ customerId: liveEditingCustomer.id, doc, download: false, showToast })}
+                              className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg border border-slate-200 transition"
+                              title="Preview stored document"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openOrDownloadDocument({ customerId: liveEditingCustomer.id, doc, download: true, showToast })}
+                              className="p-1.5 text-burgundy-800 hover:bg-burgundy-50 rounded-lg border border-burgundy-200 transition"
+                              title="Download stored document"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteDocInEditModal(doc.id, doc.docTitle || doc.name)}

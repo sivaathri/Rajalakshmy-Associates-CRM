@@ -29,12 +29,14 @@ import {
   RotateCcw,
   FileText,
   Upload,
-  Trash2
+  Trash2,
+  Download
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
 
 export const LeadsPage = () => {
-  const { leads, addLead, assignLead, updateLead, deleteLead, convertLeadToLogin, employees, startCallingCustomer } = useCRM();
+  const { leads, addLead, assignLead, updateLead, deleteLead, convertLeadToLogin, employees, startCallingCustomer, addCustomerDocument } = useCRM();
   const { currentUser, canEditOrDelete, showToast } = useAuth();
 
   // Filters
@@ -334,7 +336,7 @@ export const LeadsPage = () => {
     setIsLeadEditMode(false);
   };
 
-  const handleAddLeadDocument = () => {
+  const handleAddLeadDocument = async () => {
     if (editDocCategory === 'Other' && !editDocName.trim()) {
       alert('Please enter the document name for "Other" category');
       return;
@@ -344,21 +346,42 @@ export const LeadsPage = () => {
       return;
     }
 
+    if (editDocFileObj && editDocFileObj.size > MAX_KYC_FILE_BYTES) {
+      alert(`"${editDocFileObj.name}" exceeds the 15 MB binary upload limit.`);
+      return;
+    }
+
     const fileName = editDocFileObj
       ? editDocFileObj.name
       : `${editDocName.trim()}.pdf`;
     const fileSize = editDocFileObj
-      ? `${(editDocFileObj.size / (1024 * 1024)).toFixed(2)} MB`
-      : '1.2 MB';
+      ? (editDocFileObj.size > 1024 * 1024
+          ? `${(editDocFileObj.size / (1024 * 1024)).toFixed(2)} MB`
+          : `${(editDocFileObj.size / 1024).toFixed(1)} KB`)
+      : '—';
     const categoryLabel = editDocCategory === 'Other' && editDocName.trim()
       ? `Other: ${editDocName.trim()}`
       : editDocCategory;
 
-    const newDoc = {
+    const ownerId = viewingLead?.customerId || viewingLead?.databaseId || viewingLead?.sourceCustomerId;
+    let savedDoc = null;
+    if (ownerId && addCustomerDocument) {
+      savedDoc = await addCustomerDocument(ownerId, {
+        category: categoryLabel,
+        name: fileName,
+        docTitle: editDocName.trim() || fileName,
+        size: fileSize,
+        file: editDocFileObj || null,
+        uploadDate: new Date().toISOString().split('T')[0]
+      });
+    }
+
+    const newDoc = savedDoc || {
       id: `DOC-${Date.now().toString().slice(-4)}-${Math.floor(Math.random() * 100)}`,
       category: categoryLabel,
       name: fileName,
       size: fileSize,
+      file: editDocFileObj || null,
       uploadDate: new Date().toISOString().split('T')[0]
     };
 
@@ -1854,13 +1877,35 @@ export const LeadsPage = () => {
                   {viewingLead.documents && viewingLead.documents.length > 0 ? (
                     <div className="space-y-1.5">
                       {viewingLead.documents.map(doc => (
-                        <div key={doc.id} className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs">
+                        <div key={doc.id} className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs gap-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <FileText className="w-4 h-4 text-burgundy-800 shrink-0" />
                             <span className="font-bold text-slate-700 shrink-0">{doc.category}:</span>
                             <span className="text-slate-600 truncate">{doc.name}</span>
                           </div>
-                          <span className="text-[10px] text-slate-400 shrink-0 ml-2">{doc.size}</span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-[10px] text-slate-400">{doc.size}</span>
+                            {(doc.hasFile || doc.file) && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openOrDownloadDocument({ customerId: viewingLead.customerId || viewingLead.databaseId, doc, download: false, showToast })}
+                                  className="p-1 text-slate-600 hover:text-burgundy-800"
+                                  title="Preview"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openOrDownloadDocument({ customerId: viewingLead.customerId || viewingLead.databaseId, doc, download: true, showToast })}
+                                  className="p-1 text-burgundy-800 hover:text-burgundy-900"
+                                  title="Download"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>

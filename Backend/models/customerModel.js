@@ -1,5 +1,76 @@
-const { query } = require('../config/db');
+const zlib = require('zlib');
+const { query, pool } = require('../config/db');
 const { getNextSequentialId, getNextDatabaseId, getNextCustomerId, clean10Digits } = require('../utils/idGenerator');
+
+const DOC_META_SELECT = `id, customerId, databaseId, category, name, docTitle, size, mimeType, compression, uploadDate, url, createdAt, (fileData IS NOT NULL AND OCTET_LENGTH(fileData) > 0) AS hasFile`;
+
+const normalizeDocMeta = (d) => {
+  if (!d) return d;
+  const hasFile = Boolean(Number(d.hasFile));
+  const targetOwner = d.customerId || d.databaseId;
+  return {
+    id: d.id,
+    customerId: d.customerId,
+    databaseId: d.databaseId || null,
+    category: d.category,
+    name: d.name,
+    docTitle: d.docTitle,
+    size: d.size,
+    mimeType: d.mimeType || '',
+    compression: d.compression || '',
+    isCompressed: d.compression === 'gzip',
+    uploadDate: d.uploadDate,
+    hasFile,
+    url: hasFile && targetOwner
+      ? `/api/customers/${encodeURIComponent(targetOwner)}/documents/${encodeURIComponent(d.id)}/file`
+      : (d.url || ''),
+    createdAt: d.createdAt
+  };
+};
+
+const formatFileSizeLabel = (bytes) => {
+  const num = Number(bytes);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  if (num >= 1024 * 1024) return `${(num / (1024 * 1024)).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(num / 102.4) / 10)} KB`;
+};
+
+const extractBinaryFromDoc = (doc = {}, uploadedFile = null) => {
+  if (uploadedFile && Buffer.isBuffer(uploadedFile.buffer)) {
+    return {
+      buffer: uploadedFile.buffer,
+      mimeType: uploadedFile.mimetype || doc.mimeType || 'application/octet-stream',
+      sizeBytes: uploadedFile.size || uploadedFile.buffer.length,
+      originalName: uploadedFile.originalname || null
+    };
+  }
+
+  const rawPayload = (typeof doc.fileData === 'string' && doc.fileData.trim())
+    ? doc.fileData.trim()
+    : (typeof doc.url === 'string' && doc.url.trim().startsWith('data:') ? doc.url.trim() : '');
+
+  if (rawPayload) {
+    const dataUrlMatch = /^data:([^;]+);base64,(.+)$/s.exec(rawPayload);
+    const mimeType = doc.mimeType || (dataUrlMatch ? dataUrlMatch[1] : 'application/octet-stream');
+    const base64Body = dataUrlMatch ? dataUrlMatch[2] : rawPayload;
+    const buffer = Buffer.from(base64Body, 'base64');
+    if (buffer.length > 0) {
+      return {
+        buffer,
+        mimeType,
+        sizeBytes: buffer.length,
+        originalName: null
+      };
+    }
+  }
+
+  return {
+    buffer: null,
+    mimeType: doc.mimeType || null,
+    sizeBytes: null,
+    originalName: null
+  };
+};
 
 const customerModel = {
   async getAll(userId, userRole, userName) {
@@ -42,14 +113,15 @@ const customerModel = {
     }
 
     const [documents, services, recentCalls, recentLeads] = await Promise.all([
-      query(`SELECT * FROM customer_documents ORDER BY createdAt ASC`).catch(() => []),
+      query(`SELECT ${DOC_META_SELECT} FROM customer_documents ORDER BY createdAt ASC`).catch(() => []),
       query(`SELECT * FROM customer_services ORDER BY createdAt ASC`).catch(() => []),
       query(`SELECT * FROM calls ORDER BY createdAt DESC, calledAt DESC`).catch(() => []),
       query(`SELECT * FROM assign_leads ORDER BY createdAt DESC`).catch(() => [])
     ]);
 
     const docMap = {};
-    for (const d of documents) {
+    for (const rawDoc of documents) {
+      const d = normalizeDocMeta(rawDoc);
       const keys = [d.customerId, d.databaseId].filter(Boolean);
       keys.forEach(k => {
         if (!docMap[k]) docMap[k] = [];
@@ -210,14 +282,17 @@ const customerModel = {
     const c = rows[0];
     const isOff = Boolean(c.isCustomer) && String(c.customerId || '').startsWith('RA-CUST-');
     const databaseId = c.databaseId || (!String(c.id || '').startsWith('RA-CUST-') ? c.id : null);
-    const documents = await query(`SELECT * FROM customer_documents WHERE customerId = ? OR databaseId = ?`, [c.id, databaseId || c.id]).catch(() => []);
+    const documents = await query(
+      `SELECT ${DOC_META_SELECT} FROM customer_documents WHERE customerId = ? OR databaseId = ?`,
+      [c.id, databaseId || c.id]
+    ).catch(() => []);
     const services = await query(`SELECT * FROM customer_services WHERE customerId = ? OR databaseId = ?`, [c.id, databaseId || c.id]).catch(() => []);
     return {
       ...c,
       databaseId,
       customerId: isOff ? (c.customerId || c.id) : null,
       isCustomer: isOff,
-      documents: documents || [],
+      documents: (documents || []).map(normalizeDocMeta),
       services: services || []
     };
   },
@@ -627,25 +702,85 @@ const customerModel = {
     return true;
   },
 
-  async addDocument(customerId, doc, databaseId = null) {
+  async addDocument(customerId, doc = {}, databaseId = null, uploadedFile = null) {
     const docId = await getNextSequentialId('customer_documents', 'DOC');
-    await query(
-      `INSERT INTO customer_documents (id, customerId, databaseId, category, name, docTitle, size, uploadDate, url)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    const { buffer, mimeType, sizeBytes, originalName } = extractBinaryFromDoc(doc, uploadedFile);
+
+    let resolvedDbId = databaseId || doc.databaseId || (!String(customerId || '').startsWith('RA-CUST-') ? customerId : null);
+    if (!resolvedDbId && customerId) {
+      const cRows = await query(
+        `SELECT databaseId FROM customers WHERE id = ? OR customerId = ? LIMIT 1`,
+        [customerId, customerId]
+      ).catch(() => []);
+      if (cRows[0]?.databaseId) resolvedDbId = cRows[0].databaseId;
+    }
+
+    // Automatically gzip-compress large binary payloads (>= 128 KB) when smaller than original bytes
+    let storedBuffer = buffer;
+    let compression = null;
+    if (buffer && buffer.length >= 128 * 1024) {
+      try {
+        const gzipped = zlib.gzipSync(buffer, { level: 6 });
+        if (gzipped.length < buffer.length) {
+          storedBuffer = gzipped;
+          compression = 'gzip';
+        }
+      } catch (zipErr) {
+        // Keep raw buffer if compression fails
+      }
+    }
+
+    const fileName = doc.name || originalName || 'document.pdf';
+    const docTitle = doc.docTitle || doc.name || originalName || 'Document';
+    let sizeLabel = doc.size || '—';
+    if (sizeBytes) {
+      sizeLabel = compression === 'gzip'
+        ? `${formatFileSizeLabel(sizeBytes)} → ${formatFileSizeLabel(storedBuffer.length)}`
+        : formatFileSizeLabel(sizeBytes);
+    }
+    const storedUrl = storedBuffer
+      ? `/api/customers/${encodeURIComponent(customerId)}/documents/${encodeURIComponent(docId)}/file`
+      : (doc.url && !String(doc.url).startsWith('data:') ? doc.url : null);
+
+    await pool.query(
+      `INSERT INTO customer_documents (id, customerId, databaseId, category, name, docTitle, size, mimeType, compression, uploadDate, url, fileData)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         docId,
         customerId,
-        databaseId || doc.databaseId || (!String(customerId || '').startsWith('RA-CUST-') ? customerId : null),
+        resolvedDbId || null,
         doc.category || 'KYC',
-        doc.name || 'document.pdf',
-        doc.docTitle || doc.name || 'Document',
-        doc.size || '1.2 MB',
+        fileName,
+        docTitle,
+        sizeLabel,
+        mimeType || 'application/octet-stream',
+        compression,
         doc.uploadDate || new Date().toISOString().split('T')[0],
-        doc.url || null
+        storedUrl,
+        storedBuffer || null
       ]
     );
-    const rows = await query(`SELECT * FROM customer_documents WHERE id = ?`, [docId]);
-    return rows[0];
+    const rows = await query(`SELECT ${DOC_META_SELECT} FROM customer_documents WHERE id = ?`, [docId]);
+    return normalizeDocMeta(rows[0]);
+  },
+
+  async getDocumentBinary(customerId, docId) {
+    const [rows] = await pool.query(
+      `SELECT id, customerId, databaseId, name, docTitle, mimeType, compression, size, url, fileData
+       FROM customer_documents
+       WHERE id = ? AND (customerId = ? OR databaseId = ?)
+       LIMIT 1`,
+      [docId, customerId, customerId]
+    );
+    const doc = rows[0] || null;
+    if (!doc || !doc.fileData) return doc;
+    if (doc.compression === 'gzip') {
+      return {
+        ...doc,
+        fileData: zlib.gunzipSync(doc.fileData)
+      };
+    }
+    return doc;
   },
 
   async deleteDocument(customerId, docId) {

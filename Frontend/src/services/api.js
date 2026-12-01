@@ -13,8 +13,9 @@ async function request(endpoint, options = {}) {
     token = sessionStorage.getItem('rajalakshmy_token');
   } catch (e) {}
 
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers = {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
     ...(options.headers || {})
   };
@@ -64,7 +65,38 @@ export const api = {
     create: (data) => request('/customers', { method: 'POST', body: JSON.stringify(data) }),
     update: (id, data) => request(`/customers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id) => request(`/customers/${id}`, { method: 'DELETE' }),
-    addDocument: (id, doc) => request(`/customers/${id}/documents`, { method: 'POST', body: JSON.stringify(doc) }),
+    addDocument: (id, doc) => {
+      if (typeof FormData !== 'undefined' && doc instanceof FormData) {
+        return request(`/customers/${id}/documents`, { method: 'POST', body: doc });
+      }
+      if (doc && typeof File !== 'undefined' && (doc.file instanceof File || doc.file instanceof Blob)) {
+        const fd = new FormData();
+        fd.append('file', doc.file, doc.name || doc.file.name || 'document');
+        if (doc.category) fd.append('category', doc.category);
+        if (doc.name) fd.append('name', doc.name);
+        if (doc.docTitle) fd.append('docTitle', doc.docTitle);
+        if (doc.size) fd.append('size', doc.size);
+        if (doc.uploadDate) fd.append('uploadDate', doc.uploadDate);
+        if (doc.databaseId) fd.append('databaseId', doc.databaseId);
+        return request(`/customers/${id}/documents`, { method: 'POST', body: fd });
+      }
+      return request(`/customers/${id}/documents`, { method: 'POST', body: JSON.stringify(doc) });
+    },
+    fetchDocumentBlob: async (id, docId) => {
+      const token = sessionStorage.getItem('rajalakshmy_token');
+      const res = await fetch(
+        `${API_BASE_URL}/customers/${encodeURIComponent(id)}/documents/${encodeURIComponent(docId)}/file`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      );
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.message || `Failed to fetch document (${res.status})`);
+      }
+      return {
+        blob: await res.blob(),
+        contentType: res.headers.get('content-type') || 'application/octet-stream'
+      };
+    },
     deleteDocument: (id, docId) => request(`/customers/${id}/documents/${docId}`, { method: 'DELETE' }),
     addService: (id, service) => request(`/customers/${id}/services`, { method: 'POST', body: JSON.stringify(service) })
   },

@@ -17,9 +17,11 @@ import {
   CheckCircle,
   Briefcase,
   Upload,
-  History
+  History,
+  Download
 } from 'lucide-react';
 import { formatDate, getStatusBadgeClass, formatMobileNumber } from '../../utils/formatters';
+import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../../utils/documentUtils';
 import { NumberLifecycleModal } from '../common/NumberLifecycleModal';
 
 export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
@@ -32,7 +34,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     startCallingCustomer,
     calls
   } = useCRM();
-  const { currentUser, canEditOrDelete } = useAuth();
+  const { currentUser, canEditOrDelete, showToast } = useAuth();
 
   const customer = initialCustomer ? (customers.find(c => c.id === initialCustomer.id) || initialCustomer) : null;
 
@@ -67,7 +69,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     updateCustomer(customer.id, { panNumber: cleanedPan });
   };
 
-  const handleDocUpload = (e) => {
+  const handleDocUpload = async (e) => {
     e.preventDefault();
     if (docCategory === 'Other' && !docFileName.trim()) {
       alert('Please enter the document name for "Other" category');
@@ -79,6 +81,11 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
       return;
     }
 
+    if (docFileObj && docFileObj.size > MAX_KYC_FILE_BYTES) {
+      alert(`"${docFileObj.name}" exceeds the 15 MB binary upload limit.`);
+      return;
+    }
+
     const defaultNames = {
       'KYC 1': 'Aadhaar_ID_Proof.pdf',
       'KYC 2': 'PAN_Card_Proof.pdf',
@@ -86,19 +93,25 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
       'Other': `${docFileName.trim() || 'Document'}.pdf`
     };
 
-    const name = docFileObj 
-      ? docFileObj.name 
+    const name = docFileObj
+      ? docFileObj.name
       : (docFileName.trim() ? `${docFileName.trim()}.pdf` : defaultNames[docCategory]);
-    const size = docFileObj ? `${(docFileObj.size / (1024 * 1024)).toFixed(1)} MB` : '1.4 MB';
+    const size = docFileObj
+      ? (docFileObj.size > 1024 * 1024
+          ? `${(docFileObj.size / (1024 * 1024)).toFixed(1)} MB`
+          : `${(docFileObj.size / 1024).toFixed(1)} KB`)
+      : '—';
 
     const categoryLabel = docCategory === 'Other' && docFileName.trim()
       ? `Other: ${docFileName.trim()}`
       : docCategory;
 
-    addCustomerDocument(customer.id, {
+    await addCustomerDocument(customer.id, {
       category: categoryLabel,
       name,
-      size
+      docTitle: docFileName.trim() || name,
+      size,
+      file: docFileObj || null
     });
 
     setDocFileName('');
@@ -411,11 +424,25 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                         </div>
 
                         <div className="flex items-center gap-2">
+                          {doc.hasFile && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              DB Binary
+                            </span>
+                          )}
                           <button
-                            onClick={() => alert(`Previewing ${doc.name} (Simulated in Prototype)`)}
+                            type="button"
+                            onClick={() => openOrDownloadDocument({ customerId: customer.id, doc, download: false, showToast })}
                             className="text-xs font-semibold text-gold-700 hover:text-gold-900 underline"
                           >
                             Preview
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openOrDownloadDocument({ customerId: customer.id, doc, download: true, showToast })}
+                            className="p-1 text-slate-500 hover:text-burgundy-800 transition"
+                            title="Download stored document"
+                          >
+                            <Download className="w-4 h-4" />
                           </button>
                           {canEditOrDelete && (
                             <button

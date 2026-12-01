@@ -153,8 +153,11 @@ CREATE TABLE IF NOT EXISTS `customer_documents` (
   `name` varchar(255) NOT NULL,
   `docTitle` varchar(255) DEFAULT NULL,
   `size` varchar(50) DEFAULT NULL,
+  `mimeType` varchar(120) DEFAULT NULL,
+  `compression` varchar(20) DEFAULT NULL,
   `uploadDate` varchar(50) DEFAULT NULL,
   `url` text DEFAULT NULL,
+  `fileData` longblob DEFAULT NULL,
   `createdAt` datetime DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `idx_cust_docs` (`customerId`)

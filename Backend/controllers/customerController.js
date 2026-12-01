@@ -86,9 +86,27 @@ const customerController = {
 
   async addDocument(req, res) {
     try {
-      const doc = await customerModel.addDocument(req.params.id, req.body);
+      const doc = await customerModel.addDocument(req.params.id, req.body || {}, req.body?.databaseId || null, req.file || null);
       emitEvent('customer:doc_added', { customerId: req.params.id, document: doc });
-      return res.status(201).json({ success: true, message: 'Document added successfully', data: doc });
+      return res.status(201).json({ success: true, message: 'Document saved successfully', data: doc });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async getDocumentFile(req, res) {
+    try {
+      const doc = await customerModel.getDocumentBinary(req.params.id, req.params.docId);
+      if (!doc || !doc.fileData) {
+        return res.status(404).json({ success: false, message: 'Binary document file not found' });
+      }
+      const safeName = String(doc.name || 'document').replace(/[\r\n"]/g, '_');
+      const disposition = req.query.download === '1' ? 'attachment' : 'inline';
+      res.setHeader('Content-Type', doc.mimeType || 'application/octet-stream');
+      res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
+      res.setHeader('Content-Length', doc.fileData.length);
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      return res.send(doc.fileData);
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }

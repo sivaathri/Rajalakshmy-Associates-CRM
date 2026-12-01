@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth, isOpsOrAdmin } from './AuthContext';
 import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate, getISTDateDDMMYYYY, formatISTTime } from '../utils/formatters';
+import { compressUploadFile, formatDocBytes } from '../utils/documentUtils';
 import { api } from '../services/api';
 import { initSocketClient, getSocket } from '../services/socket';
 
@@ -620,8 +621,9 @@ export const CRMProvider = ({ children }) => {
       socket.on('customer:doc_added', (payload) => {
         if (!payload || !payload.customerId || !payload.document) return;
         const { customerId, document } = payload;
+        const docDbId = document.databaseId;
         setCustomers(prev => (prev || []).map(c => {
-          if (c && c.id === customerId) {
+          if (c && (c.id === customerId || c.customerId === customerId || c.databaseId === customerId || (docDbId && (c.id === docDbId || c.databaseId === docDbId)))) {
             const docs = c.documents || [];
             return { ...c, documents: [...docs.filter(d => d && d.id !== document.id), document] };
           }
@@ -632,7 +634,7 @@ export const CRMProvider = ({ children }) => {
         if (!payload || !payload.customerId || !payload.docId) return;
         const { customerId, docId } = payload;
         setCustomers(prev => (prev || []).map(c => {
-          if (c && c.id === customerId) {
+          if (c && (c.id === customerId || c.customerId === customerId || c.databaseId === customerId)) {
             return { ...c, documents: (c.documents || []).filter(d => d && d.id !== docId) };
           }
           return c;
@@ -953,16 +955,19 @@ export const CRMProvider = ({ children }) => {
       reminderDate: '',
       reminderRemark: '',
       createdAt: new Date().toISOString().split('T')[0],
-      documents: customerData.documents || [],
+      documents: (customerData.documents || []).map(({ fileData, ...meta }) => meta),
       services: customerData.services || []
     });
 
     const tempId = newCustomer.id;
     setCustomers(prev => [newCustomer, ...prev]);
 
-    // Persist Customer / Database contact to MySQL Backend
+    // Persist Customer / Database contact (plus any attached binary KYC files) to MySQL Backend
     try {
-      const res = await api.customers.create(newCustomer);
+      const payload = (customerData.documents && customerData.documents.some(d => d && d.fileData))
+        ? { ...newCustomer, documents: customerData.documents }
+        : newCustomer;
+      const res = await api.customers.create(payload);
       if (res && res.success && res.data) {
         newCustomer = { ...newCustomer, ...res.data };
         setCustomers(prev => [newCustomer, ...prev.filter(c => c.id !== res.data.id && c.id !== tempId)]);
@@ -1050,29 +1055,72 @@ export const CRMProvider = ({ children }) => {
     showToast('Customer record removed', 'info');
   };
 
-  const addCustomerDocument = (customerId, doc) => {
+  const addCustomerDocument = async (customerId, doc) => {
+    const tempDocId = `DOC-${Date.now().toString().slice(-4)}`;
+    const { file: rawFile, fileData, ...docMeta } = doc || {};
+    const targetCust = customers.find(
+      c => c && (c.id === customerId || c.customerId === customerId || c.databaseId === customerId)
+    );
+    const apiCustomerId = targetCust?.customerId || targetCust?.id || customerId;
+
+    const optimisticDoc = {
+      id: tempDocId,
+      customerId: apiCustomerId,
+      databaseId: targetCust?.databaseId || null,
+      category: docMeta.category || 'Other Documents',
+      name: docMeta.name || rawFile?.name || 'document_upload.pdf',
+      docTitle: docMeta.docTitle || docMeta.name || rawFile?.name || 'Document',
+      size: docMeta.size || '—',
+      mimeType: rawFile?.type || docMeta.mimeType || '',
+      hasFile: Boolean(rawFile || fileData),
+      uploadDate: docMeta.uploadDate || new Date().toISOString().split('T')[0],
+      url: docMeta.url || ''
+    };
+
+    const matchesOwner = (c) =>
+      c && (c.id === customerId || c.customerId === customerId || c.databaseId === customerId || c.id === apiCustomerId);
+
     setCustomers(prev => prev.map(c => {
-      if (c.id === customerId) {
+      if (matchesOwner(c)) {
         const newDocs = c.documents || [];
-        const newDocItem = {
-          id: `DOC-${Date.now().toString().slice(-4)}`,
-          category: doc.category || 'Other Documents',
-          name: doc.name || 'document_upload.pdf',
-          size: doc.size || '1.2 MB',
-          uploadDate: new Date().toISOString().split('T')[0],
-          url: doc.url || ''
-        };
-        return { ...c, documents: [...newDocs, newDocItem] };
+        return { ...c, documents: [...newDocs, optimisticDoc] };
       }
       return c;
     }));
-    showToast('Document uploaded successfully', 'success');
+
+    try {
+      const res = await api.customers.addDocument(apiCustomerId, {
+        ...optimisticDoc,
+        file: rawFile,
+        fileData
+      });
+      if (res && res.success && res.data) {
+        const savedDoc = res.data;
+        setCustomers(prev => prev.map(c => {
+          if (matchesOwner(c)) {
+            const docs = (c.documents || []).filter(d => d && d.id !== tempDocId && d.id !== savedDoc.id);
+            return { ...c, documents: [...docs, savedDoc] };
+          }
+          return c;
+        }));
+      }
+      showToast('KYC document saved to MySQL binary storage', 'success');
+      return res?.data || optimisticDoc;
+    } catch (err) {
+      setCustomers(prev => prev.map(c =>
+        matchesOwner(c)
+          ? { ...c, documents: (c.documents || []).filter(d => d && d.id !== tempDocId) }
+          : c
+      ));
+      showToast(err?.message || 'Failed to save document to database', 'error');
+      return null;
+    }
   };
 
-  const deleteCustomerDocument = (customerId, docId) => {
+  const deleteCustomerDocument = async (customerId, docId) => {
     if (!checkCanEditOrDelete('delete customer documents')) return;
     setCustomers(prev => prev.map(c => {
-      if (c.id === customerId) {
+      if (c && (c.id === customerId || c.customerId === customerId || c.databaseId === customerId)) {
         return {
           ...c,
           documents: (c.documents || []).filter(d => d.id !== docId)
@@ -1080,6 +1128,11 @@ export const CRMProvider = ({ children }) => {
       }
       return c;
     }));
+    try {
+      await api.customers.deleteDocument(customerId, docId);
+    } catch (err) {
+      console.warn('[CRM Context] Failed to delete document in MySQL:', err.message);
+    }
     showToast('Document removed', 'info');
   };
 
@@ -2783,17 +2836,27 @@ export const CRMProvider = ({ children }) => {
   };
 
   // Upload Document / Mark Document Collection Completed for Assigned Leads (Option 1: Collect Documents Only)
-  const collectAssignedLeadDocument = (leadId, doc) => {
+  const collectAssignedLeadDocument = async (leadId, doc) => {
     const existingLead = leads.find(l => l.id === leadId);
     if (!existingLead) return;
 
     const todayStr = new Date().toISOString().split('T')[0];
     const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-    const newDocItem = {
+    const ownerId = existingLead.customerId || existingLead.databaseId || existingLead.sourceCustomerId;
+    let savedDoc = null;
+    if (ownerId) {
+      savedDoc = await addCustomerDocument(ownerId, {
+        ...doc,
+        category: doc.category || 'KYC 1',
+        uploadDate: todayStr
+      });
+    }
+
+    const newDocItem = savedDoc || {
       id: `DOC-${Date.now().toString().slice(-4)}`,
       category: doc.category || 'KYC 1',
       name: doc.name || 'document_upload.pdf',
-      size: doc.size || '1.2 MB',
+      size: doc.size || '—',
       uploadDate: todayStr,
       uploadedBy: currentUser?.name || 'Staff',
       url: doc.url || ''
@@ -2822,7 +2885,7 @@ export const CRMProvider = ({ children }) => {
       if (matches) {
         return {
           ...c,
-          documents: [...(c.documents || []), newDocItem],
+          documents: [...(c.documents || []).filter(d => d && d.id !== newDocItem.id), newDocItem],
           docCollectionStatus: 'Documents Collected',
           docCollectedBy: currentUser?.name || 'Staff',
           docCollectedAt: todayStr

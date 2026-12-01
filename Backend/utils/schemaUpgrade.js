@@ -73,6 +73,9 @@ async function ensureSchemaUpgrades() {
     await ensureColumn(dbName, 'assign_leads', 'databaseId', 'VARCHAR(50) NULL AFTER id');
     await ensureColumn(dbName, 'bank_logins', 'databaseId', 'VARCHAR(50) NULL AFTER id');
     await ensureColumn(dbName, 'customer_documents', 'databaseId', 'VARCHAR(50) NULL AFTER customerId');
+    await ensureColumn(dbName, 'customer_documents', 'mimeType', 'VARCHAR(120) NULL AFTER size');
+    await ensureColumn(dbName, 'customer_documents', 'compression', 'VARCHAR(20) NULL AFTER mimeType');
+    await ensureColumn(dbName, 'customer_documents', 'fileData', 'LONGBLOB NULL AFTER url');
     await ensureColumn(dbName, 'customer_services', 'databaseId', 'VARCHAR(50) NULL AFTER customerId');
 
     // 2. Ensure bank_logins full persistence columns

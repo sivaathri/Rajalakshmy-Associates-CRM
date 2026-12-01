@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
 import { formatMobileNumber } from '../../utils/formatters';
+import { MAX_KYC_FILE_BYTES, readFileAsDataUrl } from '../../utils/documentUtils';
 import {
   X,
   User,
@@ -151,6 +152,10 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
 
   const handleRowFileChange = (id, file) => {
     if (!file) return;
+    if (file.size > MAX_KYC_FILE_BYTES) {
+      alert(`"${file.name}" exceeds the 15 MB binary upload limit.`);
+      return;
+    }
     const sizeStr = file.size > 1024 * 1024
       ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
       : `${(file.size / 1024).toFixed(1)} KB`;
@@ -184,7 +189,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     return options;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!mobile.trim() || mobile.replace(/\D/g, '').length < 10) {
       alert('Please enter a valid 10-digit mobile number');
@@ -200,24 +205,36 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       }
     }
 
-    // Process documents from rows
-    const processedDocuments = docRows.map((r, idx) => {
-      const resolvedDocName = r.docName === 'Others'
-        ? r.customDocName.trim()
-        : r.docName;
+    // Process documents from rows (including reading real binary file payloads for DB LONGBLOB storage)
+    let processedDocuments = [];
+    try {
+      processedDocuments = await Promise.all(
+        docRows.map(async (r, idx) => {
+          const resolvedDocName = r.docName === 'Others'
+            ? r.customDocName.trim()
+            : r.docName;
 
-      const name = r.fileName || `${resolvedDocName.replace(/[^\w.-]/g, '_')}.pdf`;
-      const size = r.fileSize || '1.2 MB';
+          const name = r.fileName || `${resolvedDocName.replace(/[^\w.-]/g, '_')}.pdf`;
+          const size = r.fileSize || '—';
+          const binaryPayload = r.file ? await readFileAsDataUrl(r.file) : null;
 
-      return {
-        id: `DOC-${Date.now().toString().slice(-4)}-${idx + 1}`,
-        category: r.category,
-        name,
-        docTitle: resolvedDocName,
-        size,
-        uploadDate: new Date().toISOString().split('T')[0]
-      };
-    });
+          return {
+            id: `DOC-${Date.now().toString().slice(-4)}-${idx + 1}`,
+            category: r.category,
+            name,
+            docTitle: resolvedDocName,
+            size,
+            mimeType: binaryPayload?.mimeType || '',
+            fileData: binaryPayload?.fileData || '',
+            hasFile: Boolean(binaryPayload),
+            uploadDate: new Date().toISOString().split('T')[0]
+          };
+        })
+      );
+    } catch (fileErr) {
+      alert(fileErr?.message || 'Failed to read attached document file.');
+      return;
+    }
 
     const digits = mobile.replace(/\D/g, '').slice(-10);
     const formattedMobile = `+91 ${digits}`;
