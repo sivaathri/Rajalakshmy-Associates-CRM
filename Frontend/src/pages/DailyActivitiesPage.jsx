@@ -345,7 +345,6 @@ export const DailyActivitiesPage = () => {
                     <th className="px-4 py-3">Submitted By</th>
                     <th className="px-4 py-3">Date & Time</th>
                     <th className="px-4 py-3">Database Target</th>
-                    <th className="px-4 py-3 text-center">Track</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -396,17 +395,7 @@ export const DailyActivitiesPage = () => {
                               {act.classifiedTo || `New Database - ${act.customerType === 'unknown' ? 'Unknown' : 'Known'}`}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-center">
-                            <button
-                              type="button"
-                              onClick={() => setTrackingActivity(act)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-300 text-slate-600 hover:text-amber-900 text-[11px] font-semibold transition shadow-2xs"
-                              title="Track Full Number Lifecycle & Audit Trail"
-                            >
-                              <History className="w-3.5 h-3.5" />
-                              <span>Track</span>
-                            </button>
-                          </td>
+                         
                         </tr>
                       );
                     })
