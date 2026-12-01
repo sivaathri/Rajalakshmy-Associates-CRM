@@ -27,7 +27,8 @@ import {
   FileSpreadsheet,
   Check,
   Edit3,
-  Trash2
+  Trash2,
+  RefreshCw
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch, getISTDateISO } from '../utils/formatters';
 import { api } from '../services/api';
@@ -118,12 +119,15 @@ export const BankLoginPage = () => {
   }, [location.state]);
 
   // Server-side Pagination (15 customer groups per page, calls API on page change)
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const {
     rows: paginatedCustomerRecords,
     totalItems: serverTotalCustomerRecords,
     currentPage,
     setCurrentPage,
-    itemsPerPage
+    itemsPerPage,
+    loading,
+    reload
   } = useServerPagination(api.bankLogins.getAll, {
     pageSize: 15,
     params: {
@@ -816,7 +820,25 @@ export const BankLoginPage = () => {
   return (
     <div className="space-y-6">
       {/* Action Bar */}
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-end gap-2.5">
+        <button
+          type="button"
+          onClick={async () => {
+            setIsRefreshing(true);
+            try {
+              await Promise.all([reload(), refreshMenuData?.('/bank-logins')]);
+            } finally {
+              setIsRefreshing(false);
+            }
+          }}
+          disabled={isRefreshing || loading}
+          className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition cursor-pointer disabled:opacity-60"
+          title="Refresh bank logins"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 text-burgundy-800 ${(isRefreshing || loading) ? 'animate-spin' : ''}`} />
+          <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+        </button>
+
         <button
           onClick={() => {
             setCustomerMobile('');

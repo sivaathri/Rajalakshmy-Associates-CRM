@@ -37,7 +37,8 @@ import {
   ChevronRight,
   Activity,
   FileText,
-  BadgeCheck
+  BadgeCheck,
+  RefreshCw
 } from 'lucide-react';
 
 export const UserManagementPage = () => {
@@ -53,10 +54,12 @@ export const UserManagementPage = () => {
     addEmployee,
     updateEmployee,
     deleteEmployee,
-    toggleEmployeeStatus
+    toggleEmployeeStatus,
+    refreshMenuData
   } = useCRM();
 
   const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Sub-tabs for Admin: 'accounts' (Directory & Create Users) vs 'activities' (Employee Work Dossier)
   const [activeAdminTab, setActiveAdminTab] = useState('accounts');
@@ -481,7 +484,9 @@ export const UserManagementPage = () => {
     totalItems: serverTotalEmployees,
     currentPage,
     setCurrentPage,
-    itemsPerPage
+    itemsPerPage,
+    loading,
+    reload
   } = useServerPagination(api.users.getAll, {
     pageSize: 15,
     params: {
@@ -502,50 +507,70 @@ export const UserManagementPage = () => {
           </h2>
         </div>
 
-        {/* Actions & Tab Switcher for Admin */}
-        {isAdmin && (
-          <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
-            <button
-              type="button"
-              onClick={handleOpenAddModal}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-md transition"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>Create User</span>
-            </button>
+        <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
+          <button
+            type="button"
+            onClick={async () => {
+              setIsRefreshing(true);
+              try {
+                await Promise.all([reload(), refreshMenuData?.('/users')]);
+              } finally {
+                setIsRefreshing(false);
+              }
+            }}
+            disabled={isRefreshing || loading}
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-white/25 bg-white/15 hover:bg-white/25 text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-60"
+            title="Refresh staff directory"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-gold-300 ${(isRefreshing || loading) ? 'animate-spin' : ''}`} />
+            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
 
-            <div className="flex items-center gap-2 bg-black/30 p-1.5 rounded-2xl border border-white/10">
+          {/* Actions & Tab Switcher for Admin */}
+          {isAdmin && (
+            <>
               <button
                 type="button"
-                onClick={() => {
-                  setActiveAdminTab('accounts');
-                }}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
-                  activeAdminTab === 'accounts'
-                    ? 'bg-gold-500 text-amber-950 shadow-md'
-                    : 'text-white/80 hover:bg-white/10'
-                }`}
+                onClick={handleOpenAddModal}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-md transition"
               >
-                <UserCog className="w-4 h-4" />
-                <span>User Accounts Directory</span>
+                <UserPlus className="w-4 h-4" />
+                <span>Create User</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveAdminTab('activities');
-                }}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
-                  activeAdminTab === 'activities'
-                    ? 'bg-gold-500 text-amber-950 shadow-md'
-                    : 'text-white/80 hover:bg-white/10'
-                }`}
-              >
-                <Activity className="w-4 h-4" />
-                <span>Employee Work Dossier</span>
-              </button>
-            </div>
-          </div>
-        )}
+
+              <div className="flex items-center gap-2 bg-black/30 p-1.5 rounded-2xl border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveAdminTab('accounts');
+                  }}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                    activeAdminTab === 'accounts'
+                      ? 'bg-gold-500 text-amber-950 shadow-md'
+                      : 'text-white/80 hover:bg-white/10'
+                  }`}
+                >
+                  <UserCog className="w-4 h-4" />
+                  <span>User Accounts Directory</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveAdminTab('activities');
+                  }}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                    activeAdminTab === 'activities'
+                      ? 'bg-gold-500 text-amber-950 shadow-md'
+                      : 'text-white/80 hover:bg-white/10'
+                  }`}
+                >
+                  <Activity className="w-4 h-4" />
+                  <span>Employee Work Dossier</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {/* ======================================================== */}

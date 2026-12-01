@@ -22,7 +22,8 @@ import {
   Upload,
   FileCheck,
   Paperclip,
-  Lock
+  Lock,
+  RefreshCw
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { formatDate, exportToCSV, getStatusBadgeClass, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
@@ -34,7 +35,7 @@ import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
 export const CustomerManagementPage = () => {
-  const { customers, updateCustomer, deleteCustomer, addCustomerDocument, deleteCustomerDocument } = useCRM();
+  const { customers, updateCustomer, deleteCustomer, addCustomerDocument, deleteCustomerDocument, refreshMenuData } = useCRM();
   const { currentUser, canEditOrDelete, showToast } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -42,13 +43,16 @@ export const CustomerManagementPage = () => {
 
   // State
   const [searchTerm, setSearchTerm] = useState('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const {
     rows: paginatedData,
     totalItems: serverTotalCustomers,
     currentPage,
     setCurrentPage,
-    itemsPerPage
+    itemsPerPage,
+    loading,
+    reload
   } = useServerPagination(api.customers.getAll, {
     pageSize: 15,
     params: {
@@ -57,6 +61,15 @@ export const CustomerManagementPage = () => {
     },
     syncKey: customers.length
   });
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([reload(), refreshMenuData?.('/customers')]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -294,6 +307,17 @@ export const CustomerManagementPage = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={isRefreshing || loading}
+            className="flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/25 transition shadow-sm cursor-pointer disabled:opacity-60"
+            title="Refresh customer directory"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-gold-300 ${(isRefreshing || loading) ? 'animate-spin' : ''}`} />
+            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
+
           <button
             onClick={handleExport}
             className="flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20 transition shadow-sm"

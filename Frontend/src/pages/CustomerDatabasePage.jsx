@@ -26,7 +26,8 @@ import {
   FileText,
   RotateCcw,
   X,
-  Printer
+  Printer,
+  RefreshCw
 } from 'lucide-react';
 import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY, getISTDateDDMMYYYY } from '../utils/formatters';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
@@ -37,8 +38,9 @@ import { useServerPagination } from '../hooks/useServerPagination';
 
 export const CustomerDatabasePage = () => {
   const { dbType: routeDb, custType: routeType } = useParams();
-  const { customers = [] } = useCRM();
+  const { customers = [], refreshMenuData } = useCRM();
   const { currentUser, showToast } = useAuth();
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // 1. Step 1: Database selection (null | 'old' | 'new')
   const [selectedDb, setSelectedDb] = useState(() => {
@@ -121,7 +123,9 @@ export const CustomerDatabasePage = () => {
     totalItems: serverTotalRecords,
     currentPage,
     setCurrentPage,
-    itemsPerPage
+    itemsPerPage,
+    loading,
+    reload
   } = useServerPagination(fetchDatabasePage, {
     pageSize: 15,
     params: {
@@ -386,6 +390,24 @@ export const CustomerDatabasePage = () => {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={async () => {
+              setIsRefreshing(true);
+              try {
+                await Promise.all([reload(), refreshMenuData?.('/database')]);
+              } finally {
+                setIsRefreshing(false);
+              }
+            }}
+            disabled={isRefreshing || loading}
+            className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 text-xs font-bold transition shadow-sm cursor-pointer disabled:opacity-60"
+            title="Refresh database records"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-burgundy-800 ${(isRefreshing || loading) ? 'animate-spin' : ''}`} />
+            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
+
           <button
             onClick={() => setIsAddModalOpen(true)}
             className="flex items-center gap-1.5 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 text-white px-3.5 py-2 text-xs font-bold transition shadow-sm cursor-pointer"
