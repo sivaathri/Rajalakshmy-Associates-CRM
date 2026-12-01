@@ -28,7 +28,7 @@ import {
   X,
   Printer
 } from 'lucide-react';
-import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY } from '../utils/formatters';
+import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY, getISTDateDDMMYYYY } from '../utils/formatters';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { AddDatabaseRecordModal } from '../components/database/AddDatabaseRecordModal';
 import { Pagination } from '../components/common/Pagination';
@@ -232,6 +232,12 @@ export const CustomerDatabasePage = () => {
     });
   };
 
+  const buildExportFilename = (ext) => {
+    const dateTag = startDate && endDate ? `${startDate}_to_${endDate}` : 'all_dates';
+    const currentDate = getISTDateDDMMYYYY();
+    return `Rajalakshmy_Database_${selectedDb || 'all'}_${selectedType || 'all'}_${dateTag}_${currentDate}.${ext}`;
+  };
+
   // Export 1: Native Excel (.xlsx)
   const handleExportExcel = () => {
     const exportData = getExportData();
@@ -254,8 +260,7 @@ export const CustomerDatabasePage = () => {
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, 'Master Database');
 
-      const dateTag = startDate && endDate ? `${startDate}_to_${endDate}` : 'all_dates';
-      const filename = `Rajalakshmy_Database_${selectedDb || 'all'}_${selectedType || 'all'}_${dateTag}.xlsx`;
+      const filename = buildExportFilename('xlsx');
       XLSX.writeFile(workbook, filename);
       showToast(`Excel workbook exported successfully: ${filename}`, 'success');
       setIsExportModalOpen(false);
@@ -273,8 +278,7 @@ export const CustomerDatabasePage = () => {
       return;
     }
 
-    const dateTag = startDate && endDate ? `${startDate}_to_${endDate}` : 'all_dates';
-    const filename = `Rajalakshmy_Database_${selectedDb || 'all'}_${selectedType || 'all'}_${dateTag}.csv`;
+    const filename = buildExportFilename('csv');
     exportToCSV(exportData, filename);
     showToast(`CSV file exported successfully: ${filename}`, 'success');
     setIsExportModalOpen(false);
@@ -295,37 +299,40 @@ export const CustomerDatabasePage = () => {
         ? `${formatDateDDMMYYYY(startDate)} to ${formatDateDDMMYYYY(endDate)}`
         : 'All Time';
 
-      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const tableHeaders = Object.keys(exportData[0] || {});
       const tableBody = exportData.map(row => tableHeaders.map(h => String(row[h] ?? '-')));
 
-      doc.setFontSize(15);
+      doc.setFontSize(13);
       doc.setTextColor(128, 0, 32);
       doc.setFont('helvetica', 'bold');
-      doc.text('RAJALAKSHMY ASSOCIATES CRM - DATABASE EXPORT', 14, 15);
+      doc.text('RAJALAKSHMY ASSOCIATES CRM - DATABASE EXPORT', 10, 14);
 
-      doc.setFontSize(9);
+      doc.setFontSize(8.5);
       doc.setTextColor(71, 85, 105);
       doc.setFont('helvetica', 'normal');
       doc.text(
         `Partition: ${dbLabel}  |  Classification: ${typeLabel}  |  Date: ${dateRangeLabel}  |  Total: ${exportData.length} Records`,
-        14,
-        22
+        10,
+        20,
+        { maxWidth: 190 }
       );
       doc.text(
         `Exported By: ${currentUser?.name || 'Administrator'} (${currentUser?.role || 'Admin'})  |  Generated: ${new Date().toLocaleString('en-IN')}`,
-        14,
-        27
+        10,
+        25,
+        { maxWidth: 190 }
       );
 
       autoTable(doc, {
-        startY: 32,
+        startY: 30,
         head: [tableHeaders],
         body: tableBody,
         theme: 'grid',
         styles: {
-          fontSize: 8.5,
-          cellPadding: 2.5,
+          fontSize: 7.5,
+          cellPadding: 2,
+          overflow: 'linebreak',
           textColor: [30, 41, 59],
           lineColor: [203, 213, 225],
           lineWidth: 0.2
@@ -334,16 +341,15 @@ export const CustomerDatabasePage = () => {
           fillColor: [128, 0, 32],
           textColor: [255, 255, 255],
           fontStyle: 'bold',
-          fontSize: 8.5
+          fontSize: 7.5
         },
         alternateRowStyles: {
           fillColor: [248, 250, 252]
         },
-        margin: { top: 32, left: 14, right: 14, bottom: 14 }
+        margin: { top: 15, left: 10, right: 10, bottom: 12 }
       });
 
-      const dateTag = startDate && endDate ? `${startDate}_to_${endDate}` : 'all_dates';
-      const filename = `Rajalakshmy_Database_${selectedDb || 'all'}_${selectedType || 'all'}_${dateTag}.pdf`;
+      const filename = buildExportFilename('pdf');
       doc.save(filename);
       showToast(`PDF downloaded successfully: ${filename}`, 'success');
       setIsExportModalOpen(false);
