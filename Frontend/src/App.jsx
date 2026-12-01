@@ -15,6 +15,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { CustomerManagementPage } from './pages/CustomerManagementPage';
 import { CustomerDatabasePage } from './pages/CustomerDatabasePage';
 import { TelecallingPage } from './pages/TelecallingPage';
+import { OkFieldVisitsPage } from './pages/OkFieldVisitsPage';
 import { DailyActivitiesPage } from './pages/DailyActivitiesPage';
 import { PerformancePage } from './pages/PerformancePage';
 import { ResignationPage } from './pages/ResignationPage';
@@ -58,6 +59,7 @@ const ProtectedLayout = ({ children, requiredRoute }) => {
     if (path.startsWith('/dashboard')) return 'Dashboard';
     if (path.startsWith('/notifications')) return 'Notification ';
     if (path.startsWith('/telecalling')) return 'Telecalling';
+    if (path.startsWith('/ok-field-visits')) return 'OK & Field Visit Contacts';
     if (path.startsWith('/assigned-leads')) return 'Assign Lead • Tasks & Case Transfers';
     if (path.startsWith('/statement')) return 'Customer Bank Statement Analyzer';
     if (path === '/customers') return 'Customer Management Directory';
@@ -138,6 +140,15 @@ export function App() {
               element={
                 <ProtectedLayout requiredRoute="telecalling">
                   <TelecallingPage />
+                </ProtectedLayout>
+              }
+            />
+
+            <Route
+              path="/ok-field-visits"
+              element={
+                <ProtectedLayout requiredRoute="ok-field-visits">
+                  <OkFieldVisitsPage />
                 </ProtectedLayout>
               }
             />

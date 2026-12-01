@@ -27,9 +27,11 @@ import {
   UserCheck,
   MapPin,
   Plus,
-  GitBranch
+  GitBranch,
+  Eye
 } from 'lucide-react';
 import { AddDatabaseRecordModal } from '../components/database/AddDatabaseRecordModal';
+import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { NumberLifecycleModal } from '../components/common/NumberLifecycleModal';
 import {
   PieChart,
@@ -67,9 +69,11 @@ export const TelecallingPage = () => {
   } = useCRM();
   const { currentUser, showToast } = useAuth();
 
+  const isAdminOrOps = ['admin', 'ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase());
+
   // State
-  const [activeTab, setActiveTab] = useState('focused'); // 'focused' | 'queue' | 'my-numbers' | 'history' | 'analytics'
-  const [queueFilter, setQueueFilter] = useState('completed'); // 'completed' | 'reminders' | 'assigned-flow'
+  const [activeTab, setActiveTab] = useState(() => (isAdminOrOps ? 'queue' : 'focused')); // 'focused' | 'queue' | 'my-numbers' | 'history' | 'analytics'
+  const [queueFilter, setQueueFilter] = useState(() => (isAdminOrOps ? 'ok' : 'completed')); // 'completed' | 'ok' | 'field-visit' | 'reminders' | 'assigned-flow'
   const [queueOutcomeFilter, setQueueOutcomeFilter] = useState('fresh'); // 'fresh' | 'Not Attend' | 'No Need'
   const [searchQueue, setSearchQueue] = useState('');
   const [selectedContactId, setSelectedContactId] = useState(null);
@@ -85,6 +89,9 @@ export const TelecallingPage = () => {
     if (location.state) {
       if (location.state.activeTab !== undefined) {
         setActiveTab(location.state.activeTab);
+      }
+      if (location.state.queueFilter !== undefined) {
+        setQueueFilter(location.state.queueFilter);
       }
       if (location.state.reportDateRange !== undefined) {
         setReportDateRange(location.state.reportDateRange);
@@ -104,6 +111,7 @@ export const TelecallingPage = () => {
   // Added Numbers Tracking State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [searchMyNumbers, setSearchMyNumbers] = useState('');
+  const [viewingQueueCustomer, setViewingQueueCustomer] = useState(null);
 
   // Manual Response Entry State for Focused Mode
   const [outcome, setOutcome] = useState('');
@@ -211,16 +219,32 @@ export const TelecallingPage = () => {
   }, [baseCustomers, selectedDb, selectedType]);
 
   const myRemindersCount = useMemo(() => {
-    return assignedCustomers.filter(c => c.callingStatus === 'Reminder' && (c.actionedBy === currentUser?.id || c.assignedTo === currentUser?.id)).length;
-  }, [assignedCustomers, currentUser]);
+    return assignedCustomers.filter(c =>
+      c.callingStatus === 'Reminder' &&
+      (isAdminOrOps || c.actionedBy === currentUser?.id || c.assignedTo === currentUser?.id)
+    ).length;
+  }, [assignedCustomers, currentUser, isAdminOrOps]);
 
   const myActionedCount = useMemo(() => {
     return assignedCustomers.filter(c => {
       if (!['OK', 'Not Attend', 'No Need', 'Field Visit'].includes(c.callingStatus)) return false;
+      if (isAdminOrOps) return true;
       const actedByMe = c.actionedBy === currentUser?.id || (['Not Attend', 'No Need'].includes(c.callingStatus) && c.lastActionedBy === currentUser?.id);
       return actedByMe;
     }).length;
-  }, [assignedCustomers, currentUser]);
+  }, [assignedCustomers, currentUser, isAdminOrOps]);
+
+  const okContactsCount = useMemo(() => {
+    return assignedCustomers.filter(c =>
+      c.callingStatus === 'OK' && (isAdminOrOps || c.actionedBy === currentUser?.id)
+    ).length;
+  }, [assignedCustomers, currentUser, isAdminOrOps]);
+
+  const fieldVisitContactsCount = useMemo(() => {
+    return assignedCustomers.filter(c =>
+      c.callingStatus === 'Field Visit' && (isAdminOrOps || c.actionedBy === currentUser?.id)
+    ).length;
+  }, [assignedCustomers, currentUser, isAdminOrOps]);
 
   // Customers / Leads that current logged-in RM sent out via Option 1 (Collect Docs) or Option 2 (Transfer Case)
   const myAssignedFlowList = useMemo(() => {
@@ -616,8 +640,14 @@ export const TelecallingPage = () => {
           search: searchQueue.trim() || undefined
         }
       : {
-          assignedOrActedBy: currentUser?.id,
-          callingStatus: queueFilter === 'reminders' ? 'Reminder' : 'actioned',
+          assignedOrActedBy: isAdminOrOps ? undefined : currentUser?.id,
+          callingStatus: queueFilter === 'reminders'
+            ? 'Reminder'
+            : queueFilter === 'ok'
+              ? 'OK'
+              : queueFilter === 'field-visit'
+                ? 'Field Visit'
+                : 'actioned',
           databaseType: selectedDb || 'all',
           customerType: selectedType || 'all',
           search: searchQueue.trim() || undefined
@@ -1626,23 +1656,45 @@ export const TelecallingPage = () => {
               
               <button
                 onClick={() => setQueueFilter('completed')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center gap-1.5 cursor-pointer ${
                   queueFilter === 'completed'
                     ? 'bg-burgundy-900 text-white border-burgundy-900 shadow-sm'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                <span>My Actioned Calls ({myActionedCount})</span>
+                <span>{isAdminOrOps ? 'All Actioned Calls' : 'My Actioned Calls'} ({myActionedCount})</span>
+              </button>
+              <button
+                onClick={() => setQueueFilter('ok')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center gap-1.5 cursor-pointer ${
+                  queueFilter === 'ok'
+                    ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+                    : 'bg-white text-emerald-800 border-emerald-200 hover:bg-emerald-50'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>OK Contacts ({okContactsCount})</span>
+              </button>
+              <button
+                onClick={() => setQueueFilter('field-visit')}
+                className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center gap-1.5 cursor-pointer ${
+                  queueFilter === 'field-visit'
+                    ? 'bg-purple-700 text-white border-purple-700 shadow-sm'
+                    : 'bg-white text-purple-800 border-purple-200 hover:bg-purple-50'
+                }`}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>Field Visit ({fieldVisitContactsCount})</span>
               </button>
               <button
                 onClick={() => setQueueFilter('reminders')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center gap-1.5 cursor-pointer ${
                   queueFilter === 'reminders'
                     ? 'bg-amber-700 text-white border-amber-700 shadow-sm'
                     : 'bg-white text-amber-800 border-amber-200 hover:bg-amber-50'
                 }`}
               >
-                <span>My Due Reminders ({myRemindersCount})</span>
+                <span>{isAdminOrOps ? 'All Due Reminders' : 'My Due Reminders'} ({myRemindersCount})</span>
               </button>
               <button
                 onClick={() => setQueueFilter('assigned-flow')}
@@ -1791,18 +1843,25 @@ export const TelecallingPage = () => {
                   <th className="px-4 py-3">Sl.No</th>
                   <th className="px-4 py-3">Customer Name</th>
                   <th className="px-4 py-3">Mobile Contact</th>
-                  <th className="px-4 py-3">Business</th>
+                  <th className="px-4 py-3">Business &amp; Source</th>
                   <th className="px-4 py-3">Location</th>
                   <th className="px-4 py-3">Database</th>
-                  <th className="px-4 py-3">Calling Status</th>
-                
+                  <th className="px-4 py-3">Actioned By (RM)</th>
+                  <th className="px-4 py-3">Status &amp; Remarks</th>
+                  <th className="px-4 py-3 text-right">Details</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {paginatedQueue.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-8 text-center text-xs text-slate-400 italic">
-                      {queueFilter === 'reminders' ? 'No due reminders found.' : 'No actioned calls found.'}
+                    <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-400 italic">
+                      {queueFilter === 'reminders'
+                        ? 'No due reminders found.'
+                        : queueFilter === 'ok'
+                          ? 'No OK contacts found.'
+                          : queueFilter === 'field-visit'
+                            ? 'No Field Visit contacts found.'
+                            : 'No actioned calls found.'}
                     </td>
                   </tr>
                 ) : (
@@ -1811,21 +1870,55 @@ export const TelecallingPage = () => {
                     return (
                       <tr key={item.id} className="hover:bg-[#FAF6EF]/60 transition">
                         <td className="px-4 py-3 font-semibold text-slate-700">{slNo}</td>
-                        <td className="px-4 py-3 font-bold text-slate-900">{item.name}</td>
+                        <td className="px-4 py-3">
+                          <div className="font-bold text-slate-900">{item.name || 'Unnamed Contact'}</div>
+                          {item.customerId && (
+                            <span className="text-[10px] font-mono text-emerald-700 font-bold">{item.customerId}</span>
+                          )}
+                        </td>
                         <td className="px-4 py-3 font-mono font-medium">{formatMobileNumber(item.mobile)}</td>
-                        <td className="px-4 py-3">{item.business || 'General Client'}</td>
-                        <td className="px-4 py-3">{item.city || item.state || '-'}</td>
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-slate-800">{item.business || 'General Client'}</div>
+                          {item.source && <div className="text-[10px] text-slate-400">{item.source}{item.referenceFrom ? ` • Ref: ${item.referenceFrom}` : ''}</div>}
+                        </td>
+                        <td className="px-4 py-3">{item.city || item.location || item.state || '-'}</td>
                         <td className="px-4 py-3">
                           <span className="text-[10px] uppercase font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
                             {item.databaseType} / {item.customerType}
                           </span>
                         </td>
                         <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-800">{item.actionedByName || item.assignedName || item.lastActionedByName || '-'}</div>
+                          {item.lastCallDate && (
+                            <div className="text-[10px] text-slate-400">{formatDate(item.lastCallDate)}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
                           <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(item.callingStatus)}`}>
                             {item.callingStatus || 'Pending'}
                           </span>
+                          {(item.reminderRemark || item.remarks) && (
+                            <div className="text-[10px] text-slate-600 mt-1 max-w-[200px] truncate" title={item.reminderRemark || item.remarks}>
+                              {item.reminderRemark || item.remarks}
+                            </div>
+                          )}
+                          {item.reminderDate && (
+                            <div className="text-[10px] text-purple-700 font-semibold mt-0.5">
+                              Date: {formatDate(item.reminderDate)}
+                            </div>
+                          )}
                         </td>
-                      
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setViewingQueueCustomer(item)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
+                            title="View Complete Contact Details"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-burgundy-800" />
+                            <span>View</span>
+                          </button>
+                        </td>
                       </tr>
                     );
                   })
@@ -2248,6 +2341,14 @@ export const TelecallingPage = () => {
         target={trackingFlowTarget}
         onClose={() => setTrackingFlowTarget(null)}
       />
+
+      {/* Full Contact Detail Modal (OK / Field Visit / Actioned Contacts) */}
+      {viewingQueueCustomer && (
+        <CustomerDetailModal
+          customer={viewingQueueCustomer}
+          onClose={() => setViewingQueueCustomer(null)}
+        />
+      )}
     </div>
   );
 };

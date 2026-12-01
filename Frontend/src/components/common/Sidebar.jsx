@@ -22,7 +22,8 @@ import {
   UserCheck,
   LogOut,
   Bell,
-  X
+  X,
+  CheckCircle2
 } from 'lucide-react';
 import { formatDateDDMMYYYY, getISTDateDDMMYYYY, getISTDateISO } from '../../utils/formatters';
 import { getSystemNotifications } from '../../utils/notifications';
@@ -269,8 +270,8 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         {/* For Sales Manager, place Daily Activities immediately after Dashboard */}
         {isSalesManager && dailyActivitiesMenu}
 
-        {/* Dedicated RM Telecalling view */}
-        {canAccessRoute('telecalling') && currentUser?.role !== 'Admin' && (
+        {/* Dedicated RM Telecalling view (hidden from Admin & Ops; they use OK & Field Visits) */}
+        {canAccessRoute('telecalling') && !isOpsOrAdmin && (
           <NavLink
             to="/telecalling"
             onClick={handleNavClick}
@@ -285,6 +286,26 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             <div className="flex items-center gap-3 truncate">
               <PhoneCall className="w-4 h-4 shrink-0 text-emerald-400" />
               {isExpanded && <span>Telecalling</span>}
+            </div>
+          </NavLink>
+        )}
+
+        {/* Dedicated OK & Field Visits Contacts Directory for Admin & Ops */}
+        {isOpsOrAdmin && (
+          <NavLink
+            to="/ok-field-visits"
+            onClick={handleNavClick}
+            className={({ isActive }) =>
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition group ${
+                isActive
+                  ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
+                  : 'text-white/80 hover:bg-white/10 hover:text-white'
+              }`
+            }
+          >
+            <div className="flex items-center gap-3 truncate">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+              {isExpanded && <span>OK &amp; Field Visits</span>}
             </div>
           </NavLink>
         )}

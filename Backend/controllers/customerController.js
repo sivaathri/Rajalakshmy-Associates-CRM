@@ -52,6 +52,8 @@ const customerController = {
       if (callingStatus && callingStatus !== 'All') {
         if (callingStatus === 'actioned') {
           customers = customers.filter(c => ['OK', 'Not Attend', 'No Need', 'Field Visit'].includes(c.callingStatus));
+        } else if (callingStatus === 'ok_field_visit') {
+          customers = customers.filter(c => ['OK', 'Field Visit'].includes(c.callingStatus));
         } else {
           customers = customers.filter(c => c.callingStatus === callingStatus);
         }
@@ -74,7 +76,7 @@ const customerController = {
       }
       if (search) {
         customers = customers.filter(c =>
-          matchesTextQuery(c, search, ['id', 'customerId', 'databaseId', 'name', 'mobile', 'altMobile', 'business', 'city', 'source', 'panNumber'])
+          matchesTextQuery(c, search, ['id', 'customerId', 'databaseId', 'name', 'mobile', 'altMobile', 'business', 'city', 'source', 'panNumber', 'submittedByName', 'actionedByName', 'assignedName', 'lastActionedByName'])
         );
       }
 

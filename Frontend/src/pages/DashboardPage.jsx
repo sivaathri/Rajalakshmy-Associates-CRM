@@ -19,7 +19,8 @@ import {
   XCircle,
   Filter,
   RotateCcw,
-  Activity
+  Activity,
+  MapPin
 } from 'lucide-react';
 import {
   BarChart,
@@ -235,6 +236,8 @@ export const DashboardPage = () => {
   const totalCalls = filteredCalls.length;
   const todayStr = new Date().toISOString().split('T')[0];
   const todayCalls = filteredCalls.filter(c => c.callDate === todayStr || c.callDate === '2026-11-16').length;
+  const okContactsCount = filteredCustomers.filter(c => c.callingStatus === 'OK').length;
+  const fieldVisitContactsCount = filteredCustomers.filter(c => c.callingStatus === 'Field Visit').length;
 
   const pendingFollowUps = (isRM ? customers : scopedCustomers).filter(c => {
     if (c.callingStatus !== 'Reminder') return false;
@@ -607,6 +610,24 @@ export const DashboardPage = () => {
           color: 'bg-indigo-50/50 border-indigo-200'
         },
         {
+          title: 'OK Contacts',
+          value: okContactsCount,
+          sub: 'Interested / positive telecalling contacts',
+          icon: <CheckCircle className="w-5 h-5 text-emerald-700" />,
+          color: 'bg-emerald-50/60 border-emerald-200',
+          link: '/ok-field-visits',
+          state: { statusFilter: 'OK' }
+        },
+        {
+          title: 'Field Visit Status',
+          value: fieldVisitContactsCount,
+          sub: 'Contacts scheduled for field visit',
+          icon: <MapPin className="w-5 h-5 text-purple-700" />,
+          color: 'bg-purple-50/60 border-purple-200',
+          link: '/ok-field-visits',
+          state: { statusFilter: 'Field Visit' }
+        },
+        {
           title: 'Pending Follow-ups',
           value: pendingFollowUps.length,
           sub: 'Scheduled reminders requiring action',
@@ -725,7 +746,7 @@ export const DashboardPage = () => {
         
         </div>
 
-        <div className={`grid grid-cols-2 ${(isRM || isSalesManager) ? 'lg:grid-cols-4' : 'sm:grid-cols-3 lg:grid-cols-5'} gap-3`}>
+        <div className={`grid grid-cols-2 ${(isRM || isSalesManager) ? 'lg:grid-cols-4' : 'sm:grid-cols-3 lg:grid-cols-4'} gap-3`}>
           {statCards.map((card, idx) => (
             <div
               key={idx}
