@@ -4,7 +4,22 @@ const { emitEvent } = require('../socket/socketHandler');
 const userController = {
   async getAll(req, res) {
     try {
+      if (!req.user) {
+        return res.status(401).json({ success: false, message: 'Authentication required' });
+      }
       const users = await userModel.getAll();
+      const roleLower = String(req.user.role || '').toLowerCase();
+      const isPrivileged = ['admin', 'manager', 'ops', 'operations'].includes(roleLower);
+      if (!isPrivileged) {
+        // Non-privileged roles only receive minimal assignee directory (id, name, role, status) — no sensitive contact/profile dump
+        const minimal = users.map(u => ({
+          id: u.id,
+          name: u.name,
+          role: u.role,
+          status: u.status
+        }));
+        return res.json({ success: true, count: minimal.length, data: minimal });
+      }
       return res.json({ success: true, count: users.length, data: users });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

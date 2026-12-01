@@ -45,6 +45,7 @@ import {
 } from 'recharts';
 import { formatDate, formatDateTime, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
+import { api } from '../services/api';
 
 export const TelecallingPage = () => {
   const location = useLocation();
@@ -55,6 +56,7 @@ export const TelecallingPage = () => {
     bankLogins = [],
     logCall,
     employees = [],
+    setEmployees,
     callLocks,
     claimCallLock,
     releaseCallLock,
@@ -1274,6 +1276,15 @@ export const TelecallingPage = () => {
                             setAssignOption('transfer_case');
                             setAssigneeId('');
                             setDocCollectionNote('');
+                            if ((!employees || employees.length === 0) && typeof setEmployees === 'function') {
+                              api.users.getAll()
+                                .then(res => {
+                                  if (res && res.success && Array.isArray(res.data)) {
+                                    setEmployees(res.data);
+                                  }
+                                })
+                                .catch(() => {});
+                            }
                           }}
                           className={`p-3 rounded-xl border-2 text-left transition ${
                             assignOption === 'transfer_case'

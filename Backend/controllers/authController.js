@@ -48,11 +48,14 @@ const authController = {
     try {
       const userId = req.user?.id || req.query.id;
       if (!userId) {
-        return res.status(400).json({ success: false, message: 'User ID is required' });
+        return res.status(401).json({ success: false, message: 'Not authenticated' });
       }
       const user = await userModel.getById(userId);
       if (!user) {
         return res.status(404).json({ success: false, message: 'User not found' });
+      }
+      if (user.status === 'Inactive') {
+        return res.status(403).json({ success: false, message: 'Account is Inactive' });
       }
       const secret = process.env.JWT_SECRET || 'rajalakshmy_crm_secret_key_2026';
       const token = jwt.sign(

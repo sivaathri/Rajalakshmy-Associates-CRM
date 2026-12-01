@@ -56,12 +56,39 @@ export const AuthProvider = ({ children }) => {
     }
   }, [currentUser]);
 
-  // Clean up legacy local employee cache so user directory stays strictly in MySQL/React memory
+  // Clean up legacy local employee cache & verify ONLY the logged-in user on page refresh
   useEffect(() => {
     try {
       localStorage.removeItem('rajalakshmy_employees_v1');
       localStorage.removeItem('rajalakshmy_employees_v2');
     } catch (e) {}
+
+    if (currentUser?.id) {
+      api.auth.getCurrentUser(currentUser.id)
+        .then(res => {
+          if (res && res.success && res.user) {
+            if (res.token) {
+              localStorage.setItem('rajalakshmy_token', res.token);
+            }
+            const verified = normalizeUserContact(res.user);
+            localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(verified));
+            setCurrentUser(prev => {
+              if (prev && prev.id === verified.id && prev.role === verified.role && prev.name === verified.name && prev.status === verified.status) {
+                return prev;
+              }
+              return verified;
+            });
+          }
+        })
+        .catch(err => {
+          const msg = String(err?.message || '').toLowerCase();
+          if (msg.includes('inactive') || msg.includes('not found') || msg.includes('expired') || msg.includes('invalid')) {
+            localStorage.removeItem(STORAGE_KEY_AUTH);
+            localStorage.removeItem('rajalakshmy_token');
+            setCurrentUser(null);
+          }
+        });
+    }
   }, []);
 
   const showToast = (message, type = 'success') => {

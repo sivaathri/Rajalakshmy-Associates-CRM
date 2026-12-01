@@ -463,25 +463,17 @@ export const CRMProvider = ({ children }) => {
     const socket = initSocketClient(currentUser);
 
     if (currentUser) {
-      // Hydrate live users and user's attendance punch status from MySQL Database
-      api.users.getAll()
-        .then(res => {
-          if (res && res.success && Array.isArray(res.data)) {
-            setEmployees(res.data.map(normalizeRecordContacts));
-          }
-        })
-        .catch(() => {});
-
-      api.attendance.getAll()
-        .then(res => {
-          if (res && res.success && Array.isArray(res.data)) {
-            setAttendance(res.data.filter(a => a && !isSundayDate(a.date)));
-          }
-        })
-        .catch(() => {});
-
-      // Initial state hydration directly from MySQL backend
-      refreshData();
+      // Only fetch logged-in user's attendance status if not already on dashboard/attendance (which fetches it via refreshMenuData)
+      const currentPath = (typeof window !== 'undefined' ? (window.location.hash.replace('#', '') || window.location.pathname) : '').toLowerCase();
+      if (!currentPath.startsWith('/attendance') && !currentPath.startsWith('/dashboard') && currentPath !== '/' && currentPath !== '') {
+        api.attendance.getAll()
+          .then(res => {
+            if (res && res.success && Array.isArray(res.data)) {
+              setAttendance(res.data.filter(a => a && !isSundayDate(a.date)));
+            }
+          })
+          .catch(() => {});
+      }
     } else {
       setEmployees([]);
       setAttendance([]);
