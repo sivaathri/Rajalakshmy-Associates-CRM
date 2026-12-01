@@ -22,12 +22,15 @@ const advanceController = {
     try {
       const item = await advanceModel.create(req.body);
       emitEvent('advance:requested', item);
-      emitToRole('admin', 'notification:new', {
+      const notifPayload = {
         type: 'approval',
         category: 'Advance Request',
         title: `Advance Request: ${item.employeeName}`,
-        message: `Requested ₹${Number(item.requestedAmount).toLocaleString('en-IN')} - ${item.reason || 'Pending'}`
-      });
+        message: `Requested ₹${Number(item.requestedAmount).toLocaleString('en-IN')} - ${item.reason || 'Pending'}`,
+        link: '/advance-requests'
+      };
+      emitToRole('admin', 'notification:new', notifPayload);
+      emitToRole('manager', 'notification:new', notifPayload);
       return res.status(201).json({ success: true, message: 'Advance request submitted for approval', data: item });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

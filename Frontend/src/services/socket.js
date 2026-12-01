@@ -9,9 +9,18 @@ const getSocketUrl = () => {
 const SOCKET_URL = getSocketUrl();
 
 let socket = null;
+let activeSocketUser = null;
 
 export const initSocketClient = (currentUser = null) => {
-  if (socket) return socket;
+  activeSocketUser = currentUser || null;
+
+  if (socket) {
+    if (socket.connected) {
+      socket.emit('join_user', activeSocketUser?.id || null);
+      socket.emit('join_role', activeSocketUser?.role || null);
+    }
+    return socket;
+  }
 
   try {
     socket = io(SOCKET_URL, {
@@ -22,13 +31,9 @@ export const initSocketClient = (currentUser = null) => {
     });
 
     socket.on('connect', () => {
-      console.log(`[Socket.io Client] Connected to server at ${SOCKET_URL}`);
-      if (currentUser?.id) {
-        socket.emit('join_user', currentUser.id);
-      }
-      if (currentUser?.role) {
-        socket.emit('join_role', currentUser.role);
-      }
+      console.log(`[Socket.io Client] Connected to server at ${SOCKET_URL || 'same-origin'}`);
+      socket.emit('join_user', activeSocketUser?.id || null);
+      socket.emit('join_role', activeSocketUser?.role || null);
     });
 
     socket.on('disconnect', (reason) => {

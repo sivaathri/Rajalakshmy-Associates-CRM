@@ -35,11 +35,14 @@ const leadController = {
     try {
       const lead = await leadModel.create(req.body);
       emitEvent('lead:created', lead);
-      if (lead.assignedToId) {
-        emitToUser(lead.assignedToId, 'notification:new', {
+      const targetUserId = lead.docCollectionAssigneeId || lead.assignedToId;
+      if (targetUserId) {
+        emitToUser(targetUserId, 'notification:new', {
           type: 'lead_assign',
+          category: 'Assign Lead',
           title: `New Assigned Lead: ${lead.customerName}`,
-          message: `${lead.mobile} assigned to you.`
+          message: `${lead.mobile} assigned to you${lead.assignedByName ? ` by ${lead.assignedByName}` : ''}.`,
+          link: '/assigned-leads'
         });
       }
       return res.status(201).json({ success: true, message: 'Lead created successfully', data: lead });
@@ -52,6 +55,24 @@ const leadController = {
     try {
       const lead = await leadModel.update(req.params.id, req.body);
       emitEvent('lead:updated', lead);
+      if (lead && lead.assignedToId && req.body.assignedToId) {
+        emitToUser(lead.assignedToId, 'notification:new', {
+          type: 'lead_assign',
+          category: 'Assign Lead',
+          title: `Lead Assigned: ${lead.customerName}`,
+          message: `${lead.mobile} (${lead.status || 'Assigned'})`,
+          link: '/assigned-leads'
+        });
+      }
+      if (lead && lead.docCollectionStatus === 'Documents Collected' && lead.docCollectionAssignedById) {
+        emitToUser(lead.docCollectionAssignedById, 'notification:new', {
+          type: 'status',
+          category: 'Assign Lead',
+          title: `Documents Collected: ${lead.customerName}`,
+          message: `${lead.docCollectionAssigneeName || 'Assignee'} completed document collection.`,
+          link: '/telecalling'
+        });
+      }
       return res.json({ success: true, message: 'Lead updated successfully', data: lead });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

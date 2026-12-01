@@ -58,8 +58,11 @@ const initSocket = (httpServer) => {
     // Send active call locks immediately to newly connected client
     socket.emit('call:locks_updated', serializeCallLocks());
 
-    // Join user-specific room
+    // Join user-specific room (leave any previous user room first so account switches stay isolated)
     socket.on('join_user', (userId) => {
+      for (const room of socket.rooms) {
+        if (room.startsWith('user_')) socket.leave(room);
+      }
       if (userId) {
         socket.join(`user_${userId}`);
         console.log(`[Socket.io] Socket ${socket.id} joined user_${userId}`);
@@ -68,6 +71,9 @@ const initSocket = (httpServer) => {
 
     // Join role-specific room (e.g. role_admin, role_ops, role_rm)
     socket.on('join_role', (role) => {
+      for (const room of socket.rooms) {
+        if (room.startsWith('role_')) socket.leave(room);
+      }
       if (role) {
         const roleLower = String(role).toLowerCase();
         socket.join(`role_${roleLower}`);

@@ -12,6 +12,7 @@ export const getSystemNotifications = ({
   attendance = [],
   holidays = [],
   regularizations = [],
+  liveNotifications = [],
   isAttendanceLoaded = true
 }) => {
   if (!currentUser) return [];
@@ -474,6 +475,17 @@ export const getSystemNotifications = ({
         createdAt: h.createdAt || h.date || todayIso
       });
     });
+
+  // 6. Merge instant Socket.IO liveNotifications (deduplicating against derived state items)
+  (liveNotifications || []).forEach(live => {
+    if (!live || !live.title) return;
+    const existsInDerived = notifications.some(
+      n => n.id === live.id || (n.title && live.title && n.title.toLowerCase() === live.title.toLowerCase())
+    );
+    if (!existsInDerived) {
+      notifications.unshift(live);
+    }
+  });
 
   return notifications;
 };

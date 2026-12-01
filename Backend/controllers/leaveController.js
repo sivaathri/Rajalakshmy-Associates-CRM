@@ -22,12 +22,15 @@ const leaveController = {
     try {
       const leave = await leaveModel.create(req.body);
       emitEvent('leave:applied', leave);
-      emitToRole('admin', 'notification:new', {
+      const notifPayload = {
         type: 'approval',
         category: 'Leave Approval',
         title: `Leave Application: ${leave.employeeName}`,
-        message: `${leave.leaveType} (${leave.duration}) - ${leave.reason || 'Pending review'}`
-      });
+        message: `${leave.leaveType} (${leave.duration}) - ${leave.reason || 'Pending review'}`,
+        link: '/approve-leaves'
+      };
+      emitToRole('admin', 'notification:new', notifPayload);
+      emitToRole('manager', 'notification:new', notifPayload);
       return res.status(201).json({ success: true, message: 'Leave application submitted for approval', data: leave });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

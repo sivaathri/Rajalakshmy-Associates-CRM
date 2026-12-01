@@ -206,6 +206,7 @@ export const CRMProvider = ({ children }) => {
   const [holidays, setHolidays] = useState([]);
   const [regularizations, setRegularizations] = useState([]);
   const [auditTrail, setAuditTrail] = useState([]);
+  const [liveNotifications, setLiveNotifications] = useState([]);
   const [isInitialLoadDone, setIsInitialLoadDone] = useState(false);
   const [isAttendanceLoaded, setIsAttendanceLoaded] = useState(false);
 
@@ -485,17 +486,77 @@ export const CRMProvider = ({ children }) => {
     } else {
       setEmployees([]);
       setAttendance([]);
+      setLiveNotifications([]);
       setIsAttendanceLoaded(false);
     }
 
     if (socket) {
-      socket.off('call:locks_updated');
+      const socketEvents = [
+        'call:locks_updated', 'notification:new',
+        'customer:created', 'customer:updated', 'customer:deleted', 'customer:mapped',
+        'customer:doc_added', 'customer:doc_deleted',
+        'database:new_created', 'database:old_created',
+        'bankLogin:created', 'bankLogin:updated', 'bankLogin:deleted',
+        'lead:created', 'lead:updated', 'lead:deleted',
+        'call:logged', 'activity:created',
+        'attendance:punched', 'attendance:deleted',
+        'leave:applied', 'leave:status_updated', 'leave:deleted',
+        'regularization:requested', 'regularization:status_updated', 'regularization:deleted',
+        'advance:requested', 'advance:status_updated', 'advance:deleted',
+        'resignation:submitted', 'resignation:status_updated', 'resignation:deleted',
+        'performance:created', 'performance:status_updated', 'performance:deleted',
+        'holiday:published', 'holiday:deleted',
+        'user:created', 'user:updated', 'user:deleted'
+      ];
+      socketEvents.forEach(ev => socket.off(ev));
+
       socket.on('call:locks_updated', (locksMap) => {
         setCallLocks(pruneExpiredCallLocks(locksMap || {}));
       });
       if (socket.connected) {
         socket.emit('call:sync');
       }
+
+      socket.on('notification:new', (payload) => {
+        if (!payload || !currentUser) return;
+        const type = payload.type || 'info';
+        const defaultLink =
+          type === 'lead_assign' ? '/assigned-leads' :
+          type === 'new_login' ? '/customers' :
+          type === 'bank_login' ? '/bank-logins' :
+          type === 'holiday' || payload.category === 'Attendance Regularization' ? '/attendance' :
+          payload.category === 'Leave Approval' ? (['Admin', 'Manager'].includes(currentUser.role) ? '/approve-leaves' : '/attendance') :
+          payload.category === 'Advance Request' ? (['Admin', 'Manager'].includes(currentUser.role) ? '/advance-requests' : '/advance') :
+          payload.category === 'Performance' ? '/performance' :
+          payload.category === 'Resignation' ? '/resignation' :
+          '/notifications';
+
+        const liveItem = {
+          id: payload.id || `notif-live-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          type,
+          category: payload.category || 'Real-time Update',
+          title: payload.title || 'New CRM Notification',
+          message: payload.message || '',
+          time: 'Just now',
+          link: payload.link || defaultLink,
+          priority: payload.priority || 'high',
+          createdAt: payload.createdAt || new Date().toISOString()
+        };
+
+        setLiveNotifications(prev => [liveItem, ...(prev || []).filter(n => n && n.id !== liveItem.id)].slice(0, 50));
+        showToast(liveItem.message ? `${liveItem.title} — ${liveItem.message}` : liveItem.title, 'info');
+      });
+
+      socket.on('database:new_created', (item) => {
+        if (!item || !item.id) return;
+        const normalized = { ...item, databaseType: 'new', databaseId: item.databaseId || item.id };
+        setCustomers(prev => [normalized, ...(prev || []).filter(c => c && c.id !== normalized.id)]);
+      });
+      socket.on('database:old_created', (item) => {
+        if (!item || !item.id) return;
+        const normalized = { ...item, databaseType: 'old', databaseId: item.databaseId || item.id };
+        setCustomers(prev => [normalized, ...(prev || []).filter(c => c && c.id !== normalized.id)]);
+      });
       socket.on('customer:created', (newCust) => {
         if (!newCust || !newCust.id) return;
         setCustomers(prev => [newCust, ...(prev || []).filter(c => c && c.id !== newCust.id)]);
@@ -595,6 +656,10 @@ export const CRMProvider = ({ children }) => {
         if (!item || !item.employeeId) return;
         setAttendance(prev => [item, ...(prev || []).filter(a => a && !(a.employeeId === item.employeeId && a.date === item.date))]);
       });
+      socket.on('attendance:deleted', (data) => {
+        if (!data || !data.id) return;
+        setAttendance(prev => (prev || []).filter(a => a && a.id !== data.id));
+      });
       socket.on('leave:applied', (item) => {
         if (!item || !item.id) return;
         setLeaves(prev => [item, ...(prev || []).filter(l => l && l.id !== item.id)]);
@@ -602,6 +667,10 @@ export const CRMProvider = ({ children }) => {
       socket.on('leave:status_updated', (item) => {
         if (!item || !item.id) return;
         setLeaves(prev => (prev || []).map(l => (l && l.id === item.id) ? item : l));
+      });
+      socket.on('leave:deleted', (data) => {
+        if (!data || !data.id) return;
+        setLeaves(prev => (prev || []).filter(l => l && l.id !== data.id));
       });
       socket.on('regularization:requested', (item) => {
         if (!item || !item.id) return;
@@ -611,6 +680,10 @@ export const CRMProvider = ({ children }) => {
         if (!item || !item.id) return;
         setRegularizations(prev => (prev || []).map(r => (r && r.id === item.id) ? item : r));
       });
+      socket.on('regularization:deleted', (data) => {
+        if (!data || !data.id) return;
+        setRegularizations(prev => (prev || []).filter(r => r && r.id !== data.id));
+      });
       socket.on('advance:requested', (item) => {
         if (!item || !item.id) return;
         setAdvanceAmounts(prev => [item, ...(prev || []).filter(a => a && a.id !== item.id)]);
@@ -618,6 +691,10 @@ export const CRMProvider = ({ children }) => {
       socket.on('advance:status_updated', (item) => {
         if (!item || !item.id) return;
         setAdvanceAmounts(prev => (prev || []).map(a => (a && a.id === item.id) ? item : a));
+      });
+      socket.on('advance:deleted', (data) => {
+        if (!data || !data.id) return;
+        setAdvanceAmounts(prev => (prev || []).filter(a => a && a.id !== data.id));
       });
       socket.on('resignation:submitted', (item) => {
         if (!item || !item.id) return;
@@ -627,6 +704,10 @@ export const CRMProvider = ({ children }) => {
         if (!item || !item.id) return;
         setResignations(prev => (prev || []).map(r => (r && r.id === item.id) ? item : r));
       });
+      socket.on('resignation:deleted', (data) => {
+        if (!data || !data.id) return;
+        setResignations(prev => (prev || []).filter(r => r && r.id !== data.id));
+      });
       socket.on('performance:created', (item) => {
         if (!item || !item.id) return;
         setPerformanceCases(prev => [item, ...(prev || []).filter(p => p && p.id !== item.id)]);
@@ -635,9 +716,17 @@ export const CRMProvider = ({ children }) => {
         if (!item || !item.id) return;
         setPerformanceCases(prev => (prev || []).map(p => (p && p.id === item.id) ? item : p));
       });
+      socket.on('performance:deleted', (data) => {
+        if (!data || !data.id) return;
+        setPerformanceCases(prev => (prev || []).filter(p => p && p.id !== data.id));
+      });
       socket.on('holiday:published', (item) => {
         if (!item || !item.id) return;
         setHolidays(prev => [item, ...(prev || []).filter(h => h && h.id !== item.id)]);
+      });
+      socket.on('holiday:deleted', (data) => {
+        if (!data || !data.id) return;
+        setHolidays(prev => (prev || []).filter(h => h && h.id !== data.id));
       });
       socket.on('user:created', (item) => {
         if (!item || !item.id) return;
@@ -651,8 +740,12 @@ export const CRMProvider = ({ children }) => {
         if (!data || !data.id) return;
         setEmployees(prev => (prev || []).filter(e => e && e.id !== data.id));
       });
+
+      return () => {
+        socketEvents.forEach(ev => socket.off(ev));
+      };
     }
-  }, [currentUser]);
+  }, [currentUser?.id, currentUser?.role]);
 
   const claimCallLock = (customerId) => {
     if (!customerId || !currentUser?.id) return { ok: true };
@@ -3095,6 +3188,7 @@ export const CRMProvider = ({ children }) => {
         isLockedByOther,
         refreshData,
         refreshMenuData,
+        liveNotifications,
         isInitialLoadDone,
         isAttendanceLoaded
       }}

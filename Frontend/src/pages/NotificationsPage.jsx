@@ -67,6 +67,7 @@ export const NotificationsPage = () => {
       attendance: crm.attendance,
       holidays: crm.holidays,
       regularizations: crm.regularizations,
+      liveNotifications: crm.liveNotifications,
       isAttendanceLoaded: crm.isAttendanceLoaded
     });
   }, [currentUser, crm]);

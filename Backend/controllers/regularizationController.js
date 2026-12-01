@@ -22,12 +22,15 @@ const regularizationController = {
     try {
       const item = await regularizationModel.create(req.body);
       emitEvent('regularization:requested', item);
-      emitToRole('admin', 'notification:new', {
+      const notifPayload = {
         type: 'approval',
         category: 'Attendance Regularization',
         title: `Regularization Request: ${item.employeeName}`,
-        message: `${item.formattedDate || item.missedDate} • ${item.reason} - Pending review`
-      });
+        message: `${item.formattedDate || item.missedDate} • ${item.reason} - Pending review`,
+        link: '/attendance'
+      };
+      emitToRole('admin', 'notification:new', notifPayload);
+      emitToRole('manager', 'notification:new', notifPayload);
       return res.status(201).json({ success: true, message: 'Regularization request submitted to Admin', data: item });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

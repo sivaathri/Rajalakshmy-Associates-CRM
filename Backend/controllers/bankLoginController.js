@@ -1,6 +1,6 @@
 const bankLoginModel = require('../models/bankLoginModel');
 const { query } = require('../config/db');
-const { emitEvent, emitToRole } = require('../socket/socketHandler');
+const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
 
 const parseJsonSafe = (val, fallback) => {
   if (Array.isArray(val) || (val && typeof val === 'object')) return val;
@@ -96,6 +96,15 @@ const bankLoginController = {
       const item = await bankLoginModel.update(req.params.id, req.body);
       if (item && item.id) {
         emitEvent('bankLogin:updated', item);
+        if (item.assignedRMId && ['Disbursed', 'Rejected'].includes(item.status)) {
+          emitToUser(item.assignedRMId, 'notification:new', {
+            type: item.status === 'Disbursed' ? 'status' : 'alert',
+            category: 'Bank File',
+            title: `Bank Login ${item.status}: ${item.customerName}`,
+            message: `${item.bankName} (${item.loanType || 'Loan'}) marked as ${item.status}.`,
+            link: '/bank-logins'
+          });
+        }
       }
       return res.json({ success: true, message: 'Bank login updated', data: item });
     } catch (error) {
