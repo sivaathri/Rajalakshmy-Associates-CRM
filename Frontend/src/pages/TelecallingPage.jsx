@@ -155,6 +155,9 @@ export const TelecallingPage = () => {
   // - Actioned/assigned leads ('OK', 'Reminder', 'Field Visit') belong to the RM who claimed them
   const baseCustomers = useMemo(() => {
     return customers.filter(c => {
+      if (isLockedByOther(c.id)) {
+        return false;
+      }
       if (currentUser?.role === 'RM') {
         const isFresh = isFreshNumber(c);
         const isMine = c.actionedBy === currentUser.id || c.assignedTo === currentUser.id;

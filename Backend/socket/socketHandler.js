@@ -1,6 +1,40 @@
 const { Server } = require('socket.io');
 
 let io = null;
+const CALL_LOCK_TTL_MS = 45000;
+const activeCallLocks = new Map(); // customerId -> { customerId, userId, userName, sessionId, socketId, lockedAt }
+
+const pruneExpiredCallLocks = () => {
+  const now = Date.now();
+  let removed = false;
+  for (const [custId, lock] of activeCallLocks.entries()) {
+    if (!lock || !lock.userId || (now - lock.lockedAt) >= CALL_LOCK_TTL_MS) {
+      activeCallLocks.delete(custId);
+      removed = true;
+    }
+  }
+  return removed;
+};
+
+const serializeCallLocks = () => {
+  pruneExpiredCallLocks();
+  const obj = {};
+  for (const [custId, lock] of activeCallLocks.entries()) {
+    obj[custId] = {
+      userId: lock.userId,
+      userName: lock.userName,
+      sessionId: lock.sessionId,
+      lockedAt: lock.lockedAt
+    };
+  }
+  return obj;
+};
+
+const broadcastCallLocks = () => {
+  if (io) {
+    io.emit('call:locks_updated', serializeCallLocks());
+  }
+};
 
 const initSocket = (httpServer) => {
   io = new Server(httpServer, {
@@ -11,8 +45,18 @@ const initSocket = (httpServer) => {
     }
   });
 
+  // Periodically sweep expired locks so abandoned selections reappear to other users
+  setInterval(() => {
+    if (pruneExpiredCallLocks()) {
+      broadcastCallLocks();
+    }
+  }, 15000);
+
   io.on('connection', (socket) => {
     console.log(`[Socket.io] Client connected: ${socket.id}`);
+
+    // Send active call locks immediately to newly connected client
+    socket.emit('call:locks_updated', serializeCallLocks());
 
     // Join user-specific room
     socket.on('join_user', (userId) => {
@@ -31,8 +75,93 @@ const initSocket = (httpServer) => {
       }
     });
 
+    // Real-time Telecalling Contact Locking
+    socket.on('call:sync', () => {
+      socket.emit('call:locks_updated', serializeCallLocks());
+    });
+
+    socket.on('call:lock', (payload = {}, ack) => {
+      const { customerId, userId, userName, sessionId } = payload;
+      if (!customerId || !userId) {
+        if (typeof ack === 'function') ack({ ok: true });
+        return;
+      }
+
+      pruneExpiredCallLocks();
+      const existing = activeCallLocks.get(customerId);
+      if (existing && existing.userId !== userId) {
+        socket.emit('call:locks_updated', serializeCallLocks());
+        if (typeof ack === 'function') {
+          ack({ ok: false, lockedByName: existing.userName || 'another user' });
+        }
+        return;
+      }
+
+      // Release any previous lock held by this socket/session before locking the new contact
+      for (const [custId, lock] of activeCallLocks.entries()) {
+        if (custId !== customerId && (lock.socketId === socket.id || (sessionId && lock.sessionId === sessionId))) {
+          activeCallLocks.delete(custId);
+        }
+      }
+
+      activeCallLocks.set(customerId, {
+        customerId,
+        userId,
+        userName: userName || 'RM',
+        sessionId: sessionId || socket.id,
+        socketId: socket.id,
+        lockedAt: Date.now()
+      });
+
+      broadcastCallLocks();
+      if (typeof ack === 'function') ack({ ok: true });
+    });
+
+    socket.on('call:heartbeat', (payload = {}) => {
+      const { customerId, userId, sessionId } = payload;
+      const lock = customerId ? activeCallLocks.get(customerId) : null;
+      if (lock && (lock.socketId === socket.id || lock.userId === userId || (sessionId && lock.sessionId === sessionId))) {
+        lock.lockedAt = Date.now();
+        lock.socketId = socket.id;
+      }
+    });
+
+    socket.on('call:release', (payload = {}) => {
+      const { customerId, userId, sessionId } = payload || {};
+      let changed = pruneExpiredCallLocks();
+
+      if (customerId) {
+        const lock = activeCallLocks.get(customerId);
+        if (lock && (lock.socketId === socket.id || (sessionId && lock.sessionId === sessionId) || (userId && lock.userId === userId))) {
+          activeCallLocks.delete(customerId);
+          changed = true;
+        }
+      } else {
+        for (const [custId, lock] of activeCallLocks.entries()) {
+          if (lock.socketId === socket.id || (sessionId && lock.sessionId === sessionId) || (userId && lock.userId === userId)) {
+            activeCallLocks.delete(custId);
+            changed = true;
+          }
+        }
+      }
+
+      if (changed) {
+        broadcastCallLocks();
+      }
+    });
+
     socket.on('disconnect', () => {
       console.log(`[Socket.io] Client disconnected: ${socket.id}`);
+      let changed = false;
+      for (const [custId, lock] of activeCallLocks.entries()) {
+        if (lock.socketId === socket.id) {
+          activeCallLocks.delete(custId);
+          changed = true;
+        }
+      }
+      if (changed) {
+        broadcastCallLocks();
+      }
     });
   });
 

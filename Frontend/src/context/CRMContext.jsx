@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth, isOpsOrAdmin } from './AuthContext';
 import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate } from '../utils/formatters';
 import { api } from '../services/api';
-import { initSocketClient } from '../services/socket';
+import { initSocketClient, getSocket } from '../services/socket';
 
 const normalizeRecordContacts = (item) => {
   if (!item || typeof item !== 'object') return item;
@@ -249,75 +249,56 @@ export const CRMProvider = ({ children }) => {
   // Active call state for RM telecalling
   const [activeCallContact, setActiveCallContact] = useState(null);
   const [isCallingModalOpen, setIsCallingModalOpen] = useState(false);
-  const [callLocks, setCallLocks] = useState(() => readCallLocksFromStorage());
+  const [callLocks, setCallLocks] = useState({});
 
-  // Sync call locks with localStorage & clean up session locks on close / user switch
+  // Periodically prune expired locks & release any lock on tab/window unload
   useEffect(() => {
     const handleBeforeUnload = () => {
-      const current = readCallLocksFromStorage();
-      let changed = false;
-      Object.keys(current).forEach(custId => {
-        if (current[custId]?.sessionId === SESSION_ID) {
-          delete current[custId];
-          changed = true;
-        }
-      });
-      if (changed) {
-        writeCallLocksToStorage(current);
-      }
-    };
-
-    const handleStorageChange = (e) => {
-      if (e.key === STORAGE_KEYS.CALL_LOCKS) {
-        setCallLocks(readCallLocksFromStorage());
-      } else if (e.key === STORAGE_KEYS.CUSTOMERS && e.newValue) {
-        try {
-          setCustomers(ensureUniqueCustomerIds(JSON.parse(e.newValue)));
-        } catch (err) {
-          console.warn(err);
-        }
+      const sock = getSocket();
+      if (sock && sock.connected) {
+        sock.emit('call:release', { userId: currentUser?.id, sessionId: SESSION_ID });
       }
     };
 
     const expiryInterval = setInterval(() => {
-      const latest = readCallLocksFromStorage();
       setCallLocks(prev => {
+        const latest = pruneExpiredCallLocks(prev);
         const prevKeys = Object.keys(prev);
         const nextKeys = Object.keys(latest);
         if (prevKeys.length === nextKeys.length && prevKeys.every(k => prev[k]?.lockedAt === latest[k]?.lockedAt)) {
           return prev;
         }
-        writeCallLocksToStorage(latest);
         return latest;
       });
     }, 15000);
 
     window.addEventListener('beforeunload', handleBeforeUnload);
     window.addEventListener('pagehide', handleBeforeUnload);
-    window.addEventListener('storage', handleStorageChange);
 
     return () => {
       clearInterval(expiryInterval);
       window.removeEventListener('beforeunload', handleBeforeUnload);
       window.removeEventListener('pagehide', handleBeforeUnload);
-      window.removeEventListener('storage', handleStorageChange);
     };
-  }, []);
+  }, [currentUser?.id]);
 
   // Release any lock held by this window session whenever user logs out or switches accounts
   useEffect(() => {
-    const current = readCallLocksFromStorage();
-    let changed = false;
-    Object.keys(current).forEach(custId => {
-      if (current[custId]?.sessionId === SESSION_ID && current[custId]?.userId !== currentUser?.id) {
-        delete current[custId];
-        changed = true;
-      }
-    });
-    if (changed) {
-      writeCallLocksToStorage(current);
-      setCallLocks(current);
+    const sock = getSocket();
+    if (sock && sock.connected) {
+      sock.emit('call:release', { sessionId: SESSION_ID });
     }
+    setCallLocks(prev => {
+      const next = { ...prev };
+      let changed = false;
+      Object.keys(next).forEach(custId => {
+        if (next[custId]?.sessionId === SESSION_ID && next[custId]?.userId !== currentUser?.id) {
+          delete next[custId];
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
   }, [currentUser?.id]);
 
   // Modular Menu-Specific MySQL API Hydration (hits only the selected sidebar menu API)
@@ -487,6 +468,13 @@ export const CRMProvider = ({ children }) => {
     }
 
     if (socket) {
+      socket.off('call:locks_updated');
+      socket.on('call:locks_updated', (locksMap) => {
+        setCallLocks(pruneExpiredCallLocks(locksMap || {}));
+      });
+      if (socket.connected) {
+        socket.emit('call:sync');
+      }
       socket.on('customer:created', (newCust) => {
         if (!newCust || !newCust.id) return;
         setCustomers(prev => [newCust, ...(prev || []).filter(c => c && c.id !== newCust.id)]);
@@ -647,60 +635,92 @@ export const CRMProvider = ({ children }) => {
 
   const claimCallLock = (customerId) => {
     if (!customerId || !currentUser?.id) return { ok: true };
-    const latest = readCallLocksFromStorage();
-    const existing = latest[customerId];
+    const current = pruneExpiredCallLocks(callLocks);
+    const existing = current[customerId];
     if (existing && existing.userId !== currentUser.id) {
-      setCallLocks(latest);
+      setCallLocks(current);
       return { ok: false, lockedByName: existing.userName || 'another RM' };
     }
 
-    // Release any previous lock held by this session before claiming the new one
-    Object.keys(latest).forEach(id => {
-      if (latest[id]?.sessionId === SESSION_ID && id !== customerId) {
-        delete latest[id];
+    // Optimistically release any previous lock held by this session and claim the new one
+    const next = { ...current };
+    Object.keys(next).forEach(id => {
+      if (next[id]?.sessionId === SESSION_ID && id !== customerId) {
+        delete next[id];
       }
     });
-
-    latest[customerId] = {
+    next[customerId] = {
       userId: currentUser.id,
       userName: currentUser.name || 'RM',
       sessionId: SESSION_ID,
       lockedAt: Date.now()
     };
-    writeCallLocksToStorage(latest);
-    setCallLocks(latest);
+    setCallLocks(next);
+
+    const sock = getSocket();
+    if (sock && sock.connected) {
+      sock.emit('call:lock', {
+        customerId,
+        userId: currentUser.id,
+        userName: currentUser.name || 'RM',
+        sessionId: SESSION_ID
+      }, (ack) => {
+        if (ack && ack.ok === false) {
+          showToast(`This contact is currently selected by ${ack.lockedByName || 'another user'} for calling.`, 'info');
+        }
+      });
+    }
     return { ok: true };
   };
 
   const releaseCallLock = (customerId = null) => {
-    const latest = readCallLocksFromStorage();
-    let changed = false;
-    if (customerId) {
-      if (latest[customerId] && (latest[customerId].sessionId === SESSION_ID || latest[customerId].userId === currentUser?.id)) {
-        delete latest[customerId];
-        changed = true;
-      }
-    } else {
-      Object.keys(latest).forEach(id => {
-        if (latest[id]?.sessionId === SESSION_ID) {
-          delete latest[id];
+    setCallLocks(prev => {
+      const next = { ...prev };
+      let changed = false;
+      if (customerId) {
+        if (next[customerId] && (next[customerId].sessionId === SESSION_ID || next[customerId].userId === currentUser?.id)) {
+          delete next[customerId];
           changed = true;
         }
+      } else {
+        Object.keys(next).forEach(id => {
+          if (next[id]?.sessionId === SESSION_ID) {
+            delete next[id];
+            changed = true;
+          }
+        });
+      }
+      return changed ? next : prev;
+    });
+
+    const sock = getSocket();
+    if (sock && sock.connected) {
+      sock.emit('call:release', {
+        customerId: customerId || null,
+        userId: currentUser?.id || null,
+        sessionId: SESSION_ID
       });
-    }
-    if (changed) {
-      writeCallLocksToStorage(latest);
-      setCallLocks(latest);
     }
   };
 
   const refreshCallLock = (customerId) => {
     if (!customerId || !currentUser?.id) return;
-    const latest = readCallLocksFromStorage();
-    if (latest[customerId] && latest[customerId].sessionId === SESSION_ID && latest[customerId].userId === currentUser.id) {
-      latest[customerId] = { ...latest[customerId], lockedAt: Date.now() };
-      writeCallLocksToStorage(latest);
-      setCallLocks(latest);
+    setCallLocks(prev => {
+      if (prev[customerId] && prev[customerId].sessionId === SESSION_ID && prev[customerId].userId === currentUser.id) {
+        return {
+          ...prev,
+          [customerId]: { ...prev[customerId], lockedAt: Date.now() }
+        };
+      }
+      return prev;
+    });
+    const sock = getSocket();
+    if (sock && sock.connected) {
+      sock.emit('call:heartbeat', {
+        customerId,
+        userId: currentUser.id,
+        sessionId: SESSION_ID
+      });
     }
   };
 
