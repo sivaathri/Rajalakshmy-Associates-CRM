@@ -375,17 +375,21 @@ export const BankLoginPage = () => {
     return !disallowed.some(d => clean.toLowerCase() === d.toLowerCase());
   };
 
+  const clearCustomerProfileFields = () => {
+    setSelectedCustomerId('');
+    setSourceCustomerId('');
+    setCustomerName('');
+    setCustomerDob('');
+    setCustomerBusiness('');
+    setCustomerCity('');
+    setProfileLocks({ name: false, dob: false, business: false, city: false });
+  };
+
   // Auto-fill details when user confirms a 10-digit number (keep missing fields editable)
   useEffect(() => {
     if (!isAddModalOpen || !isNumberConfirmed || !lookupResult) return;
     if (hasConflict) {
-      setSelectedCustomerId('');
-      setSourceCustomerId('');
-      setCustomerName('');
-      setCustomerDob('');
-      setCustomerBusiness('');
-      setCustomerCity('');
-      setProfileLocks({ name: false, dob: false, business: false, city: false });
+      clearCustomerProfileFields();
       return;
     }
 
@@ -459,9 +463,7 @@ export const BankLoginPage = () => {
         city: false
       });
     } else {
-      setSelectedCustomerId('');
-      setSourceCustomerId('');
-      setProfileLocks({ name: false, dob: false, business: false, city: false });
+      clearCustomerProfileFields();
     }
   }, [isAddModalOpen, isNumberConfirmed, entered10, lookupResult?.foundInDb, hasConflict, remoteLookupResult]);
 
@@ -804,12 +806,8 @@ export const BankLoginPage = () => {
         <button
           onClick={() => {
             setCustomerMobile('');
-            setSelectedCustomerId('');
-            setSourceCustomerId('');
-            setCustomerName('');
-            setCustomerDob('');
-            setCustomerBusiness('');
-            setCustomerCity('');
+            setRemoteLookupResult(null);
+            clearCustomerProfileFields();
             setBankName('');
             setBankId('');
             setLoanType('Personal Loan');
@@ -818,7 +816,6 @@ export const BankLoginPage = () => {
             setInitialNotes('');
             setShowNumberSuggestions(false);
             setIsNumberConfirmed(false);
-            setProfileLocks({ name: false, dob: false, business: false, city: false });
             setIsAddModalOpen(true);
           }}
           className="flex items-center gap-2 rounded-xl bg-gold-500 hover:bg-gold-600 px-4 py-2.5 text-xs font-bold text-amber-950 shadow-sm transition"
@@ -1601,6 +1598,7 @@ export const BankLoginPage = () => {
                         setCustomerMobile(e.target.value);
                         setIsNumberConfirmed(false);
                         setRemoteLookupResult(null);
+                        clearCustomerProfileFields();
                         setShowNumberSuggestions(true);
                       }}
                       onFocus={() => setShowNumberSuggestions(true)}
