@@ -19,7 +19,7 @@ import {
   FileCheck,
   IndianRupee
 } from 'lucide-react';
-import { formatDate, formatDateDDMMYYYY, formatMobileNumber, formatCurrency } from '../../utils/formatters';
+import { formatDate, formatDateDDMMYYYY, formatMobileNumber, formatCurrency, isHolidayDate } from '../../utils/formatters';
 
 const MANDATORY_ROLES = ['RM', 'Sales Manager', 'Ops'];
 const LOGIN_FOLLOWUP_ROLES = ['RM', 'Sales Manager'];
@@ -35,6 +35,7 @@ export const FollowUpReminderModal = () => {
     disburseLogin,
     rejectLogin,
     attendance = [],
+    holidays = [],
     punchIn,
     isInitialLoadDone,
     isAttendanceLoaded
@@ -145,10 +146,12 @@ export const FollowUpReminderModal = () => {
         currentUser.id === 'EMP001')
   );
 
-  // Determine Daily Punch-In status strictly from MySQL attendance state (Admin & Sunday exempted)
+  // Determine Daily Punch-In status strictly from MySQL attendance state (Admin, Sunday & Holidays exempted)
   const punchStatus = useMemo(() => {
     const nowDate = new Date(nowMs);
-    if (!currentUser || isAdmin || nowDate.getDay() === 0) return { isPunchDue: false, lastPunch: null };
+    if (!currentUser || isAdmin || nowDate.getDay() === 0 || isHolidayDate(nowDate, holidays)) {
+      return { isPunchDue: false, lastPunch: null };
+    }
 
     // Wait until attendance data has been hydrated from MySQL before checking punch status
     if (!isInitialLoadDone || !isAttendanceLoaded) {
@@ -156,8 +159,9 @@ export const FollowUpReminderModal = () => {
     }
 
     const todayFormatted = formatDateDDMMYYYY(nowDate);
+    const myEmpId = currentUser.id || currentUser.employeeId;
     const todayPunch = (attendance || []).find(
-      a => a.employeeId === currentUser.id && a.date === todayFormatted
+      a => a && (a.employeeId === myEmpId || a.employeeId === currentUser.id) && formatDateDDMMYYYY(a.date) === todayFormatted
     );
     if (todayPunch) {
       return {
@@ -170,7 +174,7 @@ export const FollowUpReminderModal = () => {
       isPunchDue: true,
       lastPunch: null
     };
-  }, [attendance, currentUser, nowMs, isAdmin, isInitialLoadDone, isAttendanceLoaded]);
+  }, [attendance, holidays, currentUser, nowMs, isAdmin, isInitialLoadDone, isAttendanceLoaded]);
 
   const totalPendingFollowUps = myReminders.length + myDueBankLogins.length;
   const isPunchDueForUser = Boolean(currentUser && !isAdmin && punchStatus.isPunchDue);

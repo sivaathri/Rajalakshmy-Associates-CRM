@@ -57,7 +57,14 @@ const attendanceController = {
       });
 
       emitEvent('attendance:punched', record);
-      return res.status(201).json({ success: true, message: `Punch In recorded at ${record.inTime}`, data: record });
+      return res.status(record.alreadyPunched ? 200 : 201).json({
+        success: true,
+        alreadyPunched: Boolean(record.alreadyPunched),
+        message: record.alreadyPunched
+          ? `Already punched in today at ${record.inTime}`
+          : `Punch In recorded at ${record.inTime}`,
+        data: record
+      });
     } catch (error) {
       console.error('[Attendance Punch Error]', error);
       return res.status(500).json({ success: false, message: error.message });

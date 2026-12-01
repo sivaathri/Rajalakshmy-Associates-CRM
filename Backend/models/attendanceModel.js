@@ -27,31 +27,33 @@ const attendanceModel = {
     const existing = await query(`SELECT * FROM attendance WHERE employeeId = ? AND date = ? LIMIT 1`, [employeeId, date]);
 
     if (existing.length > 0) {
-      await query(
-        `UPDATE attendance SET inTime = ?, inTimestamp = ?, status = 'Present', remarks = ?, method = ? WHERE id = ?`,
-        [inTime, inTimestamp || Date.now(), remarks || 'Punch In Completed', method || 'Manual Web Punch', existing[0].id]
-      );
-      const rows = await query(`SELECT * FROM attendance WHERE id = ?`, [existing[0].id]);
-      return normalizeAttendance(rows[0]);
-    } else {
-      await query(
-        `INSERT INTO attendance (id, employeeId, employeeName, employeeRole, date, inTime, inTimestamp, status, remarks, method)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'Present', ?, ?)`,
-        [
-          id,
-          employeeId,
-          employeeName,
-          employeeRole || null,
-          date,
-          inTime,
-          inTimestamp || Date.now(),
-          remarks || 'Punch In Completed',
-          method || 'Manual Web Punch'
-        ]
-      );
-      const rows = await query(`SELECT * FROM attendance WHERE id = ?`, [id]);
-      return normalizeAttendance(rows[0]);
+      // Preserve the employee's original punch-in time rather than overwriting on repeat requests
+      return {
+        ...normalizeAttendance(existing[0]),
+        alreadyPunched: true
+      };
     }
+
+    await query(
+      `INSERT INTO attendance (id, employeeId, employeeName, employeeRole, date, inTime, inTimestamp, status, remarks, method)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'Present', ?, ?)`,
+      [
+        id,
+        employeeId,
+        employeeName,
+        employeeRole || null,
+        date,
+        inTime,
+        inTimestamp || Date.now(),
+        remarks || 'Punch In Completed',
+        method || 'Manual Web Punch'
+      ]
+    );
+    const rows = await query(`SELECT * FROM attendance WHERE id = ?`, [id]);
+    return {
+      ...normalizeAttendance(rows[0]),
+      alreadyPunched: false
+    };
   },
 
   async markPresentForRegularization({ employeeId, employeeName, employeeRole, date, actionedBy, remarks }) {

@@ -33,24 +33,19 @@ export const AddDatabaseRecordModal = ({
   const [referenceFrom, setReferenceFrom] = useState('');
   const [city, setCity] = useState('');
   const [state, setState] = useState('');
+  const [remoteMatch, setRemoteMatch] = useState(null);
+  const [isCheckingMobile, setIsCheckingMobile] = useState(false);
+
+  const cleanEnteredMobile = mobile.replace(/\D/g, '').slice(-10);
 
   // Sync defaults when modal opens with new props
-  React.useEffect(() => {
+  useEffect(() => {
     if (isOpen) {
       setCustomerType(defaultType || 'known');
     }
   }, [isOpen, defaultType]);
 
-  if (!isOpen) return null;
-
-  // Check if mobile already exists in database (instant local + indexed MySQL API check for 10+ lakh records)
-  const cleanEnteredMobile = mobile.replace(/\D/g, '').slice(-10);
-  const localMatch = cleanEnteredMobile.length === 10
-    ? customers.find(c => c.mobile && c.mobile.replace(/\D/g, '').slice(-10) === cleanEnteredMobile)
-    : null;
-  const [remoteMatch, setRemoteMatch] = useState(null);
-  const [isCheckingMobile, setIsCheckingMobile] = useState(false);
-
+  // Check if mobile already exists in database (indexed MySQL API check for 10+ lakh records)
   useEffect(() => {
     if (!isOpen || cleanEnteredMobile.length !== 10) {
       setRemoteMatch(null);
@@ -85,6 +80,12 @@ export const AddDatabaseRecordModal = ({
     };
   }, [isOpen, cleanEnteredMobile]);
 
+  if (!isOpen) return null;
+
+  // Check if mobile already exists in local state or MySQL API response
+  const localMatch = cleanEnteredMobile.length === 10
+    ? customers.find(c => c.mobile && c.mobile.replace(/\D/g, '').slice(-10) === cleanEnteredMobile)
+    : null;
   const existingRecord = localMatch || remoteMatch;
 
   const handleSubmit = (e) => {

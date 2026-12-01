@@ -37,12 +37,12 @@ const ProtectedLayout = ({ children, requiredRoute }) => {
   );
   const location = useLocation();
 
-  // Hit selected sidebar menu API on route change/refresh to display most recent MySQL data
+  // Hit selected sidebar menu API on route change/refresh or account switch to display most recent MySQL data
   React.useEffect(() => {
     if (currentUser && typeof refreshData === 'function') {
       refreshData(location.pathname);
     }
-  }, [location.pathname]);
+  }, [location.pathname, currentUser?.id]);
 
   if (!currentUser) {
     return <Navigate to="/login" replace />;

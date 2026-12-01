@@ -302,6 +302,15 @@ export const CRMProvider = ({ children }) => {
     });
   }, [currentUser?.id]);
 
+  const applyAttendanceResponse = React.useCallback((attRes) => {
+    if (attRes && attRes.success && Array.isArray(attRes.data)) {
+      setAttendance(attRes.data.filter(a => a && !isSundayDate(a.date)));
+      setIsAttendanceLoaded(true);
+      return true;
+    }
+    return false;
+  }, []);
+
   // Modular Menu-Specific MySQL API Hydration (hits only the selected sidebar menu API)
   const refreshMenuData = React.useCallback(async (pathname = '') => {
     const rawPath = pathname || (typeof window !== 'undefined' ? (window.location.hash.replace('#', '') || window.location.pathname) : '');
@@ -314,20 +323,21 @@ export const CRMProvider = ({ children }) => {
           setActivities(res.data);
         }
       } else if (path.startsWith('/attendance')) {
-        const [attRes, levRes, regRes] = await Promise.all([
+        const [attRes, levRes, regRes, holRes] = await Promise.all([
           api.attendance.getAll().catch(() => null),
           api.leaves.getAll().catch(() => null),
-          api.regularizations.getAll().catch(() => null)
+          api.regularizations.getAll().catch(() => null),
+          api.holidays.getAll().catch(() => null)
         ]);
-        if (attRes && attRes.success && Array.isArray(attRes.data)) {
-          setAttendance(attRes.data.filter(a => !isSundayDate(a.date)));
-        }
-        setIsAttendanceLoaded(true);
+        applyAttendanceResponse(attRes);
         if (levRes && levRes.success && Array.isArray(levRes.data)) {
           setLeaves(levRes.data);
         }
         if (regRes && regRes.success && Array.isArray(regRes.data)) {
           setRegularizations(regRes.data);
+        }
+        if (holRes && holRes.success && Array.isArray(holRes.data)) {
+          setHolidays(holRes.data);
         }
       } else if (path.startsWith('/customers')) {
         const res = await api.customers.getAll();
@@ -442,17 +452,18 @@ export const CRMProvider = ({ children }) => {
           setBankLogins(loginsRes.data);
         }
       } else if (path.startsWith('/dashboard') || path === '/' || path === '') {
-        // Lightweight dashboard fetch: attendance for punch status & active customers
-        const [attRes, custRes] = await Promise.all([
+        // Lightweight dashboard fetch: attendance for punch status, holidays & active customers
+        const [attRes, custRes, holRes] = await Promise.all([
           api.attendance.getAll().catch(() => null),
-          api.customers.getAll().catch(() => null)
+          api.customers.getAll().catch(() => null),
+          api.holidays.getAll().catch(() => null)
         ]);
-        if (attRes && attRes.success && Array.isArray(attRes.data)) {
-          setAttendance(attRes.data.filter(a => a && !isSundayDate(a.date)));
-        }
-        setIsAttendanceLoaded(true);
+        applyAttendanceResponse(attRes);
         if (custRes && custRes.success && Array.isArray(custRes.data)) {
           setCustomers(ensureUniqueCustomerIds(custRes.data));
+        }
+        if (holRes && holRes.success && Array.isArray(holRes.data)) {
+          setHolidays(holRes.data);
         }
       }
     } catch (err) {
@@ -460,34 +471,41 @@ export const CRMProvider = ({ children }) => {
     } finally {
       setIsInitialLoadDone(true);
     }
-  }, []);
+  }, [applyAttendanceResponse]);
 
   const refreshData = refreshMenuData;
 
   // Live MySQL Database & Socket.io Real-Time Synchronization Engine
   useEffect(() => {
     const socket = initSocketClient(currentUser);
+    let cancelled = false;
+    let retryTimer = null;
+
+    // Reset session-scoped attendance/load flags whenever active user changes or logs out
+    setAttendance([]);
+    setIsAttendanceLoaded(false);
+    setIsInitialLoadDone(false);
 
     if (currentUser) {
-      // Only fetch logged-in user's attendance status if not already on dashboard/attendance (which fetches it via refreshMenuData)
-      const currentPath = (typeof window !== 'undefined' ? (window.location.hash.replace('#', '') || window.location.pathname) : '').toLowerCase();
-      if (!currentPath.startsWith('/attendance') && !currentPath.startsWith('/dashboard') && currentPath !== '/' && currentPath !== '') {
-        api.attendance.getAll()
-          .then(res => {
-            if (res && res.success && Array.isArray(res.data)) {
-              setAttendance(res.data.filter(a => a && !isSundayDate(a.date)));
-            }
-          })
-          .catch(() => {})
-          .finally(() => {
-            setIsAttendanceLoaded(true);
-          });
-      }
+      const fetchAttendanceWithRetry = (attempt = 0) => {
+        Promise.all([
+          api.attendance.getAll().catch(() => null),
+          api.holidays.getAll().catch(() => null)
+        ]).then(([attRes, holRes]) => {
+          if (cancelled) return;
+          if (holRes && holRes.success && Array.isArray(holRes.data)) {
+            setHolidays(holRes.data);
+          }
+          const loaded = applyAttendanceResponse(attRes);
+          if (!loaded && attempt < 2) {
+            retryTimer = setTimeout(() => fetchAttendanceWithRetry(attempt + 1), 2000);
+          }
+        });
+      };
+      fetchAttendanceWithRetry(0);
     } else {
       setEmployees([]);
-      setAttendance([]);
       setLiveNotifications([]);
-      setIsAttendanceLoaded(false);
     }
 
     if (socket) {
@@ -742,6 +760,8 @@ export const CRMProvider = ({ children }) => {
       });
 
       return () => {
+        cancelled = true;
+        if (retryTimer) clearTimeout(retryTimer);
         socketEvents.forEach(ev => socket.off(ev));
       };
     }
@@ -1929,7 +1949,7 @@ export const CRMProvider = ({ children }) => {
 
     // Check if user already punched in for TODAY's calendar date (DD-MM-YYYY) directly from MySQL state
     const todayPunch = attendance.find(a =>
-      a.employeeId === currentUser.id && a.date === todayDate
+      a.employeeId === currentUser.id && formatDateDDMMYYYY(a.date) === todayDate
     );
 
     if (todayPunch) {
@@ -1954,7 +1974,7 @@ export const CRMProvider = ({ children }) => {
     };
 
     // Optimistically update React state
-    setAttendance(prev => [savedRecord, ...prev.filter(a => !(a.employeeId === currentUser.id && a.date === todayDate))]);
+    setAttendance(prev => [savedRecord, ...prev.filter(a => !(a.employeeId === currentUser.id && formatDateDDMMYYYY(a.date) === todayDate))]);
 
     // Persist to MySQL Backend Database
     try {
@@ -1969,7 +1989,11 @@ export const CRMProvider = ({ children }) => {
       });
       if (res && res.success && res.data) {
         savedRecord = { ...savedRecord, ...res.data };
-        setAttendance(prev => [savedRecord, ...prev.filter(a => a.id !== res.data.id && !(a.employeeId === currentUser.id && a.date === todayDate))]);
+        setAttendance(prev => [savedRecord, ...prev.filter(a => a.id !== res.data.id && !(a.employeeId === currentUser.id && formatDateDDMMYYYY(a.date) === todayDate))]);
+        if (res.alreadyPunched) {
+          showToast(`Already Punched In (${savedRecord.date} at ${savedRecord.inTime})`, 'info');
+          return { success: false, alreadyPunched: true, record: savedRecord };
+        }
       }
     } catch (err) {
       console.warn('[CRM Context] Failed to persist attendance punch to MySQL:', err.message);
