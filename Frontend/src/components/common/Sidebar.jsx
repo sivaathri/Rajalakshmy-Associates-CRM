@@ -29,7 +29,7 @@ import { getSystemNotifications } from '../../utils/notifications';
 
 export const Sidebar = ({ isOpen, setIsOpen }) => {
   const { currentUser, canAccessRoute, logout, confirmAndLogout } = useAuth();
-  const { customers, performanceCases, advanceAmounts, resignations, attendance = [], bankLogins = [], leads = [], leaves = [], employees = [], regularizations = [], holidays = [], refreshData } = useCRM();
+  const { customers, performanceCases, advanceAmounts, resignations, attendance = [], bankLogins = [], leads = [], leaves = [], employees = [], regularizations = [], holidays = [], isAttendanceLoaded, refreshData } = useCRM();
 
   const isSalesManager = currentUser?.role === 'Sales Manager';
   const roleLower = String(currentUser?.role || '').toLowerCase();
@@ -127,7 +127,8 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         performanceCases,
         attendance,
         holidays,
-        regularizations
+        regularizations,
+        isAttendanceLoaded
       });
       const storageKey = `rajalakshmy_read_notifications_${currentUser?.id || 'guest'}`;
       const read = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
@@ -135,7 +136,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
     } catch {
       return 0;
     }
-  }, [currentUser, customers, bankLogins, leads, leaves, advanceAmounts, resignations, performanceCases, attendance, holidays, regularizations, notifSyncTick]);
+  }, [currentUser, customers, bankLogins, leads, leaves, advanceAmounts, resignations, performanceCases, attendance, holidays, regularizations, isAttendanceLoaded, notifSyncTick]);
 
   const NavContent = ({ isExpanded = true, isMobile = false }) => {
     const handleNavClick = () => {
@@ -418,13 +419,15 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
                     {pendingLeavesAdminCount} Leave{pendingLeavesAdminCount > 1 ? 's' : ''}
                   </span>
                 )}
-                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                  userTodayPunched
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                    : 'bg-amber-400 text-amber-950 font-extrabold'
-                }`}>
-                  {userTodayPunched ? 'Punched' : 'Punch In'}
-                </span>
+                {isAttendanceLoaded && (
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                    userTodayPunched
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
+                      : 'bg-amber-400 text-amber-950 font-extrabold'
+                  }`}>
+                    {userTodayPunched ? 'Punched' : 'Punch In'}
+                  </span>
+                )}
               </div>
             )}
           </NavLink>

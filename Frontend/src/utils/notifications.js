@@ -11,7 +11,8 @@ export const getSystemNotifications = ({
   performanceCases = [],
   attendance = [],
   holidays = [],
-  regularizations = []
+  regularizations = [],
+  isAttendanceLoaded = true
 }) => {
   if (!currentUser) return [];
 
@@ -191,7 +192,7 @@ export const getSystemNotifications = ({
     a => (a.employeeId === currentUser.id || a.employeeId === currentUser.employeeId) && a.date === todayFormatted
   );
 
-  if (!isAdmin && !isSunday && !isDeclaredHoliday && !userTodayPunched) {
+  if (isAttendanceLoaded && !isAdmin && !isSunday && !isDeclaredHoliday && !userTodayPunched) {
     notifications.push({
       id: `notif-att-${todayFormatted}`,
       type: 'attendance',
