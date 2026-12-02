@@ -74,9 +74,9 @@ export const UserManagementPage = () => {
 
   // Date Range Filters for Employee Work Inspection
   const todayIso = new Date().toISOString().split('T')[0];
-  const [startDateFilter, setStartDateFilter] = useState('');
-  const [endDateFilter, setEndDateFilter] = useState('');
-  const [datePreset, setDatePreset] = useState('all'); // 'all' | 'today' | 'yesterday' | '7days' | 'month' | 'custom'
+  const [startDateFilter, setStartDateFilter] = useState(todayIso);
+  const [endDateFilter, setEndDateFilter] = useState(todayIso);
+  const [datePreset, setDatePreset] = useState('today'); // 'today' | 'month' | 'custom'
   const [categoryFilter, setCategoryFilter] = useState('All'); // 'All' | 'Phone Call' | 'Field Activity' | 'Bank File Login' | 'Attendance Punch'
   const [actionSearch, setActionSearch] = useState('');
 
@@ -89,24 +89,10 @@ export const UserManagementPage = () => {
     if (preset === 'today') {
       setStartDateFilter(todayStr);
       setEndDateFilter(todayStr);
-    } else if (preset === 'yesterday') {
-      const y = new Date();
-      y.setDate(y.getDate() - 1);
-      const yStr = y.toISOString().split('T')[0];
-      setStartDateFilter(yStr);
-      setEndDateFilter(yStr);
-    } else if (preset === '7days') {
-      const past = new Date();
-      past.setDate(past.getDate() - 7);
-      setStartDateFilter(past.toISOString().split('T')[0]);
-      setEndDateFilter(todayStr);
     } else if (preset === 'month') {
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
       setStartDateFilter(startOfMonth);
       setEndDateFilter(todayStr);
-    } else if (preset === 'all') {
-      setStartDateFilter('');
-      setEndDateFilter('');
     }
   };
 
@@ -667,7 +653,7 @@ export const UserManagementPage = () => {
                         key={emp.id}
                         onClick={() => {
                           setSelectedEmployee(emp);
-                          applyDatePreset('all');
+                          applyDatePreset('today');
                         }}
                         className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md hover:border-gold-300 transition cursor-pointer flex flex-col justify-between group transform active:scale-98"
                       >
@@ -818,10 +804,7 @@ export const UserManagementPage = () => {
                   {/* Preset Pills */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     {[
-                      { id: 'all', label: 'All Time' },
                       { id: 'today', label: 'Today' },
-                      { id: 'yesterday', label: 'Yesterday' },
-                      { id: '7days', label: 'Last 7 Days' },
                       { id: 'month', label: 'This Month' }
                     ].map(p => (
                       <button
@@ -1245,7 +1228,7 @@ export const UserManagementPage = () => {
                                 onClick={() => {
                                   setSelectedEmployee(emp);
                                   setActiveAdminTab('activities');
-                                  applyDatePreset('all');
+                                  applyDatePreset('today');
                                 }}
                                 className="p-1.5 rounded-lg border border-gold-300 bg-gold-50 hover:bg-gold-100 text-burgundy-900 transition"
                                 title="Inspect Employee Daily Work Timeline"
