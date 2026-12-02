@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const os = require('os');
 const path = require('path');
 
 dotenv.config({ path: path.join(__dirname, '.env') });
@@ -33,6 +34,7 @@ const app = express();
 const server = http.createServer(app);
 
 const PORT = process.env.PORT || 5000;
+const HOST = process.env.HOST || '0.0.0.0';
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 
 // Initialize Socket.io
@@ -155,11 +157,23 @@ const startServer = async () => {
   await testConnection();
   await ensureSchemaUpgrades();
   await userModel.ensureDefaultAdmin();
-  server.listen(PORT, '0.0.0.0', () => {
+  server.listen(PORT, HOST, () => {
+    const lanIps = [];
+    const nets = os.networkInterfaces();
+    for (const ifaceList of Object.values(nets)) {
+      for (const iface of ifaceList || []) {
+        if (iface.family === 'IPv4' && !iface.internal) {
+          lanIps.push(iface.address);
+        }
+      }
+    }
     console.log(`\n========================================================`);
-    console.log(`  RAJALAKSHMY CRM BACKEND SERVER LISTENING ON PORT ${PORT}`);
-    console.log(`  - API Endpoint:    http://localhost:${PORT}/api`);
-    console.log(`  - Socket.io:       http://localhost:${PORT}`);
+    console.log(`  RAJALAKSHMY CRM BACKEND SERVER LISTENING ON ${HOST}:${PORT}`);
+    console.log(`  - Local API:       http://localhost:${PORT}/api`);
+    lanIps.forEach((ip) => {
+      console.log(`  - Network IP API:  http://${ip}:${PORT}/api`);
+    });
+    console.log(`  - Socket.io:       http://${lanIps[0] || 'localhost'}:${PORT}`);
     console.log(`  - Database:        MySQL (${process.env.DB_NAME || 'rajalakshmy_crm'})`);
     console.log(`  - Allowed Origin:  ${CLIENT_URL}`);
     console.log(`========================================================\n`);
