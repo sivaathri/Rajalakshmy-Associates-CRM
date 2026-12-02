@@ -4,7 +4,7 @@ import { useCRM } from '../context/CRMContext';
 import { CheckCircle2, MapPin, Search, Eye, Users, RotateCcw, RefreshCw } from 'lucide-react';
 import { Pagination } from '../components/common/Pagination';
 import { FadeArc } from '../components/common/FadeArc';
-import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
+import { NumberLifecycleModal } from '../components/common/NumberLifecycleModal';
 import { formatDate, formatMobileNumber, getStatusBadgeClass } from '../utils/formatters';
 import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { api } from '../services/api';
@@ -330,7 +330,7 @@ export const OkFieldVisitsPage = () => {
                           type="button"
                           onClick={() => setSelectedCustomer(item)}
                           className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
-                          title="View Complete Contact Details"
+                          title="View Full Lifecycle & Audit Trail"
                         >
                           <Eye className="w-3.5 h-3.5 shrink-0 text-burgundy-800" />
                           <span>View</span>
@@ -354,12 +354,10 @@ export const OkFieldVisitsPage = () => {
         />
       </div>
 
-      {selectedCustomer && (
-        <CustomerDetailModal
-          customer={selectedCustomer}
-          onClose={() => setSelectedCustomer(null)}
-        />
-      )}
+      <NumberLifecycleModal
+        target={selectedCustomer}
+        onClose={() => setSelectedCustomer(null)}
+      />
     </div>
   );
 };
