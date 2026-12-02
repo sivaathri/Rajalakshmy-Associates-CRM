@@ -352,13 +352,17 @@ export const AttendancePage = ({ initialTab }) => {
     return leaves.filter(l => l.status === 'Pending Approval').length;
   }, [leaves]);
 
+  const [myLeaveStatusFilter, setMyLeaveStatusFilter] = useState('All');
+  const [myLeaveTypeFilter, setMyLeaveTypeFilter] = useState('All');
+  const [myLeaveSearch, setMyLeaveSearch] = useState('');
+
   // Personal leaves for current user
   const myLeaves = useMemo(() => {
     if (!currentUser) return [];
     return leaves.filter(l => l.employeeId === currentUser.id);
   }, [leaves, currentUser]);
 
-  // Personal leaves filtered by current month / date range
+  // Personal leaves filtered by current month / date range, status, leave type, and search
   const filteredMyLeaves = useMemo(() => {
     if (!currentUser) return [];
     return myLeaves.filter(l => {
@@ -368,9 +372,19 @@ export const AttendancePage = ({ initialTab }) => {
         if (leaveDateRangeStart && end && end < leaveDateRangeStart) return false;
         if (leaveDateRangeEnd && start && start > leaveDateRangeEnd) return false;
       }
+      if (myLeaveStatusFilter !== 'All' && l.status !== myLeaveStatusFilter) return false;
+      if (myLeaveTypeFilter !== 'All' && l.leaveType !== myLeaveTypeFilter) return false;
+      if (myLeaveSearch) {
+        const q = myLeaveSearch.toLowerCase();
+        const matchType = l.leaveType?.toLowerCase().includes(q);
+        const matchReason = l.reason?.toLowerCase().includes(q);
+        const matchId = l.id?.toLowerCase().includes(q);
+        const matchRemarks = l.actionRemarks?.toLowerCase().includes(q);
+        if (!matchType && !matchReason && !matchId && !matchRemarks) return false;
+      }
       return true;
     });
-  }, [myLeaves, currentUser, leaveDateRangeStart, leaveDateRangeEnd]);
+  }, [myLeaves, currentUser, leaveDateRangeStart, leaveDateRangeEnd, myLeaveStatusFilter, myLeaveTypeFilter, myLeaveSearch]);
 
   // Approved leave days for current user in the current month
   const myMonthApprovedLeaveDays = useMemo(() => {
@@ -500,6 +514,9 @@ export const AttendancePage = ({ initialTab }) => {
     return regularizations.filter(r => r.employeeId === currentUser.id);
   }, [regularizations, currentUser]);
 
+  const [myRegStatusFilter, setMyRegStatusFilter] = useState('All');
+  const [myRegSearch, setMyRegSearch] = useState('');
+
   // Filtered personal regularizations
   const filteredMyRegularizations = useMemo(() => {
     if (!currentUser) return [];
@@ -509,9 +526,19 @@ export const AttendancePage = ({ initialTab }) => {
         if (regDateRangeStart && d && d < regDateRangeStart) return false;
         if (regDateRangeEnd && d && d > regDateRangeEnd) return false;
       }
+      if (myRegStatusFilter !== 'All' && r.status !== myRegStatusFilter) return false;
+      if (myRegSearch) {
+        const q = myRegSearch.toLowerCase();
+        const matchReason = r.reason?.toLowerCase().includes(q);
+        const matchRemarks = r.remarks?.toLowerCase().includes(q);
+        const matchDate = r.formattedDate?.toLowerCase().includes(q);
+        const matchId = r.id?.toLowerCase().includes(q);
+        const matchActionRemarks = r.actionRemarks?.toLowerCase().includes(q);
+        if (!matchReason && !matchRemarks && !matchDate && !matchId && !matchActionRemarks) return false;
+      }
       return true;
     });
-  }, [myRegularizations, currentUser, regDateRangeStart, regDateRangeEnd]);
+  }, [myRegularizations, currentUser, regDateRangeStart, regDateRangeEnd, myRegStatusFilter, myRegSearch]);
 
   // Admin view: all regularizations
   const filteredAdminRegularizations = useMemo(() => {
@@ -1614,6 +1641,43 @@ export const AttendancePage = ({ initialTab }) => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {/* Search */}
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={myLeaveSearch}
+                      onChange={(e) => setMyLeaveSearch(e.target.value)}
+                      placeholder="Search reason, remarks, ID..."
+                      className="bg-slate-50 border border-slate-300 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-burgundy-800 w-44 sm:w-48"
+                    />
+                  </div>
+
+                  {/* Status Filter */}
+                  <select
+                    value={myLeaveStatusFilter}
+                    onChange={(e) => setMyLeaveStatusFilter(e.target.value)}
+                    className="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-burgundy-800 cursor-pointer"
+                  >
+                    <option value="All">Status: All</option>
+                    <option value="Pending Approval">Pending Approval</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Rejected">Rejected</option>
+                  </select>
+
+                  {/* Leave Type Filter */}
+                  <select
+                    value={myLeaveTypeFilter}
+                    onChange={(e) => setMyLeaveTypeFilter(e.target.value)}
+                    className="bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-burgundy-800 cursor-pointer"
+                  >
+                    <option value="All">Type: All</option>
+                    <option value="Casual Leave (CL)">Casual Leave (CL)</option>
+                    <option value="Sick Leave (SL)">Sick Leave (SL)</option>
+                    <option value="Earned Leave (EL)">Earned Leave (EL)</option>
+                    <option value="Half-Day Leave">Half-Day Leave</option>
+                  </select>
+
                   {/* Calendar Date Range Pickers (Defaults to Current Month) */}
                   <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-xs">
                     <Calendar className="w-3.5 h-3.5 text-burgundy-800 shrink-0" />
@@ -1633,22 +1697,23 @@ export const AttendancePage = ({ initialTab }) => {
                     />
                   </div>
 
-                  {!isLeaveCurrentMonthActive && (
+                  {(!isLeaveCurrentMonthActive || myLeaveStatusFilter !== 'All' || myLeaveTypeFilter !== 'All' || myLeaveSearch) && (
                     <button
                       type="button"
                       onClick={() => {
                         setLeaveDateRangeStart(defaultMonthStart);
                         setLeaveDateRangeEnd(defaultMonthEnd);
+                        setMyLeaveStatusFilter('All');
+                        setMyLeaveTypeFilter('All');
+                        setMyLeaveSearch('');
                       }}
                       className="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 border border-rose-700 rounded-xl shadow-sm transition cursor-pointer"
-                      title="Reset to current month"
+                      title="Reset filters"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Reset</span>
                     </button>
                   )}
-
-                 
                 </div>
               </div>
 
@@ -2098,6 +2163,66 @@ export const AttendancePage = ({ initialTab }) => {
                       <Plus className="w-4 h-4" />
                       <span>+ Regularize Missed Day</span>
                     </button>
+                  </div>
+
+                  {/* Filter Bar */}
+                  <div className="px-5 py-3 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center gap-2">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={myRegSearch}
+                        onChange={(e) => setMyRegSearch(e.target.value)}
+                        placeholder="Search reason, date, remarks, ID..."
+                        className="bg-white border border-slate-300 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-amber-600 w-52 sm:w-56"
+                      />
+                    </div>
+
+                    <select
+                      value={myRegStatusFilter}
+                      onChange={(e) => setMyRegStatusFilter(e.target.value)}
+                      className="bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 focus:outline-none focus:border-amber-600 cursor-pointer"
+                    >
+                      <option value="All">Status: All</option>
+                      <option value="Pending Approval">Pending Approval</option>
+                      <option value="Approved">Approved</option>
+                      <option value="Rejected">Rejected</option>
+                    </select>
+
+                    <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-xs">
+                      <Calendar className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                      <span className="text-[11px] font-bold text-slate-600">From:</span>
+                      <input
+                        type="date"
+                        value={regDateRangeStart}
+                        onChange={(e) => setRegDateRangeStart(e.target.value)}
+                        className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-amber-600 cursor-pointer"
+                      />
+                      <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
+                      <input
+                        type="date"
+                        value={regDateRangeEnd}
+                        onChange={(e) => setRegDateRangeEnd(e.target.value)}
+                        className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-amber-600 cursor-pointer"
+                      />
+                    </div>
+
+                    {(!isRegCurrentMonthActive || myRegStatusFilter !== 'All' || myRegSearch) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRegDateRangeStart(defaultMonthStart);
+                          setRegDateRangeEnd(defaultMonthEnd);
+                          setMyRegStatusFilter('All');
+                          setMyRegSearch('');
+                        }}
+                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 border border-rose-700 rounded-xl shadow-sm transition cursor-pointer"
+                        title="Reset filters"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Reset</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Table */}
