@@ -32,7 +32,6 @@ import {
   FileCheck2
 } from 'lucide-react';
 import { AddDatabaseRecordModal } from '../components/database/AddDatabaseRecordModal';
-import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { DocsCollectedConfirmModal } from '../components/common/DocsCollectedConfirmModal';
 import { NumberLifecycleModal } from '../components/common/NumberLifecycleModal';
 import {
@@ -115,7 +114,6 @@ export const TelecallingPage = () => {
   // Added Numbers Tracking State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [searchMyNumbers, setSearchMyNumbers] = useState('');
-  const [viewingQueueCustomer, setViewingQueueCustomer] = useState(null);
   const [confirmDocsTarget, setConfirmDocsTarget] = useState(null);
   const [docUpdateCounter, setDocUpdateCounter] = useState(0);
 
@@ -1955,9 +1953,9 @@ export const TelecallingPage = () => {
                             )}
                             <button
                               type="button"
-                              onClick={() => setViewingQueueCustomer(item)}
+                              onClick={() => setTrackingFlowTarget(item)}
                               className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
-                              title="View Complete Contact Details"
+                              title="View Full Lifecycle & Audit Trail"
                             >
                               <Eye className="w-3.5 h-3.5 shrink-0 text-burgundy-800" />
                               <span>View</span>
@@ -2386,14 +2384,6 @@ export const TelecallingPage = () => {
         target={trackingFlowTarget}
         onClose={() => setTrackingFlowTarget(null)}
       />
-
-      {/* Full Contact Detail Modal (OK / Field Visit / Actioned Contacts) */}
-      {viewingQueueCustomer && (
-        <CustomerDetailModal
-          customer={viewingQueueCustomer}
-          onClose={() => setViewingQueueCustomer(null)}
-        />
-      )}
 
       <DocsCollectedConfirmModal
         target={confirmDocsTarget}
