@@ -2258,10 +2258,10 @@ export const TelecallingPage = () => {
                     <button
                       type="button"
                       onClick={handleResetCallingFilters}
-                      className="w-full h-9 flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-700 px-4 text-xs font-bold transition shadow-sm"
+                      className="w-full h-9 flex items-center justify-center gap-2 rounded-xl border border-rose-700 bg-rose-600 hover:bg-rose-700 text-white px-4 text-xs font-bold transition shadow-sm cursor-pointer"
                       title="Reset filters to default"
                     >
-                      <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                      <RotateCcw className="w-3.5 h-3.5" />
                       <span>Reset Filters</span>
                     </button>
                   </div>

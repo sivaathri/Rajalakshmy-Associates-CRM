@@ -680,7 +680,7 @@ export const StatementPage = () => {
                         <button
                           type="button"
                           onClick={handleResetFilters}
-                          className="h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 inline-flex items-center gap-1"
+                          className="h-9 px-3 rounded-xl border border-rose-700 bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white shadow-sm inline-flex items-center gap-1 transition cursor-pointer"
                           title="Reset Filters"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />

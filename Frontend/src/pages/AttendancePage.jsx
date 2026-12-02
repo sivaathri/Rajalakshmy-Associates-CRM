@@ -1052,7 +1052,7 @@ export const AttendancePage = ({ initialTab }) => {
                       setSearchQuery('');
                       setCurrentPage(1);
                     }}
-                    className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition cursor-pointer"
+                    className="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 border border-rose-700 rounded-xl shadow-sm transition cursor-pointer"
                     title="Reset to current month"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -1320,7 +1320,7 @@ export const AttendancePage = ({ initialTab }) => {
                     <button
                       type="button"
                       onClick={resetAdminLeaveFilters}
-                      className="flex items-center gap-1 text-xs text-rose-700 hover:text-rose-900 font-bold px-2.5 py-1 rounded-lg hover:bg-rose-50 transition border border-rose-200"
+                      className="flex items-center gap-1 text-xs text-white font-bold px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 transition border border-rose-700 shadow-sm cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Reset Filters</span>
@@ -1628,7 +1628,7 @@ export const AttendancePage = ({ initialTab }) => {
                         setLeaveDateRangeStart(defaultMonthStart);
                         setLeaveDateRangeEnd(defaultMonthEnd);
                       }}
-                      className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition cursor-pointer"
+                      className="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 border border-rose-700 rounded-xl shadow-sm transition cursor-pointer"
                       title="Reset to current month"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
@@ -1863,7 +1863,7 @@ export const AttendancePage = ({ initialTab }) => {
                             setRegDateRangeEnd(defaultMonthEnd);
                             setRegSearchQuery('');
                           }}
-                          className="flex items-center gap-1 text-xs text-rose-700 hover:text-rose-900 font-bold px-2.5 py-1 rounded-lg hover:bg-rose-50 transition border border-rose-200 cursor-pointer"
+                          className="flex items-center gap-1 text-xs text-white font-bold px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 transition border border-rose-700 shadow-sm cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>Reset Filters</span>

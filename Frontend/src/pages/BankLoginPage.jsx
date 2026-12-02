@@ -1190,7 +1190,7 @@ export const BankLoginPage = () => {
                 setCustomStartDate('');
                 setCustomEndDate('');
               }}
-              className="text-xs text-rose-700 hover:text-rose-900 font-bold underline cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 border border-rose-700 text-xs text-white font-bold shadow-sm transition cursor-pointer"
             >
               Reset All Filters
             </button>

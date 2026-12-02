@@ -448,7 +448,7 @@ export const CustomerDatabasePage = () => {
                 applyDatePreset('all');
                 setSearchTerm('');
               }}
-              className="text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1 cursor-pointer"
+              className="flex items-center gap-1 rounded-xl bg-rose-600 hover:bg-rose-700 border border-rose-700 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset Filters</span>

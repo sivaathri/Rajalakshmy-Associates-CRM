@@ -816,7 +816,7 @@ export const DashboardPage = () => {
                   setCustomStartDate('');
                   setCustomEndDate('');
                 }}
-                className="flex items-center gap-1 text-[11px] font-bold text-rose-200 hover:text-white bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded-lg border border-white/20 transition cursor-pointer"
+                className="flex items-center gap-1 text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 px-2.5 py-1 rounded-lg border border-rose-700 shadow-sm transition cursor-pointer"
                 title="Reset filters to Today"
               >
                 <RotateCcw className="w-3 h-3" />

@@ -315,10 +315,10 @@ export const DailyActivitiesPage = () => {
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 px-3 py-1.5 text-xs font-bold transition cursor-pointer"
+                className="flex items-center gap-1.5 rounded-lg border border-rose-700 bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 text-xs font-bold shadow-sm transition cursor-pointer"
                 title="Reset all filters to default"
               >
-                <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset Filters</span>
               </button>
             </div>

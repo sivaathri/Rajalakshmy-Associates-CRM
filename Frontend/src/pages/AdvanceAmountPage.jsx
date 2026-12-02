@@ -269,7 +269,7 @@ export const AdvanceAmountPage = () => {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="flex items-center gap-1 text-xs text-rose-700 hover:text-rose-900 font-bold px-2.5 py-1 rounded-lg hover:bg-rose-50 transition border border-rose-200"
+                className="flex items-center gap-1 text-xs text-white font-bold px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 transition border border-rose-700 shadow-sm cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset Filters</span>
