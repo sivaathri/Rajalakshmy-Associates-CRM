@@ -30,7 +30,7 @@ import { getSystemNotifications } from '../../utils/notifications';
 
 export const Sidebar = ({ isOpen, setIsOpen }) => {
   const { currentUser, canAccessRoute, logout, confirmAndLogout } = useAuth();
-  const { customers, performanceCases, advanceAmounts, resignations, attendance = [], bankLogins = [], leads = [], leaves = [], employees = [], regularizations = [], holidays = [], liveNotifications = [], isAttendanceLoaded, refreshData } = useCRM();
+  const { customers, performanceCases, advanceAmounts, resignations, attendance = [], bankLogins = [], leads = [], leaves = [], employees = [], regularizations = [], holidays = [], dbNotifications = [], liveNotifications = [], isAttendanceLoaded, refreshData } = useCRM();
 
   const isSalesManager = currentUser?.role === 'Sales Manager';
   const roleLower = String(currentUser?.role || '').toLowerCase();
@@ -129,16 +129,17 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         attendance,
         holidays,
         regularizations,
+        dbNotifications,
         liveNotifications,
         isAttendanceLoaded
       });
       const storageKey = `rajalakshmy_read_notifications_${currentUser?.id || 'guest'}`;
       const read = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
-      return all.filter(n => !read.includes(n.id)).length;
+      return all.filter(n => !Boolean(n?.isRead) && !read.includes(n?.id)).length;
     } catch {
       return 0;
     }
-  }, [currentUser, customers, bankLogins, leads, leaves, advanceAmounts, resignations, performanceCases, attendance, holidays, regularizations, liveNotifications, isAttendanceLoaded, notifSyncTick]);
+  }, [currentUser, customers, bankLogins, leads, leaves, advanceAmounts, resignations, performanceCases, attendance, holidays, regularizations, dbNotifications, liveNotifications, isAttendanceLoaded, notifSyncTick]);
 
   const NavContent = ({ isExpanded = true, isMobile = false }) => {
     const handleNavClick = () => {
