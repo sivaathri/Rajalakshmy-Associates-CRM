@@ -60,7 +60,8 @@ export const CustomerManagementPage = () => {
       isCustomer: '1',
       search: searchTerm.trim() || undefined
     },
-    syncKey: customers.length
+    syncKey: customers.length,
+    domains: ['customers']
   });
 
   const handleRefresh = async () => {

@@ -178,6 +178,7 @@ export const ReportsPage = () => {
       search: isSalesManager ? currentUser?.id : undefined
     },
     syncKey: `${datePreset}:${customStart}:${customEnd}:${employees.length}:${calls.length}:${activities.length}:${performanceCases.length}`,
+    domains: ['users', 'calls', 'activities', 'performance'],
     transform: (emps) => emps.map(buildEmployeeMetricsRow).sort((a, b) => b.approvedAmount - a.approvedAmount)
   });
 

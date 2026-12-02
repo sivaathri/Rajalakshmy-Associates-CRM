@@ -111,7 +111,8 @@ export const AdvanceAmountPage = () => {
       status: statusFilter !== 'All' ? statusFilter : undefined,
       search: searchQuery.trim() || dateFilter || undefined
     },
-    syncKey: advanceAmounts.length
+    syncKey: advanceAmounts.length,
+    domains: ['advances']
   });
 
   const totalAdvanceApproved = useMemo(() => {

@@ -139,7 +139,8 @@ export const CustomerDatabasePage = () => {
       callingStatus: selectedCallingStatus !== 'All' && selectedDb !== 'new' ? selectedCallingStatus : undefined,
       source: selectedSource !== 'All' ? selectedSource : undefined
     },
-    syncKey: `${selectedDb || 'all'}:${customers.length}`
+    syncKey: `${selectedDb || 'all'}:${customers.length}`,
+    domains: ['customers']
   });
 
   // Modals

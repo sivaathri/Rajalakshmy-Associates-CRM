@@ -1,15 +1,18 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { subscribeLiveDomains } from '../utils/liveSync';
 
 export const useServerPagination = (
   fetchFn,
-  { pageSize = 15, params = {}, enabled = true, syncKey = null, transform = null } = {}
+  { pageSize = 15, params = {}, enabled = true, syncKey = null, transform = null, domains = [] } = {}
 ) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [rows, setRows] = useState([]);
   const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [liveRevision, setLiveRevision] = useState(0);
 
   const paramsKey = JSON.stringify(params || {});
+  const domainsKey = JSON.stringify(domains || []);
   const prevParamsKeyRef = useRef(paramsKey);
   const requestSeqRef = useRef(0);
   const fetchFnRef = useRef(fetchFn);
@@ -17,6 +20,25 @@ export const useServerPagination = (
 
   fetchFnRef.current = fetchFn;
   transformRef.current = transform;
+
+  // Auto-trigger live background refresh when matching domain data changes
+  useEffect(() => {
+    const parsedDomains = JSON.parse(domainsKey);
+    if (!enabled || !Array.isArray(parsedDomains) || parsedDomains.length === 0) return;
+
+    let timer = null;
+    const unsubscribe = subscribeLiveDomains(parsedDomains, () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        setLiveRevision((r) => r + 1);
+      }, 150);
+    });
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [domainsKey, enabled]);
 
   // Reset back to page 1 when filters/search params change
   useEffect(() => {
@@ -26,11 +48,11 @@ export const useServerPagination = (
     }
   }, [paramsKey]);
 
-  const loadPage = useCallback(async (targetPage = currentPage) => {
+  const loadPage = useCallback(async (targetPage = currentPage, { silent = false } = {}) => {
     const fn = fetchFnRef.current;
     if (!enabled || typeof fn !== 'function') return;
     const seq = ++requestSeqRef.current;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const parsedParams = JSON.parse(paramsKey);
       const res = await fn({
@@ -50,15 +72,15 @@ export const useServerPagination = (
         console.warn('[Pagination API]', err?.message || err);
       }
     } finally {
-      if (seq === requestSeqRef.current) {
+      if (!silent && seq === requestSeqRef.current) {
         setLoading(false);
       }
     }
   }, [enabled, pageSize, paramsKey, currentPage]);
 
   useEffect(() => {
-    loadPage(currentPage);
-  }, [loadPage, syncKey]);
+    loadPage(currentPage, { silent: liveRevision > 0 });
+  }, [loadPage, syncKey, liveRevision]);
 
   return {
     rows,

@@ -495,7 +495,8 @@ export const UserManagementPage = () => {
       status: selectedStatusFilter !== 'ALL' ? selectedStatusFilter : undefined,
       search: searchQuery.trim() || undefined
     },
-    syncKey: employees.length
+    syncKey: employees.length,
+    domains: ['users']
   });
 
   return (

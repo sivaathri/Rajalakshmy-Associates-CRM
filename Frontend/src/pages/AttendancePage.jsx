@@ -140,6 +140,7 @@ export const AttendancePage = ({ initialTab }) => {
       search: searchQuery.trim() || undefined
     },
     syncKey: `${currentUser?.id || ''}:${attendance.length}`,
+    domains: ['attendance'],
     transform: (rows) => rows.filter(item => !isSundayDate(item.date) && !isHolidayDate(item.date, holidays))
   });
 

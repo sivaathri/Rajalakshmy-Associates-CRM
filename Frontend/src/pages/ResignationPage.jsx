@@ -31,7 +31,8 @@ export const ResignationPage = () => {
   } = useServerPagination(api.resignations.getAll, {
     pageSize: 15,
     params: {},
-    syncKey: resignations.length
+    syncKey: resignations.length,
+    domains: ['resignations']
   });
 
   const handleSubmit = (e) => {

@@ -76,6 +76,7 @@ export const AssignLeadsPage = () => {
       search: searchTerm.trim() || undefined
     },
     syncKey: `${leads.length}:${customers.length}:${bankLogins.length}`,
+    domains: ['leads', 'customers', 'bankLogins'],
     transform: (rows) => rows.map(l => enrichLeadWithCRM(l, customers, bankLogins))
   });
 

@@ -9,6 +9,7 @@ import { formatDate, formatMobileNumber, getStatusBadgeClass } from '../utils/fo
 import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
+import { subscribeLiveDomains } from '../utils/liveSync';
 
 export const OkFieldVisitsPage = () => {
   const location = useLocation();
@@ -41,6 +42,18 @@ export const OkFieldVisitsPage = () => {
     loadCounts();
   }, [loadCounts, customers.length]);
 
+  useEffect(() => {
+    let timer = null;
+    const unsub = subscribeLiveDomains(['customers'], () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => loadCounts(), 150);
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub();
+    };
+  }, [loadCounts]);
+
   const okCount = counts.ok || customers.filter(c => c.callingStatus === 'OK').length;
   const fieldVisitCount = counts.fieldVisit || customers.filter(c => c.callingStatus === 'Field Visit').length;
   const totalPositiveCount = okCount + fieldVisitCount;
@@ -59,7 +72,8 @@ export const OkFieldVisitsPage = () => {
       callingStatus: statusFilter === 'All' ? 'ok_field_visit' : statusFilter,
       search: searchTerm.trim() || undefined
     },
-    syncKey: `${customers.length}:${bankLogins.length}`
+    syncKey: `${customers.length}:${bankLogins.length}`,
+    domains: ['customers', 'bankLogins', 'leads']
   });
 
   const handleRefresh = async () => {

@@ -646,7 +646,8 @@ export const TelecallingPage = () => {
           customerType: selectedType || 'all',
           search: searchQueue.trim() || undefined
         },
-    syncKey: `${queueFilter}:${customers.length}:${leads.length}:${bankLogins.length}:${docUpdateCounter}`
+    syncKey: `${queueFilter}:${customers.length}:${leads.length}:${bankLogins.length}:${docUpdateCounter}`,
+    domains: queueFilter === 'assigned-flow' ? ['leads', 'customers', 'bankLogins'] : ['customers', 'calls', 'bankLogins']
   });
 
   // Server-side Pagination for Call History (15 items per page)
@@ -666,7 +667,8 @@ export const TelecallingPage = () => {
       startDate: reportDateRange === 'range' && customStartDate ? customStartDate : undefined,
       endDate: reportDateRange === 'range' && customEndDate ? customEndDate : undefined
     },
-    syncKey: calls.length
+    syncKey: calls.length,
+    domains: ['calls']
   });
 
   // Numbers added/submitted by current RM / logged-in user
@@ -702,8 +704,10 @@ export const TelecallingPage = () => {
       customerType: selectedType || 'all',
       search: searchMyNumbers.trim() || undefined
     },
-    syncKey: customers.length
+    syncKey: customers.length,
+    domains: ['customers']
   });
+
   const todayCallsCount = calls.filter(c => {
     const cDate = c.callDate || (c.calledAt ? String(c.calledAt).slice(0, 10) : '');
     const empId = c.callerId || c.employeeId;

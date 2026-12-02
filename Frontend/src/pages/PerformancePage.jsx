@@ -39,7 +39,8 @@ export const PerformancePage = () => {
     params: {
       status: statusFilter !== 'All' ? statusFilter : undefined
     },
-    syncKey: performanceCases.length
+    syncKey: performanceCases.length,
+    domains: ['performance']
   });
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [rejectingCase, setRejectingCase] = useState(null);

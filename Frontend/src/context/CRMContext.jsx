@@ -4,6 +4,7 @@ import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, ge
 import { compressUploadFile, formatDocBytes } from '../utils/documentUtils';
 import { api } from '../services/api';
 import { initSocketClient, getSocket } from '../services/socket';
+import { emitDomainChange } from '../utils/liveSync';
 
 const normalizeRecordContacts = (item) => {
   if (!item || typeof item !== 'object') return item;
@@ -676,6 +677,28 @@ export const CRMProvider = ({ children }) => {
       socket.on('call:logged', (item) => {
         if (!item) return;
         setCalls(prev => [item, ...(prev || [])]);
+        const mob10 = getClean10Digits(item.mobile);
+        const targetIds = new Set([item.customerId, item.databaseId].filter(Boolean));
+        if (targetIds.size > 0 || mob10.length === 10) {
+          const isOpenShared = item.outcome === 'Not Attend' || item.outcome === 'No Need';
+          setCustomers(prev => (prev || []).map(c => {
+            if (!c) return c;
+            const matchId = targetIds.has(c.id) || targetIds.has(c.customerId) || targetIds.has(c.databaseId);
+            const matchMob = mob10.length === 10 && getClean10Digits(c.mobile) === mob10;
+            if (!matchId && !matchMob) return c;
+            return {
+              ...c,
+              callingStatus: item.outcome || c.callingStatus,
+              lastCallDate: item.callDate || (item.calledAt ? String(item.calledAt).slice(0, 10) : c.lastCallDate),
+              reminderDate: item.reminderDate || c.reminderDate,
+              reminderRemark: item.remarks || c.reminderRemark,
+              actionedBy: isOpenShared ? c.actionedBy : (item.callerId || c.actionedBy),
+              actionedByName: isOpenShared ? c.actionedByName : (item.callerName || c.actionedByName),
+              lastActionedBy: item.callerId || c.lastActionedBy,
+              lastActionedByName: item.callerName || c.lastActionedByName
+            };
+          }));
+        }
       });
       socket.on('activity:created', (item) => {
         if (!item) return;
@@ -777,6 +800,31 @@ export const CRMProvider = ({ children }) => {
       };
     }
   }, [currentUser?.id, currentUser?.role]);
+
+  // Auto-broadcast domain changes whenever any CRM collection updates (via local action, API hydration, or Socket.IO)
+  const useLiveSyncDomain = (dataRefValue, ...domains) => {
+    const didMountRef = React.useRef(false);
+    useEffect(() => {
+      if (!didMountRef.current) {
+        didMountRef.current = true;
+        return;
+      }
+      emitDomainChange(...domains);
+    }, [dataRefValue]);
+  };
+
+  useLiveSyncDomain(customers, 'customers');
+  useLiveSyncDomain(bankLogins, 'bankLogins');
+  useLiveSyncDomain(leads, 'leads');
+  useLiveSyncDomain(calls, 'calls');
+  useLiveSyncDomain(activities, 'activities');
+  useLiveSyncDomain(attendance, 'attendance');
+  useLiveSyncDomain(leaves, 'leaves');
+  useLiveSyncDomain(regularizations, 'regularizations');
+  useLiveSyncDomain(advanceAmounts, 'advances');
+  useLiveSyncDomain(resignations, 'resignations');
+  useLiveSyncDomain(performanceCases, 'performance');
+  useLiveSyncDomain(employees, 'users');
 
   const claimCallLock = (customerId) => {
     if (!customerId || !currentUser?.id) return { ok: true };

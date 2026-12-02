@@ -142,6 +142,7 @@ export const BankLoginPage = () => {
       search: searchTerm.trim() || undefined
     },
     syncKey: `${currentUser?.id || ''}:${bankLogins.length}`,
+    domains: ['bankLogins', 'customers'],
     transform: groupLoginsByCustomer
   });
 

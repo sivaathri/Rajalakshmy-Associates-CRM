@@ -199,7 +199,8 @@ export const DailyActivitiesPage = () => {
       startDate: dateFilterMode === 'range' && startDate ? startDate : undefined,
       endDate: dateFilterMode === 'range' && endDate ? endDate : undefined
     },
-    syncKey: activities.length
+    syncKey: activities.length,
+    domains: ['activities', 'customers']
   });
 
   const handleResetFilters = () => {

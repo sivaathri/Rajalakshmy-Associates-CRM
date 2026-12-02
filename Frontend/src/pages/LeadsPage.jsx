@@ -85,7 +85,8 @@ export const LeadsPage = () => {
       endDate: serverDateBounds.endDate,
       search: searchTerm.trim() || undefined
     },
-    syncKey: leads.length
+    syncKey: leads.length,
+    domains: ['leads', 'customers', 'bankLogins']
   });
 
   // Modals
