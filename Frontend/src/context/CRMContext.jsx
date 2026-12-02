@@ -2061,34 +2061,79 @@ export const CRMProvider = ({ children }) => {
     showToast(`Resignation ${status}`, 'info');
   };
 
-  const submitAdvance = (data) => {
+  const submitAdvance = async (data) => {
+    if (!currentUser) return null;
     if (currentUser?.role === 'Admin' || String(currentUser?.role || '').toLowerCase() === 'admin') {
       showToast('Admin accounts do not submit salary advance requests.', 'info');
-      return;
+      return null;
     }
+    const todayStr = new Date().toISOString().split('T')[0];
+    const tempId = `ADV-TMP-${Date.now().toString().slice(-4)}`;
     const newAdv = {
-      id: `ADV-${Date.now().toString().slice(-4)}`,
+      id: tempId,
       employeeId: currentUser?.id || '',
       employeeName: currentUser?.name || 'Staff',
+      employeeRole: currentUser?.role || '',
       requestedAmount: Number(data.requestedAmount) || 0,
-      requestDate: new Date().toISOString().split('T')[0],
-      reason: data.reason,
+      requestDate: todayStr,
+      neededByDate: data.neededByDate || '',
+      reason: data.reason || '',
       status: 'Pending Approval',
       reviewedBy: '',
       reviewDate: ''
     };
-    setAdvanceAmounts(prev => [newAdv, ...prev]);
-    showToast('Advance amount request submitted', 'success');
+    setAdvanceAmounts(prev => [newAdv, ...(prev || [])]);
+
+    try {
+      const res = await api.advances.request({
+        employeeId: newAdv.employeeId,
+        employeeName: newAdv.employeeName,
+        employeeRole: newAdv.employeeRole,
+        requestedAmount: newAdv.requestedAmount,
+        reason: newAdv.reason,
+        neededByDate: newAdv.neededByDate || null,
+        requestDate: todayStr
+      });
+      if (res && res.success && res.data) {
+        const saved = res.data;
+        setAdvanceAmounts(prev => [saved, ...(prev || []).filter(a => a && a.id !== tempId && a.id !== saved.id)]);
+        showToast('Advance amount request submitted', 'success');
+        return saved;
+      }
+      throw new Error(res?.message || 'Failed to save advance request to database.');
+    } catch (err) {
+      setAdvanceAmounts(prev => (prev || []).filter(a => a && a.id !== tempId));
+      showToast(err?.message || 'Failed to save advance request to database.', 'error');
+      return null;
+    }
   };
 
-  const updateAdvanceStatus = (id, status) => {
-    setAdvanceAmounts(prev => prev.map(a => a.id === id ? {
+  const updateAdvanceStatus = async (id, status, remarks = '') => {
+    const actor = `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`;
+    const nowIso = new Date().toISOString();
+    setAdvanceAmounts(prev => (prev || []).map(a => a.id === id ? {
       ...a,
       status,
-      reviewedBy: `${currentUser?.name} (${currentUser?.role})`,
-      reviewDate: new Date().toISOString().split('T')[0]
+      actionedBy: actor,
+      actionedAt: nowIso,
+      actionRemarks: remarks || a.actionRemarks || '',
+      reviewedBy: actor,
+      reviewDate: nowIso.split('T')[0]
     } : a));
-    showToast(`Advance request ${status}`, 'info');
+
+    try {
+      const res = await api.advances.updateStatus(id, {
+        status,
+        actionedBy: actor,
+        actionRemarks: remarks || ''
+      });
+      if (res && res.success && res.data) {
+        setAdvanceAmounts(prev => (prev || []).map(a => a.id === id ? { ...a, ...res.data } : a));
+      }
+      showToast(`Advance request ${status}`, 'info');
+    } catch (err) {
+      showToast(err?.message || 'Failed to update advance status in database.', 'error');
+    }
   };
 
   // Punch In Action (Punch Only for In Time, tracked with 24-hour timestamp)

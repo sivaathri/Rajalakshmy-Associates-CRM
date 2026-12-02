@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
@@ -23,8 +23,12 @@ import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
 export const AdvanceAmountPage = () => {
-  const { advanceAmounts, submitAdvance, updateAdvanceStatus } = useCRM();
+  const { advanceAmounts, submitAdvance, updateAdvanceStatus, refreshMenuData } = useCRM();
   const { currentUser, showToast } = useAuth();
+
+  useEffect(() => {
+    refreshMenuData?.('/advance');
+  }, [refreshMenuData]);
 
   const [showModal, setShowModal] = useState(false);
   const [requestedAmount, setRequestedAmount] = useState('');
@@ -43,19 +47,21 @@ export const AdvanceAmountPage = () => {
   const canReview = currentUser?.role === 'Admin' || currentUser?.role === 'Manager';
   const isAdmin = currentUser?.role === 'Admin' || String(currentUser?.role || '').toLowerCase() === 'admin';
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!requestedAmount || !reason) {
       alert('Please fill all fields');
       return;
     }
-    submitAdvance({
+    const saved = await submitAdvance({
       requestedAmount,
       reason
     });
-    setRequestedAmount('');
-    setReason('');
-    setShowModal(false);
+    if (saved) {
+      setRequestedAmount('');
+      setReason('');
+      setShowModal(false);
+    }
   };
 
   // For Admin or Reviewer, show all employee advance requests; for employees, show only their personal requests
@@ -142,20 +148,20 @@ export const AdvanceAmountPage = () => {
     setCurrentPage(1);
   };
 
-  const confirmApprove = () => {
+  const confirmApprove = async () => {
     if (!approvingItem) return;
-    updateAdvanceStatus(approvingItem.id, 'Approved');
+    await updateAdvanceStatus(approvingItem.id, 'Approved');
     setApprovingItem(null);
     if (showToast) showToast(`Advance request ${approvingItem.id} approved successfully!`, 'success');
   };
 
-  const confirmReject = () => {
+  const confirmReject = async () => {
     if (!rejectingItem) return;
     if (!rejectReason.trim()) {
       alert('Please enter a reason for rejecting this advance request.');
       return;
     }
-    updateAdvanceStatus(rejectingItem.id, 'Rejected');
+    await updateAdvanceStatus(rejectingItem.id, 'Rejected', rejectReason);
     setRejectingItem(null);
     setRejectReason('');
     if (showToast) showToast(`Advance request ${rejectingItem.id} rejected.`, 'info');
