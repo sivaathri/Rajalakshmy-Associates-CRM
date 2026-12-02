@@ -430,8 +430,17 @@ export const AttendancePage = ({ initialTab }) => {
   // ----------------------------------------------------
   // ATTENDANCE REGULARIZATION STATE & FILTERS
   // ----------------------------------------------------
-  const [activeSubTab, setActiveSubTab] = useState('leaves'); // 'leaves' | 'regularizations'
+  const [activeSubTab, setActiveSubTab] = useState(() => location?.state?.activeSubTab || 'leaves'); // 'leaves' | 'regularizations'
   const [showRegularizeModal, setShowRegularizeModal] = useState(false);
+
+  useEffect(() => {
+    if (location?.state?.activeTab) {
+      setActiveTab(location.state.activeTab);
+    }
+    if (location?.state?.activeSubTab) {
+      setActiveSubTab(location.state.activeSubTab);
+    }
+  }, [location?.state]);
 
   // Default missed date to yesterday
   const defaultMissedDate = useMemo(() => {

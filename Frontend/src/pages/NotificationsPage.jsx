@@ -255,7 +255,21 @@ export const NotificationsPage = () => {
                 key={item.id}
                 onClick={() => {
                   markAsRead(item.id);
-                  if (item.link) navigate(item.link);
+                  if (!item.link) return;
+                  let navState = item.state;
+                  if (!navState) {
+                    const cat = String(item.category || '').toLowerCase();
+                    if (cat.includes('leave')) {
+                      navState = { activeTab: 'leaves', activeSubTab: 'leaves' };
+                    } else if (cat.includes('regularization')) {
+                      navState = { activeTab: 'leaves', activeSubTab: 'regularizations' };
+                    } else if (cat.includes('bank routine')) {
+                      navState = { routineTab: 'due' };
+                    } else if (cat.includes('telecalling')) {
+                      navState = { activeTab: 'queue', queueFilter: 'reminders' };
+                    }
+                  }
+                  navigate(item.link, navState ? { state: navState } : undefined);
                 }}
                 className={`p-4 transition cursor-pointer flex items-start gap-4 hover:bg-[#FAF6EF]/70 ${
                   !isRead ? 'bg-burgundy-50/20' : 'bg-white opacity-90'
