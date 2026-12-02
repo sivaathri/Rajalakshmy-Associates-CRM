@@ -410,7 +410,7 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                 1. Created By & When
               </span>
-              <div className="text-xs font-bold text-slate-900 truncate">{lifecycle.createdBySummary}</div>
+              <div className="text-xs font-bold text-slate-900 break-words leading-snug">{lifecycle.createdBySummary}</div>
               <div className="text-[11px] text-slate-500 flex items-center gap-1">
                 <Calendar className="w-3 h-3 text-slate-400" />
                 <span>{lifecycle.createdDateSummary !== '—' ? formatDate(lifecycle.createdDateSummary) : '—'}</span>
@@ -424,10 +424,10 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
               </span>
               {lifecycle.lastCall ? (
                 <>
-                  <div className="text-xs font-bold text-slate-900 truncate">
+                  <div className="text-xs font-bold text-slate-900 break-words leading-snug">
                     {lifecycle.lastCall.employeeName} ({lifecycle.lastCall.outcome})
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate">
+                  <div className="text-[11px] text-slate-500 break-words leading-snug">
                     {formatDate(lifecycle.lastCall.callDate)} {lifecycle.lastCall.callTime ? `• ${lifecycle.lastCall.callTime}` : ''}
                   </div>
                 </>
@@ -443,11 +443,11 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
               </span>
               {lifecycle.primaryLead ? (
                 <>
-                  <div className="text-xs font-bold text-slate-900 truncate">
+                  <div className="text-xs font-bold text-slate-900 break-words leading-snug">
                     {lifecycle.primaryLead.assignedToName || 'Unassigned'}
                     {lifecycle.primaryLead.assignedToRole ? ` (${lifecycle.primaryLead.assignedToRole})` : ''}
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate">
+                  <div className="text-[11px] text-slate-500 break-words leading-snug">
                     {lifecycle.primaryLead.status}
                     {lifecycle.primaryLead.assignedByName ? ` • By ${lifecycle.primaryLead.assignedByName}` : ''}
                   </div>
@@ -464,10 +464,10 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
               </span>
               {lifecycle.primaryLogin ? (
                 <>
-                  <div className="text-xs font-bold text-slate-900 truncate">
+                  <div className="text-xs font-bold text-slate-900 break-words leading-snug">
                     {lifecycle.primaryLogin.status} • {lifecycle.primaryLogin.bankName}
                   </div>
-                  <div className="text-[11px] text-slate-500 truncate">
+                  <div className="text-[11px] text-slate-500 break-words leading-snug">
                     Login by {lifecycle.primaryLogin.createdByName || lifecycle.primaryLogin.assignedRMName || 'RM'}
                     {lifecycle.primaryLogin.loginDate ? ` (${formatDate(lifecycle.primaryLogin.loginDate)})` : ''}
                   </div>
