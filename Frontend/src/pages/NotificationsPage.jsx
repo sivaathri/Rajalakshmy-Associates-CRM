@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCRM } from '../context/CRMContext';
-import { getSystemNotifications } from '../utils/notifications';
+import { getSystemNotifications, getNotificationNavState } from '../utils/notifications';
 import {
   Bell,
   CheckCheck,
@@ -256,19 +256,7 @@ export const NotificationsPage = () => {
                 onClick={() => {
                   markAsRead(item.id);
                   if (!item.link) return;
-                  let navState = item.state;
-                  if (!navState) {
-                    const cat = String(item.category || '').toLowerCase();
-                    if (cat.includes('leave')) {
-                      navState = { activeTab: 'leaves', activeSubTab: 'leaves' };
-                    } else if (cat.includes('regularization')) {
-                      navState = { activeTab: 'leaves', activeSubTab: 'regularizations' };
-                    } else if (cat.includes('bank routine')) {
-                      navState = { routineTab: 'due' };
-                    } else if (cat.includes('telecalling')) {
-                      navState = { activeTab: 'queue', queueFilter: 'reminders' };
-                    }
-                  }
+                  const navState = getNotificationNavState(item);
                   navigate(item.link, navState ? { state: navState } : undefined);
                 }}
                 className={`p-4 transition cursor-pointer flex items-start gap-4 hover:bg-[#FAF6EF]/70 ${

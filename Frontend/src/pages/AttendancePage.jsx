@@ -66,18 +66,20 @@ export const AttendancePage = ({ initialTab }) => {
   const isAdmin = currentUser?.role === 'Admin' || currentUser?.role === 'Manager';
   const isStrictAdmin = currentUser?.role === 'Admin';
 
-  const isLeaveRoute = initialTab === 'leaves' || location?.pathname === '/approve-leaves' || isStrictAdmin;
+  const isLeaveRoute = location?.state?.activeTab === 'leaves' || initialTab === 'leaves' || location?.pathname === '/approve-leaves' || isStrictAdmin;
 
   // Top Tab Switcher: 'attendance' vs 'leaves'
-  const [activeTab, setActiveTab] = useState(isLeaveRoute ? 'leaves' : 'attendance');
+  const [activeTab, setActiveTab] = useState(() => location?.state?.activeTab || (isLeaveRoute ? 'leaves' : 'attendance'));
 
   useEffect(() => {
-    if (isStrictAdmin || location?.pathname === '/approve-leaves') {
+    if (location?.state?.activeTab) {
+      setActiveTab(location.state.activeTab);
+    } else if (isStrictAdmin || location?.pathname === '/approve-leaves') {
       setActiveTab('leaves');
     } else if (initialTab) {
       setActiveTab(initialTab);
     }
-  }, [initialTab, location?.pathname, isStrictAdmin]);
+  }, [initialTab, location?.pathname, location?.state?.activeTab, isStrictAdmin]);
 
   // Live Clock State
   const [currentTime, setCurrentTime] = useState(new Date());

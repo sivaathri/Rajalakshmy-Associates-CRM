@@ -517,3 +517,22 @@ export const getSystemNotifications = ({
 
   return notifications;
 };
+
+export const getNotificationNavState = (item) => {
+  if (!item) return undefined;
+  if (item.state) return item.state;
+  const cat = String(item.category || '').toLowerCase();
+  if (cat.includes('leave')) {
+    return { activeTab: 'leaves', activeSubTab: 'leaves' };
+  }
+  if (cat.includes('regularization')) {
+    return { activeTab: 'leaves', activeSubTab: 'regularizations' };
+  }
+  if (cat.includes('bank routine')) {
+    return { routineTab: 'due' };
+  }
+  if (cat.includes('telecalling')) {
+    return { activeTab: 'queue', queueFilter: 'reminders' };
+  }
+  return undefined;
+};
