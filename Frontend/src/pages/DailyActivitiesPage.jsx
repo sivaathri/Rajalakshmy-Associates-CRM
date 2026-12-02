@@ -15,10 +15,12 @@ import {
   Layers,
   ChevronLeft,
   ChevronRight,
-  History
+  History,
+  RefreshCw
 } from 'lucide-react';
 import { DailyActivityForm } from '../components/dailyActivities/DailyActivityForm';
 import { Pagination } from '../components/common/Pagination';
+import { FadeArc } from '../components/common/FadeArc';
 import { NumberLifecycleModal } from '../components/common/NumberLifecycleModal';
 import { formatDate, exportToCSV, formatMobileNumber, getISTDateISO } from '../utils/formatters';
 import { api } from '../services/api';
@@ -26,13 +28,14 @@ import { useServerPagination } from '../hooks/useServerPagination';
 
 export const DailyActivitiesPage = () => {
   const location = useLocation();
-  const { activities, customers, employees } = useCRM();
+  const { activities, customers, employees, refreshMenuData } = useCRM();
   const { currentUser } = useAuth();
 
   const isSalesManager = currentUser?.role === 'Sales Manager';
 
   const [activeTab, setActiveTab] = useState('form'); // 'form' | 'excel' | 'reports'
   const [trackingActivity, setTrackingActivity] = useState(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Reports Filter state: default to 'all' so users immediately see all contacts they have added!
   const [selectedEmp, setSelectedEmp] = useState(isSalesManager ? (currentUser?.id || 'EMP005') : 'All');
@@ -182,7 +185,9 @@ export const DailyActivitiesPage = () => {
     totalItems: serverTotalActivities,
     currentPage,
     setCurrentPage,
-    itemsPerPage
+    itemsPerPage,
+    loading,
+    reload
   } = useServerPagination(api.dailyActivities.getAll, {
     pageSize: 15,
     enabled: activeTab === 'reports',
@@ -209,7 +214,7 @@ export const DailyActivitiesPage = () => {
   return (
     <div className="space-y-6">
       {/* Tab Switcher */}
-      <div className="flex border-b border-slate-200 bg-white rounded-2xl px-2 sm:px-4 text-xs font-bold shadow-sm overflow-x-auto whitespace-nowrap">
+      <div className="flex items-center border-b border-slate-200 bg-white rounded-2xl px-2 sm:px-4 text-xs font-bold shadow-sm overflow-x-auto whitespace-nowrap">
         <button
           onClick={() => setActiveTab('form')}
           className={`py-3 px-4 border-b-2 transition flex items-center gap-2 ${
@@ -231,7 +236,29 @@ export const DailyActivitiesPage = () => {
           }`}
         >
           <BarChart2 className="w-4 h-4 text-blue-600" />
-          <span>Activity Reports & Logs ({myTotalContactsCount})</span>
+          <span>Activity Reports &amp; Logs ({myTotalContactsCount})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={async () => {
+            setIsRefreshing(true);
+            try {
+              await Promise.all([reload(), refreshMenuData?.('/daily-activities')]);
+            } finally {
+              setIsRefreshing(false);
+            }
+          }}
+          disabled={isRefreshing || loading}
+          className="ml-auto my-1.5 flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition cursor-pointer disabled:opacity-60"
+          title="Refresh daily activities"
+        >
+          {(isRefreshing || loading) ? (
+            <FadeArc className="w-3.5 h-3.5 text-burgundy-800" />
+          ) : (
+            <RefreshCw className="w-3.5 h-3.5 text-burgundy-800" />
+          )}
+          <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
         </button>
       </div>
 
