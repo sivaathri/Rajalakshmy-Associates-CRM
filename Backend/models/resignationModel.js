@@ -1,18 +1,29 @@
 const { query } = require('../config/db');
 const { getNextSequentialId } = require('../utils/idGenerator');
 
+const mapResignation = (row) => {
+  if (!row) return null;
+  return {
+    ...row,
+    lastWorkingDate: row.lastWorkingDate || row.expectedLastWorkingDate || '',
+    reviewedBy: row.reviewedBy || row.actionedBy || ''
+  };
+};
+
 const resignationModel = {
   async getAll() {
-    return query(`SELECT * FROM resignations ORDER BY createdAt DESC`);
+    const rows = await query(`SELECT * FROM resignations ORDER BY createdAt DESC`);
+    return rows.map(mapResignation);
   },
 
   async getById(id) {
     const rows = await query(`SELECT * FROM resignations WHERE id = ? LIMIT 1`, [id]);
-    return rows[0] || null;
+    return mapResignation(rows[0] || null);
   },
 
   async create(item) {
     const id = await getNextSequentialId('resignations', 'RES');
+    const lastWorking = item.expectedLastWorkingDate || item.lastWorkingDate || null;
     await query(
       `INSERT INTO resignations (id, employeeId, employeeName, employeeRole, resignationDate, expectedLastWorkingDate, reason, status)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending Approval')`,
@@ -20,9 +31,9 @@ const resignationModel = {
         id,
         item.employeeId,
         item.employeeName,
-        item.employeeRole || null,
+        item.employeeRole || item.role || null,
         item.resignationDate || new Date().toISOString().split('T')[0],
-        item.expectedLastWorkingDate || null,
+        lastWorking,
         item.reason || null
       ]
     );

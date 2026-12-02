@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
@@ -9,8 +9,12 @@ import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
 export const ResignationPage = () => {
-  const { resignations, submitResignation, updateResignationStatus } = useCRM();
+  const { resignations, submitResignation, updateResignationStatus, refreshMenuData } = useCRM();
   const { currentUser } = useAuth();
+
+  useEffect(() => {
+    refreshMenuData?.('/resignation');
+  }, [refreshMenuData]);
 
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [lastWorkingDate, setLastWorkingDate] = useState('');
@@ -35,19 +39,21 @@ export const ResignationPage = () => {
     domains: ['resignations']
   });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!lastWorkingDate || !reason) {
       alert('Please fill all fields');
       return;
     }
-    submitResignation({
+    const saved = await submitResignation({
       lastWorkingDate,
       reason
     });
-    setLastWorkingDate('');
-    setReason('');
-    setShowSubmitModal(false);
+    if (saved) {
+      setLastWorkingDate('');
+      setReason('');
+      setShowSubmitModal(false);
+    }
   };
 
   return (
@@ -115,7 +121,7 @@ export const ResignationPage = () => {
                       <span className="text-[10px] text-slate-500 block">{r.department}</span>
                     </td>
                     <td className="px-4 py-3 font-medium">{formatDate(r.resignationDate)}</td>
-                    <td className="px-4 py-3 font-medium">{formatDate(r.lastWorkingDate)}</td>
+                    <td className="px-4 py-3 font-medium">{formatDate(r.lastWorkingDate || r.expectedLastWorkingDate)}</td>
                     <td className="px-4 py-3 text-slate-600 max-w-xs">{r.reason}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(r.status)}`}>

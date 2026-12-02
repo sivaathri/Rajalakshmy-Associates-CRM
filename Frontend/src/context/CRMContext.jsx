@@ -2035,30 +2035,83 @@ export const CRMProvider = ({ children }) => {
   // ----------------------------------------------------
   // RESIGNATION & ADVANCE
   // ----------------------------------------------------
-  const submitResignation = (data) => {
+  const submitResignation = async (data) => {
+    if (!currentUser) return null;
+    const todayStr = data.resignationDate || new Date().toISOString().split('T')[0];
+    const tempId = `RES-TMP-${Date.now().toString().slice(-4)}`;
+    const lastWorking = data.expectedLastWorkingDate || data.lastWorkingDate || '';
     const newRes = {
-      id: `RES-${Date.now().toString().slice(-4)}`,
+      id: tempId,
       employeeId: currentUser?.id || '',
       employeeName: currentUser?.name || 'Staff',
+      employeeRole: currentUser?.role || 'Staff',
       role: currentUser?.role || 'Staff',
       department: currentUser?.department || '',
-      resignationDate: data.resignationDate || new Date().toISOString().split('T')[0],
-      lastWorkingDate: data.lastWorkingDate,
-      reason: data.reason,
+      resignationDate: todayStr,
+      lastWorkingDate: lastWorking,
+      expectedLastWorkingDate: lastWorking,
+      reason: data.reason || '',
       status: 'Pending Approval',
       reviewedBy: ''
     };
-    setResignations(prev => [newRes, ...prev]);
-    showToast('Resignation request submitted', 'success');
+    setResignations(prev => [newRes, ...(prev || [])]);
+
+    try {
+      const res = await api.resignations.submit({
+        employeeId: newRes.employeeId,
+        employeeName: newRes.employeeName,
+        employeeRole: newRes.employeeRole,
+        resignationDate: todayStr,
+        expectedLastWorkingDate: lastWorking || null,
+        lastWorkingDate: lastWorking || null,
+        reason: newRes.reason
+      });
+      if (res && res.success && res.data) {
+        const saved = {
+          ...res.data,
+          lastWorkingDate: res.data.lastWorkingDate || res.data.expectedLastWorkingDate || lastWorking
+        };
+        setResignations(prev => [saved, ...(prev || []).filter(r => r && r.id !== tempId && r.id !== saved.id)]);
+        showToast('Resignation request submitted', 'success');
+        return saved;
+      }
+      throw new Error(res?.message || 'Failed to save resignation to database.');
+    } catch (err) {
+      setResignations(prev => (prev || []).filter(r => r && r.id !== tempId));
+      showToast(err?.message || 'Failed to save resignation to database.', 'error');
+      return null;
+    }
   };
 
-  const updateResignationStatus = (id, status) => {
-    setResignations(prev => prev.map(r => r.id === id ? {
+  const updateResignationStatus = async (id, status, remarks = '') => {
+    const actor = `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`;
+    const nowIso = new Date().toISOString();
+    setResignations(prev => (prev || []).map(r => r.id === id ? {
       ...r,
       status,
-      reviewedBy: currentUser?.name || 'Admin'
+      actionedBy: actor,
+      actionedAt: nowIso,
+      actionRemarks: remarks || r.actionRemarks || '',
+      reviewedBy: actor
     } : r));
-    showToast(`Resignation ${status}`, 'info');
+
+    try {
+      const res = await api.resignations.updateStatus(id, {
+        status,
+        actionedBy: actor,
+        actionRemarks: remarks || ''
+      });
+      if (res && res.success && res.data) {
+        setResignations(prev => (prev || []).map(r => r.id === id ? {
+          ...r,
+          ...res.data,
+          lastWorkingDate: res.data.lastWorkingDate || res.data.expectedLastWorkingDate || r.lastWorkingDate
+        } : r));
+      }
+      showToast(`Resignation ${status}`, 'info');
+    } catch (err) {
+      showToast(err?.message || 'Failed to update resignation status in database.', 'error');
+    }
   };
 
   const submitAdvance = async (data) => {
