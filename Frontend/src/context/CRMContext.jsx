@@ -2130,82 +2130,110 @@ export const CRMProvider = ({ children }) => {
   // ----------------------------------------------------
   // LEAVE MANAGEMENT & APPROVAL WORKFLOW
   // ----------------------------------------------------
-  const requestLeave = (leaveData) => {
-    if (!currentUser) return;
+  const requestLeave = async (leaveData) => {
+    if (!currentUser) return null;
     if (currentUser?.role === 'Admin') {
       showToast('Admin accounts do not submit leave applications.', 'info');
-      return;
+      return null;
     }
     const todayStr = new Date().toISOString().split('T')[0];
-    const newId = `LV-${Date.now().toString().slice(-4)}`;
+    const tempId = `LV-TMP-${Date.now().toString().slice(-4)}`;
+    const daysCount = Number(leaveData.daysCount) || 1;
+    const isHalfDay = !!leaveData.isHalfDay;
+    const halfDaySession = leaveData.halfDaySession || '';
+    const duration = isHalfDay
+      ? `0.5 Day (${halfDaySession || 'Half Day'})`
+      : `${daysCount} Day${daysCount > 1 ? 's' : ''}`;
 
     const newLeave = {
-      id: newId,
+      id: tempId,
       employeeId: currentUser.id,
       employeeName: currentUser.name,
       employeeRole: currentUser.role,
       leaveType: leaveData.leaveType || 'Casual Leave (CL)',
       startDate: leaveData.startDate,
       endDate: leaveData.endDate || leaveData.startDate,
-      daysCount: Number(leaveData.daysCount) || 1,
-      isHalfDay: !!leaveData.isHalfDay,
-      halfDaySession: leaveData.halfDaySession || '',
+      daysCount,
+      isHalfDay,
+      halfDaySession,
+      duration,
       reason: leaveData.reason || '',
       status: 'Pending Approval',
       requestedAt: todayStr,
+      appliedOn: todayStr,
       actionedBy: '',
       actionedAt: '',
       actionRemarks: ''
     };
 
-    setLeaves(prev => [newLeave, ...prev]);
-    showToast(`Leave application submitted for ${newLeave.daysCount} day(s)${newLeave.isHalfDay ? ` (${newLeave.halfDaySession || 'Half Day'})` : ''}! Waiting for Admin approval.`, 'success');
+    setLeaves(prev => [newLeave, ...(prev || [])]);
+
     try {
-      window.dispatchEvent(new Event('notifications-read-updated'));
-    } catch {
-      // ignore
+      const res = await api.leaves.apply({
+        employeeId: currentUser.id,
+        employeeName: currentUser.name,
+        employeeRole: currentUser.role,
+        leaveType: newLeave.leaveType,
+        startDate: newLeave.startDate,
+        endDate: newLeave.endDate,
+        duration,
+        reason: newLeave.reason,
+        appliedOn: todayStr
+      });
+      if (res && res.success && res.data) {
+        const saved = { ...newLeave, ...res.data, daysCount, isHalfDay, halfDaySession };
+        setLeaves(prev => [saved, ...(prev || []).filter(l => l.id !== tempId && l.id !== saved.id)]);
+        showToast(`Leave application submitted (${saved.id}) for ${duration}! Waiting for Admin approval.`, 'success');
+        try { window.dispatchEvent(new Event('notifications-read-updated')); } catch {}
+        return saved;
+      }
+    } catch (err) {
+      setLeaves(prev => (prev || []).filter(l => l.id !== tempId));
+      showToast(err?.message || 'Failed to save leave application to database.', 'error');
+      return null;
     }
+
     return newLeave;
   };
 
-  const approveLeave = (leaveId, remarks = '') => {
+  const updateLeaveDecision = async (leaveId, status, remarks = '') => {
     const todayStr = new Date().toISOString().split('T')[0];
-    setLeaves(prev => prev.map(l => l.id === leaveId ? {
+    const actor = `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`;
+    const defaultRemark = status === 'Approved' ? 'Leave request approved' : 'Leave request declined';
+    const finalRemarks = remarks || defaultRemark;
+
+    setLeaves(prev => (prev || []).map(l => l.id === leaveId ? {
       ...l,
-      status: 'Approved',
-      actionedBy: `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`,
+      status,
+      actionedBy: actor,
       actionedAt: todayStr,
-      actionRemarks: remarks || 'Leave request approved'
+      actionRemarks: finalRemarks
     } : l));
-    showToast(`Leave requisition ${leaveId} has been APPROVED!`, 'success');
+
     try {
-      window.dispatchEvent(new Event('notifications-read-updated'));
-    } catch {
-      // ignore
+      const res = await api.leaves.updateStatus(leaveId, {
+        status,
+        actionedBy: actor,
+        actionRemarks: finalRemarks
+      });
+      if (res && res.success && res.data) {
+        setLeaves(prev => (prev || []).map(l => l.id === leaveId ? { ...l, ...res.data } : l));
+      }
+    } catch (err) {
+      showToast(err?.message || `Failed to update leave status in database.`, 'error');
     }
+
+    showToast(`Leave requisition ${leaveId} has been ${status.toUpperCase()}!`, status === 'Approved' ? 'success' : 'info');
+    try { window.dispatchEvent(new Event('notifications-read-updated')); } catch {}
   };
 
-  const rejectLeave = (leaveId, remarks = '') => {
-    const todayStr = new Date().toISOString().split('T')[0];
-    setLeaves(prev => prev.map(l => l.id === leaveId ? {
-      ...l,
-      status: 'Rejected',
-      actionedBy: `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`,
-      actionedAt: todayStr,
-      actionRemarks: remarks || 'Leave request declined'
-    } : l));
-    showToast(`Leave requisition ${leaveId} has been REJECTED.`, 'info');
-    try {
-      window.dispatchEvent(new Event('notifications-read-updated'));
-    } catch {
-      // ignore
-    }
-  };
+  const approveLeave = (leaveId, remarks = '') => updateLeaveDecision(leaveId, 'Approved', remarks);
+  const rejectLeave = (leaveId, remarks = '') => updateLeaveDecision(leaveId, 'Rejected', remarks);
 
   // ----------------------------------------------------
   // COMPANY HOLIDAY MANAGEMENT (Admin only, visible to all users)
   // ----------------------------------------------------
-  const addHoliday = (holidayData) => {
+  const addHoliday = async (holidayData) => {
     if (!currentUser || (currentUser.role !== 'Admin' && currentUser.role !== 'Manager')) {
       showToast('Only Admin / Manager can declare company holidays.', 'error');
       return null;
@@ -2214,9 +2242,9 @@ export const CRMProvider = ({ children }) => {
       showToast('Please provide both holiday title and date.', 'error');
       return null;
     }
-    const newId = `HOL-${Date.now().toString().slice(-4)}`;
+    const tempId = `HOL-TMP-${Date.now().toString().slice(-4)}`;
     const newHoliday = {
-      id: newId,
+      id: tempId,
       name: holidayData.name.trim(),
       date: holidayData.date, // format YYYY-MM-DD
       type: holidayData.type || 'Company Declared Holiday',
@@ -2225,33 +2253,41 @@ export const CRMProvider = ({ children }) => {
       notes: holidayData.notes || ''
     };
     setHolidays(prev => {
-      const filtered = prev.filter(h => h.date !== newHoliday.date);
+      const filtered = (prev || []).filter(h => h.date !== newHoliday.date);
       return [...filtered, newHoliday].sort((a, b) => a.date.localeCompare(b.date));
     });
-    showToast(`Holiday "${newHoliday.name}" declared for ${formatDateDDMMYYYY(newHoliday.date)}! Notification sent to all users.`, 'success');
     try {
-      window.dispatchEvent(new Event('notifications-read-updated'));
-    } catch {
-      // ignore
+      const res = await api.holidays.create(newHoliday);
+      if (res && res.success && res.data) {
+        setHolidays(prev => {
+          const filtered = (prev || []).filter(h => h.id !== tempId && h.id !== res.data.id && h.date !== res.data.date);
+          return [...filtered, res.data].sort((a, b) => a.date.localeCompare(b.date));
+        });
+      }
+    } catch (err) {
+      showToast(err?.message || 'Failed to save holiday to database.', 'error');
     }
+    showToast(`Holiday "${newHoliday.name}" declared for ${formatDateDDMMYYYY(newHoliday.date)}! Notification sent to all users.`, 'success');
+    try { window.dispatchEvent(new Event('notifications-read-updated')); } catch {}
     return newHoliday;
   };
 
-  const deleteHoliday = (holidayId) => {
+  const deleteHoliday = async (holidayId) => {
     if (!checkCanEditOrDelete('remove company holidays')) return;
-    setHolidays(prev => prev.filter(h => h.id !== holidayId));
-    showToast('Company holiday removed.', 'info');
+    setHolidays(prev => (prev || []).filter(h => h.id !== holidayId));
     try {
-      window.dispatchEvent(new Event('notifications-read-updated'));
-    } catch {
-      // ignore
+      await api.holidays.delete(holidayId);
+    } catch (err) {
+      showToast(err?.message || 'Failed to delete holiday from database.', 'error');
     }
+    showToast('Company holiday removed.', 'info');
+    try { window.dispatchEvent(new Event('notifications-read-updated')); } catch {}
   };
 
   // ----------------------------------------------------
   // ATTENDANCE REGULARIZATION WORKFLOW (Missed punch due to power cut, field visit, etc.)
   // ----------------------------------------------------
-  const requestRegularization = (regData) => {
+  const requestRegularization = async (regData) => {
     if (!currentUser) return null;
     if (currentUser?.role === 'Admin') {
       showToast('Admin accounts do not submit attendance regularization requests.', 'info');
@@ -2294,11 +2330,11 @@ export const CRMProvider = ({ children }) => {
       return null;
     }
 
-    const newId = `REG-${Date.now().toString().slice(-4)}`;
+    const tempId = `REG-TMP-${Date.now().toString().slice(-4)}`;
     const nowIso = new Date().toISOString();
 
     const newRegularization = {
-      id: newId,
+      id: tempId,
       employeeId: currentUser.id,
       employeeName: currentUser.name,
       employeeRole: currentUser.role,
@@ -2314,33 +2350,54 @@ export const CRMProvider = ({ children }) => {
       actionRemarks: ''
     };
 
-    setRegularizations(prev => [newRegularization, ...prev]);
-    showToast(`Regularization request for ${formattedDate} submitted! Waiting for Admin approval.`, 'success');
+    setRegularizations(prev => [newRegularization, ...(prev || [])]);
+
     try {
-      window.dispatchEvent(new Event('notifications-read-updated'));
-    } catch {
-      // ignore
+      const res = await api.regularizations.request({
+        employeeId: currentUser.id,
+        employeeName: currentUser.name,
+        employeeRole: currentUser.role,
+        missedDate,
+        formattedDate,
+        reason: newRegularization.reason,
+        remarks: newRegularization.remarks,
+        requestedAt: nowIso
+      });
+      if (res && res.success && res.data) {
+        const saved = { ...newRegularization, ...res.data };
+        setRegularizations(prev => [saved, ...(prev || []).filter(r => r.id !== tempId && r.id !== saved.id)]);
+        showToast(`Regularization request (${saved.id}) for ${formattedDate} submitted! Waiting for Admin approval.`, 'success');
+        try { window.dispatchEvent(new Event('notifications-read-updated')); } catch {}
+        return saved;
+      }
+    } catch (err) {
+      setRegularizations(prev => (prev || []).filter(r => r.id !== tempId));
+      showToast(err?.message || 'Failed to save regularization request to database.', 'error');
+      return null;
     }
+
     return newRegularization;
   };
 
-  const approveRegularization = (regId, adminRemarks = '') => {
+  const approveRegularization = async (regId, adminRemarks = '') => {
     const targetReg = regularizations.find(r => r.id === regId);
     if (!targetReg) return;
 
     const todayStr = new Date().toISOString().split('T')[0];
     const targetDate = targetReg.formattedDate || formatDateDDMMYYYY(targetReg.missedDate);
+    const actor = `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`;
+    const finalRemarks = adminRemarks || 'Attendance regularized and approved';
 
-    // 1. Update regularization status
-    setRegularizations(prev => prev.map(r => r.id === regId ? {
+    // 1. Update regularization status optimistically
+    setRegularizations(prev => (prev || []).map(r => r.id === regId ? {
       ...r,
       status: 'Approved',
-      actionedBy: `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`,
+      actionedBy: actor,
       actionedAt: todayStr,
-      actionRemarks: adminRemarks || 'Attendance regularized and approved'
+      actionRemarks: finalRemarks
     } : r));
 
-    // 2. Automatically create Present attendance record so user is marked Present on that day!
+    // 2. Automatically create Present attendance record optimistically
     const regularizedPunch = {
       id: `ATT-REG-${Date.now().toString().slice(-6)}`,
       employeeId: targetReg.employeeId,
@@ -2358,39 +2415,63 @@ export const CRMProvider = ({ children }) => {
       punchMode: 'Regularized In-Punch'
     };
 
-    // Filter out any existing punch on this date and prepend regularized punch
     setAttendance(prev => {
-      const filtered = prev.filter(a => !(a.employeeId === targetReg.employeeId && a.date === targetDate));
+      const filtered = (prev || []).filter(a => !(a.employeeId === targetReg.employeeId && a.date === targetDate));
       return [regularizedPunch, ...filtered];
     });
 
-    showToast(`Attendance regularized for ${targetReg.employeeName} on ${targetDate}. Marked as PRESENT!`, 'success');
     try {
-      window.dispatchEvent(new Event('notifications-read-updated'));
-    } catch {
-      // ignore
+      const res = await api.regularizations.updateStatus(regId, {
+        status: 'Approved',
+        actionedBy: actor,
+        actionRemarks: finalRemarks
+      });
+      if (res && res.success && res.data) {
+        setRegularizations(prev => (prev || []).map(r => r.id === regId ? { ...r, ...res.data } : r));
+        const attRes = await api.attendance.getAll().catch(() => null);
+        if (attRes && attRes.success && Array.isArray(attRes.data)) {
+          applyAttendanceResponse(attRes);
+        }
+      }
+    } catch (err) {
+      showToast(err?.message || 'Failed to save regularization approval to database.', 'error');
     }
+
+    showToast(`Attendance regularized for ${targetReg.employeeName} on ${targetDate}. Marked as PRESENT!`, 'success');
+    try { window.dispatchEvent(new Event('notifications-read-updated')); } catch {}
   };
 
-  const rejectRegularization = (regId, adminRemarks = '') => {
+  const rejectRegularization = async (regId, adminRemarks = '') => {
     const targetReg = regularizations.find(r => r.id === regId);
     if (!targetReg) return;
 
     const todayStr = new Date().toISOString().split('T')[0];
-    setRegularizations(prev => prev.map(r => r.id === regId ? {
+    const actor = `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`;
+    const finalRemarks = adminRemarks || 'Regularization request rejected';
+
+    setRegularizations(prev => (prev || []).map(r => r.id === regId ? {
       ...r,
       status: 'Rejected',
-      actionedBy: `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`,
+      actionedBy: actor,
       actionedAt: todayStr,
-      actionRemarks: adminRemarks || 'Regularization request rejected'
+      actionRemarks: finalRemarks
     } : r));
 
-    showToast(`Regularization request for ${targetReg.employeeName} has been REJECTED.`, 'info');
     try {
-      window.dispatchEvent(new Event('notifications-read-updated'));
-    } catch {
-      // ignore
+      const res = await api.regularizations.updateStatus(regId, {
+        status: 'Rejected',
+        actionedBy: actor,
+        actionRemarks: finalRemarks
+      });
+      if (res && res.success && res.data) {
+        setRegularizations(prev => (prev || []).map(r => r.id === regId ? { ...r, ...res.data } : r));
+      }
+    } catch (err) {
+      showToast(err?.message || 'Failed to save regularization rejection to database.', 'error');
     }
+
+    showToast(`Regularization request for ${targetReg.employeeName} has been REJECTED.`, 'info');
+    try { window.dispatchEvent(new Event('notifications-read-updated')); } catch {}
   };
 
   // ----------------------------------------------------

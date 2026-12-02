@@ -527,7 +527,7 @@ export const AttendancePage = ({ initialTab }) => {
   }, [regularizations, regStatusFilter, regRoleFilter, regDateRangeStart, regDateRangeEnd, regSearchQuery]);
 
   // Submit handler for Regularization
-  const handleSubmitRegularization = (e) => {
+  const handleSubmitRegularization = async (e) => {
     e.preventDefault();
     if (!regMissedDate) {
       showToast('Please select the missed attendance date.', 'error');
@@ -558,7 +558,7 @@ export const AttendancePage = ({ initialTab }) => {
       return;
     }
 
-    const created = requestRegularization({
+    const created = await requestRegularization({
       missedDate: regMissedDate,
       expectedInTime: regExpectedInTime,
       reason: regReason,
