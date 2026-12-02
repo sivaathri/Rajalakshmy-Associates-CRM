@@ -1,6 +1,7 @@
 const advanceModel = require('../models/advanceModel');
+const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
+const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const advanceController = {
@@ -30,17 +31,18 @@ const advanceController = {
     try {
       const item = await advanceModel.create(req.body);
       emitEvent('advance:requested', item);
-      const notifPayload = {
-        id: `notif-adv-${item.id}`,
+      await notificationModel.createForRoles(['admin', 'manager'], {
+        notifKey: `notif-adv-${item.id}`,
         type: 'approval',
         category: 'Advance Request',
         title: `Advance Request: ${item.employeeName}`,
         message: `₹${Number(item.requestedAmount).toLocaleString('en-IN')} - ${item.reason || 'Pending'}`,
         link: '/advance',
-        priority: 'medium'
-      };
-      emitToRole('admin', 'notification:new', notifPayload);
-      emitToRole('manager', 'notification:new', notifPayload);
+        priority: 'medium',
+        entityType: 'advance',
+        entityId: item.id,
+        createdAt: item.createdAt || new Date().toISOString()
+      });
       return res.status(201).json({ success: true, message: 'Advance request submitted for approval', data: item });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
@@ -52,9 +54,10 @@ const advanceController = {
       const { status, actionedBy, actionRemarks } = req.body;
       const item = await advanceModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
       emitEvent('advance:status_updated', item);
+      await notificationModel.deleteByKey(`notif-adv-${item.id}`);
       const isAppr = status === 'Approved';
-      emitToUser(item.employeeId, 'notification:new', {
-        id: `notif-adv-stat-${item.id}`,
+      await notificationModel.upsertForUser(item.employeeId, {
+        notifKey: `notif-adv-stat-${item.id}`,
         type: isAppr ? 'status' : 'alert',
         category: 'Advance Request',
         title: isAppr
@@ -64,7 +67,10 @@ const advanceController = {
           ? `Your advance request for ₹${Number(item.requestedAmount || 0).toLocaleString('en-IN')} has been approved!`
           : `Your advance request was rejected.${actionRemarks ? ` Remarks: ${actionRemarks}` : ''}`,
         link: '/advance',
-        priority: isAppr ? 'medium' : 'high'
+        priority: isAppr ? 'medium' : 'high',
+        entityType: 'advance',
+        entityId: item.id,
+        createdAt: item.actionedAt || new Date().toISOString()
       });
       return res.json({ success: true, message: `Advance request marked as ${status}`, data: item });
     } catch (error) {

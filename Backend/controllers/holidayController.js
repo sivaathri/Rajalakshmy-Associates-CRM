@@ -1,4 +1,5 @@
 const holidayModel = require('../models/holidayModel');
+const notificationModel = require('../models/notificationModel');
 const { emitEvent } = require('../socket/socketHandler');
 
 const holidayController = {
@@ -15,14 +16,17 @@ const holidayController = {
     try {
       const item = await holidayModel.create(req.body);
       emitEvent('holiday:published', item);
-      emitEvent('notification:new', {
-        id: `notif-holiday-${item.id}`,
+      await notificationModel.createForAllActiveUsers({
+        notifKey: `notif-holiday-${item.id}`,
         type: 'holiday',
         category: 'Company Holiday',
         title: `Official Holiday Declared: ${item.name}`,
         message: `${item.date} (${item.type || 'Holiday'}) • Declared by ${item.declaredBy || 'Admin'}${item.notes ? ` — ${item.notes}` : ''} • Office closed`,
         link: '/attendance',
-        priority: 'high'
+        priority: 'high',
+        entityType: 'holiday',
+        entityId: item.id,
+        createdAt: item.createdAt || new Date().toISOString()
       });
       return res.status(201).json({ success: true, message: 'Company holiday published to all users', data: item });
     } catch (error) {

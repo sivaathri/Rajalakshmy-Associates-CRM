@@ -1,6 +1,7 @@
 const bankLoginModel = require('../models/bankLoginModel');
+const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
+const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const parseJsonSafe = (val, fallback) => {
@@ -160,7 +161,7 @@ const bankLoginController = {
         : '';
 
       const newLoginNotif = {
-        id: `notif-new-login-${item.id}`,
+        notifKey: `notif-new-login-${item.id}`,
         type: 'new_login',
         category: 'New Login',
         title: `New Login Created: ${item.customerName || 'Customer'}`,
@@ -168,10 +169,11 @@ const bankLoginController = {
         link: targetLink,
         customerId: item.customerId || '',
         priority: 'high',
-        createdAt: item.createdAt || item.loginDate || new Date().toISOString()
+        entityType: 'bank_login',
+        entityId: item.id,
+        createdAt: item.createdAt || new Date().toISOString()
       };
-      emitToRole('admin', 'notification:new', newLoginNotif);
-      emitToRole('ops', 'notification:new', newLoginNotif);
+      await notificationModel.createForRoles(['admin', 'ops', 'operations'], newLoginNotif);
       return res.status(201).json({
         success: true,
         message: 'Bank login file created and mapped with Customer ID',
@@ -189,14 +191,17 @@ const bankLoginController = {
       if (item && item.id) {
         emitEvent('bankLogin:updated', item);
         if (item.assignedRMId && ['Disbursed', 'Rejected'].includes(item.status)) {
-          emitToUser(item.assignedRMId, 'notification:new', {
-            id: `notif-bank-status-${item.id}-${item.status}`,
+          await notificationModel.upsertForUser(item.assignedRMId, {
+            notifKey: `notif-bank-status-${item.id}-${item.status}`,
             type: item.status === 'Disbursed' ? 'status' : 'alert',
             category: 'Bank File',
             title: `Bank Login ${item.status}: ${item.customerName}`,
             message: `${item.bankName} (${item.loanType || 'Loan'}) marked as ${item.status}.`,
             link: '/bank-logins',
-            priority: item.status === 'Rejected' ? 'high' : 'medium'
+            priority: item.status === 'Rejected' ? 'high' : 'medium',
+            entityType: 'bank_login',
+            entityId: item.id,
+            createdAt: new Date().toISOString()
           });
         }
       }

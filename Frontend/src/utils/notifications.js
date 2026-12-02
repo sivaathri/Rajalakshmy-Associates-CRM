@@ -55,12 +55,34 @@ export const getSystemNotifications = ({
   attendance = [],
   holidays = [],
   regularizations = [],
+  dbNotifications = [],
   liveNotifications = [],
   isAttendanceLoaded = true
 }) => {
   if (!currentUser) return [];
 
   const notifications = [];
+  const seenKeys = new Set();
+
+  // 0a. Hydrate per-user DB-persisted notifications first (authoritative isRead & createdAt)
+  (dbNotifications || []).forEach((n) => {
+    if (!n || !n.title) return;
+    const key = String(n.notifKey || n.id || '');
+    if (key && seenKeys.has(key)) return;
+    if (key) seenKeys.add(key);
+    notifications.push({
+      ...n,
+      time: n.time || (n.createdAt ? formatNotifDateTime(n.createdAt, 'Recent') : 'Recent')
+    });
+  });
+
+  const pushDerived = (item) => {
+    if (!item) return;
+    const key = String(item.notifKey || item.id || '');
+    if (key && seenKeys.has(key)) return;
+    if (key) seenKeys.add(key);
+    notifications.push(item);
+  };
   const todayIso = getISTDateISO();
   const todayFormatted = getISTDateDDMMYYYY();
   const roleLower = String(currentUser.role || '').toLowerCase();
@@ -565,8 +587,19 @@ export const getSystemNotifications = ({
     }
   });
 
+  const deduped = [];
+  const dedupedKeys = new Set();
+  for (const n of notifications) {
+    if (!n) continue;
+    const k = String(n.notifKey || n.id || '');
+    // Prefer DB-backed entries (which appear earlier in notifications) over fallback derived duplicates
+    if (k && dedupedKeys.has(k)) continue;
+    if (k) dedupedKeys.add(k);
+    deduped.push(n);
+  }
+
   // Sort all notifications strictly newest-first (most recent on top)
-  notifications.sort((a, b) => {
+  deduped.sort((a, b) => {
     const tA = parseNotifTimestamp(a.createdAt || a.timestamp || a.time);
     const tB = parseNotifTimestamp(b.createdAt || b.timestamp || b.time);
     if (tB !== tA) return tB - tA;
@@ -574,7 +607,7 @@ export const getSystemNotifications = ({
   });
 
   // Ensure every notification displays date + time when timestamp is available
-  return notifications.map((n) => {
+  return deduped.map((n) => {
     const tsSource = n.createdAt || n.timestamp;
     if (hasTimeComponent(tsSource)) {
       const formatted = formatNotifDateTime(tsSource, n.time);

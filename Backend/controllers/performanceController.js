@@ -1,6 +1,7 @@
 const performanceModel = require('../models/performanceModel');
+const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
+const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const performanceController = {
@@ -30,14 +31,17 @@ const performanceController = {
     try {
       const item = await performanceModel.create(req.body);
       emitEvent('performance:created', item);
-      emitToRole('admin', 'notification:new', {
-        id: `notif-case-${item.id}`,
+      await notificationModel.createForRoles(['admin'], {
+        notifKey: `notif-case-${item.id}`,
         type: 'approval',
         category: 'Case Approval',
         title: `Case Approval: ${item.customerName || 'Client'}`,
         message: `₹${Number(item.caseAmount || 0).toLocaleString('en-IN')} submitted by ${item.submittedByName || item.employeeName || 'RM'}`,
         link: '/performance',
-        priority: 'medium'
+        priority: 'medium',
+        entityType: 'performance',
+        entityId: item.id,
+        createdAt: item.createdAt || new Date().toISOString()
       });
       return res.status(201).json({ success: true, message: 'Case proposal submitted for approval', data: item });
     } catch (error) {
@@ -50,9 +54,10 @@ const performanceController = {
       const { status, actionedBy, approvalDate, remarks } = req.body;
       const item = await performanceModel.updateStatus(req.params.id, { status, actionedBy, approvalDate, remarks });
       emitEvent('performance:status_updated', item);
+      await notificationModel.deleteByKey(`notif-case-${item.id}`);
       const isAppr = status === 'Approved';
-      emitToUser(item.employeeId, 'notification:new', {
-        id: isAppr ? `notif-case-appr-${item.id}` : `notif-case-rej-${item.id}`,
+      await notificationModel.upsertForUser(item.employeeId, {
+        notifKey: isAppr ? `notif-case-appr-${item.id}` : `notif-case-rej-${item.id}`,
         type: isAppr ? 'status' : 'alert',
         category: 'Performance',
         title: isAppr ? `Case Approved: ${item.customerName}` : `Proposal ${status}: ${item.customerName}`,
@@ -60,7 +65,10 @@ const performanceController = {
           ? `Your proposal for ₹${Number(item.caseAmount || 0).toLocaleString('en-IN')} was approved!`
           : `Your case proposal was declined.${remarks ? ` Feedback: ${remarks}` : ''}`,
         link: '/performance',
-        priority: isAppr ? 'low' : 'high'
+        priority: isAppr ? 'low' : 'high',
+        entityType: 'performance',
+        entityId: item.id,
+        createdAt: item.approvalDate || new Date().toISOString()
       });
       return res.json({ success: true, message: `Proposal marked as ${status}`, data: item });
     } catch (error) {

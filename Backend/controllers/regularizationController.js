@@ -1,6 +1,7 @@
 const regularizationModel = require('../models/regularizationModel');
+const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
+const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const regularizationController = {
@@ -30,17 +31,18 @@ const regularizationController = {
     try {
       const item = await regularizationModel.create(req.body);
       emitEvent('regularization:requested', item);
-      const notifPayload = {
-        id: `notif-reg-${item.id}`,
+      await notificationModel.createForRoles(['admin', 'manager'], {
+        notifKey: `notif-reg-${item.id}`,
         type: 'approval',
         category: 'Attendance Regularization',
         title: `Regularization Request: ${item.employeeName}`,
         message: `${item.formattedDate || item.missedDate} • ${item.reason}${item.remarks ? ` — "${item.remarks}"` : ''}`,
         link: '/attendance',
-        priority: 'high'
-      };
-      emitToRole('admin', 'notification:new', notifPayload);
-      emitToRole('manager', 'notification:new', notifPayload);
+        priority: 'high',
+        entityType: 'regularization',
+        entityId: item.id,
+        createdAt: item.requestedAt || item.createdAt || new Date().toISOString()
+      });
       return res.status(201).json({ success: true, message: 'Regularization request submitted to Admin', data: item });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
@@ -52,12 +54,14 @@ const regularizationController = {
       const { status, actionedBy, actionRemarks } = req.body;
       const item = await regularizationModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
       emitEvent('regularization:status_updated', item);
+      await notificationModel.deleteByKey(`notif-reg-${item.id}`);
       if (status === 'Approved') {
         emitEvent('attendance:punched', { employeeId: item.employeeId, date: item.missedDate, status: 'Present' });
       }
       const isAppr = status === 'Approved';
-      emitToUser(item.employeeId, 'notification:new', {
-        id: `notif-reg-status-${item.id}`,
+      const nowIso = item.actionedAt || new Date().toISOString();
+      await notificationModel.upsertForUser(item.employeeId, {
+        notifKey: `notif-reg-status-${item.id}`,
         type: isAppr ? 'status' : 'alert',
         category: 'Attendance Regularization',
         title: isAppr ? 'Attendance Regularized & Marked Present!' : 'Regularization Request Rejected',
@@ -65,7 +69,22 @@ const regularizationController = {
           ? `Your missed punch for ${item.formattedDate || item.missedDate} (${item.reason}) was approved by ${actionedBy || 'Admin'}. You are marked Present!`
           : `Your regularization request for ${item.formattedDate || item.missedDate} was rejected by ${actionedBy || 'Admin'}. Remarks: ${actionRemarks || 'Declined'}`,
         link: '/attendance',
-        priority: isAppr ? 'medium' : 'high'
+        priority: isAppr ? 'medium' : 'high',
+        entityType: 'regularization',
+        entityId: item.id,
+        createdAt: nowIso
+      });
+      await notificationModel.createForRoles(['admin', 'manager'], {
+        notifKey: `notif-admin-reg-${item.id}`,
+        type: isAppr ? 'status' : 'alert',
+        category: 'Attendance Regularization',
+        title: isAppr ? `Regularization Approved: ${item.employeeName}` : `Regularization Rejected: ${item.employeeName}`,
+        message: `${item.formattedDate || item.missedDate} (${item.reason}) • Marked ${isAppr ? 'Present' : 'Rejected'} by ${actionedBy || 'Admin'}${actionRemarks ? ` — "${actionRemarks}"` : ''}`,
+        link: '/attendance',
+        priority: isAppr ? 'medium' : 'high',
+        entityType: 'regularization',
+        entityId: item.id,
+        createdAt: nowIso
       });
       return res.json({ success: true, message: `Regularization marked as ${status}`, data: item });
     } catch (error) {

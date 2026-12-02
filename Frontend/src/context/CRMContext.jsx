@@ -208,6 +208,7 @@ export const CRMProvider = ({ children }) => {
   const [holidays, setHolidays] = useState([]);
   const [regularizations, setRegularizations] = useState([]);
   const [auditTrail, setAuditTrail] = useState([]);
+  const [dbNotifications, setDbNotifications] = useState([]);
   const [liveNotifications, setLiveNotifications] = useState([]);
   const [isInitialLoadDone, setIsInitialLoadDone] = useState(false);
   const [isAttendanceLoaded, setIsAttendanceLoaded] = useState(false);
@@ -386,6 +387,11 @@ export const CRMProvider = ({ children }) => {
         if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
           setBankLogins(loginsRes.data);
         }
+      } else if (path.startsWith('/notifications')) {
+        const notifRes = await api.notifications.getAll().catch(() => null);
+        if (notifRes && notifRes.success && Array.isArray(notifRes.data)) {
+          setDbNotifications(notifRes.data);
+        }
       } else if (path.startsWith('/database') || path.startsWith('/customer-database')) {
         const [newRes, oldRes] = await Promise.all([
           api.database.getNew().catch(() => null),
@@ -453,6 +459,11 @@ export const CRMProvider = ({ children }) => {
         if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
           setBankLogins(loginsRes.data);
         }
+      } else if (path.startsWith('/notifications')) {
+        const notifRes = await api.notifications.getAll().catch(() => null);
+        if (notifRes && notifRes.success && Array.isArray(notifRes.data)) {
+          setDbNotifications(notifRes.data);
+        }
       } else if (path.startsWith('/dashboard') || path === '/' || path === '') {
         // Lightweight dashboard fetch: attendance, holidays, active customers & bank logins (for 2-day reminders)
         const [attRes, custRes, holRes, loginsRes] = await Promise.all([
@@ -470,6 +481,11 @@ export const CRMProvider = ({ children }) => {
         }
         if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
           setBankLogins(loginsRes.data);
+        }
+      } else if (path.startsWith('/notifications')) {
+        const notifRes = await api.notifications.getAll().catch(() => null);
+        if (notifRes && notifRes.success && Array.isArray(notifRes.data)) {
+          setDbNotifications(notifRes.data);
         }
       }
     } catch (err) {
@@ -498,14 +514,18 @@ export const CRMProvider = ({ children }) => {
         Promise.all([
           api.attendance.getAll().catch(() => null),
           api.holidays.getAll().catch(() => null),
-          attempt === 0 ? api.bankLogins.getAll().catch(() => null) : Promise.resolve(null)
-        ]).then(([attRes, holRes, loginsRes]) => {
+          attempt === 0 ? api.bankLogins.getAll().catch(() => null) : Promise.resolve(null),
+          attempt === 0 ? api.notifications.getAll().catch(() => null) : Promise.resolve(null)
+        ]).then(([attRes, holRes, loginsRes, notifRes]) => {
           if (cancelled) return;
           if (holRes && holRes.success && Array.isArray(holRes.data)) {
             setHolidays(holRes.data);
           }
           if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
             setBankLogins(loginsRes.data);
+          }
+          if (notifRes && notifRes.success && Array.isArray(notifRes.data)) {
+            setDbNotifications(notifRes.data);
           }
           const loaded = applyAttendanceResponse(attRes);
           if (!loaded && attempt < 2) {
@@ -516,12 +536,13 @@ export const CRMProvider = ({ children }) => {
       fetchAttendanceWithRetry(0);
     } else {
       setEmployees([]);
+      setDbNotifications([]);
       setLiveNotifications([]);
     }
 
     if (socket) {
       const socketEvents = [
-        'call:locks_updated', 'notification:new',
+        'call:locks_updated', 'notification:new', 'notification:deleted', 'notification:read', 'notification:read_all',
         'customer:created', 'customer:updated', 'customer:deleted', 'customer:mapped',
         'customer:doc_added', 'customer:doc_deleted',
         'database:new_created', 'database:old_created',
@@ -562,18 +583,40 @@ export const CRMProvider = ({ children }) => {
 
         const liveItem = {
           id: payload.id || `notif-live-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          notifKey: payload.notifKey || payload.id || '',
           type,
           category: payload.category || 'Real-time Update',
           title: payload.title || 'New CRM Notification',
           message: payload.message || '',
           time: 'Just now',
           link: payload.link || defaultLink,
+          customerId: payload.customerId || '',
           priority: payload.priority || 'high',
+          isRead: Boolean(payload.isRead),
           createdAt: payload.createdAt || new Date().toISOString()
         };
 
+        setDbNotifications(prev => [
+          liveItem,
+          ...(prev || []).filter(n => n && n.id !== liveItem.id && (!liveItem.notifKey || n.notifKey !== liveItem.notifKey))
+        ].slice(0, 150));
         setLiveNotifications(prev => [liveItem, ...(prev || []).filter(n => n && n.id !== liveItem.id)].slice(0, 50));
         showToast(liveItem.message ? `${liveItem.title} — ${liveItem.message}` : liveItem.title, 'info');
+      });
+
+      socket.on('notification:deleted', (data) => {
+        if (!data) return;
+        setDbNotifications(prev => (prev || []).filter(n => n && n.id !== data.id && (!data.notifKey || n.notifKey !== data.notifKey)));
+        setLiveNotifications(prev => (prev || []).filter(n => n && n.id !== data.id && (!data.notifKey || n.notifKey !== data.notifKey)));
+      });
+
+      socket.on('notification:read', (data) => {
+        if (!data || !data.id) return;
+        setDbNotifications(prev => (prev || []).map(n => (n && (n.id === data.id || n.notifKey === data.id)) ? { ...n, isRead: true } : n));
+      });
+
+      socket.on('notification:read_all', () => {
+        setDbNotifications(prev => (prev || []).map(n => n ? { ...n, isRead: true } : n));
       });
 
       socket.on('database:new_created', (item) => {
@@ -3430,7 +3473,21 @@ export const CRMProvider = ({ children }) => {
         isLockedByOther,
         refreshData,
         refreshMenuData,
+        dbNotifications,
         liveNotifications,
+        markNotificationRead: async (id) => {
+          if (!id) return;
+          setDbNotifications(prev => (prev || []).map(n => (n && (n.id === id || n.notifKey === id)) ? { ...n, isRead: true } : n));
+          try { await api.notifications.markRead(id); } catch {}
+        },
+        markAllNotificationsRead: async () => {
+          setDbNotifications(prev => (prev || []).map(n => n ? { ...n, isRead: true } : n));
+          try { await api.notifications.markAllRead(); } catch {}
+        },
+        resetNotificationsRead: async () => {
+          setDbNotifications(prev => (prev || []).map(n => n ? { ...n, isRead: false } : n));
+          try { await api.notifications.resetRead(); } catch {}
+        },
         isInitialLoadDone,
         isAttendanceLoaded
       }}

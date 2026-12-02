@@ -68,17 +68,21 @@ export const NotificationsMenu = () => {
       attendance: crm.attendance,
       holidays: crm.holidays,
       regularizations: crm.regularizations,
+      dbNotifications: crm.dbNotifications,
       liveNotifications: crm.liveNotifications,
       isAttendanceLoaded: crm.isAttendanceLoaded
     });
   }, [currentUser, crm]);
 
+  const isItemRead = (n) => Boolean(n?.isRead) || readIds.includes(n?.id);
+
   const unreadCount = useMemo(() => {
-    return allNotifications.filter(n => !readIds.includes(n.id)).length;
+    return allNotifications.filter(n => !Boolean(n?.isRead) && !readIds.includes(n?.id)).length;
   }, [allNotifications, readIds]);
 
-  // Sync read IDs
+  // Sync read IDs (persisted in backend DB + sessionStorage fallback for client-only reminders)
   const markAsRead = (id) => {
+    crm.markNotificationRead?.(id);
     if (readIds.includes(id)) return;
     const updated = [...readIds, id];
     setReadIds(updated);
@@ -91,6 +95,7 @@ export const NotificationsMenu = () => {
   };
 
   const markAllAsRead = () => {
+    crm.markAllNotificationsRead?.();
     const allIds = allNotifications.map(n => n.id);
     setReadIds(allIds);
     try {
@@ -124,7 +129,7 @@ export const NotificationsMenu = () => {
 
   const filteredNotifications = useMemo(() => {
     if (activeFilter === 'unread') {
-      return allNotifications.filter(n => !readIds.includes(n.id));
+      return allNotifications.filter(n => !Boolean(n?.isRead) && !readIds.includes(n?.id));
     }
     if (activeFilter === 'reminders') {
       return allNotifications.filter(n => n.type === 'reminder' || n.type === 'bank_login');
@@ -254,7 +259,7 @@ export const NotificationsMenu = () => {
               </div>
             ) : (
               filteredNotifications.map(item => {
-                const isRead = readIds.includes(item.id);
+                const isRead = isItemRead(item);
                 return (
                   <div
                     key={item.id}

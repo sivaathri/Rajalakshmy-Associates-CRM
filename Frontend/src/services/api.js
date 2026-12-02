@@ -206,6 +206,14 @@ export const api = {
     delete: (id) => request(`/holidays/${id}`, { method: 'DELETE' })
   },
 
+  // Notifications (DB-backed per user)
+  notifications: {
+    getAll: (params) => request(withQuery('/notifications', params)),
+    markRead: (id) => request(`/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' }),
+    markAllRead: () => request('/notifications/read-all', { method: 'PATCH' }),
+    resetRead: () => request('/notifications/reset-read', { method: 'PATCH' })
+  },
+
   // Users
   users: {
     getAll: (params) => request(withQuery('/users', params)),

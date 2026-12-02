@@ -143,6 +143,30 @@ async function ensureSchemaUpgrades() {
       ).catch(() => {});
     }
 
+    // 6. Create per-user persistent notifications table
+    await query(`
+      CREATE TABLE IF NOT EXISTS \`notifications\` (
+        \`id\` VARCHAR(160) NOT NULL PRIMARY KEY,
+        \`userId\` VARCHAR(60) NOT NULL,
+        \`notifKey\` VARCHAR(160) NULL,
+        \`type\` VARCHAR(50) NOT NULL DEFAULT 'info',
+        \`category\` VARCHAR(80) NOT NULL DEFAULT 'General',
+        \`title\` VARCHAR(255) NOT NULL,
+        \`message\` TEXT NULL,
+        \`link\` VARCHAR(255) NULL,
+        \`customerId\` VARCHAR(100) NULL,
+        \`priority\` VARCHAR(20) NOT NULL DEFAULT 'medium',
+        \`entityType\` VARCHAR(50) NULL,
+        \`entityId\` VARCHAR(100) NULL,
+        \`isRead\` TINYINT(1) NOT NULL DEFAULT 0,
+        \`readAt\` DATETIME NULL,
+        \`createdAt\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY \`uniq_user_notif_key\` (\`userId\`, \`notifKey\`),
+        INDEX \`idx_notif_user_created\` (\`userId\`, \`createdAt\`),
+        INDEX \`idx_notif_user_read\` (\`userId\`, \`isRead\`)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
     await exportSchemaSql().catch((err) => {
       console.warn('[Schema Upgrade] Could not auto-update schema.sql:', err.message);
     });

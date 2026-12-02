@@ -67,16 +67,20 @@ export const NotificationsPage = () => {
       attendance: crm.attendance,
       holidays: crm.holidays,
       regularizations: crm.regularizations,
+      dbNotifications: crm.dbNotifications,
       liveNotifications: crm.liveNotifications,
       isAttendanceLoaded: crm.isAttendanceLoaded
     });
   }, [currentUser, crm]);
 
+  const isItemRead = (n) => Boolean(n?.isRead) || readIds.includes(n?.id);
+
   const unreadCount = useMemo(() => {
-    return allNotifications.filter(n => !readIds.includes(n.id)).length;
+    return allNotifications.filter(n => !Boolean(n?.isRead) && !readIds.includes(n?.id)).length;
   }, [allNotifications, readIds]);
 
   const markAsRead = (id) => {
+    crm.markNotificationRead?.(id);
     if (readIds.includes(id)) return;
     const updated = [...readIds, id];
     setReadIds(updated);
@@ -89,6 +93,7 @@ export const NotificationsPage = () => {
   };
 
   const markAllAsRead = () => {
+    crm.markAllNotificationsRead?.();
     const allIds = allNotifications.map(n => n.id);
     setReadIds(allIds);
     try {
@@ -101,6 +106,7 @@ export const NotificationsPage = () => {
   };
 
   const clearAllRead = () => {
+    crm.resetNotificationsRead?.();
     setReadIds([]);
     try {
       sessionStorage.removeItem(storageKey);
@@ -113,7 +119,7 @@ export const NotificationsPage = () => {
 
   const filteredNotifications = useMemo(() => {
     return allNotifications.filter(item => {
-      const isRead = readIds.includes(item.id);
+      const isRead = isItemRead(item);
       if (filterType === 'unread' && isRead) return false;
       if (filterType !== 'all' && filterType !== 'unread' && item.category !== filterType) {
         return false;
@@ -249,7 +255,7 @@ export const NotificationsPage = () => {
           </div>
         ) : (
           filteredNotifications.map((item) => {
-            const isRead = readIds.includes(item.id);
+            const isRead = isItemRead(item);
             return (
               <div
                 key={item.id}

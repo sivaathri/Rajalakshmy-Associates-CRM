@@ -1,6 +1,7 @@
 const leadModel = require('../models/leadModel');
+const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent, emitToUser } = require('../socket/socketHandler');
+const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const leadController = {
@@ -72,8 +73,8 @@ const leadController = {
       const targetUserId = lead.docCollectionAssigneeId || lead.assignedToId;
       if (targetUserId) {
         const isCollectDocs = lead.assignmentType === 'collect_docs';
-        emitToUser(targetUserId, 'notification:new', {
-          id: isCollectDocs ? `notif-assign-doc-${lead.id}` : `notif-assign-case-${lead.id}`,
+        await notificationModel.upsertForUser(targetUserId, {
+          notifKey: isCollectDocs ? `notif-assign-doc-${lead.id}` : `notif-assign-case-${lead.id}`,
           type: 'lead_assign',
           category: 'Assign Lead',
           title: isCollectDocs
@@ -81,7 +82,10 @@ const leadController = {
             : `Assigned Lead: ${lead.customerName}`,
           message: `${lead.mobile} assigned to you${lead.assignedByName ? ` by ${lead.assignedByName}` : ''}.`,
           link: '/assigned-leads',
-          priority: 'high'
+          priority: 'high',
+          entityType: 'lead',
+          entityId: lead.id,
+          createdAt: lead.createdAt || new Date().toISOString()
         });
       }
       return res.status(201).json({ success: true, message: 'Lead created successfully', data: lead });
@@ -96,8 +100,8 @@ const leadController = {
       emitEvent('lead:updated', lead);
       if (lead && lead.assignedToId && req.body.assignedToId) {
         const isCollectDocs = lead.assignmentType === 'collect_docs';
-        emitToUser(lead.assignedToId, 'notification:new', {
-          id: isCollectDocs ? `notif-assign-doc-${lead.id}` : `notif-assign-case-${lead.id}`,
+        await notificationModel.upsertForUser(lead.assignedToId, {
+          notifKey: isCollectDocs ? `notif-assign-doc-${lead.id}` : `notif-assign-case-${lead.id}`,
           type: 'lead_assign',
           category: 'Assign Lead',
           title: isCollectDocs
@@ -105,17 +109,24 @@ const leadController = {
             : `Assigned Lead: ${lead.customerName}`,
           message: `${lead.mobile} (${lead.status || 'Assigned'})`,
           link: '/assigned-leads',
-          priority: 'high'
+          priority: 'high',
+          entityType: 'lead',
+          entityId: lead.id,
+          createdAt: new Date().toISOString()
         });
       }
       if (lead && lead.docCollectionStatus === 'Documents Collected' && lead.docCollectionAssignedById) {
-        emitToUser(lead.docCollectionAssignedById, 'notification:new', {
-          id: `notif-doc-collected-${lead.id}`,
+        await notificationModel.upsertForUser(lead.docCollectionAssignedById, {
+          notifKey: `notif-doc-collected-${lead.id}`,
           type: 'status',
           category: 'Assign Lead',
           title: `Documents Collected: ${lead.customerName}`,
           message: `${lead.docCollectionAssigneeName || 'Assignee'} completed document collection.`,
-          link: '/telecalling'
+          link: '/telecalling',
+          priority: 'medium',
+          entityType: 'lead',
+          entityId: lead.id,
+          createdAt: new Date().toISOString()
         });
       }
       return res.json({ success: true, message: 'Lead updated successfully', data: lead });

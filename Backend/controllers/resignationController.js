@@ -1,6 +1,7 @@
 const resignationModel = require('../models/resignationModel');
+const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent, emitToRole, emitToUser } = require('../socket/socketHandler');
+const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const resignationController = {
@@ -30,14 +31,17 @@ const resignationController = {
     try {
       const item = await resignationModel.create(req.body);
       emitEvent('resignation:submitted', item);
-      emitToRole('admin', 'notification:new', {
-        id: `notif-res-${item.id}`,
+      await notificationModel.createForRoles(['admin'], {
+        notifKey: `notif-res-${item.id}`,
         type: 'approval',
         category: 'Resignation',
         title: `Resignation Notice: ${item.employeeName}`,
         message: `${item.department || 'Operations'} - ${item.reason || 'Notice submitted'}`,
         link: '/resignation',
-        priority: 'high'
+        priority: 'high',
+        entityType: 'resignation',
+        entityId: item.id,
+        createdAt: item.createdAt || new Date().toISOString()
       });
       return res.status(201).json({ success: true, message: 'Resignation notice submitted', data: item });
     } catch (error) {
@@ -50,9 +54,10 @@ const resignationController = {
       const { status, actionedBy, actionRemarks } = req.body;
       const item = await resignationModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
       emitEvent('resignation:status_updated', item);
+      await notificationModel.deleteByKey(`notif-res-${item.id}`);
       const isAppr = status === 'Approved';
-      emitToUser(item.employeeId, 'notification:new', {
-        id: `notif-res-stat-${item.id}`,
+      await notificationModel.upsertForUser(item.employeeId, {
+        notifKey: `notif-res-stat-${item.id}`,
         type: isAppr ? 'status' : 'alert',
         category: 'Resignation',
         title: isAppr ? 'Resignation Notice Accepted' : 'Resignation Notice Declined',
@@ -60,7 +65,10 @@ const resignationController = {
           ? `Your resignation notice submitted on ${item.resignationDate || 'recent date'} has been accepted.`
           : `Your resignation notice was declined.${actionRemarks ? ` Remarks: ${actionRemarks}` : ''}`,
         link: '/resignation',
-        priority: isAppr ? 'medium' : 'high'
+        priority: isAppr ? 'medium' : 'high',
+        entityType: 'resignation',
+        entityId: item.id,
+        createdAt: item.actionedAt || new Date().toISOString()
       });
       return res.json({ success: true, message: `Resignation notice marked as ${status}`, data: item });
     } catch (error) {

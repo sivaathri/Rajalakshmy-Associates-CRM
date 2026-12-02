@@ -29,6 +29,7 @@ const holidayRoutes = require('./routes/holidayRoutes');
 const userRoutes = require('./routes/userRoutes');
 const initRoutes = require('./routes/initRoutes');
 const databaseRoutes = require('./routes/databaseRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 
 const app = express();
 const server = http.createServer(app);
@@ -135,6 +136,7 @@ app.use('/api/performance', performanceRoutes);
 app.use('/api/holidays', holidayRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/database', databaseRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // 404 Handler
 app.use((req, res) => {

@@ -11,6 +11,7 @@ const advanceModel = require('../models/advanceModel');
 const resignationModel = require('../models/resignationModel');
 const performanceModel = require('../models/performanceModel');
 const holidayModel = require('../models/holidayModel');
+const notificationModel = require('../models/notificationModel');
 
 const { query } = require('../config/db');
 
@@ -33,7 +34,8 @@ const initController = {
         advanceAmounts,
         resignations,
         performanceCases,
-        holidays
+        holidays,
+        notifications
       ] = await Promise.all([
         userModel.getAll(),
         customerModel.getAll(user?.id, user?.role, user?.name),
@@ -47,7 +49,8 @@ const initController = {
         isStaff ? query(`SELECT * FROM advance_amounts WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]) : advanceModel.getAll(),
         isStaff ? query(`SELECT * FROM resignations WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]) : resignationModel.getAll(),
         isStaff ? query(`SELECT * FROM performance_cases WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]) : performanceModel.getAll(),
-        holidayModel.getAll()
+        holidayModel.getAll(),
+        user?.id ? notificationModel.syncForUser(user) : Promise.resolve([])
       ]);
 
       return res.json({
@@ -65,7 +68,8 @@ const initController = {
           advanceAmounts,
           resignations,
           performanceCases,
-          holidays
+          holidays,
+          notifications
         }
       });
     } catch (error) {

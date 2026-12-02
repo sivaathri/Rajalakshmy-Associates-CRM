@@ -445,6 +445,31 @@ CREATE TABLE IF NOT EXISTS `holidays` (
   KEY `idx_holiday_date` (`date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- --------------------------------------------------------
+-- Table structure for `notifications`
+-- --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `notifications` (
+  `id` varchar(160) NOT NULL,
+  `userId` varchar(60) NOT NULL,
+  `notifKey` varchar(160) DEFAULT NULL,
+  `type` varchar(50) NOT NULL DEFAULT 'info',
+  `category` varchar(80) NOT NULL DEFAULT 'General',
+  `title` varchar(255) NOT NULL,
+  `message` text DEFAULT NULL,
+  `link` varchar(255) DEFAULT NULL,
+  `customerId` varchar(100) DEFAULT NULL,
+  `priority` varchar(20) NOT NULL DEFAULT 'medium',
+  `entityType` varchar(50) DEFAULT NULL,
+  `entityId` varchar(100) DEFAULT NULL,
+  `isRead` tinyint(1) NOT NULL DEFAULT 0,
+  `readAt` datetime DEFAULT NULL,
+  `createdAt` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_user_notif_key` (`userId`,`notifKey`),
+  KEY `idx_notif_user_created` (`userId`,`createdAt`),
+  KEY `idx_notif_user_read` (`userId`,`isRead`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Default Admin Account (no mock data)
 INSERT IGNORE INTO `users` (`id`, `name`, `role`, `title`, `department`, `email`, `mobile`, `location`, `status`, `password`)
 VALUES ('admin', 'Admin', 'Admin', 'System Administrator', 'Administration', 'admin@rajalakshmy.com', '+91 9840111001', 'Chennai Head Office', 'Active', 'admin123');
