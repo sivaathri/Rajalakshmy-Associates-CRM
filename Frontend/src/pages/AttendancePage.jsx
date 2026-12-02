@@ -731,7 +731,7 @@ export const AttendancePage = ({ initialTab }) => {
             <Calendar className="w-4 h-4 text-burgundy-800" />
             <span>Company Holidays</span>
             {upcomingHolidays.length > 0 && (
-              <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
+              <span className="ml-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-extrabold text-white shadow-sm">
                 {upcomingHolidays.length}
               </span>
             )}
