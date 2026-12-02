@@ -179,10 +179,7 @@ export const AdvanceAmountPage = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-black/30 border border-white/10 px-3 py-1.5 text-center hidden sm:block">
-            <span className="text-[10px] text-white/60 block uppercase font-bold">Total Approved</span>
-            <span className="text-sm font-extrabold text-emerald-300">{formatCurrency(totalAdvanceApproved)}</span>
-          </div>
+          
 
           {!isAdmin && (
             <button
