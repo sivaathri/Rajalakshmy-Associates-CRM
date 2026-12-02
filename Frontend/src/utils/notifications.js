@@ -527,8 +527,9 @@ export const getSystemNotifications = ({
       });
     });
 
-  // 5. Company Declared Holidays Notification for ALL USERS
+  // 5. Company Declared Holidays Notification for ALL USERS (upcoming/today only; passed dates excluded)
   (holidays || [])
+    .filter(h => !h.date || h.date >= todayIso)
     .slice()
     .sort((a, b) => String(b.createdAt || b.date).localeCompare(String(a.createdAt || a.date)))
     .forEach(h => {

@@ -99,11 +99,16 @@ export const AttendancePage = ({ initialTab }) => {
   // Check if today is a company declared holiday
   const todayHoliday = useMemo(() => getHolidayForDate(todayIso, holidays), [todayIso, holidays]);
 
-  // Current Month's Holidays List
+  // Upcoming / Active Holidays (today or future; passed dates excluded)
+  const upcomingHolidays = useMemo(() => {
+    return (holidays || []).filter(h => h.date && h.date >= todayIso);
+  }, [holidays, todayIso]);
+
+  // Current Month's Upcoming Holidays List (passed dates excluded)
   const currentMonthHolidays = useMemo(() => {
     const currentMonthPrefix = todayIso.slice(0, 7); // e.g. "2026-11"
-    return (holidays || []).filter(h => h.date && h.date.startsWith(currentMonthPrefix));
-  }, [holidays, todayIso]);
+    return upcomingHolidays.filter(h => h.date.startsWith(currentMonthPrefix));
+  }, [upcomingHolidays, todayIso]);
 
   // Check if logged-in user has punched in for today (IST)
   const userTodayPunch = useMemo(() => {
@@ -720,9 +725,9 @@ export const AttendancePage = ({ initialTab }) => {
           >
             <Calendar className="w-4 h-4 text-burgundy-800" />
             <span>Company Holidays</span>
-            {currentMonthHolidays.length > 0 && (
-              <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
-                {currentMonthHolidays.length} this month
+            {upcomingHolidays.length > 0 && (
+              <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
+                {upcomingHolidays.length}
               </span>
             )}
           </button>
@@ -3046,7 +3051,7 @@ export const AttendancePage = ({ initialTab }) => {
                 <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                   <span className="font-bold text-slate-900 text-xs uppercase tracking-wide flex items-center gap-1.5">
                     <Calendar className="w-4 h-4 text-burgundy-800" />
-                    <span>All Declared Holidays ({holidays.length})</span>
+                    <span>Upcoming Declared Holidays ({upcomingHolidays.length})</span>
                   </span>
                   <span className="text-[11px] text-slate-500">
                     Sundays are weekly holidays by default
@@ -3066,14 +3071,14 @@ export const AttendancePage = ({ initialTab }) => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {holidays.length === 0 ? (
+                      {upcomingHolidays.length === 0 ? (
                         <tr>
                           <td colSpan={isAdmin ? 6 : 5} className="px-4 py-8 text-center text-slate-400 italic">
-                            No holidays have been declared yet.
+                            No upcoming holidays declared.
                           </td>
                         </tr>
                       ) : (
-                        holidays
+                        upcomingHolidays
                           .slice()
                           .sort((a, b) => a.date.localeCompare(b.date))
                           .map(h => {

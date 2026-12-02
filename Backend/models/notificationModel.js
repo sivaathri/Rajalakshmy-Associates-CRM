@@ -559,9 +559,13 @@ const notificationModel = {
         }
       }
 
-      // 5. Company Holidays (All Users)
+      // 5. Company Holidays (All Users — upcoming/today only; remove passed holiday notifications)
       const holidays = await query(`SELECT * FROM holidays ORDER BY createdAt DESC LIMIT 15`).catch(() => []);
       for (const h of holidays) {
+        if (h.date && h.date < todayIso) {
+          await query(`DELETE FROM notifications WHERE userId = ? AND notifKey = ?`, [userId, `notif-holiday-${h.id}`]).catch(() => {});
+          continue;
+        }
         await insertQuiet({
           notifKey: `notif-holiday-${h.id}`,
           type: 'holiday',
