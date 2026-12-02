@@ -29,11 +29,13 @@ import {
   Plus,
   GitBranch,
   Eye,
-  FileCheck2
+  FileCheck2,
+  RefreshCw
 } from 'lucide-react';
 import { AddDatabaseRecordModal } from '../components/database/AddDatabaseRecordModal';
 import { DocsCollectedConfirmModal } from '../components/common/DocsCollectedConfirmModal';
 import { NumberLifecycleModal } from '../components/common/NumberLifecycleModal';
+import { FadeArc } from '../components/common/FadeArc';
 import {
   PieChart,
   Pie,
@@ -116,6 +118,7 @@ export const TelecallingPage = () => {
   const [searchMyNumbers, setSearchMyNumbers] = useState('');
   const [confirmDocsTarget, setConfirmDocsTarget] = useState(null);
   const [docUpdateCounter, setDocUpdateCounter] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleMarkQueueDocsCollected = async (item) => {
     await updateCustomer(item.id, { docCollectionStatus: 'Documents Collected' });
@@ -619,7 +622,9 @@ export const TelecallingPage = () => {
     totalItems: serverTotalQueue,
     currentPage: queuePage,
     setCurrentPage: setQueuePage,
-    itemsPerPage
+    itemsPerPage,
+    loading: loadingQueue,
+    reload: reloadQueue
   } = useServerPagination(fetchQueueFn, {
     pageSize: 15,
     enabled: activeTab === 'queue',
@@ -649,7 +654,9 @@ export const TelecallingPage = () => {
     rows: paginatedHistory,
     totalItems: serverTotalHistory,
     currentPage: historyPage,
-    setCurrentPage: setHistoryPage
+    setCurrentPage: setHistoryPage,
+    loading: loadingHistory,
+    reload: reloadHistory
   } = useServerPagination(api.telecalling.getAllCalls, {
     pageSize: 15,
     enabled: activeTab === 'history',
@@ -683,7 +690,9 @@ export const TelecallingPage = () => {
     rows: paginatedMyNumbers,
     totalItems: serverTotalMyNumbers,
     currentPage: myNumbersPage,
-    setCurrentPage: setMyNumbersPage
+    setCurrentPage: setMyNumbersPage,
+    loading: loadingMyNumbers,
+    reload: reloadMyNumbers
   } = useServerPagination(api.customers.getAll, {
     pageSize: 15,
     enabled: activeTab === 'my-numbers',
@@ -1003,6 +1012,32 @@ export const TelecallingPage = () => {
         >
           <History className="w-4 h-4 text-blue-600" />
           <span>Call Logs & Reports ({filteredCalls.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={async () => {
+            setIsRefreshing(true);
+            try {
+              const jobs = [refreshMenuData?.('/telecalling')];
+              if (activeTab === 'queue') jobs.push(reloadQueue());
+              else if (activeTab === 'history') jobs.push(reloadHistory());
+              else if (activeTab === 'my-numbers') jobs.push(reloadMyNumbers());
+              await Promise.all(jobs);
+            } finally {
+              setIsRefreshing(false);
+            }
+          }}
+          disabled={isRefreshing || loadingQueue || loadingHistory || loadingMyNumbers}
+          className="ml-auto my-1.5 flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition cursor-pointer disabled:opacity-60"
+          title="Refresh telecalling data"
+        >
+          {(isRefreshing || loadingQueue || loadingHistory || loadingMyNumbers) ? (
+            <FadeArc className="w-3.5 h-3.5 text-burgundy-800" />
+          ) : (
+            <RefreshCw className="w-3.5 h-3.5 text-burgundy-800" />
+          )}
+          <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
         </button>
       </div>
 
