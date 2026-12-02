@@ -3146,19 +3146,8 @@ export const AttendancePage = ({ initialTab }) => {
               </div>
             </div>
 
-            {/* Modal Footer */}
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs shrink-0">
-              <span className="text-slate-500 text-[11px]">
-                Company holidays are automatically excluded from monthly working days, daily punch requirements, and leave deductions.
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowHolidayModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold transition cursor-pointer"
-              >
-                Close Calendar
-              </button>
-            </div>
+           
+           
           </div>
         </div>
       )}
