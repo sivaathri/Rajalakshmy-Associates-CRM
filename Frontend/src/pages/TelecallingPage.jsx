@@ -362,43 +362,16 @@ export const TelecallingPage = () => {
       });
   }, [leads, customers, bankLogins, currentUser?.id, selectedDb, selectedType, searchQueue]);
 
-  // Active RMs sorted deterministically so each RM gets a distinct Queue Leads order
-  // and concurrent RMs don't dial the same #1 contact at the same time
-  const rmQueueInfo = useMemo(() => {
-    const activeRMs = (employees || [])
-      .filter(e => e.role === 'RM' && e.status !== 'Inactive')
-      .sort((a, b) => String(a.id || '').localeCompare(String(b.id || '')));
-
-    const rmCount = Math.max(activeRMs.length, 1);
-    let rmIndex = currentUser?.id
-      ? activeRMs.findIndex(e => e.id === currentUser.id)
-      : -1;
-
-    if (rmIndex === -1 && currentUser?.id) {
-      let hash = 0;
-      const uid = String(currentUser.id);
-      for (let i = 0; i < uid.length; i++) {
-        hash = (hash * 31 + uid.charCodeAt(i)) >>> 0;
-      }
-      rmIndex = hash % rmCount;
-    }
-
-    return { rmCount, rmIndex: Math.max(rmIndex, 0) };
-  }, [employees, currentUser?.id]);
-
-  // Stable bucket index per customer ID so actioning a lead doesn't reshuffle other RMs' queues
-  const getCustomerBucket = (customer, rmCount) => {
-    const rawKey = String(customer.id || customer.mobile || customer.name || '');
-    const trailingDigits = rawKey.match(/\d+$/);
-    if (trailingDigits) {
-      return parseInt(trailingDigits[0], 10) % rmCount;
-    }
+  // Per-user deterministic hash so each RM sees Queue Leads in a distinct mingled order
+  // and concurrent RMs don't dial the same contacts in the same sequence
+  const getUserContactMixScore = (userId, customer) => {
+    const seedKey = `${String(userId || 'anon')}::${String(customer.id || customer.databaseId || customer.mobile || customer.name || '')}`;
     let hash = 2166136261;
-    for (let i = 0; i < rawKey.length; i++) {
-      hash ^= rawKey.charCodeAt(i);
+    for (let i = 0; i < seedKey.length; i++) {
+      hash ^= seedKey.charCodeAt(i);
       hash = Math.imul(hash, 16777619) >>> 0;
     }
-    return hash % rmCount;
+    return hash;
   };
 
   // Queue filtered items:
@@ -433,21 +406,19 @@ export const TelecallingPage = () => {
       return true;
     });
 
-    if (activeTab === 'focused' && currentUser?.role === 'RM') {
-      const { rmCount, rmIndex } = rmQueueInfo;
+    if (activeTab === 'focused' && currentUser?.id) {
       return filtered
         .map((item, originalIdx) => {
           const isDirectlyAssigned = item.assignedTo === currentUser.id ? 0 : 1;
-          const bucket = getCustomerBucket(item, rmCount);
-          const rotatedBucket = (bucket - rmIndex + rmCount) % rmCount;
-          return { item, originalIdx, isDirectlyAssigned, rotatedBucket };
+          const mixScore = getUserContactMixScore(currentUser.id, item);
+          return { item, originalIdx, isDirectlyAssigned, mixScore };
         })
         .sort((a, b) => {
           if (a.isDirectlyAssigned !== b.isDirectlyAssigned) {
             return a.isDirectlyAssigned - b.isDirectlyAssigned;
           }
-          if (a.rotatedBucket !== b.rotatedBucket) {
-            return a.rotatedBucket - b.rotatedBucket;
+          if (a.mixScore !== b.mixScore) {
+            return a.mixScore - b.mixScore;
           }
           return a.originalIdx - b.originalIdx;
         })
@@ -455,7 +426,7 @@ export const TelecallingPage = () => {
     }
 
     return filtered;
-  }, [focusedCustomers, assignedCustomers, activeTab, queueFilter, queueOutcomeFilter, searchQueue, currentUser, rmQueueInfo, callLocks]);
+  }, [focusedCustomers, assignedCustomers, activeTab, queueFilter, queueOutcomeFilter, searchQueue, currentUser, callLocks]);
 
   // Queue Leads breakdown counts for Focused Calling filter pills
   const focusedQueueCounts = useMemo(() => {
