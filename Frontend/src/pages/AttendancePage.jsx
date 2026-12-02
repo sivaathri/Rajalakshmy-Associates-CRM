@@ -58,9 +58,14 @@ export const AttendancePage = ({ initialTab }) => {
     regularizations = [],
     requestRegularization,
     approveRegularization,
-    rejectRegularization
+    rejectRegularization,
+    refreshMenuData
   } = useCRM();
   const { currentUser, showToast, canEditOrDelete } = useAuth();
+
+  useEffect(() => {
+    refreshMenuData?.(location?.pathname || '/attendance');
+  }, [location?.pathname, refreshMenuData]);
 
   // Check if logged-in user is Admin / Manager for approvals
   const isAdmin = currentUser?.role === 'Admin' || currentUser?.role === 'Manager';
