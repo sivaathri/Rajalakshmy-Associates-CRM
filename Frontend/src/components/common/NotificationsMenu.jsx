@@ -279,7 +279,7 @@ export const NotificationsMenu = () => {
                         <span className="text-[10px] font-bold uppercase tracking-wider text-burgundy-900 bg-burgundy-50 px-1.5 py-0.5 rounded border border-burgundy-200">
                           {item.category}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-medium shrink-0">
+                        <span className="text-[10px] text-slate-400 font-medium shrink-0 whitespace-nowrap">
                           {item.time}
                         </span>
                       </div>

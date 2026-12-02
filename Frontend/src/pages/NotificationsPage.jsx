@@ -279,7 +279,7 @@ export const NotificationsPage = () => {
                         </span>
                       )}
                     </div>
-                    <span className="text-xs font-semibold text-slate-400">
+                    <span className="text-xs font-semibold text-slate-400 shrink-0 whitespace-nowrap">
                       {item.time}
                     </span>
                   </div>

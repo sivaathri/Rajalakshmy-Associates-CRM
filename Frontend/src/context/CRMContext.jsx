@@ -2159,7 +2159,7 @@ export const CRMProvider = ({ children }) => {
       duration,
       reason: leaveData.reason || '',
       status: 'Pending Approval',
-      requestedAt: todayStr,
+      requestedAt: new Date().toISOString(),
       appliedOn: todayStr,
       actionedBy: '',
       actionedAt: '',
@@ -2197,7 +2197,7 @@ export const CRMProvider = ({ children }) => {
   };
 
   const updateLeaveDecision = async (leaveId, status, remarks = '') => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const nowIso = new Date().toISOString();
     const actor = `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`;
     const defaultRemark = status === 'Approved' ? 'Leave request approved' : 'Leave request declined';
     const finalRemarks = remarks || defaultRemark;
@@ -2206,7 +2206,7 @@ export const CRMProvider = ({ children }) => {
       ...l,
       status,
       actionedBy: actor,
-      actionedAt: todayStr,
+      actionedAt: nowIso,
       actionRemarks: finalRemarks
     } : l));
 
@@ -2389,11 +2389,12 @@ export const CRMProvider = ({ children }) => {
     const finalRemarks = adminRemarks || 'Attendance regularized and approved';
 
     // 1. Update regularization status optimistically
+    const nowIso = new Date().toISOString();
     setRegularizations(prev => (prev || []).map(r => r.id === regId ? {
       ...r,
       status: 'Approved',
       actionedBy: actor,
-      actionedAt: todayStr,
+      actionedAt: nowIso,
       actionRemarks: finalRemarks
     } : r));
 
@@ -2445,7 +2446,7 @@ export const CRMProvider = ({ children }) => {
     const targetReg = regularizations.find(r => r.id === regId);
     if (!targetReg) return;
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const nowIso = new Date().toISOString();
     const actor = `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`;
     const finalRemarks = adminRemarks || 'Regularization request rejected';
 
@@ -2453,7 +2454,7 @@ export const CRMProvider = ({ children }) => {
       ...r,
       status: 'Rejected',
       actionedBy: actor,
-      actionedAt: todayStr,
+      actionedAt: nowIso,
       actionRemarks: finalRemarks
     } : r));
 

@@ -1,4 +1,47 @@
-import { formatDateDDMMYYYY, formatMobileNumber, getISTDateISO, getISTDateDDMMYYYY, isISTSunday } from './formatters';
+import { formatDateDDMMYYYY, formatDateTime, formatMobileNumber, getISTDateISO, getISTDateDDMMYYYY, isISTSunday } from './formatters';
+
+const hasTimeComponent = (val) => {
+  if (typeof val === 'number' && Number.isFinite(val)) return true;
+  const s = String(val || '').trim();
+  return /[T ]\d{2}:\d{2}/.test(s);
+};
+
+const formatNotifDateTime = (tsVal, fallback = '') => {
+  if (!tsVal) return fallback;
+  if (hasTimeComponent(tsVal)) {
+    const raw = String(tsVal).trim();
+    const normalized = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(raw) ? raw.replace(/\s+/, 'T') : raw;
+    const formatted = formatDateTime(normalized);
+    if (formatted && formatted !== '-') return formatted;
+  }
+  const ddmmyyyy = formatDateDDMMYYYY(tsVal);
+  return ddmmyyyy && ddmmyyyy !== '-' ? ddmmyyyy : fallback;
+};
+
+const parseNotifTimestamp = (val) => {
+  if (!val) return 0;
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  const raw = String(val).trim().replace(/^Due:\s*/i, '');
+  if (!raw || /^(recent|pending|approved|new lead|action needed|action required|follow-up due|2-day due)$/i.test(raw)) {
+    return 0;
+  }
+  // DD-MM-YYYY
+  const ddmmyyyy = raw.match(/^(\d{2})-(\d{2})-(\d{4})(?:\s+(.*))?$/);
+  if (ddmmyyyy) {
+    const isoLike = `${ddmmyyyy[3]}-${ddmmyyyy[2]}-${ddmmyyyy[1]}${ddmmyyyy[4] ? `T${ddmmyyyy[4]}` : 'T00:00:00'}`;
+    const parsed = Date.parse(isoLike);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  // YYYY-MM-DD (without time -> treat as start of day)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const parsed = Date.parse(`${raw}T00:00:00`);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  // MySQL DATETIME "YYYY-MM-DD HH:MM:SS"
+  const normalized = /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(raw) ? raw.replace(/\s+/, 'T') : raw;
+  const parsed = Date.parse(normalized);
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
 
 export const getSystemNotifications = ({
   currentUser,
@@ -224,7 +267,7 @@ export const getSystemNotifications = ({
           time: l.appliedOn || l.startDate || 'Pending',
           link: '/attendance',
           priority: 'medium',
-          createdAt: l.appliedOn || todayIso
+          createdAt: l.requestedAt || l.createdAt || l.appliedOn || todayIso
         });
       });
 
@@ -241,13 +284,15 @@ export const getSystemNotifications = ({
           time: r.formattedDate || r.missedDate || 'Pending',
           link: '/attendance',
           priority: 'high',
-          createdAt: r.requestedAt?.slice(0, 10) || todayIso
+          createdAt: r.requestedAt || r.createdAt || todayIso
         });
       });
 
     // Recent Regularization Decisions for Admin
     (regularizations || [])
       .filter(r => r.status === 'Approved' || r.status === 'Rejected')
+      .slice()
+      .sort((a, b) => parseNotifTimestamp(b.actionedAt || b.updatedAt || b.requestedAt) - parseNotifTimestamp(a.actionedAt || a.updatedAt || a.requestedAt))
       .slice(0, 10)
       .forEach(r => {
         const isAppr = r.status === 'Approved';
@@ -260,13 +305,15 @@ export const getSystemNotifications = ({
           time: r.actionedAt ? formatDateDDMMYYYY(r.actionedAt) : 'Recent',
           link: '/attendance',
           priority: isAppr ? 'medium' : 'high',
-          createdAt: r.actionedAt || todayIso
+          createdAt: r.actionedAt || r.updatedAt || r.requestedAt || todayIso
         });
       });
 
     // Recent Leave Decisions for Admin
     (leaves || [])
       .filter(l => l.status === 'Approved' || l.status === 'Rejected')
+      .slice()
+      .sort((a, b) => parseNotifTimestamp(b.actionedAt || b.updatedAt || b.requestedAt) - parseNotifTimestamp(a.actionedAt || a.updatedAt || a.requestedAt))
       .slice(0, 10)
       .forEach(l => {
         const isAppr = l.status === 'Approved';
@@ -282,7 +329,7 @@ export const getSystemNotifications = ({
           time: l.actionedAt ? formatDateDDMMYYYY(l.actionedAt) : 'Recent',
           link: '/attendance',
           priority: isAppr ? 'medium' : 'high',
-          createdAt: l.actionedAt || todayIso
+          createdAt: l.actionedAt || l.updatedAt || l.requestedAt || todayIso
         });
       });
 
@@ -511,11 +558,34 @@ export const getSystemNotifications = ({
       n => n.id === live.id || (n.title && live.title && n.title.toLowerCase() === live.title.toLowerCase())
     );
     if (!existsInDerived) {
-      notifications.unshift(live);
+      notifications.unshift({
+        ...live,
+        createdAt: live.createdAt || live.timestamp || new Date().toISOString()
+      });
     }
   });
 
-  return notifications;
+  // Sort all notifications strictly newest-first (most recent on top)
+  notifications.sort((a, b) => {
+    const tA = parseNotifTimestamp(a.createdAt || a.timestamp || a.time);
+    const tB = parseNotifTimestamp(b.createdAt || b.timestamp || b.time);
+    if (tB !== tA) return tB - tA;
+    return String(b.id || '').localeCompare(String(a.id || ''));
+  });
+
+  // Ensure every notification displays date + time when timestamp is available
+  return notifications.map((n) => {
+    const tsSource = n.createdAt || n.timestamp;
+    if (hasTimeComponent(tsSource)) {
+      const formatted = formatNotifDateTime(tsSource, n.time);
+      if (String(n.time || '').startsWith('Due:')) {
+        const duePart = formatDateDDMMYYYY(String(n.time).replace(/^Due:\s*/i, '').trim());
+        return { ...n, time: `Due: ${duePart} • ${formatted.split(' ').slice(1).join(' ')}` };
+      }
+      return { ...n, time: formatted };
+    }
+    return n;
+  });
 };
 
 export const getNotificationNavState = (item) => {
