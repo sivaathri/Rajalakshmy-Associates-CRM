@@ -37,7 +37,7 @@ const advanceController = {
         category: 'Advance Request',
         title: `Advance Request: ${item.employeeName}`,
         message: `₹${Number(item.requestedAmount).toLocaleString('en-IN')} - ${item.reason || 'Pending'}`,
-        link: '/advance',
+        link: '/advance-requests',
         priority: 'medium',
         entityType: 'advance',
         entityId: item.id,

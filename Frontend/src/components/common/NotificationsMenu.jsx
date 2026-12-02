@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCRM } from '../../context/CRMContext';
-import { getSystemNotifications, getNotificationNavState } from '../../utils/notifications';
+import { getSystemNotifications, getNotificationNavState, getNotificationNavLink } from '../../utils/notifications';
 import {
   Bell,
   CheckCheck,
@@ -267,8 +267,9 @@ export const NotificationsMenu = () => {
                       markAsRead(item.id);
                       setIsOpen(false);
                       if (item.link) {
+                        const targetLink = getNotificationNavLink(item, currentUser);
                         const navState = getNotificationNavState(item);
-                        navigate(item.link, navState ? { state: navState } : undefined);
+                        navigate(targetLink, navState ? { state: navState } : undefined);
                       }
                     }}
                     className={`p-3 transition cursor-pointer flex items-start gap-3 hover:bg-[#FAF6EF]/60 ${

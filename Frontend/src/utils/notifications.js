@@ -622,6 +622,20 @@ export const getSystemNotifications = ({
   });
 };
 
+export const getNotificationNavLink = (item, currentUser) => {
+  const rawLink = item?.link || '';
+  if (!rawLink) return '';
+  const roleLower = String(currentUser?.role || '').toLowerCase().trim();
+  const isStrictAdmin = roleLower === 'admin' || roleLower.includes('admin');
+  if (isStrictAdmin && rawLink === '/attendance') {
+    return '/approve-leaves';
+  }
+  if ((isStrictAdmin || roleLower === 'manager') && rawLink === '/advance') {
+    return '/advance-requests';
+  }
+  return rawLink;
+};
+
 export const getNotificationNavState = (item) => {
   if (!item) return undefined;
   if (item.state) return item.state;

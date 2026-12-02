@@ -37,6 +37,7 @@ const holidayController = {
   async delete(req, res) {
     try {
       await holidayModel.delete(req.params.id);
+      await notificationModel.deleteByKey(`notif-holiday-${req.params.id}`);
       emitEvent('holiday:deleted', { id: req.params.id });
       return res.json({ success: true, message: 'Holiday deleted' });
     } catch (error) {

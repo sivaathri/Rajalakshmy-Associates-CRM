@@ -239,7 +239,7 @@ export const AttendancePage = ({ initialTab }) => {
   const [newHolidayType, setNewHolidayType] = useState('Festival Holiday');
   const [newHolidayNotes, setNewHolidayNotes] = useState('');
 
-  const handleDeclareHoliday = (e) => {
+  const handleDeclareHoliday = async (e) => {
     e.preventDefault();
     if (!newHolidayName.trim()) {
       showToast('Please enter holiday title/occasion.', 'error');
@@ -249,7 +249,7 @@ export const AttendancePage = ({ initialTab }) => {
       showToast('Please select holiday date.', 'error');
       return;
     }
-    const created = addHoliday({
+    const created = await addHoliday({
       name: newHolidayName,
       date: newHolidayDate,
       type: newHolidayType,
@@ -461,7 +461,7 @@ export const AttendancePage = ({ initialTab }) => {
     if (location?.state?.activeSubTab) {
       setActiveSubTab(location.state.activeSubTab);
     }
-  }, [location?.state]);
+  }, [location?.key, location?.state]);
 
   // Default missed date to yesterday
   const defaultMissedDate = useMemo(() => {

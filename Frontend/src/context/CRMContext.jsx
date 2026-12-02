@@ -325,7 +325,7 @@ export const CRMProvider = ({ children }) => {
         if (res && res.success && Array.isArray(res.data)) {
           setActivities(res.data);
         }
-      } else if (path.startsWith('/attendance')) {
+      } else if (path.startsWith('/attendance') || path.startsWith('/approve-leaves')) {
         const [attRes, levRes, regRes, holRes] = await Promise.all([
           api.attendance.getAll().catch(() => null),
           api.leaves.getAll().catch(() => null),
@@ -2286,14 +2286,17 @@ export const CRMProvider = ({ children }) => {
       return null;
     }
     const tempId = `HOL-TMP-${Date.now().toString().slice(-4)}`;
+    const actor = `${currentUser.name} (${currentUser.role})`;
     const newHoliday = {
       id: tempId,
       name: holidayData.name.trim(),
       date: holidayData.date, // format YYYY-MM-DD
       type: holidayData.type || 'Company Declared Holiday',
-      declaredBy: `${currentUser.name} (${currentUser.role})`,
-      createdAt: new Date().toISOString().split('T')[0],
-      notes: holidayData.notes || ''
+      declaredBy: actor,
+      createdBy: actor,
+      createdAt: new Date().toISOString(),
+      notes: holidayData.notes || '',
+      description: holidayData.notes || ''
     };
     setHolidays(prev => {
       const filtered = (prev || []).filter(h => h.date !== newHoliday.date);
@@ -2306,13 +2309,16 @@ export const CRMProvider = ({ children }) => {
           const filtered = (prev || []).filter(h => h.id !== tempId && h.id !== res.data.id && h.date !== res.data.date);
           return [...filtered, res.data].sort((a, b) => a.date.localeCompare(b.date));
         });
+        showToast(`Holiday "${res.data.name}" declared for ${formatDateDDMMYYYY(res.data.date)}! Notification sent to all users.`, 'success');
+        try { window.dispatchEvent(new Event('notifications-read-updated')); } catch {}
+        return res.data;
       }
+      throw new Error(res?.message || 'Failed to save holiday to database.');
     } catch (err) {
+      setHolidays(prev => (prev || []).filter(h => h.id !== tempId));
       showToast(err?.message || 'Failed to save holiday to database.', 'error');
+      return null;
     }
-    showToast(`Holiday "${newHoliday.name}" declared for ${formatDateDDMMYYYY(newHoliday.date)}! Notification sent to all users.`, 'success');
-    try { window.dispatchEvent(new Event('notifications-read-updated')); } catch {}
-    return newHoliday;
   };
 
   const deleteHoliday = async (holidayId) => {

@@ -1,17 +1,40 @@
 const { query } = require('../config/db');
 const { getNextSequentialId } = require('../utils/idGenerator');
 
+const mapHoliday = (row) => {
+  if (!row) return null;
+  return {
+    ...row,
+    notes: row.notes || row.description || '',
+    declaredBy: row.declaredBy || row.createdBy || 'Admin'
+  };
+};
+
 const holidayModel = {
   async getAll() {
-    return query(`SELECT * FROM holidays ORDER BY date ASC`);
+    const rows = await query(`SELECT * FROM holidays ORDER BY date ASC`);
+    return rows.map(mapHoliday);
   },
 
   async getById(id) {
     const rows = await query(`SELECT * FROM holidays WHERE id = ? LIMIT 1`, [id]);
-    return rows[0] || null;
+    return mapHoliday(rows[0] || null);
   },
 
   async create(item) {
+    const existing = await query(`SELECT id FROM holidays WHERE date = ? LIMIT 1`, [item.date]);
+    const notesVal = item.description || item.notes || null;
+    const creatorVal = item.createdBy || item.declaredBy || 'Admin';
+
+    if (existing.length > 0) {
+      const existingId = existing[0].id;
+      await query(
+        `UPDATE holidays SET name = ?, type = ?, description = ?, createdBy = ? WHERE id = ?`,
+        [item.name, item.type || 'Company Declared Holiday', notesVal, creatorVal, existingId]
+      );
+      return this.getById(existingId);
+    }
+
     const id = await getNextSequentialId('holidays', 'HOL');
     await query(
       `INSERT INTO holidays (id, date, name, type, description, createdBy)
@@ -21,8 +44,8 @@ const holidayModel = {
         item.date,
         item.name,
         item.type || 'Company Declared Holiday',
-        item.description || null,
-        item.createdBy || 'Admin'
+        notesVal,
+        creatorVal
       ]
     );
     return this.getById(id);
