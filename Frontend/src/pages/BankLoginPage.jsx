@@ -178,7 +178,8 @@ export const BankLoginPage = () => {
     name: false,
     dob: false,
     business: false,
-    city: false
+    city: false,
+    address: false
   });
 
   // Update Note State
@@ -277,6 +278,16 @@ export const BankLoginPage = () => {
     setCustomerBusiness(cust.business || '');
     setCustomerCity(cust.city || '');
     setCustomerAddress(cust.address || '');
+
+    const custOwner = cust.createdBy || cust.assignedRMId || cust.submittedBy;
+    const isOtherOwner = Boolean(currentUser?.id && custOwner && custOwner !== currentUser.id);
+    setProfileLocks({
+      name: isOtherOwner && Boolean(cName && cName !== 'Unknown / Lead'),
+      dob: isOtherOwner && Boolean(cust.dob || cust.dateOfBirth),
+      business: isOtherOwner && Boolean(cust.business),
+      city: isOtherOwner && Boolean(cust.city),
+      address: isOtherOwner && Boolean(cust.address)
+    });
 
     setViewHistoryLogin(null);
     setRemoteLookupResult(null);
@@ -439,7 +450,7 @@ export const BankLoginPage = () => {
     setCustomerBusiness('');
     setCustomerCity('');
     setCustomerAddress('');
-    setProfileLocks({ name: false, dob: false, business: false, city: false });
+    setProfileLocks({ name: false, dob: false, business: false, city: false, address: false });
   };
 
   // Auto-fill details when user confirms a 10-digit number (keep missing fields editable)
@@ -517,12 +528,20 @@ export const BankLoginPage = () => {
       setCustomerBusiness(fetchedBusiness);
       setCustomerCity(fetchedCity);
       setCustomerAddress(fetchedAddress);
-      // Allow editing pre-filled customer details before submitting bank login
+      // Once Customer Profile Details are created, another user cannot edit existing profile fields
+      const firstLoginOwner = lookupResult.matchedLogins?.[0]?.createdBy || lookupResult.matchedLogins?.[0]?.assignedRMId;
+      const custOwner = lookupResult.matchedCustomer?.submittedBy;
+      const isOtherUserProfile = Boolean(
+        (lookupResult.matchedLogins?.length > 0 || lookupResult.matchedCustomer?.isCustomer) &&
+        currentUser?.id &&
+        ((firstLoginOwner && firstLoginOwner !== currentUser.id) || (custOwner && custOwner !== currentUser.id))
+      );
       setProfileLocks({
-        name: false,
-        dob: false,
-        business: false,
-        city: false
+        name: isOtherUserProfile && Boolean(fetchedName),
+        dob: isOtherUserProfile && Boolean(normalizedDob),
+        business: isOtherUserProfile && Boolean(fetchedBusiness),
+        city: isOtherUserProfile && Boolean(fetchedCity),
+        address: isOtherUserProfile && Boolean(fetchedAddress)
       });
     } else {
       clearCustomerProfileFields();
@@ -760,7 +779,7 @@ export const BankLoginPage = () => {
     setInitialNotes('');
     setShowNumberSuggestions(false);
     setIsNumberConfirmed(false);
-    setProfileLocks({ name: false, dob: false, business: false, city: false });
+    setProfileLocks({ name: false, dob: false, business: false, city: false, address: false });
   };
 
   // 2-Day Update Handler
@@ -1915,11 +1934,17 @@ export const BankLoginPage = () => {
                         </label>
                         <input
                           type="text"
-                          required
-                          placeholder="e.g. No. 12, Gandhi Nagar, Main Road, Chennai - 600001"
+                          required={!profileLocks.address}
+                          readOnly={profileLocks.address}
+                          disabled={profileLocks.address}
+                          placeholder={profileLocks.address ? '' : 'e.g. No. 12, Gandhi Nagar, Main Road, Chennai - 600001'}
                           value={customerAddress}
                           onChange={(e) => setCustomerAddress(e.target.value)}
-                          className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 bg-white"
+                          className={`w-full text-xs rounded-xl border py-2 px-3 transition focus:outline-none ${
+                            profileLocks.address
+                              ? 'bg-slate-100/90 text-slate-700 border-slate-200 cursor-not-allowed select-none font-medium'
+                              : 'bg-white border-slate-300 focus:border-burgundy-800'
+                          }`}
                         />
                       </div>
                     </div>
