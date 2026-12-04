@@ -100,15 +100,11 @@ export const OkFieldVisitsPage = () => {
       {/* Header Banner */}
       <div className="rounded-2xl bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 p-6 text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-gold-300">
-            Admin &amp; Ops Overview
-          </span>
+         
           <h2 className="text-xl md:text-2xl font-extrabold text-white font-corporate mt-0.5">
             OK &amp; Field Visit Contacts
           </h2>
-          <p className="text-xs text-rose-100/90 mt-1">
-            Complete details of all contacts marked as OK or Field Visit, including who created and who actioned each contact.
-          </p>
+          
         </div>
 
         <button
