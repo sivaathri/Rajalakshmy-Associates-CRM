@@ -2126,10 +2126,6 @@ export const CRMProvider = ({ children }) => {
 
   const submitAdvance = async (data) => {
     if (!currentUser) return null;
-    if (currentUser?.role === 'Admin' || String(currentUser?.role || '').toLowerCase() === 'admin') {
-      showToast('Admin accounts do not submit salary advance requests.', 'info');
-      return null;
-    }
     const todayStr = new Date().toISOString().split('T')[0];
     const tempId = `ADV-TMP-${Date.now().toString().slice(-4)}`;
     const newAdv = {
@@ -2171,12 +2167,21 @@ export const CRMProvider = ({ children }) => {
     }
   };
 
-  const updateAdvanceStatus = async (id, status, remarks = '') => {
+  const updateAdvanceStatus = async (id, status, remarks = '', { approvalType = 'Full', approvedAmount = null } = {}) => {
     const actor = `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`;
     const nowIso = new Date().toISOString();
+    const targetAdv = (advanceAmounts || []).find(a => a.id === id);
+    const reqAmt = Number(targetAdv?.requestedAmount || 0);
+    const finalApprovedAmt = status === 'Approved'
+      ? (approvalType === 'Partial' ? Number(approvedAmount || 0) : reqAmt)
+      : 0;
+
     setAdvanceAmounts(prev => (prev || []).map(a => a.id === id ? {
       ...a,
       status,
+      approvalType: status === 'Approved' ? approvalType : null,
+      approvedAmount: finalApprovedAmt,
+      paymentStatus: status === 'Approved' ? 'Pending Payout' : 'Cancelled',
       actionedBy: actor,
       actionedAt: nowIso,
       actionRemarks: remarks || a.actionRemarks || '',
@@ -2188,14 +2193,49 @@ export const CRMProvider = ({ children }) => {
       const res = await api.advances.updateStatus(id, {
         status,
         actionedBy: actor,
-        actionRemarks: remarks || ''
+        actionRemarks: remarks || '',
+        approvalType: status === 'Approved' ? approvalType : undefined,
+        approvedAmount: status === 'Approved' ? finalApprovedAmt : undefined
       });
       if (res && res.success && res.data) {
         setAdvanceAmounts(prev => (prev || []).map(a => a.id === id ? { ...a, ...res.data } : a));
       }
       showToast(`Advance request ${status}`, 'info');
+      return res?.data || true;
     } catch (err) {
       showToast(err?.message || 'Failed to update advance status in database.', 'error');
+      return null;
+    }
+  };
+
+  const recordAdvancePayout = async (id, { paymentMode, paymentReference = '', paymentRemarks = '' }) => {
+    const actor = `${currentUser?.name || 'Ops'} (${currentUser?.role || 'Ops'})`;
+    const nowIso = new Date().toISOString();
+    setAdvanceAmounts(prev => (prev || []).map(a => a.id === id ? {
+      ...a,
+      paymentStatus: 'Paid',
+      paymentMode,
+      paymentReference,
+      paymentRemarks,
+      paidBy: actor,
+      paidAt: nowIso
+    } : a));
+
+    try {
+      const res = await api.advances.recordPayout(id, {
+        paymentMode,
+        paymentReference,
+        paymentRemarks,
+        paidBy: actor
+      });
+      if (res && res.success && res.data) {
+        setAdvanceAmounts(prev => (prev || []).map(a => a.id === id ? { ...a, ...res.data } : a));
+      }
+      showToast(`Advance payout recorded via ${paymentMode}!`, 'success');
+      return res?.data || true;
+    } catch (err) {
+      showToast(err?.message || 'Failed to record payout in database.', 'error');
+      return null;
     }
   };
 
@@ -3559,6 +3599,7 @@ export const CRMProvider = ({ children }) => {
         updateResignationStatus,
         submitAdvance,
         updateAdvanceStatus,
+        recordAdvancePayout,
         punchIn,
         requestLeave,
         approveLeave,

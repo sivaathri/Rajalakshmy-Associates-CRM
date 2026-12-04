@@ -385,6 +385,14 @@ CREATE TABLE IF NOT EXISTS `advance_amounts` (
   `actionRemarks` text DEFAULT NULL,
   `createdAt` datetime DEFAULT current_timestamp(),
   `updatedAt` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `approvalType` varchar(30) DEFAULT NULL,
+  `approvedAmount` decimal(12,2) DEFAULT NULL,
+  `paymentStatus` varchar(40) DEFAULT 'Pending Payout',
+  `paymentMode` varchar(60) DEFAULT NULL,
+  `paymentReference` varchar(150) DEFAULT NULL,
+  `paymentRemarks` text DEFAULT NULL,
+  `paidBy` varchar(150) DEFAULT NULL,
+  `paidAt` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

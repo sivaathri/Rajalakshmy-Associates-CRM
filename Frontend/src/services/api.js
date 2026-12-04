@@ -180,6 +180,7 @@ export const api = {
     getAll: (params) => request(withQuery('/advances', params)),
     request: (data) => request('/advances', { method: 'POST', body: JSON.stringify(data) }),
     updateStatus: (id, data) => request(`/advances/${id}/status`, { method: 'PUT', body: JSON.stringify(data) }),
+    recordPayout: (id, data) => request(`/advances/${id}/payout`, { method: 'PATCH', body: JSON.stringify(data) }),
     delete: (id) => request(`/advances/${id}`, { method: 'DELETE' })
   },
 

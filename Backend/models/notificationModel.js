@@ -510,6 +510,27 @@ const notificationModel = {
         }
       }
 
+      if (roleLower === 'ops' || roleLower === 'operations') {
+        const payoutAdvs = await query(
+          `SELECT * FROM advance_amounts WHERE status = 'Approved' AND (paymentStatus IS NULL OR paymentStatus != 'Paid') ORDER BY createdAt DESC LIMIT 20`
+        ).catch(() => []);
+        for (const a of payoutAdvs) {
+          const amt = Number(a.approvedAmount ?? a.requestedAmount ?? 0);
+          await insertQuiet({
+            notifKey: `notif-adv-payout-${a.id}`,
+            type: 'approval',
+            category: 'Advance Request',
+            title: `Advance Payout Required: ${a.employeeName}`,
+            message: `₹${amt.toLocaleString('en-IN')} (${a.approvalType || 'Full'}) approved — Record payment mode (Online / UPI / Bank Transfer / Cash).`,
+            link: '/advance',
+            priority: 'high',
+            entityType: 'advance_payout',
+            entityId: a.id,
+            createdAt: a.actionedAt || a.createdAt || todayIso
+          });
+        }
+      }
+
       // 3. Personal Status Updates for Current User
       const myLeaves = await query(
         `SELECT * FROM leaves WHERE employeeId = ? AND status IN ('Approved', 'Rejected') ORDER BY COALESCE(actionedAt, updatedAt, createdAt) DESC LIMIT 20`,

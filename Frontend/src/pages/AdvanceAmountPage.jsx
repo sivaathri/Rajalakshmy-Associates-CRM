@@ -23,7 +23,7 @@ import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
 export const AdvanceAmountPage = () => {
-  const { advanceAmounts, submitAdvance, updateAdvanceStatus, refreshMenuData } = useCRM();
+  const { advanceAmounts, submitAdvance, updateAdvanceStatus, recordAdvancePayout, refreshMenuData } = useCRM();
   const { currentUser, showToast } = useAuth();
 
   useEffect(() => {
@@ -34,10 +34,19 @@ export const AdvanceAmountPage = () => {
   const [requestedAmount, setRequestedAmount] = useState('');
   const [reason, setReason] = useState('');
 
-  // Confirmation Modals for Approval and Rejection
+  // Confirmation Modals for Approval, Rejection & Ops Payout
   const [approvingItem, setApprovingItem] = useState(null);
+  const [approvalType, setApprovalType] = useState('Full'); // 'Full' | 'Partial'
+  const [partialAmount, setPartialAmount] = useState('');
+  const [approveRemarks, setApproveRemarks] = useState('');
+
   const [rejectingItem, setRejectingItem] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
+
+  const [payingItem, setPayingItem] = useState(null);
+  const [paymentMode, setPaymentMode] = useState('UPI');
+  const [paymentReference, setPaymentReference] = useState('');
+  const [paymentRemarks, setPaymentRemarks] = useState('');
 
   // Filters State
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'Pending' | 'Approved' | 'Rejected'
@@ -45,7 +54,7 @@ export const AdvanceAmountPage = () => {
   const [dateFilter, setDateFilter] = useState('');
 
   const canReview = currentUser?.role === 'Admin' || currentUser?.role === 'Manager';
-  const isAdmin = currentUser?.role === 'Admin' || String(currentUser?.role || '').toLowerCase() === 'admin';
+  const isOps = ['ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase().trim());
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -64,12 +73,14 @@ export const AdvanceAmountPage = () => {
     }
   };
 
-  // For Admin or Reviewer, show all employee advance requests; for employees, show only their personal requests
+  // For Admin/Manager: all requests; for Ops: own requests + Approved requests awaiting/completed payout; for others: personal requests
   const displayedAdvances = useMemo(() => {
-    return canReview
-      ? advanceAmounts
-      : advanceAmounts.filter(a => a.employeeId === currentUser?.id);
-  }, [canReview, advanceAmounts, currentUser?.id]);
+    if (canReview) return advanceAmounts;
+    if (isOps) {
+      return advanceAmounts.filter(a => a.employeeId === currentUser?.id || a.status === 'Approved');
+    }
+    return advanceAmounts.filter(a => a.employeeId === currentUser?.id);
+  }, [canReview, isOps, advanceAmounts, currentUser?.id]);
 
   // Filtered dataset
   const filteredAdvances = useMemo(() => {
@@ -148,11 +159,65 @@ export const AdvanceAmountPage = () => {
     setCurrentPage(1);
   };
 
+  const openApproveModal = (item) => {
+    setApprovingItem(item);
+    setApprovalType('Full');
+    setPartialAmount(String(item.requestedAmount || ''));
+    setApproveRemarks('');
+  };
+
   const confirmApprove = async () => {
     if (!approvingItem) return;
-    await updateAdvanceStatus(approvingItem.id, 'Approved');
-    setApprovingItem(null);
-    if (showToast) showToast(`Advance request ${approvingItem.id} approved successfully!`, 'success');
+    const reqAmt = Number(approvingItem.requestedAmount || 0);
+    const parsedPartial = Number(partialAmount);
+    if (approvalType === 'Partial') {
+      if (!Number.isFinite(parsedPartial) || parsedPartial <= 0) {
+        alert('Please enter a valid partial amount greater than 0.');
+        return;
+      }
+      if (parsedPartial > reqAmt) {
+        alert(`Partial approved amount cannot be greater than requested amount (₹${reqAmt.toLocaleString('en-IN')}).`);
+        return;
+      }
+    }
+    const res = await updateAdvanceStatus(approvingItem.id, 'Approved', approveRemarks.trim(), {
+      approvalType,
+      approvedAmount: approvalType === 'Partial' ? parsedPartial : reqAmt
+    });
+    if (res) {
+      setApprovingItem(null);
+      setApproveRemarks('');
+      if (showToast) {
+        const finalAmt = approvalType === 'Partial' ? parsedPartial : reqAmt;
+        showToast(`Advance request ${approvingItem.id} approved (${approvalType}: ${formatCurrency(finalAmt)})! Ops & requester notified.`, 'success');
+      }
+    }
+  };
+
+  const openPayoutModal = (item) => {
+    setPayingItem(item);
+    setPaymentMode('UPI');
+    setPaymentReference('');
+    setPaymentRemarks('');
+  };
+
+  const confirmPayout = async (e) => {
+    e.preventDefault();
+    if (!payingItem) return;
+    if (!String(paymentMode || '').trim()) {
+      alert('Please select a payment mode.');
+      return;
+    }
+    const res = await recordAdvancePayout(payingItem.id, {
+      paymentMode: paymentMode.trim(),
+      paymentReference: paymentReference.trim(),
+      paymentRemarks: paymentRemarks.trim()
+    });
+    if (res) {
+      setPayingItem(null);
+      setPaymentReference('');
+      setPaymentRemarks('');
+    }
   };
 
   const confirmReject = async () => {
@@ -179,17 +244,13 @@ export const AdvanceAmountPage = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          
-
-          {!isAdmin && (
-            <button
-              onClick={() => setShowModal(true)}
-              className="flex items-center gap-1.5 rounded-xl bg-gold-500 hover:bg-gold-600 px-4 py-2.5 text-xs font-bold text-amber-950 shadow-md transition active:scale-98"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Request Advance</span>
-            </button>
-          )}
+          <button
+            onClick={() => setShowModal(true)}
+            className="flex items-center gap-1.5 rounded-xl bg-gold-500 hover:bg-gold-600 px-4 py-2.5 text-xs font-bold text-amber-950 shadow-md transition active:scale-98 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Request Advance</span>
+          </button>
         </div>
       </div>
 
@@ -370,7 +431,12 @@ export const AdvanceAmountPage = () => {
                         <span className="text-[10px] text-slate-400 font-mono block">{a.employeeId}</span>
                       </td>
                       <td className="px-4 py-3 font-extrabold text-slate-900 text-sm">
-                        {formatCurrency(a.requestedAmount)}
+                        <div>{formatCurrency(a.requestedAmount)}</div>
+                        {a.status === 'Approved' && (
+                          <div className="text-[10px] font-bold text-emerald-700 mt-0.5">
+                            Approved: {formatCurrency(a.approvedAmount ?? a.requestedAmount)} ({a.approvalType || 'Full'})
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">{formatDate(a.requestDate)}</td>
                       <td className="px-4 py-3 text-slate-600 max-w-xs">{a.reason}</td>
@@ -388,8 +454,8 @@ export const AdvanceAmountPage = () => {
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => setApprovingItem(a)}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-lg shadow-sm transition flex items-center gap-1"
+                                onClick={() => openApproveModal(a)}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs rounded-lg shadow-sm transition flex items-center gap-1 cursor-pointer"
                               >
                                 <Check className="w-3.5 h-3.5" />
                                 <span>Approve</span>
@@ -412,9 +478,31 @@ export const AdvanceAmountPage = () => {
                             </span>
                           )
                         ) : a.status?.toLowerCase().includes('approved') ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                            <CheckCircle className="w-3 h-3 text-emerald-600" /> Disbursed / Approved
-                          </span>
+                          a.paymentStatus === 'Paid' ? (
+                            <div className="inline-flex flex-col items-end">
+                              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-200">
+                                <CheckCircle className="w-3 h-3 text-emerald-600" /> Paid via {a.paymentMode}
+                              </span>
+                              {(a.paymentReference || a.paidBy) && (
+                                <span className="text-[10px] text-slate-500 mt-0.5">
+                                  {a.paymentReference ? `Ref: ${a.paymentReference}` : ''}{a.paymentReference && a.paidBy ? ' • ' : ''}{a.paidBy ? `By ${a.paidBy}` : ''}
+                                </span>
+                              )}
+                            </div>
+                          ) : isOps ? (
+                            <button
+                              type="button"
+                              onClick={() => openPayoutModal(a)}
+                              className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-lg shadow-sm transition inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <CreditCard className="w-3.5 h-3.5" />
+                              <span>Record Payout</span>
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[11px] text-amber-800 font-semibold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                              <Clock className="w-3 h-3 text-amber-600" /> Approved • Pending Ops Payout
+                            </span>
+                          )
                         ) : (
                           <span className="inline-flex items-center gap-1 text-[11px] text-rose-700 font-semibold bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
                             <XCircle className="w-3 h-3 text-rose-600" /> Rejected
@@ -439,8 +527,8 @@ export const AdvanceAmountPage = () => {
         />
       </div>
 
-      {/* Modal 1: Request Advance Form (Employees only) */}
-      {!isAdmin && showModal && createPortal(
+      {/* Modal 1: Request Advance Form (All users including Admin) */}
+      {showModal && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/65 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-800 px-6 py-4 text-white flex items-center justify-between">

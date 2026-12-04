@@ -170,6 +170,16 @@ async function ensureSchemaUpgrades() {
     `);
     await ensureColumn(dbName, 'notifications', 'isDismissed', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER readAt');
 
+    // 7. Ensure advance_amounts supports Full/Partial approval and Ops payout tracking
+    await ensureColumn(dbName, 'advance_amounts', 'approvalType', 'VARCHAR(30) NULL');
+    await ensureColumn(dbName, 'advance_amounts', 'approvedAmount', 'DECIMAL(12,2) NULL');
+    await ensureColumn(dbName, 'advance_amounts', 'paymentStatus', "VARCHAR(40) DEFAULT 'Pending Payout'");
+    await ensureColumn(dbName, 'advance_amounts', 'paymentMode', 'VARCHAR(60) NULL');
+    await ensureColumn(dbName, 'advance_amounts', 'paymentReference', 'VARCHAR(150) NULL');
+    await ensureColumn(dbName, 'advance_amounts', 'paymentRemarks', 'TEXT NULL');
+    await ensureColumn(dbName, 'advance_amounts', 'paidBy', 'VARCHAR(150) NULL');
+    await ensureColumn(dbName, 'advance_amounts', 'paidAt', 'VARCHAR(50) NULL');
+
     await exportSchemaSql().catch((err) => {
       console.warn('[Schema Upgrade] Could not auto-update schema.sql:', err.message);
     });

@@ -8,9 +8,16 @@ const advanceController = {
   async getAll(req, res) {
     try {
       const user = req.user;
+      const roleLower = String(user?.role || '').toLowerCase().trim();
+      const isOps = roleLower === 'ops' || roleLower === 'operations';
       let records;
-      if (user && user.role !== 'Admin' && user.role !== 'Ops') {
+      if (user && roleLower !== 'admin' && roleLower !== 'manager' && !isOps) {
         records = await query(`SELECT * FROM advance_amounts WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]);
+      } else if (user && isOps) {
+        records = await query(
+          `SELECT * FROM advance_amounts WHERE employeeId = ? OR status = 'Approved' ORDER BY createdAt DESC`,
+          [user.id]
+        );
       } else {
         records = await advanceModel.getAll();
       }
@@ -51,30 +58,110 @@ const advanceController = {
 
   async updateStatus(req, res) {
     try {
-      const { status, actionedBy, actionRemarks } = req.body;
-      const item = await advanceModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
+      const { status, actionedBy, actionRemarks, approvalType, approvedAmount } = req.body;
+      const item = await advanceModel.updateStatus(req.params.id, {
+        status,
+        actionedBy,
+        actionRemarks,
+        approvalType,
+        approvedAmount
+      });
       emitEvent('advance:status_updated', item);
       await notificationModel.deleteByKey(`notif-adv-${item.id}`);
       const isAppr = status === 'Approved';
+      const approvedAmt = Number(item.approvedAmount ?? item.requestedAmount ?? 0);
+      const reqAmt = Number(item.requestedAmount || 0);
+      const sanctionLabel = item.approvalType === 'Partial'
+        ? `Partial Approval (₹${approvedAmt.toLocaleString('en-IN')} of ₹${reqAmt.toLocaleString('en-IN')})`
+        : `Full Approval (₹${approvedAmt.toLocaleString('en-IN')})`;
+      const requesterLink = String(item.employeeRole || '').toLowerCase() === 'admin' ? '/advance-requests' : '/advance';
+
       await notificationModel.upsertForUser(item.employeeId, {
         notifKey: `notif-adv-stat-${item.id}`,
         type: isAppr ? 'status' : 'alert',
         category: 'Advance Request',
         title: isAppr
-          ? `Advance Request Approved: ₹${Number(item.requestedAmount || 0).toLocaleString('en-IN')}`
+          ? `Advance Approved: ₹${approvedAmt.toLocaleString('en-IN')}`
           : 'Advance Request Rejected',
         message: isAppr
-          ? `Your advance request for ₹${Number(item.requestedAmount || 0).toLocaleString('en-IN')} has been approved!`
+          ? `Your advance request has been approved (${sanctionLabel}). Ops team will disburse your amount.${actionRemarks ? ` Remarks: ${actionRemarks}` : ''}`
           : `Your advance request was rejected.${actionRemarks ? ` Remarks: ${actionRemarks}` : ''}`,
-        link: '/advance',
+        link: requesterLink,
         priority: isAppr ? 'medium' : 'high',
         entityType: 'advance',
         entityId: item.id,
         createdAt: item.actionedAt || new Date().toISOString()
       });
+
+      if (isAppr) {
+        await notificationModel.createForRoles(['ops', 'operations'], {
+          notifKey: `notif-adv-payout-${item.id}`,
+          type: 'approval',
+          category: 'Advance Request',
+          title: `Advance Payout Required: ${item.employeeName}`,
+          message: `₹${approvedAmt.toLocaleString('en-IN')} (${sanctionLabel}) approved by ${actionedBy || 'Admin'}. Record payment mode (Online / UPI / Bank Transfer / Cash).`,
+          link: '/advance',
+          priority: 'high',
+          entityType: 'advance_payout',
+          entityId: item.id,
+          createdAt: item.actionedAt || new Date().toISOString()
+        });
+      }
       return res.json({ success: true, message: `Advance request marked as ${status}`, data: item });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(400).json({ success: false, message: error.message });
+    }
+  },
+
+  async recordPayout(req, res) {
+    try {
+      const { paymentMode, paymentReference, paymentRemarks } = req.body;
+      if (!String(paymentMode || '').trim()) {
+        return res.status(400).json({ success: false, message: 'Payment mode is required' });
+      }
+      const paidBy = req.user ? `${req.user.name || 'Ops'} (${req.user.role || 'Ops'})` : (req.body.paidBy || 'Ops');
+      const item = await advanceModel.recordPayout(req.params.id, {
+        paymentMode: String(paymentMode).trim(),
+        paymentReference,
+        paymentRemarks,
+        paidBy
+      });
+      emitEvent('advance:status_updated', item);
+      await notificationModel.deleteByKey(`notif-adv-payout-${item.id}`);
+
+      const paidAmt = Number(item.approvedAmount ?? item.requestedAmount ?? 0);
+      const requesterLink = String(item.employeeRole || '').toLowerCase() === 'admin' ? '/advance-requests' : '/advance';
+      const refText = item.paymentReference ? ` (Ref: ${item.paymentReference})` : '';
+
+      await notificationModel.upsertForUser(item.employeeId, {
+        notifKey: `notif-adv-paid-${item.id}`,
+        type: 'status',
+        category: 'Advance Request',
+        title: `Advance Disbursed: ₹${paidAmt.toLocaleString('en-IN')}`,
+        message: `Your advance of ₹${paidAmt.toLocaleString('en-IN')} was paid via ${item.paymentMode}${refText} by ${paidBy}.`,
+        link: requesterLink,
+        priority: 'medium',
+        entityType: 'advance',
+        entityId: item.id,
+        createdAt: item.paidAt || new Date().toISOString()
+      });
+
+      await notificationModel.createForRoles(['admin'], {
+        notifKey: `notif-adv-paid-admin-${item.id}`,
+        type: 'status',
+        category: 'Advance Request',
+        title: `Advance Paid to ${item.employeeName}: ₹${paidAmt.toLocaleString('en-IN')}`,
+        message: `Paid via ${item.paymentMode}${refText} by ${paidBy}.`,
+        link: '/advance-requests',
+        priority: 'medium',
+        entityType: 'advance',
+        entityId: item.id,
+        createdAt: item.paidAt || new Date().toISOString()
+      }, { excludeUserIds: [item.employeeId] });
+
+      return res.json({ success: true, message: `Advance payout recorded via ${item.paymentMode}`, data: item });
+    } catch (error) {
+      return res.status(400).json({ success: false, message: error.message });
     }
   },
 
