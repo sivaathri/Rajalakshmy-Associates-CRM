@@ -317,17 +317,30 @@ export const UserManagementPage = () => {
     role: 'RM',
     title: '',
     department: 'Telecalling & Client Relations',
-    location: 'Chennai Head Office',
+    location: '',
     email: '',
     mobile: '',
-    password: 'admin123',
+    password: '',
     status: 'Active'
   };
 
   const [formData, setFormData] = useState(initialForm);
+  const [isEmailManuallyEdited, setIsEmailManuallyEdited] = useState(false);
+
+  const buildEmailFromName = (fullName) => {
+    const slug = String(fullName || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\s.]/g, '')
+      .replace(/\s+/g, '.')
+      .replace(/\.+/g, '.')
+      .replace(/^\.|\.$/g, '');
+    return slug ? `${slug}@rajalakshmy.com` : '';
+  };
 
   const handleOpenAddModal = () => {
     setEditingUserId(null);
+    setIsEmailManuallyEdited(false);
     let maxNum = 0;
     (employees || []).forEach(e => {
       const m = e.id?.match(/^EMP(\d+)$/i);
@@ -342,8 +355,8 @@ export const UserManagementPage = () => {
       ...initialForm,
       id: generatedId,
       title: 'Relationship Manager',
-      email: `emp${String(nextNum).padStart(3, '0')}@rajalakshmy.com`,
-      password: 'admin123'
+      email: '',
+      password: ''
     });
     setIsModalOpen(true);
   };
@@ -394,16 +407,36 @@ export const UserManagementPage = () => {
       await updateEmployee(editingUserId, updatePayload);
       setIsModalOpen(false);
     } else {
+      const mobileDigits = String(formData.mobile || '').replace(/\D/g, '');
+      if (
+        !formData.id?.trim() ||
+        !formData.role ||
+        !formData.name?.trim() ||
+        !formData.title?.trim() ||
+        !formData.department?.trim() ||
+        mobileDigits.length !== 10 ||
+        !formData.email?.trim() ||
+        !formData.status ||
+        !formData.password?.trim()
+      ) {
+        showToast(
+          mobileDigits.length !== 10 && formData.mobile?.trim()
+            ? 'Please enter a valid 10-digit mobile number'
+            : 'Please fill in all mandatory employee account fields',
+          'error'
+        );
+        return;
+      }
       const res = await addEmployee({
         id: formData.id.trim().toUpperCase(),
         name: formData.name.trim(),
         role: formData.role,
         title: formData.title.trim() || `${formData.role} Specialist`,
         department: formData.department.trim(),
-        location: formData.location.trim(),
-        email: formData.email.trim() || `${formData.id.toLowerCase()}@rajalakshmy.com`,
+        location: formData.location?.trim() || '',
+        email: formData.email.trim() || buildEmailFromName(formData.name),
         mobile: formattedMobile,
-        password: formData.password?.trim() || 'admin123',
+        password: formData.password.trim(),
         status: formData.status
       });
       if (res?.success) {
@@ -1305,7 +1338,7 @@ export const UserManagementPage = () => {
                 {/* Employee ID */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Employee ID *
+                    Employee ID <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -1321,9 +1354,10 @@ export const UserManagementPage = () => {
                 {/* Role */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    System Role *
+                    System Role <span className="text-rose-500">*</span>
                   </label>
                   <select
+                    required
                     value={formData.role}
                     onChange={(e) => {
                       const newRole = e.target.value;
@@ -1372,13 +1406,20 @@ export const UserManagementPage = () => {
               {/* Full Name */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Employee Full Name *
+                  Employee Full Name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    setFormData(prev => ({
+                      ...prev,
+                      name: nextName,
+                      email: !editingUserId && !isEmailManuallyEdited ? buildEmailFromName(nextName) : prev.email
+                    }));
+                  }}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800 font-semibold text-slate-900"
                   placeholder="e.g. S. Jayachandran"
                 />
@@ -1388,10 +1429,11 @@ export const UserManagementPage = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Designation / Title
+                    Designation / Title <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
@@ -1400,10 +1442,11 @@ export const UserManagementPage = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Department
+                    Department <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     value={formData.department}
                     onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
@@ -1416,11 +1459,13 @@ export const UserManagementPage = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Mobile Phone (10-Digits)
+                    Mobile Phone (10-Digits) <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="tel"
                     inputMode="numeric"
+                    required
+                    minLength={10}
                     value={formData.mobile}
                     onChange={(e) => setFormData({ ...formData, mobile: sanitizeMobileInput(e.target.value) })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
@@ -1429,37 +1474,36 @@ export const UserManagementPage = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Corporate Email
+                    Corporate Email <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
-                    placeholder="name@rajalakshmy.com"
-                  />
+                  <div className="flex items-center rounded-xl border border-slate-200 overflow-hidden focus-within:ring-2 focus-within:ring-burgundy-800 bg-white">
+                    <input
+                      type="text"
+                      required
+                      value={String(formData.email || '').split('@')[0]}
+                      onChange={(e) => {
+                        setIsEmailManuallyEdited(true);
+                        const prefix = e.target.value.replace(/@.*/g, '').replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase();
+                        setFormData({ ...formData, email: prefix ? `${prefix}@rajalakshmy.com` : '' });
+                      }}
+                      className="flex-1 min-w-0 px-3 py-2 text-xs focus:outline-none bg-transparent"
+                      placeholder="name"
+                    />
+                    <span className="px-2.5 py-2 bg-slate-100 border-l border-slate-200 text-xs font-semibold text-slate-500 select-none shrink-0">
+                      @rajalakshmy.com
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              {/* Office Location & Status */}
+              {/* Account Status & Login Password */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Office Location
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.location}
-                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
-                    placeholder="Chennai Head Office"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Account Status
+                    Account Status <span className="text-rose-500">*</span>
                   </label>
                   <select
+                    required
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
@@ -1468,23 +1512,23 @@ export const UserManagementPage = () => {
                     <option value="Inactive">Inactive</option>
                   </select>
                 </div>
-              </div>
 
-              {/* Login Password */}
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  {editingUserId ? 'Reset Password (leave blank to keep current)' : 'Login Password *'}
-                </label>
-                <div className="relative">
-                  <Key className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                  <input
-                    type="text"
-                    required={!editingUserId}
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
-                    placeholder={editingUserId ? 'Enter new password to reset' : 'admin123'}
-                  />
+                {/* Login Password */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    {editingUserId ? 'Reset Password (leave blank to keep current)' : <>Login Password <span className="text-rose-500">*</span></>}
+                  </label>
+                  <div className="relative">
+                    <Key className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      required={!editingUserId}
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
+                      placeholder={editingUserId ? 'Enter new password to reset' : 'Enter login password'}
+                    />
+                  </div>
                 </div>
               </div>
 
