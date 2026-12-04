@@ -175,6 +175,12 @@ export const getSystemNotifications = ({
   });
 
   dueBankLogins.forEach(b => {
+    const cleanMob = String(b.mobile || '').replace(/\D/g, '').slice(-10);
+    const queryParams = new URLSearchParams();
+    if (b.customerId) queryParams.set('customerId', b.customerId);
+    if (cleanMob) queryParams.set('mobile', cleanMob);
+    const adminCustomerLink = `/customers${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
+
     notifications.push({
       id: `notif-bank-${b.id}`,
       type: 'bank_login',
@@ -182,7 +188,9 @@ export const getSystemNotifications = ({
       title: `2-Day Update Due: ${b.customerName}`,
       message: `${b.bankName} - ₹${b.loanAmount?.toLocaleString?.('en-IN') || b.loanAmount} (${b.loanType})`,
       time: b.nextFollowUpDate ? `Due: ${b.nextFollowUpDate}` : '2-Day Due',
-      link: '/bank-logins',
+      link: roleLower === 'admin' ? adminCustomerLink : '/bank-logins',
+      customerId: b.customerId || '',
+      mobile: cleanMob,
       priority: 'high',
       createdAt: b.nextFollowUpDate || b.loginDate || todayIso
     });
@@ -629,6 +637,12 @@ export const getNotificationNavLink = (item, currentUser) => {
   const isStrictAdmin = roleLower === 'admin' || roleLower.includes('admin');
   if (isStrictAdmin && rawLink === '/attendance') {
     return '/approve-leaves';
+  }
+  if (isStrictAdmin && rawLink === '/bank-logins') {
+    const qp = new URLSearchParams();
+    if (item?.customerId) qp.set('customerId', item.customerId);
+    if (item?.mobile) qp.set('mobile', String(item.mobile).replace(/\D/g, '').slice(-10));
+    return `/customers${qp.toString() ? `?${qp.toString()}` : ''}`;
   }
   if ((isStrictAdmin || roleLower === 'manager') && rawLink === '/advance') {
     return '/advance-requests';
