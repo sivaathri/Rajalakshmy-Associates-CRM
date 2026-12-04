@@ -162,6 +162,7 @@ export const BankLoginPage = () => {
   const [customerMobile, setCustomerMobile] = useState('');
   const [customerBusiness, setCustomerBusiness] = useState('');
   const [customerCity, setCustomerCity] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
   const [bankName, setBankName] = useState('');
   const [bankId, setBankId] = useState('');
   const [loanType, setLoanType] = useState('Personal Loan');
@@ -275,6 +276,7 @@ export const BankLoginPage = () => {
     setCustomerDob(cust.dob || cust.dateOfBirth || '');
     setCustomerBusiness(cust.business || '');
     setCustomerCity(cust.city || '');
+    setCustomerAddress(cust.address || '');
 
     setViewHistoryLogin(null);
     setRemoteLookupResult(null);
@@ -446,6 +448,7 @@ export const BankLoginPage = () => {
     setCustomerDob('');
     setCustomerBusiness('');
     setCustomerCity('');
+    setCustomerAddress('');
     setProfileLocks({ name: false, dob: false, business: false, city: false });
   };
 
@@ -508,6 +511,10 @@ export const BankLoginPage = () => {
         lookupResult.matchedActivity?.location,
         lookupResult.matchedLogins?.[0]?.city
       ]);
+      const fetchedAddress = pickFirst([
+        lookupResult.matchedCustomer?.address,
+        lookupResult.matchedLogins?.[0]?.address
+      ]);
 
       setCustomerName(fetchedName);
       // Normalize DD-MM-YYYY or DD/MM/YYYY to YYYY-MM-DD for <input type="date">
@@ -519,6 +526,7 @@ export const BankLoginPage = () => {
       setCustomerDob(normalizedDob);
       setCustomerBusiness(fetchedBusiness);
       setCustomerCity(fetchedCity);
+      setCustomerAddress(fetchedAddress);
       // Allow editing pre-filled customer details before submitting bank login
       setProfileLocks({
         name: false,
@@ -689,6 +697,10 @@ export const BankLoginPage = () => {
       alert('Location / City is mandatory');
       return;
     }
+    if (!String(customerAddress || '').trim()) {
+      alert('Address is mandatory');
+      return;
+    }
     if (!String(bankId || '').trim()) {
       alert('Bank ID is mandatory');
       return;
@@ -720,6 +732,7 @@ export const BankLoginPage = () => {
       mobile: formattedMobile,
       business: customerBusiness.trim() || 'General Business',
       city: customerCity.trim(),
+      address: customerAddress.trim(),
       bankName: bankName.trim(),
       bankId: bankId.trim(),
       interestRate: interestRate.trim(),
@@ -748,6 +761,7 @@ export const BankLoginPage = () => {
     setCustomerMobile('');
     setCustomerBusiness('');
     setCustomerCity('');
+    setCustomerAddress('');
     setBankName('');
     setBankId('');
     setLoanType('Personal Loan');
@@ -1903,6 +1917,19 @@ export const BankLoginPage = () => {
                               ? 'bg-slate-100/90 text-slate-700 border-slate-200 cursor-not-allowed select-none font-medium'
                               : 'bg-white border-slate-300 focus:border-burgundy-800'
                           }`}
+                        />
+                      </div>
+                      <div className="sm:col-span-2 xl:col-span-4">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1 truncate">
+                          Address <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. No. 12, Gandhi Nagar, Main Road, Chennai - 600001"
+                          value={customerAddress}
+                          onChange={(e) => setCustomerAddress(e.target.value)}
+                          className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 bg-white"
                         />
                       </div>
                     </div>

@@ -82,12 +82,12 @@ const bankLoginModel = {
 
     await query(
       `INSERT INTO bank_logins (
-        id, databaseId, customerId, fileNumber, customerName, dob, mobile, mobile10, business, city,
+        id, databaseId, customerId, fileNumber, customerName, dob, mobile, mobile10, business, city, address,
         loanType, loanAmount, bankName, bankId, interestRate, branch, status, remarks,
         nextFollowUpDate, lastUpdateDate, loginDate, createdBy, createdByName, createdByRole,
         assignedRMId, assignedRMName, assignedToRole, submittedBy, submittedByName,
         updates, disbursementDetails, rejectionRemarks
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         mappedDatabaseId || null,
@@ -99,6 +99,7 @@ const bankLoginModel = {
         clean10Digits(item.mobile || mapped.customer?.mobile) || null,
         item.business || mapped.customer?.business || null,
         item.city || mapped.customer?.city || null,
+        item.address || mapped.customer?.address || null,
         item.loanType || null,
         item.loanAmount || null,
         item.bankName || null,

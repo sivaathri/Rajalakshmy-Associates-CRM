@@ -221,6 +221,7 @@ CREATE TABLE IF NOT EXISTS `bank_logins` (
   `updates` longtext DEFAULT NULL,
   `disbursementDetails` longtext DEFAULT NULL,
   `rejectionRemarks` text DEFAULT NULL,
+  `address` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_bank_mob` (`mobile`),
   KEY `idx_bank_logins_mobile10` (`mobile10`)

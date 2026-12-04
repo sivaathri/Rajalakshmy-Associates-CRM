@@ -146,6 +146,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const resolvedDob = customer.dob || primaryBankLogin?.dob || '';
   const resolvedBusiness = customer.business || primaryBankLogin?.business || '';
   const resolvedCity = customer.city || primaryBankLogin?.city || '';
+  const resolvedAddress = customer.address || primaryBankLogin?.address || '';
 
   const customerCalls = calls.filter(c =>
     (c.databaseId && (c.databaseId === customer.id || c.databaseId === customer.databaseId)) ||
@@ -269,7 +270,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Registered Address:</span>
-                      <span className="font-medium text-slate-800 text-right max-w-xs">{customer.address || 'Standard Registered Zone'}</span>
+                      <span className="font-medium text-slate-800 text-right max-w-xs">{resolvedAddress || 'Standard Registered Zone'}</span>
                     </div>
                     {canEditOrDelete ? (
                       <form onSubmit={handleSavePan} className="pt-2 border-t border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">

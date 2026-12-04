@@ -2909,7 +2909,8 @@ export const CRMProvider = ({ children }) => {
         name: loginData.customerName || c.name,
         dob: loginData.dob || c.dob,
         business: loginData.business || c.business,
-        city: loginData.city || c.city
+        city: loginData.city || c.city,
+        address: loginData.address || c.address
       } : c));
     } else {
       const optimisticCustomer = normalizeRecordContacts({
@@ -2922,6 +2923,7 @@ export const CRMProvider = ({ children }) => {
         mobile: loginData.mobile,
         business: loginData.business || 'General Client',
         city: loginData.city || '',
+        address: loginData.address || '',
         state: loginData.state || '',
         customerType: 'known',
         databaseType: 'new',

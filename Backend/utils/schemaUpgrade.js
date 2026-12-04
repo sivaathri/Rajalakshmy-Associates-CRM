@@ -88,6 +88,7 @@ async function ensureSchemaUpgrades() {
     await ensureColumn(dbName, 'bank_logins', 'dob', 'VARCHAR(50) NULL');
     await ensureColumn(dbName, 'bank_logins', 'business', 'VARCHAR(150) NULL');
     await ensureColumn(dbName, 'bank_logins', 'city', 'VARCHAR(100) NULL');
+    await ensureColumn(dbName, 'bank_logins', 'address', 'TEXT NULL');
     await ensureColumn(dbName, 'bank_logins', 'lastUpdateDate', 'VARCHAR(50) NULL');
     await ensureColumn(dbName, 'bank_logins', 'createdByRole', 'VARCHAR(50) NULL');
     await ensureColumn(dbName, 'bank_logins', 'assignedToRole', 'VARCHAR(50) NULL');

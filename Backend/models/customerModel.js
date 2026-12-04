@@ -421,6 +421,7 @@ const customerModel = {
         dob = COALESCE(NULLIF(VALUES(dob), ''), dob),
         business = COALESCE(NULLIF(VALUES(business), ''), business),
         city = COALESCE(NULLIF(VALUES(city), ''), city),
+        address = COALESCE(NULLIF(VALUES(address), ''), address),
         submittedBy = COALESCE(NULLIF(VALUES(submittedBy), ''), submittedBy),
         submittedByName = COALESCE(NULLIF(VALUES(submittedByName), ''), submittedByName),
         updatedAt = CURRENT_TIMESTAMP`,
