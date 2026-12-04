@@ -1,8 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCRM } from '../context/CRMContext';
 import { getSystemNotifications, getNotificationNavState, getNotificationNavLink } from '../utils/notifications';
+import { Pagination } from '../components/common/Pagination';
 import {
   Bell,
   CheckCheck,
@@ -52,6 +53,8 @@ export const NotificationsPage = () => {
 
   const [filterType, setFilterType] = useState('all'); // 'all' | 'unread' | 'New Login' | 'Telecalling' | 'Bank File' | 'Attendance' | 'Approval'
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
 
   // Fetch all notifications
   const allNotifications = useMemo(() => {
@@ -220,7 +223,10 @@ export const NotificationsPage = () => {
           ].map(btn => (
             <button
               key={btn.id}
-              onClick={() => setFilterType(btn.id)}
+              onClick={() => {
+      setFilterType(btn.id);
+      setCurrentPage(1);
+    }}
               className={`px-3 py-1.5 rounded-xl font-bold transition text-xs ${
                 filterType === btn.id
                   ? 'bg-burgundy-900 text-white shadow-sm'
@@ -239,7 +245,10 @@ export const NotificationsPage = () => {
             type="text"
             placeholder="Search alerts..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
             className="w-full text-xs rounded-xl border border-slate-300 py-1.5 pl-8 pr-3 focus:outline-none focus:border-burgundy-800"
           />
         </div>
@@ -258,7 +267,7 @@ export const NotificationsPage = () => {
             </p>
           </div>
         ) : (
-          filteredNotifications.map((item) => {
+          filteredNotifications.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((item) => {
             const isRead = isItemRead(item);
             return (
               <div
@@ -321,6 +330,14 @@ export const NotificationsPage = () => {
           })
         )}
       </div>
+
+      <Pagination
+        currentPage={currentPage}
+        totalItems={filteredNotifications.length}
+        itemsPerPage={itemsPerPage}
+        onPageChange={(page) => setCurrentPage(page)}
+        summaryLabel="notifications"
+      />
     </div>
   );
 };
