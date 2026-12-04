@@ -51,6 +51,16 @@ export const SettingsPage = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
+
+  const clearFieldError = (field) => {
+    setFormErrors(prev => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const buildFormFromEmployee = (emp = {}) => ({
     name: emp.name || '',
@@ -87,6 +97,7 @@ export const SettingsPage = () => {
   useEffect(() => {
     setIsEditing(false);
     setShowPassword(false);
+    setFormErrors({});
   }, [currentUser?.id]);
 
   const handleAvatarUpload = async (e) => {
@@ -107,20 +118,28 @@ export const SettingsPage = () => {
 
   const handleSaveProfileSettings = async (e) => {
     e.preventDefault();
+    const digits = String(profileForm.mobile || '').replace(/\D/g, '');
+    const errors = {};
+
     if (!profileForm.name.trim()) {
-      alert('Please enter your Name');
-      return;
+      errors.name = 'Name is required';
+    }
+    if (!digits) {
+      errors.mobile = 'Mobile Number is required';
+    } else if (digits.length !== 10) {
+      errors.mobile = 'Please enter a valid 10-digit Mobile Number';
     }
     if (!profileForm.password.trim()) {
-      alert('Please enter a Password');
-      return;
+      errors.password = 'Password is required';
     }
-    const digits = String(profileForm.mobile || '').replace(/\D/g, '');
-    if (profileForm.mobile.trim() && digits.length < 10) {
-      alert('Please enter a valid 10-digit Mobile Number');
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      showToast('Please fill in all mandatory fields', 'error');
       return;
     }
 
+    setFormErrors({});
     const formattedMobile = digits.length >= 10
       ? `+91 ${digits.slice(-10)}`
       : (liveEmployee.mobile || '');
@@ -154,6 +173,7 @@ export const SettingsPage = () => {
     setProfileForm(buildFormFromEmployee(liveEmployee));
     setIsEditing(false);
     setShowPassword(false);
+    setFormErrors({});
   };
 
   return (
@@ -176,6 +196,7 @@ export const SettingsPage = () => {
       {/* User Profile & Settings Form (Visible to All Roles) */}
       <form
         onSubmit={handleSaveProfileSettings}
+        noValidate
         className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm space-y-6"
       >
         {/* Profile Image Header Row */}
@@ -246,12 +267,21 @@ export const SettingsPage = () => {
               disabled={!isEditing}
               placeholder="Enter full name"
               value={profileForm.name}
-              onChange={(e) => setProfileForm(prev => ({ ...prev, name: e.target.value }))}
-              className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-semibold text-slate-900 transition ${isEditing
-                  ? 'border-slate-300 bg-white focus:border-burgundy-800'
+              onChange={(e) => {
+                clearFieldError('name');
+                setProfileForm(prev => ({ ...prev, name: e.target.value }));
+              }}
+              className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-semibold text-slate-900 transition ${
+                isEditing
+                  ? formErrors.name
+                    ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                    : 'border-slate-300 bg-white focus:border-burgundy-800'
                   : 'border-slate-200 bg-slate-50/90 text-slate-700 cursor-default'
-                }`}
+              }`}
             />
+            {isEditing && formErrors.name && (
+              <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.name}</p>
+            )}
           </div>
 
           <div>
@@ -292,12 +322,21 @@ export const SettingsPage = () => {
               disabled={!isEditing}
               placeholder="9876543210"
               value={profileForm.mobile}
-              onChange={(e) => setProfileForm(prev => ({ ...prev, mobile: sanitizeMobileInput(e.target.value) }))}
-              className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-mono font-semibold text-slate-900 transition ${isEditing
-                  ? 'border-slate-300 bg-white focus:border-burgundy-800'
+              onChange={(e) => {
+                clearFieldError('mobile');
+                setProfileForm(prev => ({ ...prev, mobile: sanitizeMobileInput(e.target.value) }));
+              }}
+              className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-mono font-semibold text-slate-900 transition ${
+                isEditing
+                  ? formErrors.mobile
+                    ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                    : 'border-slate-300 bg-white focus:border-burgundy-800'
                   : 'border-slate-200 bg-slate-50/90 text-slate-700 cursor-default'
-                }`}
+              }`}
             />
+            {isEditing && formErrors.mobile && (
+              <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.mobile}</p>
+            )}
           </div>
 
           <div>
@@ -360,11 +399,17 @@ export const SettingsPage = () => {
                 disabled={!isEditing}
                 placeholder="Enter password"
                 value={profileForm.password}
-                onChange={(e) => setProfileForm(prev => ({ ...prev, password: e.target.value }))}
-                className={`w-full text-xs rounded-xl border py-2.5 pl-3 pr-9 focus:outline-none font-mono text-slate-900 transition ${isEditing
-                    ? 'border-slate-300 bg-white focus:border-burgundy-800'
+                onChange={(e) => {
+                  clearFieldError('password');
+                  setProfileForm(prev => ({ ...prev, password: e.target.value }));
+                }}
+                className={`w-full text-xs rounded-xl border py-2.5 pl-3 pr-9 focus:outline-none font-mono text-slate-900 transition ${
+                  isEditing
+                    ? formErrors.password
+                      ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                      : 'border-slate-300 bg-white focus:border-burgundy-800'
                     : 'border-slate-200 bg-slate-50/90 text-slate-700 cursor-default'
-                  }`}
+                }`}
               />
               <button
                 type="button"
@@ -375,6 +420,9 @@ export const SettingsPage = () => {
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
+            {isEditing && formErrors.password && (
+              <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.password}</p>
+            )}
           </div>
 
           <div className="sm:col-span-2 lg:col-span-4">
