@@ -7,6 +7,7 @@ import { formatMobileNumber } from '../../utils/formatters';
 import { PlusCircle, Building2, User, Phone, MapPin, Tag, Share2, UploadCloud, FileSpreadsheet, Download, CheckCircle, AlertTriangle } from 'lucide-react';
 
 const getClean10Digits = (num) => String(num || '').replace(/\D/g, '').slice(-10);
+const capitalizeWords = (str) => String(str || '').replace(/(^|\s)\S/g, (ch) => ch.toUpperCase());
 
 export const DailyActivityForm = () => {
   const { addDailyActivity, processBulkExcelImport, customers = [], activities = [], leads = [] } = useCRM();
@@ -209,15 +210,15 @@ export const DailyActivityForm = () => {
     setIsSubmitting(true);
     try {
       const saved = await addDailyActivity({
-        customerName: customerType === 'known' ? customerName : 'Unknown / Lead',
+        customerName: customerType === 'known' ? capitalizeWords(customerName.trim()) : 'Unknown / Lead',
         mobile: formattedMobile,
-        business: business.trim(),
+        business: capitalizeWords(business.trim()),
         customerType,
         state: '',
-        city: source === 'Activities' ? location.trim() : '',
-        location: source === 'Activities' ? location.trim() : '',
+        city: source === 'Activities' ? capitalizeWords(location.trim()) : '',
+        location: source === 'Activities' ? capitalizeWords(location.trim()) : '',
         source,
-        referenceFrom: (source === 'Reference' || source === 'Bills') ? referenceFrom.trim() : ''
+        referenceFrom: (source === 'Reference' || source === 'Bills') ? capitalizeWords(referenceFrom.trim()) : ''
       });
 
       if (!saved) return;
@@ -297,7 +298,7 @@ export const DailyActivityForm = () => {
                   required
                   placeholder="e.g. S. Ramanathan"
                   value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
+                  onChange={(e) => setCustomerName(capitalizeWords(e.target.value))}
                   className="w-full h-11 text-xs md:text-sm rounded-xl border border-slate-300 py-2.5 pl-10 pr-3 focus:outline-none focus:border-burgundy-800 focus:ring-1 focus:ring-burgundy-800 transition bg-white"
                 />
               </div>
@@ -358,7 +359,7 @@ export const DailyActivityForm = () => {
                 required
                 placeholder="e.g. Textiles, Rice Mill, Pharmacy"
                 value={business}
-                onChange={(e) => setBusiness(e.target.value)}
+                onChange={(e) => setBusiness(capitalizeWords(e.target.value))}
                 className="w-full h-11 text-xs md:text-sm rounded-xl border border-slate-300 py-2.5 pl-10 pr-3 focus:outline-none focus:border-burgundy-800 focus:ring-1 focus:ring-burgundy-800 transition bg-white"
               />
             </div>
@@ -402,7 +403,7 @@ export const DailyActivityForm = () => {
                   required={source === 'Reference'}
                   placeholder={source === 'Reference' ? 'Enter recommender or client name' : 'Enter reference'}
                   value={referenceFrom}
-                  onChange={(e) => setReferenceFrom(e.target.value)}
+                  onChange={(e) => setReferenceFrom(capitalizeWords(e.target.value))}
                   className="w-full h-11 text-xs md:text-sm rounded-xl border border-amber-300 py-2.5 pl-10 pr-3 bg-amber-50/50 focus:outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-600 transition"
                 />
               </div>
@@ -422,7 +423,7 @@ export const DailyActivityForm = () => {
                   required
                   placeholder="Enter location"
                   value={location}
-                  onChange={(e) => setLocation(e.target.value)}
+                  onChange={(e) => setLocation(capitalizeWords(e.target.value))}
                   className="w-full h-11 text-xs md:text-sm rounded-xl border border-emerald-300 py-2.5 pl-10 pr-3 bg-emerald-50/50 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 transition"
                 />
               </div>
