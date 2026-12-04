@@ -54,7 +54,7 @@ const customerController = {
         if (callingStatus === 'actioned') {
           customers = customers.filter(c => ['OK', 'Not Attend', 'No Need', 'Field Visit'].includes(c.callingStatus));
         } else if (callingStatus === 'ok_field_visit') {
-          customers = customers.filter(c => ['OK', 'Field Visit'].includes(c.callingStatus));
+          customers = customers.filter(c => ['OK', 'Field Visit', 'Not Attend', 'No Need', 'Reminder'].includes(c.callingStatus));
         } else {
           customers = customers.filter(c => c.callingStatus === callingStatus);
         }
@@ -81,7 +81,7 @@ const customerController = {
         );
       }
 
-      if (['ok_field_visit', 'OK', 'Field Visit', 'actioned'].includes(callingStatus)) {
+      if (['ok_field_visit', 'OK', 'Field Visit', 'Not Attend', 'No Need', 'Reminder', 'actioned'].includes(callingStatus)) {
         const toTime = (rec) => {
           const raw = rec.updatedAt || rec.createdAt || rec.lastCallDate || rec.submissionDate || '';
           const ts = raw ? new Date(raw).getTime() : 0;

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
-import { CheckCircle2, MapPin, Search, Eye, Users, RotateCcw, RefreshCw } from 'lucide-react';
+import { CheckCircle2, MapPin, Search, Eye, Users, RotateCcw, RefreshCw, PhoneOff, XCircle, Clock } from 'lucide-react';
 import { Pagination } from '../components/common/Pagination';
 import { FadeArc } from '../components/common/FadeArc';
 import { NumberLifecycleModal } from '../components/common/NumberLifecycleModal';
@@ -15,10 +15,10 @@ export const OkFieldVisitsPage = () => {
   const location = useLocation();
   const { customers, bankLogins = [], leads = [], refreshMenuData } = useCRM();
 
-  const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'OK' | 'Field Visit'
+  const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'OK' | 'Field Visit' | 'Not Attend' | 'No Need' | 'Reminder'
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
-  const [counts, setCounts] = useState({ ok: 0, fieldVisit: 0, total: 0 });
+  const [counts, setCounts] = useState({ ok: 0, fieldVisit: 0, notAttend: 0, noNeed: 0, reminder: 0, total: 0 });
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
@@ -33,7 +33,10 @@ export const OkFieldVisitsPage = () => {
       if (res?.success && Array.isArray(res.data)) {
         const ok = res.data.filter(c => c.callingStatus === 'OK').length;
         const fieldVisit = res.data.filter(c => c.callingStatus === 'Field Visit').length;
-        setCounts({ ok, fieldVisit, total: ok + fieldVisit });
+        const notAttend = res.data.filter(c => c.callingStatus === 'Not Attend').length;
+        const noNeed = res.data.filter(c => c.callingStatus === 'No Need').length;
+        const reminder = res.data.filter(c => c.callingStatus === 'Reminder').length;
+        setCounts({ ok, fieldVisit, notAttend, noNeed, reminder, total: ok + fieldVisit + notAttend + noNeed + reminder });
       }
     } catch {}
   }, []);
@@ -56,7 +59,10 @@ export const OkFieldVisitsPage = () => {
 
   const okCount = counts.ok || customers.filter(c => c.callingStatus === 'OK').length;
   const fieldVisitCount = counts.fieldVisit || customers.filter(c => c.callingStatus === 'Field Visit').length;
-  const totalPositiveCount = okCount + fieldVisitCount;
+  const notAttendCount = counts.notAttend || customers.filter(c => c.callingStatus === 'Not Attend').length;
+  const noNeedCount = counts.noNeed || customers.filter(c => c.callingStatus === 'No Need').length;
+  const reminderCount = counts.reminder || customers.filter(c => c.callingStatus === 'Reminder').length;
+  const totalPositiveCount = okCount + fieldVisitCount + notAttendCount + noNeedCount + reminderCount;
 
   const {
     rows: paginatedContacts,
@@ -122,7 +128,7 @@ export const OkFieldVisitsPage = () => {
       </div>
 
       {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <button
           type="button"
           onClick={() => setStatusFilter('All')}
@@ -133,11 +139,11 @@ export const OkFieldVisitsPage = () => {
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">Total OK &amp; Field Visit</span>
-            <Users className="w-5 h-5 text-burgundy-900" />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">All Contacts</span>
+            <Users className="w-4 h-4 text-burgundy-900" />
           </div>
           <div className="text-2xl font-black text-slate-900 mt-2">{totalPositiveCount}</div>
-          <p className="text-[11px] text-slate-500 mt-0.5">All positive &amp; visit contacts</p>
+          <p className="text-[10px] text-slate-500 mt-0.5">All actioned contacts</p>
         </button>
 
         <button
@@ -150,11 +156,11 @@ export const OkFieldVisitsPage = () => {
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">OK Contacts</span>
-            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">OK</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="text-2xl font-black text-emerald-950 mt-2">{okCount}</div>
-          <p className="text-[11px] text-emerald-700 mt-0.5">Interested / positive contacts</p>
+          <p className="text-[10px] text-emerald-700 mt-0.5">Interested contacts</p>
         </button>
 
         <button
@@ -167,11 +173,62 @@ export const OkFieldVisitsPage = () => {
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-purple-800">Field Visit Contacts</span>
-            <MapPin className="w-5 h-5 text-purple-600" />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-purple-800">Field Visit</span>
+            <MapPin className="w-4 h-4 text-purple-600" />
           </div>
           <div className="text-2xl font-black text-purple-950 mt-2">{fieldVisitCount}</div>
-          <p className="text-[11px] text-purple-700 mt-0.5">Contacts scheduled for field visit</p>
+          <p className="text-[10px] text-purple-700 mt-0.5">Scheduled visits</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter('Not Attend')}
+          className={`rounded-2xl p-4 border text-left transition cursor-pointer ${
+            statusFilter === 'Not Attend'
+              ? 'bg-blue-50 border-blue-600 ring-2 ring-blue-500/20 shadow-sm'
+              : 'bg-white border-slate-200 hover:border-blue-300'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-800">Not Attend</span>
+            <PhoneOff className="w-4 h-4 text-blue-600" />
+          </div>
+          <div className="text-2xl font-black text-blue-950 mt-2">{notAttendCount}</div>
+          <p className="text-[10px] text-blue-700 mt-0.5">Unanswered calls</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter('No Need')}
+          className={`rounded-2xl p-4 border text-left transition cursor-pointer ${
+            statusFilter === 'No Need'
+              ? 'bg-rose-50 border-rose-600 ring-2 ring-rose-500/20 shadow-sm'
+              : 'bg-white border-slate-200 hover:border-rose-300'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800">No Need</span>
+            <XCircle className="w-4 h-4 text-rose-600" />
+          </div>
+          <div className="text-2xl font-black text-rose-950 mt-2">{noNeedCount}</div>
+          <p className="text-[10px] text-rose-700 mt-0.5">Not interested</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter('Reminder')}
+          className={`rounded-2xl p-4 border text-left transition cursor-pointer ${
+            statusFilter === 'Reminder'
+              ? 'bg-amber-50 border-amber-600 ring-2 ring-amber-500/20 shadow-sm'
+              : 'bg-white border-slate-200 hover:border-amber-300'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Reminder</span>
+            <Clock className="w-4 h-4 text-amber-600" />
+          </div>
+          <div className="text-2xl font-black text-amber-950 mt-2">{reminderCount}</div>
+          <p className="text-[10px] text-amber-700 mt-0.5">Follow-up reminders</p>
         </button>
       </div>
 
@@ -181,7 +238,10 @@ export const OkFieldVisitsPage = () => {
           {[
             { id: 'All', label: `All (${totalPositiveCount})` },
             { id: 'OK', label: `OK (${okCount})` },
-            { id: 'Field Visit', label: `Field Visit (${fieldVisitCount})` }
+            { id: 'Field Visit', label: `Field Visit (${fieldVisitCount})` },
+            { id: 'Not Attend', label: `Not Attend (${notAttendCount})` },
+            { id: 'No Need', label: `No Need (${noNeedCount})` },
+            { id: 'Reminder', label: `Reminder (${reminderCount})` }
           ].map(tab => (
             <button
               key={tab.id}
