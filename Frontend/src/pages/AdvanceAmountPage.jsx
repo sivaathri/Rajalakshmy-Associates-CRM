@@ -601,14 +601,87 @@ export const AdvanceAmountPage = () => {
             <div className="p-6 space-y-4 text-xs">
               <div className="p-3.5 bg-emerald-50 rounded-xl border border-emerald-200 text-emerald-950">
                 <p className="text-sm font-extrabold text-emerald-900">
-                  Are you sure you want to approve this salary advance?
+                  Approve Salary Advance Request
                 </p>
-                <div className="mt-2.5 pt-2 border-t border-emerald-200/60 space-y-1 text-slate-800">
+                <div className="mt-2 pt-2 border-t border-emerald-200/60 space-y-1 text-slate-800">
                   <p><strong>Employee:</strong> {approvingItem.employeeName} ({approvingItem.employeeId})</p>
-                  <p><strong>Sanction Amount:</strong> <span className="font-bold text-emerald-800 text-sm">{formatCurrency(approvingItem.requestedAmount)}</span></p>
+                  <p><strong>Requested Amount:</strong> <span className="font-bold text-emerald-800 text-sm">{formatCurrency(approvingItem.requestedAmount)}</span></p>
                   <p><strong>Request Date:</strong> {formatDate(approvingItem.requestDate)}</p>
                   <p className="text-slate-600"><strong>Reason:</strong> "{approvingItem.reason}"</p>
                 </div>
+              </div>
+
+              {/* Full vs Partial Approval Selection */}
+              <div className="space-y-2">
+                <label className="block text-[11px] font-bold text-slate-700 uppercase">
+                  Approval Type *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setApprovalType('Full');
+                      setPartialAmount(String(approvingItem.requestedAmount || ''));
+                    }}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                      approvalType === 'Full'
+                        ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    Full ({formatCurrency(approvingItem.requestedAmount)})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setApprovalType('Partial');
+                      setPartialAmount('');
+                    }}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                      approvalType === 'Partial'
+                        ? 'bg-amber-500 text-amber-950 border-amber-600 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    Partial Amount
+                  </button>
+                </div>
+              </div>
+
+              {approvalType === 'Partial' && (
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                    Partial Approved Amount (₹) * (Max: {formatCurrency(approvingItem.requestedAmount)})
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max={approvingItem.requestedAmount}
+                    required
+                    placeholder={`Enter amount ≤ ${approvingItem.requestedAmount}`}
+                    value={partialAmount}
+                    onChange={(e) => setPartialAmount(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 p-2.5 font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                  />
+                  {partialAmount !== '' && Number(partialAmount) > Number(approvingItem.requestedAmount) && (
+                    <p className="text-[11px] font-bold text-rose-600 mt-1">
+                      Approved amount cannot exceed requested amount ({formatCurrency(approvingItem.requestedAmount)}).
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Admin Remarks (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Optional sanction remarks..."
+                  value={approveRemarks}
+                  onChange={(e) => setApproveRemarks(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-emerald-600"
+                />
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -621,11 +694,12 @@ export const AdvanceAmountPage = () => {
                 </button>
                 <button
                   type="button"
+                  disabled={approvalType === 'Partial' && (!partialAmount || Number(partialAmount) <= 0 || Number(partialAmount) > Number(approvingItem.requestedAmount))}
                   onClick={confirmApprove}
-                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold transition shadow-sm flex items-center gap-1.5"
+                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold transition shadow-sm flex items-center gap-1.5 cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
-                  <span>Yes, Approve & Disburse</span>
+                  <span>Approve &amp; Notify Ops</span>
                 </button>
               </div>
             </div>
@@ -683,6 +757,94 @@ export const AdvanceAmountPage = () => {
                 </button>
               </div>
             </div>
+          </div>
+        </div>,
+        document.body
+      )}
+      {/* Modal 4: Ops Payout Recording Modal */}
+      {payingItem && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/65 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+          <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-gradient-to-r from-indigo-700 to-indigo-900 px-6 py-4 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-5 h-5 text-indigo-200" />
+                <h3 className="text-base font-bold">Record Advance Payout (Ops)</h3>
+              </div>
+              <button onClick={() => setPayingItem(null)} className="text-white/70 hover:text-white">✕</button>
+            </div>
+
+            <form onSubmit={confirmPayout} className="p-6 space-y-4 text-xs">
+              <div className="p-3.5 bg-indigo-50 rounded-xl border border-indigo-200 text-indigo-950 space-y-1">
+                <p><strong>Employee:</strong> {payingItem.employeeName} ({payingItem.employeeId})</p>
+                <p>
+                  <strong>Approved Amount:</strong>{' '}
+                  <span className="font-extrabold text-indigo-900 text-sm">
+                    {formatCurrency(payingItem.approvedAmount ?? payingItem.requestedAmount)}
+                  </span>{' '}
+                  <span className="text-[11px] font-bold text-indigo-700">({payingItem.approvalType || 'Full'})</span>
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Payment Mode *
+                </label>
+                <select
+                  required
+                  value={paymentMode}
+                  onChange={(e) => setPaymentMode(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 p-2.5 bg-white font-semibold text-slate-800 focus:outline-none focus:border-indigo-600 cursor-pointer"
+                >
+                  <option value="UPI">UPI</option>
+                  <option value="Online Payment">Online Payment</option>
+                  <option value="Bank Transfer">Bank Transfer (NEFT / IMPS / RTGS)</option>
+                  <option value="Cash">Cash</option>
+                  <option value="Cheque">Cheque</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Transaction / UTR / Reference No. (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. UPI Ref / IMPS / Voucher No."
+                  value={paymentReference}
+                  onChange={(e) => setPaymentReference(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-indigo-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Payout Remarks (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Optional payment note..."
+                  value={paymentRemarks}
+                  onChange={(e) => setPaymentRemarks(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-indigo-600"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setPayingItem(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold transition shadow-sm cursor-pointer"
+                >
+                  Confirm Payout
+                </button>
+              </div>
+            </form>
           </div>
         </div>,
         document.body
