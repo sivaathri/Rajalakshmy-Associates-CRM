@@ -274,6 +274,34 @@ const notificationModel = {
             createdAt: b.createdAt || b.loginDate || todayIso
           });
         }
+
+        const outcomeLogins = await query(
+          `SELECT * FROM bank_logins WHERE status IN ('Disbursed', 'Rejected') ORDER BY COALESCE(updatedAt, createdAt) DESC LIMIT 15`
+        ).catch(() => []);
+        for (const b of outcomeLogins) {
+          const isDisbursed = b.status === 'Disbursed';
+          const cleanMob = String(b.mobile || '').replace(/\D/g, '').slice(-10);
+          const qp = new URLSearchParams();
+          if (b.customerId) qp.set('customerId', b.customerId);
+          if (cleanMob) qp.set('mobile', cleanMob);
+          const customerLink = `/customers${qp.toString() ? `?${qp.toString()}` : ''}`;
+          const amountText = b.loanAmount
+            ? ` • ₹${Number(String(b.loanAmount).replace(/[^\d.]/g, '') || 0).toLocaleString('en-IN')}`
+            : '';
+          await insertQuiet({
+            notifKey: `notif-admin-bank-status-${b.id}-${b.status}`,
+            type: isDisbursed ? 'status' : 'alert',
+            category: 'Bank File',
+            title: `Customer ${b.status}: ${b.customerName || 'Customer'}`,
+            message: `${b.bankName || 'Bank'} (${b.loanType || 'Loan'}${amountText}) marked ${b.status}${!isDisbursed && b.rejectionRemarks ? ` — Reason: ${b.rejectionRemarks}` : ''}`,
+            link: customerLink,
+            customerId: b.customerId || '',
+            priority: isDisbursed ? 'medium' : 'high',
+            entityType: 'bank_login',
+            entityId: b.id,
+            createdAt: b.updatedAt || b.createdAt || b.loginDate || todayIso
+          });
+        }
       }
 
       // 2. Admin / Manager: Pending & Recent Leave / Regularization / Advance / Resignation / Performance

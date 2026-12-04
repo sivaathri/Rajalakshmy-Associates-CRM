@@ -190,19 +190,51 @@ const bankLoginController = {
       const item = await bankLoginModel.update(req.params.id, req.body);
       if (item && item.id) {
         emitEvent('bankLogin:updated', item);
-        if (item.assignedRMId && ['Disbursed', 'Rejected'].includes(item.status)) {
-          await notificationModel.upsertForUser(item.assignedRMId, {
-            notifKey: `notif-bank-status-${item.id}-${item.status}`,
-            type: item.status === 'Disbursed' ? 'status' : 'alert',
+        if (['Disbursed', 'Rejected'].includes(item.status)) {
+          const isDisbursed = item.status === 'Disbursed';
+          const cleanMob = String(item.mobile || '').replace(/\D/g, '').slice(-10);
+          const queryParts = [];
+          if (item.customerId) queryParts.push(`customerId=${encodeURIComponent(item.customerId)}`);
+          if (cleanMob) queryParts.push(`mobile=${encodeURIComponent(cleanMob)}`);
+          const customerLink = `/customers${queryParts.length ? `?${queryParts.join('&')}` : ''}`;
+          const amountNum = Number(String(item.loanAmount || '').replace(/[^\d.]/g, '') || 0);
+          const amountText = item.loanAmount ? ` • ₹${amountNum.toLocaleString('en-IN')}` : '';
+          const actorName = req.user?.name ? ` by ${req.user.name}${req.user.role ? ` (${req.user.role})` : ''}` : '';
+          const remarkText = !isDisbursed && item.rejectionRemarks ? ` — Reason: ${item.rejectionRemarks}` : '';
+          const nowIso = new Date().toISOString();
+
+          // Notify Admin & Ops roles instantly (persisted in DB + Socket.IO)
+          await notificationModel.createForRoles(['admin', 'ops', 'operations'], {
+            notifKey: `notif-admin-bank-status-${item.id}-${item.status}`,
+            type: isDisbursed ? 'status' : 'alert',
             category: 'Bank File',
-            title: `Bank Login ${item.status}: ${item.customerName}`,
-            message: `${item.bankName} (${item.loanType || 'Loan'}) marked as ${item.status}.`,
-            link: '/bank-logins',
-            priority: item.status === 'Rejected' ? 'high' : 'medium',
+            title: `Customer ${item.status}: ${item.customerName || 'Customer'}`,
+            message: `${item.bankName || 'Bank'} (${item.loanType || 'Loan'}${amountText}) marked ${item.status}${actorName}${remarkText}`,
+            link: customerLink,
+            customerId: item.customerId || '',
+            priority: isDisbursed ? 'medium' : 'high',
             entityType: 'bank_login',
             entityId: item.id,
-            createdAt: new Date().toISOString()
+            createdAt: nowIso
           });
+
+          // Notify Assigned RM / Creator
+          const targetRmIds = Array.from(new Set([item.assignedRMId, item.createdBy].filter(Boolean)));
+          for (const rmId of targetRmIds) {
+            await notificationModel.upsertForUser(rmId, {
+              notifKey: `notif-bank-status-${item.id}-${item.status}`,
+              type: isDisbursed ? 'status' : 'alert',
+              category: 'Bank File',
+              title: `Bank Login ${item.status}: ${item.customerName || 'Customer'}`,
+              message: `${item.bankName || 'Bank'} (${item.loanType || 'Loan'}${amountText}) marked as ${item.status}${remarkText}.`,
+              link: '/bank-logins',
+              customerId: item.customerId || '',
+              priority: isDisbursed ? 'medium' : 'high',
+              entityType: 'bank_login',
+              entityId: item.id,
+              createdAt: nowIso
+            });
+          }
         }
       }
       return res.json({ success: true, message: 'Bank login updated', data: item });
