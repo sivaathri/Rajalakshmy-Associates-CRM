@@ -174,6 +174,31 @@ const bankLoginController = {
         createdAt: item.createdAt || new Date().toISOString()
       };
       await notificationModel.createForRoles(['admin', 'ops', 'operations'], newLoginNotif);
+
+      if (item.customerId) {
+        const docCountRows = await query(
+          `SELECT COUNT(*) AS cnt FROM customer_documents WHERE customerId = ?`,
+          [item.customerId]
+        ).catch(() => []);
+        const docCount = Number(docCountRows[0]?.cnt || 0);
+        if (docCount === 0) {
+          const nowDate = new Date();
+          const istIso = new Date(nowDate.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          await notificationModel.createForRoles(['admin', 'ops', 'operations'], {
+            notifKey: `notif-missing-docs-${item.customerId}-${istIso}`,
+            type: 'alert',
+            category: 'Missing Documents',
+            title: `Document Upload Required: ${item.customerName || item.customerId}`,
+            message: `Customer ${item.customerId} (${item.mobile || 'No mobile'}) has 0 documents uploaded. Minimum 1 document is required.`,
+            link: targetLink,
+            customerId: item.customerId,
+            priority: 'high',
+            entityType: 'missing_docs',
+            entityId: item.customerId,
+            createdAt: nowDate.toISOString()
+          });
+        }
+      }
       return res.status(201).json({
         success: true,
         message: 'Bank login file created and mapped with Customer ID',

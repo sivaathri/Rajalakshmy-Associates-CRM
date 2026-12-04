@@ -608,6 +608,13 @@ export const getSystemNotifications = ({
     ) {
       continue;
     }
+    // Hide Missing Documents alert immediately if customer now has >= 1 document in state
+    if (k.startsWith('notif-missing-docs-') && n.customerId) {
+      const custObj = (customers || []).find(c => c.customerId === n.customerId || c.id === n.customerId);
+      if (custObj && Array.isArray(custObj.documents) && custObj.documents.length > 0) {
+        continue;
+      }
+    }
     // Prefer DB-backed entries (which appear earlier in notifications) over fallback derived duplicates
     if (k && dedupedKeys.has(k)) continue;
     if (k) dedupedKeys.add(k);

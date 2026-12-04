@@ -190,6 +190,19 @@ const notificationModel = {
     }
   },
 
+  async deleteByEntity(entityType, entityId) {
+    if (!entityType || !entityId) return;
+    const rows = await query(
+      `SELECT id, userId, notifKey FROM notifications WHERE entityType = ? AND entityId = ?`,
+      [entityType, entityId]
+    ).catch(() => []);
+    if (rows.length === 0) return;
+    await query(`DELETE FROM notifications WHERE entityType = ? AND entityId = ?`, [entityType, entityId]).catch(() => {});
+    for (const r of rows) {
+      emitToUser(r.userId, 'notification:deleted', { id: r.id, notifKey: r.notifKey });
+    }
+  },
+
   async getForUser(userId, limit = 150) {
     if (!userId) return [];
     const safeLimit = Math.max(1, Math.min(500, Number(limit) || 150));
@@ -311,6 +324,54 @@ const notificationModel = {
             entityId: b.id,
             createdAt: b.updatedAt || b.createdAt || b.loginDate || todayIso
           });
+        }
+
+        // Daily alert for Admin & Ops: Customers with 0 uploaded documents (minimum 1 required)
+        const missingDocCustomers = await query(
+          `SELECT c.id, c.customerId, c.name, c.mobile, c.createdAt
+           FROM customers c
+           LEFT JOIN customer_documents d ON (d.customerId = c.customerId OR d.customerId = c.id)
+           WHERE c.isCustomer = 1
+           GROUP BY c.id, c.customerId, c.name, c.mobile, c.createdAt
+           HAVING COUNT(d.id) = 0
+           ORDER BY c.createdAt DESC
+           LIMIT 50`
+        ).catch(() => []);
+
+        const missingIdsSet = new Set();
+        for (const c of missingDocCustomers) {
+          const custKeyId = c.customerId || c.id;
+          if (!custKeyId) continue;
+          missingIdsSet.add(custKeyId);
+          const cleanMob = String(c.mobile || '').replace(/\D/g, '').slice(-10);
+          const qp = new URLSearchParams();
+          qp.set('customerId', custKeyId);
+          if (cleanMob) qp.set('mobile', cleanMob);
+          await insertQuiet({
+            notifKey: `notif-missing-docs-${custKeyId}-${todayIso}`,
+            type: 'alert',
+            category: 'Missing Documents',
+            title: `Document Upload Required: ${c.name || custKeyId}`,
+            message: `Customer ${custKeyId} (${c.mobile || 'No mobile'}) has 0 documents uploaded. Minimum 1 document is required.`,
+            link: `/customers?${qp.toString()}`,
+            customerId: custKeyId,
+            priority: 'high',
+            entityType: 'missing_docs',
+            entityId: custKeyId,
+            createdAt: new Date()
+          });
+        }
+
+        // Clean up resolved missing-doc notifications for customers that now have >= 1 document
+        const existingMissingRows = await query(
+          `SELECT id, notifKey, entityId FROM notifications WHERE userId = ? AND entityType = 'missing_docs'`,
+          [userId]
+        ).catch(() => []);
+        for (const row of existingMissingRows) {
+          const isOldDay = row.notifKey && !String(row.notifKey).endsWith(`-${todayIso}`);
+          if (isOldDay || (row.entityId && !missingIdsSet.has(row.entityId))) {
+            await query(`DELETE FROM notifications WHERE id = ?`, [row.id]).catch(() => {});
+          }
         }
       }
 

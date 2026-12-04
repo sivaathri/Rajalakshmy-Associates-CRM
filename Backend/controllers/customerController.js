@@ -1,4 +1,5 @@
 const customerModel = require('../models/customerModel');
+const notificationModel = require('../models/notificationModel');
 const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
@@ -180,6 +181,10 @@ const customerController = {
   async addDocument(req, res) {
     try {
       const doc = await customerModel.addDocument(req.params.id, req.body || {}, req.body?.databaseId || null, req.file || null);
+      await notificationModel.deleteByEntity('missing_docs', req.params.id);
+      if (doc?.customerId && doc.customerId !== req.params.id) {
+        await notificationModel.deleteByEntity('missing_docs', doc.customerId);
+      }
       emitEvent('customer:doc_added', { customerId: req.params.id, document: doc });
       return res.status(201).json({ success: true, message: 'Document saved successfully', data: doc });
     } catch (error) {
