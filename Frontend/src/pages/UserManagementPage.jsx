@@ -326,6 +326,16 @@ export const UserManagementPage = () => {
 
   const [formData, setFormData] = useState(initialForm);
   const [isEmailManuallyEdited, setIsEmailManuallyEdited] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
+
+  const clearFieldError = (field) => {
+    setFormErrors(prev => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const buildEmailFromName = (fullName) => {
     const slug = String(fullName || '')
@@ -341,6 +351,7 @@ export const UserManagementPage = () => {
   const handleOpenAddModal = () => {
     setEditingUserId(null);
     setIsEmailManuallyEdited(false);
+    setFormErrors({});
     let maxNum = 0;
     (employees || []).forEach(e => {
       const m = e.id?.match(/^EMP(\d+)$/i);
@@ -367,6 +378,7 @@ export const UserManagementPage = () => {
       return;
     }
     setEditingUserId(emp.id);
+    setFormErrors({});
     setFormData({
       id: emp.id,
       name: emp.name,
@@ -384,10 +396,33 @@ export const UserManagementPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name?.trim()) {
-      showToast('Please enter employee full name', 'error');
+    const mobileDigits = String(formData.mobile || '').replace(/\D/g, '');
+    const emailPrefix = String(formData.email || '').split('@')[0].trim();
+    const errors = {};
+
+    if (!formData.id?.trim()) errors.id = 'Employee ID is required';
+    if (!formData.role) errors.role = 'System Role is required';
+    if (!formData.name?.trim()) errors.name = 'Employee Full Name is required';
+    if (!formData.title?.trim()) errors.title = 'Designation / Title is required';
+    if (!formData.department?.trim()) errors.department = 'Department is required';
+    if (!mobileDigits) {
+      errors.mobile = 'Mobile Phone is required';
+    } else if (mobileDigits.length !== 10) {
+      errors.mobile = 'Please enter a valid 10-digit mobile number';
+    }
+    if (!emailPrefix) errors.email = 'Corporate Email is required';
+    if (!formData.status) errors.status = 'Account Status is required';
+    if (!editingUserId && !formData.password?.trim()) {
+      errors.password = 'Login Password is required';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      showToast('Please fill in all mandatory fields', 'error');
       return;
     }
+
+    setFormErrors({});
     const formattedMobile = formData.mobile.trim() ? formatMobileNumber(formData.mobile.trim()) : '';
 
     if (editingUserId) {
@@ -407,26 +442,6 @@ export const UserManagementPage = () => {
       await updateEmployee(editingUserId, updatePayload);
       setIsModalOpen(false);
     } else {
-      const mobileDigits = String(formData.mobile || '').replace(/\D/g, '');
-      if (
-        !formData.id?.trim() ||
-        !formData.role ||
-        !formData.name?.trim() ||
-        !formData.title?.trim() ||
-        !formData.department?.trim() ||
-        mobileDigits.length !== 10 ||
-        !formData.email?.trim() ||
-        !formData.status ||
-        !formData.password?.trim()
-      ) {
-        showToast(
-          mobileDigits.length !== 10 && formData.mobile?.trim()
-            ? 'Please enter a valid 10-digit mobile number'
-            : 'Please fill in all mandatory employee account fields',
-          'error'
-        );
-        return;
-      }
       const res = await addEmployee({
         id: formData.id.trim().toUpperCase(),
         name: formData.name.trim(),
@@ -1333,7 +1348,7 @@ export const UserManagementPage = () => {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+            <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4 max-h-[85vh] overflow-y-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Employee ID */}
                 <div>
@@ -1345,10 +1360,16 @@ export const UserManagementPage = () => {
                     required
                     disabled={Boolean(editingUserId)}
                     value={formData.id}
-                    onChange={(e) => setFormData({ ...formData, id: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold text-xs bg-slate-50 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-burgundy-800"
+                    onChange={(e) => {
+                      clearFieldError('id');
+                      setFormData({ ...formData, id: e.target.value });
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border font-mono font-bold text-xs bg-slate-50 disabled:opacity-60 focus:outline-none focus:ring-2 ${
+                      formErrors.id ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
+                    }`}
                     placeholder="EMP021"
                   />
+                  {formErrors.id && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.id}</p>}
                 </div>
 
                 {/* Role */}
@@ -1360,6 +1381,9 @@ export const UserManagementPage = () => {
                     required
                     value={formData.role}
                     onChange={(e) => {
+                      clearFieldError('role');
+                      clearFieldError('title');
+                      clearFieldError('department');
                       const newRole = e.target.value;
                       let suggestedTitle = formData.title;
                       let suggestedDept = formData.department;
@@ -1391,7 +1415,9 @@ export const UserManagementPage = () => {
                         department: suggestedDept
                       });
                     }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
+                    className={`w-full px-3 py-2 rounded-xl border bg-white font-bold text-slate-800 text-xs focus:outline-none focus:ring-2 ${
+                      formErrors.role ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
+                    }`}
                   >
                     <option value="RM">RM (Relationship Manager - Telecalling)</option>
                     <option value="Sales Manager">Sales Manager (Field & Approvals)</option>
@@ -1400,6 +1426,7 @@ export const UserManagementPage = () => {
                     <option value="Manager">Manager (Branch Operations)</option>
                     <option value="Admin">Admin (Executive Partner)</option>
                   </select>
+                  {formErrors.role && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.role}</p>}
                 </div>
               </div>
 
@@ -1414,15 +1441,22 @@ export const UserManagementPage = () => {
                   value={formData.name}
                   onChange={(e) => {
                     const nextName = e.target.value;
+                    clearFieldError('name');
+                    if (!editingUserId && !isEmailManuallyEdited) {
+                      clearFieldError('email');
+                    }
                     setFormData(prev => ({
                       ...prev,
                       name: nextName,
                       email: !editingUserId && !isEmailManuallyEdited ? buildEmailFromName(nextName) : prev.email
                     }));
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800 font-semibold text-slate-900"
+                  className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-2 font-semibold text-slate-900 ${
+                    formErrors.name ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
+                  }`}
                   placeholder="e.g. S. Jayachandran"
                 />
+                {formErrors.name && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.name}</p>}
               </div>
 
               {/* Designation & Department */}
@@ -1435,10 +1469,16 @@ export const UserManagementPage = () => {
                     type="text"
                     required
                     value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
+                    onChange={(e) => {
+                      clearFieldError('title');
+                      setFormData({ ...formData, title: e.target.value });
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-2 ${
+                      formErrors.title ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
+                    }`}
                     placeholder="Senior RM / Specialist"
                   />
+                  {formErrors.title && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.title}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
@@ -1448,10 +1488,16 @@ export const UserManagementPage = () => {
                     type="text"
                     required
                     value={formData.department}
-                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
+                    onChange={(e) => {
+                      clearFieldError('department');
+                      setFormData({ ...formData, department: e.target.value });
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-2 ${
+                      formErrors.department ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
+                    }`}
                     placeholder="Telecalling & Client Relations"
                   />
+                  {formErrors.department && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.department}</p>}
                 </div>
               </div>
 
@@ -1467,22 +1513,31 @@ export const UserManagementPage = () => {
                     required
                     minLength={10}
                     value={formData.mobile}
-                    onChange={(e) => setFormData({ ...formData, mobile: sanitizeMobileInput(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
+                    onChange={(e) => {
+                      clearFieldError('mobile');
+                      setFormData({ ...formData, mobile: sanitizeMobileInput(e.target.value) });
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border font-mono text-xs focus:outline-none focus:ring-2 ${
+                      formErrors.mobile ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
+                    }`}
                     placeholder="9840123456"
                   />
+                  {formErrors.mobile && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.mobile}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                     Corporate Email <span className="text-rose-500">*</span>
                   </label>
-                  <div className="flex items-center rounded-xl border border-slate-200 overflow-hidden focus-within:ring-2 focus-within:ring-burgundy-800 bg-white">
+                  <div className={`flex items-center rounded-xl border overflow-hidden focus-within:ring-2 bg-white ${
+                    formErrors.email ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus-within:ring-rose-500' : 'border-slate-200 focus-within:ring-burgundy-800'
+                  }`}>
                     <input
                       type="text"
                       required
                       value={String(formData.email || '').split('@')[0]}
                       onChange={(e) => {
                         setIsEmailManuallyEdited(true);
+                        clearFieldError('email');
                         const prefix = e.target.value.replace(/@.*/g, '').replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase();
                         setFormData({ ...formData, email: prefix ? `${prefix}@rajalakshmy.com` : '' });
                       }}
@@ -1493,6 +1548,7 @@ export const UserManagementPage = () => {
                       @rajalakshmy.com
                     </span>
                   </div>
+                  {formErrors.email && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.email}</p>}
                 </div>
               </div>
 
@@ -1505,12 +1561,18 @@ export const UserManagementPage = () => {
                   <select
                     required
                     value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-bold text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
+                    onChange={(e) => {
+                      clearFieldError('status');
+                      setFormData({ ...formData, status: e.target.value });
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border bg-white font-bold text-xs focus:outline-none focus:ring-2 ${
+                      formErrors.status ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
+                    }`}
                   >
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
                   </select>
+                  {formErrors.status && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.status}</p>}
                 </div>
 
                 {/* Login Password */}
@@ -1524,11 +1586,17 @@ export const UserManagementPage = () => {
                       type="text"
                       required={!editingUserId}
                       value={formData.password}
-                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
+                      onChange={(e) => {
+                        clearFieldError('password');
+                        setFormData({ ...formData, password: e.target.value });
+                      }}
+                      className={`w-full pl-9 pr-3 py-2 rounded-xl border font-mono text-xs focus:outline-none focus:ring-2 ${
+                        formErrors.password ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
+                      }`}
                       placeholder={editingUserId ? 'Enter new password to reset' : 'Enter login password'}
                     />
                   </div>
+                  {formErrors.password && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.password}</p>}
                 </div>
               </div>
 
