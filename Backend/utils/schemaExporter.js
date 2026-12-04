@@ -18,7 +18,8 @@ const PREFERRED_TABLE_ORDER = [
   'advance_amounts',
   'resignations',
   'performance_cases',
-  'holidays'
+  'holidays',
+  'notifications'
 ];
 
 /**

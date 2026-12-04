@@ -14,8 +14,8 @@ TRUNCATE TABLE `attendance_regularizations`;
 TRUNCATE TABLE `leaves`;
 TRUNCATE TABLE `advance_amounts`;
 TRUNCATE TABLE `resignations`;
+TRUNCATE TABLE `notifications`;
 TRUNCATE TABLE `performance_cases`;
--- Optional: uncomment the next line only if you also want to clear declared company holidays
--- TRUNCATE TABLE `holidays`;
+TRUNCATE TABLE `holidays`;
 
 SET FOREIGN_KEY_CHECKS = 1;
