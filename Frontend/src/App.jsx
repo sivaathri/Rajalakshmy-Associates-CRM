@@ -40,6 +40,7 @@ const ProtectedLayout = ({ children, requiredRoute }) => {
 
   // Hit selected sidebar menu API on route change/refresh or account switch to display most recent MySQL data
   React.useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     if (currentUser && typeof refreshData === 'function') {
       refreshData(location.pathname);
     }
@@ -96,7 +97,9 @@ const ProtectedLayout = ({ children, requiredRoute }) => {
         />
 
         <main className="flex-1 p-3 sm:p-4 md:p-6 w-full min-w-0">
-          {children}
+          <div key={location.pathname} className="animate-page-enter">
+            {children}
+          </div>
         </main>
       </div>
 

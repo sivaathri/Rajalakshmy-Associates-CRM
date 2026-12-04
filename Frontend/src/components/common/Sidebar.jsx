@@ -151,7 +151,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         to="/daily-activities"
         onClick={handleNavClick}
         className={({ isActive }) =>
-          `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+          `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
             isActive
               ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
               : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -231,7 +231,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/dashboard"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition group ${
+              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 group ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -249,7 +249,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/notifications"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition group ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 group ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -277,7 +277,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/telecalling"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition group ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 group ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -297,7 +297,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/ok-field-visits"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition group ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 group ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -317,7 +317,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/assigned-leads"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition group ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 group ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -343,7 +343,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             end
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -363,7 +363,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/database"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -383,7 +383,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/bank-logins"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -403,7 +403,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/statement"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -424,7 +424,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/attendance"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -462,7 +462,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/advance"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -487,7 +487,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/resignation"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -512,7 +512,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/advance-requests"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -537,7 +537,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/approve-leaves"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -565,7 +565,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/users"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+              `flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -585,7 +585,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             to="/settings"
             onClick={handleNavClick}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
                 isActive
                   ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
                   : 'text-white/80 hover:bg-white/10 hover:text-white'
@@ -636,7 +636,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
     <>
       {/* 1. Desktop & Tablet Persistent Sidebar (natural flex item, never overlaps Navbar) */}
       <aside
-        className={`sticky top-0 h-screen shrink-0 z-20 hidden md:flex flex-col bg-gradient-to-b from-[#600516] via-[#79091D] to-[#45020F] text-white transition-all duration-300 border-r border-burgundy-900/40 shadow-xl ${
+        className={`sticky top-0 h-screen shrink-0 z-20 hidden md:flex flex-col bg-gradient-to-b from-[#600516] via-[#79091D] to-[#45020F] text-white transition-all duration-300 ease-in-out border-r border-burgundy-900/40 shadow-xl ${
           isOpen ? 'w-64' : 'w-20'
         }`}
       >
@@ -644,18 +644,18 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
       </aside>
 
       {/* 2. Mobile Off-Canvas Drawer (Only visible on small phones when hamburger is clicked) */}
-      <div className="md:hidden">
-        {isOpen && (
-          <>
-            <div
-              onClick={() => setIsOpen(false)}
-              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
-            />
-            <aside className="fixed inset-y-0 left-0 z-50 w-64 flex flex-col bg-gradient-to-b from-[#600516] via-[#79091D] to-[#45020F] text-white shadow-2xl">
-              <NavContent isExpanded={true} isMobile={true} />
-            </aside>
-          </>
-        )}
+      <div className={`md:hidden fixed inset-0 z-50 transition-opacity duration-300 ease-out ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+        <div
+          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+        />
+        <aside
+          className={`fixed inset-y-0 left-0 z-10 w-64 flex flex-col bg-gradient-to-b from-[#600516] via-[#79091D] to-[#45020F] text-white shadow-2xl transform transition-transform duration-300 ease-out ${
+            isOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <NavContent isExpanded={true} isMobile={true} />
+        </aside>
       </div>
     </>
   );
