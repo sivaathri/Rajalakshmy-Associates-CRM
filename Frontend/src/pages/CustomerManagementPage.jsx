@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { formatDate, exportToCSV, getStatusBadgeClass, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
 import { AddCustomerModal, DOCUMENT_NAME_OPTIONS } from '../components/customers/AddCustomerModal';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
@@ -36,7 +37,7 @@ import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
 export const CustomerManagementPage = () => {
-  const { customers, updateCustomer, deleteCustomer, addCustomerDocument, deleteCustomerDocument, refreshMenuData } = useCRM();
+  const { customers, bankLogins = [], leads = [], updateCustomer, deleteCustomer, addCustomerDocument, deleteCustomerDocument, refreshMenuData } = useCRM();
   const { currentUser, canEditOrDelete, showToast } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -412,19 +413,21 @@ export const CustomerManagementPage = () => {
                 <th className="px-4 py-3">Customer / Enterprise</th>
                 <th className="px-4 py-3">Mobile Contact</th>
                 <th className="px-4 py-3">Location</th>
+                <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {paginatedData.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 italic">
+                  <td colSpan={7} className="py-12 text-center text-slate-400 italic">
                     No customers found matching your filter criteria.
                   </td>
                 </tr>
               ) : (
                 paginatedData.map((c, idx) => {
                   const slNo = (currentPage - 1) * itemsPerPage + idx + 1;
+                  const flow = resolveContactFlowStatus(c, bankLogins, leads);
                   return (
                     <tr key={c.id} className="hover:bg-[#FAF6EF]/60 transition">
                       <td className="px-4 py-3 text-center">
@@ -450,6 +453,17 @@ export const CustomerManagementPage = () => {
                       <td className="px-4 py-3">
                         <span className="font-medium text-slate-700">{c.city || 'Tamil Nadu'}</span>
                         <span className="text-[10px] text-slate-400 block">{c.state}</span>
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${flow.badgeClass || getStatusBadgeClass(c.callingStatus || c.status)}`}>
+                          {flow.label || c.callingStatus || c.status || 'Active'}
+                        </span>
+                        {flow.subtext && (
+                          <span className="text-[10px] text-slate-500 block mt-0.5 truncate max-w-[160px]" title={flow.subtext}>
+                            {flow.subtext}
+                          </span>
+                        )}
                       </td>
 
                       <td className="px-4 py-3 text-right">
