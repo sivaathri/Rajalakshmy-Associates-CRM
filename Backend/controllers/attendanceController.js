@@ -1,4 +1,5 @@
 const attendanceModel = require('../models/attendanceModel');
+const notificationModel = require('../models/notificationModel');
 const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
@@ -98,6 +99,7 @@ const attendanceController = {
         remarks: remarks || 'Punch In Completed'
       });
 
+      await notificationModel.deleteByKeyForUser(employeeId, `notif-att-${targetDate}`);
       emitEvent('attendance:punched', record);
       return res.status(record.alreadyPunched ? 200 : 201).json({
         success: true,

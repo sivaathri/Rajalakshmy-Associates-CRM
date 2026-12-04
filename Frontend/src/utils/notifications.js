@@ -601,6 +601,13 @@ export const getSystemNotifications = ({
   for (const n of notifications) {
     if (!n) continue;
     const k = String(n.notifKey || n.id || '');
+    // Hide Daily Punch In Required once user has punched in today (or on Admin / Sunday / Holiday)
+    if (
+      k.startsWith('notif-att-') &&
+      (userTodayPunched || isAdmin || isSunday || isDeclaredHoliday)
+    ) {
+      continue;
+    }
     // Prefer DB-backed entries (which appear earlier in notifications) over fallback derived duplicates
     if (k && dedupedKeys.has(k)) continue;
     if (k) dedupedKeys.add(k);

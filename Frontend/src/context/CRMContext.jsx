@@ -750,6 +750,11 @@ export const CRMProvider = ({ children }) => {
       socket.on('attendance:punched', (item) => {
         if (!item || !item.employeeId) return;
         setAttendance(prev => [item, ...(prev || []).filter(a => a && !(a.employeeId === item.employeeId && a.date === item.date))]);
+        if (currentUser && item.employeeId === currentUser.id) {
+          const attKey = `notif-att-${item.date}`;
+          setDbNotifications(prev => (prev || []).filter(n => n && n.notifKey !== attKey && !String(n.id || '').startsWith(attKey)));
+          setLiveNotifications(prev => (prev || []).filter(n => n && n.notifKey !== attKey && !String(n.id || '').startsWith(attKey)));
+        }
       });
       socket.on('attendance:deleted', (data) => {
         if (!data || !data.id) return;

@@ -180,6 +180,16 @@ const notificationModel = {
     }
   },
 
+  async deleteByKeyForUser(userId, notifKey) {
+    if (!userId || !notifKey) return;
+    const rows = await query(`SELECT id FROM notifications WHERE userId = ? AND notifKey = ?`, [userId, notifKey]).catch(() => []);
+    if (rows.length === 0) return;
+    await query(`DELETE FROM notifications WHERE userId = ? AND notifKey = ?`, [userId, notifKey]).catch(() => {});
+    for (const r of rows) {
+      emitToUser(userId, 'notification:deleted', { id: r.id, notifKey });
+    }
+  },
+
   async getForUser(userId, limit = 150) {
     if (!userId) return [];
     const safeLimit = Math.max(1, Math.min(500, Number(limit) || 150));
