@@ -105,16 +105,10 @@ export const NotificationsPage = () => {
     showToast('All notifications marked as read', 'success');
   };
 
-  const clearAllRead = () => {
-    crm.resetNotificationsRead?.();
-    setReadIds([]);
-    try {
-      sessionStorage.removeItem(storageKey);
-      window.dispatchEvent(new Event('notifications-read-updated'));
-    } catch (err) {
-      console.warn(err);
-    }
-    showToast('Read status reset', 'info');
+  const clearAllNotifications = async () => {
+    const visibleIds = allNotifications.map(n => n.notifKey || n.id).filter(Boolean);
+    await crm.clearAllNotifications?.(visibleIds);
+    showToast('All notifications cleared', 'info');
   };
 
   const filteredNotifications = useMemo(() => {
@@ -180,10 +174,20 @@ export const NotificationsPage = () => {
           {unreadCount > 0 && (
             <button
               onClick={markAllAsRead}
-              className="flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white px-3.5 py-2 text-xs font-bold border border-white/20 transition shadow-sm"
+              className="flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white px-3.5 py-2 text-xs font-bold border border-white/20 transition shadow-sm cursor-pointer"
             >
               <CheckCheck className="w-4 h-4 text-gold-300" />
               <span>Mark All as Read</span>
+            </button>
+          )}
+          {allNotifications.length > 0 && (
+            <button
+              type="button"
+              onClick={clearAllNotifications}
+              className="flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 text-xs font-bold border border-rose-500 transition shadow-sm cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Clear All</span>
             </button>
           )}
         </div>

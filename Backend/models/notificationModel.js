@@ -110,6 +110,7 @@ const notificationModel = {
            entityId = VALUES(entityId),
            isRead = 0,
            readAt = NULL,
+           isDismissed = 0,
            createdAt = VALUES(createdAt)`,
         [
           rowId,
@@ -207,10 +208,20 @@ const notificationModel = {
     if (!userId) return [];
     const safeLimit = Math.max(1, Math.min(500, Number(limit) || 150));
     const rows = await query(
-      `SELECT * FROM notifications WHERE userId = ? ORDER BY createdAt DESC LIMIT ${safeLimit}`,
+      `SELECT * FROM notifications WHERE userId = ? AND (isDismissed IS NULL OR isDismissed = 0) ORDER BY createdAt DESC LIMIT ${safeLimit}`,
       [userId]
     );
     return rows.map(mapRow);
+  },
+
+  async clearAllForUser(userId) {
+    if (!userId) return false;
+    await query(
+      `UPDATE notifications SET isDismissed = 1, isRead = 1, readAt = COALESCE(readAt, NOW()) WHERE userId = ? AND (isDismissed IS NULL OR isDismissed = 0)`,
+      [userId]
+    );
+    emitToUser(userId, 'notification:cleared_all', {});
+    return true;
   },
 
   async markAsRead(userId, idOrKey) {

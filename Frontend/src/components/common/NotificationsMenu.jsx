@@ -321,13 +321,27 @@ export const NotificationsMenu = () => {
               <span>View All Notifications Page</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="text-[11px] text-slate-400 hover:text-slate-600 font-medium"
-            >
-              Close
-            </button>
+            <div className="flex items-center gap-3">
+              {allNotifications.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const visibleIds = allNotifications.map(n => n.notifKey || n.id).filter(Boolean);
+                    crm.clearAllNotifications?.(visibleIds);
+                  }}
+                  className="text-[11px] text-rose-600 hover:text-rose-700 font-bold cursor-pointer"
+                >
+                  Clear All
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-[11px] text-slate-400 hover:text-slate-600 font-medium"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

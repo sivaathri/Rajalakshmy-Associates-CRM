@@ -211,7 +211,8 @@ export const api = {
     getAll: (params) => request(withQuery('/notifications', params)),
     markRead: (id) => request(`/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' }),
     markAllRead: () => request('/notifications/read-all', { method: 'PATCH' }),
-    resetRead: () => request('/notifications/reset-read', { method: 'PATCH' })
+    resetRead: () => request('/notifications/reset-read', { method: 'PATCH' }),
+    clearAll: () => request('/notifications/clear-all', { method: 'PATCH' })
   },
 
   // Users

@@ -54,6 +54,19 @@ const notificationController = {
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }
+  },
+
+  async clearAll(req, res) {
+    try {
+      const user = req.user;
+      if (!user || !user.id) {
+        return res.status(401).json({ success: false, message: 'Unauthorized' });
+      }
+      await notificationModel.clearAllForUser(user.id);
+      return res.json({ success: true, message: 'All notifications cleared' });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
   }
 };
 

@@ -596,11 +596,21 @@ export const getSystemNotifications = ({
     }
   });
 
+  let dismissedIds = new Set();
+  try {
+    const savedDismissed = localStorage.getItem(`rajalakshmy_dismissed_notifications_${currentUser?.id}`);
+    if (savedDismissed) dismissedIds = new Set(JSON.parse(savedDismissed));
+  } catch {}
+
   const deduped = [];
   const dedupedKeys = new Set();
   for (const n of notifications) {
     if (!n) continue;
     const k = String(n.notifKey || n.id || '');
+    // Skip client-only notifications cleared via Clear All
+    if (!n.createdAt || (!n.userId && (dismissedIds.has(n.id) || (k && dismissedIds.has(k))))) {
+      if (dismissedIds.has(n.id) || (k && dismissedIds.has(k))) continue;
+    }
     // Hide Daily Punch In Required once user has punched in today (or on Admin / Sunday / Holiday)
     if (
       k.startsWith('notif-att-') &&

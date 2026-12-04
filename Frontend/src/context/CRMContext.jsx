@@ -542,7 +542,7 @@ export const CRMProvider = ({ children }) => {
 
     if (socket) {
       const socketEvents = [
-        'call:locks_updated', 'notification:new', 'notification:deleted', 'notification:read', 'notification:read_all',
+        'call:locks_updated', 'notification:new', 'notification:deleted', 'notification:read', 'notification:read_all', 'notification:cleared_all',
         'customer:created', 'customer:updated', 'customer:deleted', 'customer:mapped',
         'customer:doc_added', 'customer:doc_deleted',
         'database:new_created', 'database:old_created',
@@ -617,6 +617,11 @@ export const CRMProvider = ({ children }) => {
 
       socket.on('notification:read_all', () => {
         setDbNotifications(prev => (prev || []).map(n => n ? { ...n, isRead: true } : n));
+      });
+
+      socket.on('notification:cleared_all', () => {
+        setDbNotifications([]);
+        setLiveNotifications([]);
       });
 
       socket.on('database:new_created', (item) => {
@@ -3604,6 +3609,20 @@ export const CRMProvider = ({ children }) => {
         resetNotificationsRead: async () => {
           setDbNotifications(prev => (prev || []).map(n => n ? { ...n, isRead: false } : n));
           try { await api.notifications.resetRead(); } catch {}
+        },
+        clearAllNotifications: async (visibleIds = []) => {
+          if (currentUser?.id && Array.isArray(visibleIds) && visibleIds.length > 0) {
+            try {
+              const key = `rajalakshmy_dismissed_notifications_${currentUser.id}`;
+              const existing = JSON.parse(localStorage.getItem(key) || '[]');
+              const merged = Array.from(new Set([...existing, ...visibleIds])).slice(-300);
+              localStorage.setItem(key, JSON.stringify(merged));
+            } catch {}
+          }
+          setDbNotifications([]);
+          setLiveNotifications([]);
+          try { await api.notifications.clearAll(); } catch {}
+          try { window.dispatchEvent(new Event('notifications-read-updated')); } catch {}
         },
         isInitialLoadDone,
         isAttendanceLoaded

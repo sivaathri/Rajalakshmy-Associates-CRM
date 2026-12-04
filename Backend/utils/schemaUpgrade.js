@@ -161,12 +161,14 @@ async function ensureSchemaUpgrades() {
         \`entityId\` VARCHAR(100) NULL,
         \`isRead\` TINYINT(1) NOT NULL DEFAULT 0,
         \`readAt\` DATETIME NULL,
+        \`isDismissed\` TINYINT(1) NOT NULL DEFAULT 0,
         \`createdAt\` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY \`uniq_user_notif_key\` (\`userId\`, \`notifKey\`),
         INDEX \`idx_notif_user_created\` (\`userId\`, \`createdAt\`),
         INDEX \`idx_notif_user_read\` (\`userId\`, \`isRead\`)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
+    await ensureColumn(dbName, 'notifications', 'isDismissed', 'TINYINT(1) NOT NULL DEFAULT 0 AFTER readAt');
 
     await exportSchemaSql().catch((err) => {
       console.warn('[Schema Upgrade] Could not auto-update schema.sql:', err.message);
