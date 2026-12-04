@@ -2893,6 +2893,10 @@ export const CRMProvider = ({ children }) => {
       (loginData.sourceCustomerId && !String(loginData.sourceCustomerId).startsWith('RA-CUST-') ? loginData.sourceCustomerId : null) ||
       getNextSequentialLocalId(customers, 'DB');
 
+    const hasConfirmedCustomerId = Boolean(
+      (loginData.customerId && String(loginData.customerId).startsWith('RA-CUST-')) ||
+      (existingCust?.isCustomer && String(existingCust.customerId || existingCust.id || '').startsWith('RA-CUST-'))
+    );
     let custId = (loginData.customerId && String(loginData.customerId).startsWith('RA-CUST-'))
       ? loginData.customerId
       : (existingCust?.isCustomer && String(existingCust.customerId || existingCust.id || '').startsWith('RA-CUST-'))
@@ -2975,6 +2979,7 @@ export const CRMProvider = ({ children }) => {
         : '',
       business: loginData.business || 'General Business',
       city: loginData.city || '',
+      address: loginData.address || '',
       bankName: loginData.bankName || 'State Bank of India',
       bankId: loginData.bankId || '',
       interestRate: loginData.interestRate || '',
@@ -3010,6 +3015,7 @@ export const CRMProvider = ({ children }) => {
     try {
       const res = await api.bankLogins.create({
         ...newLogin,
+        customerId: hasConfirmedCustomerId ? custId : '',
         notes: loginData.notes || `File logged in with ${newLogin.bankName}`
       });
       if (res && res.success && res.data) {

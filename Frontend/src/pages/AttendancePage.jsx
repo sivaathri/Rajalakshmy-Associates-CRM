@@ -242,6 +242,7 @@ export const AttendancePage = ({ initialTab }) => {
   const [newHolidayName, setNewHolidayName] = useState('');
   const [newHolidayDate, setNewHolidayDate] = useState(todayIso);
   const [newHolidayType, setNewHolidayType] = useState('Festival Holiday');
+  const [newHolidayCustomType, setNewHolidayCustomType] = useState('');
   const [newHolidayNotes, setNewHolidayNotes] = useState('');
 
   const handleDeclareHoliday = async (e) => {
@@ -254,14 +255,21 @@ export const AttendancePage = ({ initialTab }) => {
       showToast('Please select holiday date.', 'error');
       return;
     }
+    const resolvedHolidayType = newHolidayType === 'Other' ? newHolidayCustomType.trim() : newHolidayType;
+    if (!resolvedHolidayType) {
+      showToast('Please enter custom holiday type.', 'error');
+      return;
+    }
     const created = await addHoliday({
       name: newHolidayName,
       date: newHolidayDate,
-      type: newHolidayType,
+      type: resolvedHolidayType,
       notes: newHolidayNotes
     });
     if (created) {
       setNewHolidayName('');
+      setNewHolidayCustomType('');
+      setNewHolidayType('Festival Holiday');
       setNewHolidayNotes('');
       setNewHolidayDate(todayIso);
     }
@@ -478,6 +486,7 @@ export const AttendancePage = ({ initialTab }) => {
   const [regMissedDate, setRegMissedDate] = useState(defaultMissedDate);
   const [regExpectedInTime, setRegExpectedInTime] = useState('09:30 AM');
   const [regReason, setRegReason] = useState('Whole Day Field Visit');
+  const [regCustomReason, setRegCustomReason] = useState('');
   const [regRemarks, setRegRemarks] = useState('');
 
   // Admin action dialogs for Regularizations
@@ -601,6 +610,11 @@ export const AttendancePage = ({ initialTab }) => {
       showToast(`A regularization request for ${formatDateDDMMYYYY(regMissedDate)} is already ${existingRegForDate.status.toLowerCase()}.`, 'warning');
       return;
     }
+    const resolvedRegReason = regReason === 'Other' ? regCustomReason.trim() : regReason;
+    if (!resolvedRegReason) {
+      showToast('Please specify the reason for the missed punch.', 'error');
+      return;
+    }
     if (!regRemarks.trim()) {
       showToast('Please provide an explanation or remarks for the missed punch.', 'error');
       return;
@@ -609,13 +623,15 @@ export const AttendancePage = ({ initialTab }) => {
     const created = await requestRegularization({
       missedDate: regMissedDate,
       expectedInTime: regExpectedInTime,
-      reason: regReason,
+      reason: resolvedRegReason,
       remarks: regRemarks.trim()
     });
 
     if (created) {
       setShowRegularizeModal(false);
       setRegRemarks('');
+      setRegCustomReason('');
+      setRegReason('Whole Day Field Visit');
       if (activeTab === 'leaves') {
         setActiveSubTab('regularizations');
       }
@@ -2743,7 +2759,18 @@ export const AttendancePage = ({ initialTab }) => {
                     <option value="Client Meeting at External Location">Client Meeting at External Location</option>
                     <option value="Biometric / Device Technical Error">Biometric / Device Technical Error</option>
                     <option value="Other Official Duty">Other Official Duty</option>
+                    <option value="Other">Other</option>
                   </select>
+                  {regReason === 'Other' && (
+                    <input
+                      type="text"
+                      required
+                      value={regCustomReason}
+                      onChange={(e) => setRegCustomReason(e.target.value)}
+                      placeholder="Enter custom reason..."
+                      className="mt-2 w-full text-xs rounded-xl border border-amber-400 p-2.5 focus:outline-none focus:border-amber-600 bg-amber-50/40"
+                    />
+                  )}
                 </div>
               </div>
 
@@ -3022,7 +3049,18 @@ export const AttendancePage = ({ initialTab }) => {
                         <option value="National Holiday">National Holiday</option>
                         <option value="Company Declared Holiday">Company Declared Holiday</option>
                         <option value="Special / Emergency Off">Special / Emergency Off</option>
+                        <option value="Other">Other</option>
                       </select>
+                      {newHolidayType === 'Other' && (
+                        <input
+                          type="text"
+                          required
+                          placeholder="Enter custom holiday type..."
+                          value={newHolidayCustomType}
+                          onChange={(e) => setNewHolidayCustomType(e.target.value)}
+                          className="mt-2 w-full rounded-xl border border-burgundy-300 p-2.5 text-xs focus:outline-none focus:border-burgundy-800 bg-white"
+                        />
+                      )}
                     </div>
 
                     <div className="sm:col-span-2">

@@ -373,24 +373,48 @@ const customerModel = {
     const { databaseId, databaseType, record: dbRec, createdNew } = await this.ensureDatabaseRecord(data);
     const mob10 = clean10Digits(data.mobile || dbRec?.mobile);
 
-    // 1. Check if official customer already exists for this databaseId, customerId, or mobile
+    // 1. Check if official customer already exists for this databaseId, customerId (only if same mobile), or mobile
     let existingCust = null;
     if (data.customerId && String(data.customerId).startsWith('RA-CUST-')) {
       const r = await query(`SELECT * FROM customers WHERE id = ? OR customerId = ? LIMIT 1`, [data.customerId, data.customerId]);
-      if (r[0]) existingCust = r[0];
+      if (r[0]) {
+        const recMob10 = clean10Digits(r[0].mobile10 || r[0].mobile);
+        if (!mob10 || !recMob10 || recMob10 === mob10) {
+          existingCust = r[0];
+        }
+      }
     }
     if (!existingCust && databaseId) {
       const r = await query(`SELECT * FROM customers WHERE databaseId = ? LIMIT 1`, [databaseId]);
-      if (r[0]) existingCust = r[0];
+      if (r[0]) {
+        const recMob10 = clean10Digits(r[0].mobile10 || r[0].mobile);
+        if (!mob10 || !recMob10 || recMob10 === mob10) {
+          existingCust = r[0];
+        }
+      }
     }
     if (!existingCust && mob10 && mob10.length === 10) {
-      const allCust = await query(`SELECT * FROM customers`);
-      existingCust = allCust.find(c => clean10Digits(c.mobile) === mob10) || null;
+      const r = await query(`SELECT * FROM customers WHERE mobile10 = ? LIMIT 1`, [mob10]);
+      if (r[0]) {
+        existingCust = r[0];
+      } else {
+        const allCust = await query(`SELECT * FROM customers`);
+        existingCust = allCust.find(c => clean10Digits(c.mobile) === mob10) || null;
+      }
     }
 
     let officialCustomerId = existingCust?.customerId || existingCust?.id;
     if (!officialCustomerId || !String(officialCustomerId).startsWith('RA-CUST-')) {
       officialCustomerId = await getNextCustomerId();
+    } else if (mob10 && mob10.length === 10) {
+      // Safety check: never share an existing RA-CUST-X owned by a different mobile number
+      const conflictRows = await query(
+        `SELECT id, mobile, mobile10 FROM customers WHERE (id = ? OR customerId = ?) AND mobile10 IS NOT NULL AND mobile10 != '' AND mobile10 != ? LIMIT 1`,
+        [officialCustomerId, officialCustomerId, mob10]
+      ).catch(() => []);
+      if (conflictRows.length > 0) {
+        officialCustomerId = await getNextCustomerId();
+      }
     }
 
     const resolvedName = data.customerName || data.name || dbRec?.name || 'Customer';
