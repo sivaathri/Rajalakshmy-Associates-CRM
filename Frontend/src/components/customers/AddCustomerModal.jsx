@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
-import { formatMobileNumber } from '../../utils/formatters';
+import { formatMobileNumber, sanitizeMobileInput } from '../../utils/formatters';
 import { MAX_KYC_FILE_BYTES, readFileAsDataUrl } from '../../utils/documentUtils';
 import {
   X,
@@ -359,10 +359,11 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
               </label>
               <input
                 type="tel"
+                inputMode="numeric"
                 required
                 placeholder="10-digit (e.g. 9840123456)"
                 value={mobile}
-                onChange={(e) => setMobile(e.target.value)}
+                onChange={(e) => setMobile(sanitizeMobileInput(e.target.value))}
                 className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
               />
             </div>
@@ -373,9 +374,10 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
               </label>
               <input
                 type="tel"
+                inputMode="numeric"
                 placeholder="Optional backup contact"
                 value={altMobile}
-                onChange={(e) => setAltMobile(e.target.value)}
+                onChange={(e) => setAltMobile(sanitizeMobileInput(e.target.value))}
                 className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
               />
             </div>

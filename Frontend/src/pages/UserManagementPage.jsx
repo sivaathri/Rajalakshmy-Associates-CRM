@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCRM } from '../context/CRMContext';
 import { Pagination } from '../components/common/Pagination';
 import { FadeArc } from '../components/common/FadeArc';
-import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency } from '../utils/formatters';
+import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency, sanitizeMobileInput } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 import {
@@ -1419,11 +1419,12 @@ export const UserManagementPage = () => {
                     Mobile Phone (10-Digits)
                   </label>
                   <input
-                    type="text"
+                    type="tel"
+                    inputMode="numeric"
                     value={formData.mobile}
-                    onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, mobile: sanitizeMobileInput(e.target.value) })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-burgundy-800"
-                    placeholder="98401 23456"
+                    placeholder="9840123456"
                   />
                 </div>
                 <div>

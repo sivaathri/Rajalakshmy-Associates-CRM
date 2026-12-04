@@ -32,7 +32,7 @@ import {
   Trash2,
   Download
 } from 'lucide-react';
-import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch, sanitizeMobileInput } from '../utils/formatters';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
@@ -975,10 +975,11 @@ export const LeadsPage = () => {
                   </label>
                   <input
                     type="tel"
+                    inputMode="numeric"
                     required
                     placeholder="10-digit mobile"
                     value={newLeadMobile}
-                    onChange={(e) => setNewLeadMobile(e.target.value)}
+                    onChange={(e) => setNewLeadMobile(sanitizeMobileInput(e.target.value))}
                     className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
                   />
                 </div>
@@ -1565,9 +1566,10 @@ export const LeadsPage = () => {
                       </label>
                       <input
                         type="tel"
+                        inputMode="numeric"
                         required
                         value={editLeadMobile}
-                        onChange={(e) => setEditLeadMobile(e.target.value)}
+                        onChange={(e) => setEditLeadMobile(sanitizeMobileInput(e.target.value))}
                         className="w-full text-xs font-mono rounded-lg border border-slate-300 py-1.5 px-2.5 bg-white focus:outline-none focus:border-burgundy-800"
                       />
                     </div>
@@ -1577,9 +1579,10 @@ export const LeadsPage = () => {
                       </label>
                       <input
                         type="tel"
+                        inputMode="numeric"
                         placeholder="Optional backup number"
                         value={editLeadAltMobile}
-                        onChange={(e) => setEditLeadAltMobile(e.target.value)}
+                        onChange={(e) => setEditLeadAltMobile(sanitizeMobileInput(e.target.value))}
                         className="w-full text-xs font-mono rounded-lg border border-slate-300 py-1.5 px-2.5 bg-white focus:outline-none focus:border-burgundy-800"
                       />
                     </div>

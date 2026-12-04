@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
-import { formatMobileNumber } from '../utils/formatters';
+import { formatMobileNumber, sanitizeMobileInput } from '../utils/formatters';
 import {
   User,
   CheckCircle,
@@ -285,13 +285,14 @@ export const SettingsPage = () => {
               Mobile Number <span className="text-rose-500">*</span>
             </label>
             <input
-              type="text"
+              type="tel"
+              inputMode="numeric"
               required
               readOnly={!isEditing}
               disabled={!isEditing}
-              placeholder="+91 9876543210"
+              placeholder="9876543210"
               value={profileForm.mobile}
-              onChange={(e) => setProfileForm(prev => ({ ...prev, mobile: e.target.value }))}
+              onChange={(e) => setProfileForm(prev => ({ ...prev, mobile: sanitizeMobileInput(e.target.value) }))}
               className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-mono font-semibold text-slate-900 transition ${isEditing
                   ? 'border-slate-300 bg-white focus:border-burgundy-800'
                   : 'border-slate-200 bg-slate-50/90 text-slate-700 cursor-default'

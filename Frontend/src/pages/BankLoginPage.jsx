@@ -31,7 +31,7 @@ import {
   Trash2,
   RefreshCw
 } from 'lucide-react';
-import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch, getISTDateISO } from '../utils/formatters';
+import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch, getISTDateISO, sanitizeMobileInput } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
@@ -1672,12 +1672,13 @@ export const BankLoginPage = () => {
                     <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
                     <input
                       type="tel"
+                      inputMode="numeric"
                       required
                       autoFocus
                       placeholder="Enter or paste 10-digit mobile number, then click Check Details..."
                       value={customerMobile}
                       onChange={(e) => {
-                        setCustomerMobile(e.target.value);
+                        setCustomerMobile(sanitizeMobileInput(e.target.value));
                         setIsNumberConfirmed(false);
                         setRemoteLookupResult(null);
                         clearCustomerProfileFields();

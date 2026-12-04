@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
-import { formatMobileNumber } from '../../utils/formatters';
+import { formatMobileNumber, sanitizeMobileInput } from '../../utils/formatters';
 import { X, Award, IndianRupee, Calendar, User, Phone, FileText } from 'lucide-react';
 
 export const CaseSubmissionModal = ({ isOpen, onClose }) => {
@@ -108,10 +108,11 @@ export const CaseSubmissionModal = ({ isOpen, onClose }) => {
             </label>
             <input
               type="tel"
+              inputMode="numeric"
               required
-              placeholder="e.g. +91 9840122341"
+              placeholder="e.g. 9840122341"
               value={mobile}
-              onChange={(e) => setMobile(e.target.value)}
+              onChange={(e) => setMobile(sanitizeMobileInput(e.target.value))}
               className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
             />
           </div>

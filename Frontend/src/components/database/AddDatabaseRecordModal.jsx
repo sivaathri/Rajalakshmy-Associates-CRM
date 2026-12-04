@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
-import { formatMobileNumber } from '../../utils/formatters';
+import { formatMobileNumber, sanitizeMobileInput } from '../../utils/formatters';
 import {
   X,
   Database,
@@ -248,10 +248,11 @@ export const AddDatabaseRecordModal = ({
                 <Phone className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                 <input
                   type="tel"
+                  inputMode="numeric"
                   required
                   placeholder="10-digit mobile number"
                   value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
+                  onChange={(e) => setMobile(sanitizeMobileInput(e.target.value))}
                   className={`w-full text-xs rounded-xl border py-2 pl-9 pr-3 focus:outline-none ${
                     existingRecord ? 'border-rose-400 bg-rose-50' : 'border-slate-300 focus:border-burgundy-800'
                   }`}

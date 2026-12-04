@@ -30,6 +30,21 @@ export const formatMobileNumber = (val) => {
   return str.replace(/(\d{4,6})\s+(\d{4,6})/g, '$1$2').trim();
 };
 
+// Strip all non-numeric characters for mobile inputs; handles +91/0-prefixed pastes and caps at 10 digits
+export const sanitizeMobileInput = (val) => {
+  if (!val) return '';
+  const str = String(val);
+  const withoutPlus91 = str.replace(/^\s*\+91[\s-]*/i, '');
+  const digits = withoutPlus91.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return digits.slice(2);
+  }
+  if (digits.length === 11 && digits.startsWith('0') && /^[6-9]/.test(digits.slice(1))) {
+    return digits.slice(1);
+  }
+  return digits.slice(0, 10);
+};
+
 export const matchesMobileSearch = (mobile, query) => {
   if (!mobile || !query) return false;
   if (String(mobile).toLowerCase().includes(query.toLowerCase())) return true;

@@ -26,7 +26,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { formatDate, exportToCSV, getStatusBadgeClass, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { formatDate, exportToCSV, getStatusBadgeClass, formatMobileNumber, matchesMobileSearch, sanitizeMobileInput } from '../utils/formatters';
 import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
 import { AddCustomerModal, DOCUMENT_NAME_OPTIONS } from '../components/customers/AddCustomerModal';
@@ -628,10 +628,11 @@ export const CustomerManagementPage = () => {
                       Mobile Number <span className="text-rose-500">*</span>
                     </label>
                     <input
-                      type="text"
+                      type="tel"
+                      inputMode="numeric"
                       required
                       value={editForm.mobile}
-                      onChange={(e) => setEditForm(prev => ({ ...prev, mobile: e.target.value }))}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, mobile: sanitizeMobileInput(e.target.value) }))}
                       className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 font-mono focus:outline-none focus:border-burgundy-800"
                     />
                   </div>
@@ -640,10 +641,11 @@ export const CustomerManagementPage = () => {
                       Alternate Mobile
                     </label>
                     <input
-                      type="text"
+                      type="tel"
+                      inputMode="numeric"
                       placeholder="Optional"
                       value={editForm.altMobile}
-                      onChange={(e) => setEditForm(prev => ({ ...prev, altMobile: e.target.value }))}
+                      onChange={(e) => setEditForm(prev => ({ ...prev, altMobile: sanitizeMobileInput(e.target.value) }))}
                       className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 font-mono focus:outline-none focus:border-burgundy-800"
                     />
                   </div>
