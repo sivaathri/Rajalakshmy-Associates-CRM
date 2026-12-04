@@ -295,8 +295,8 @@ export const BankLoginPage = () => {
         seen.add(d);
         const isOpenShared = c.callingStatus === 'Not Attend' || c.callingStatus === 'No Need';
         const followerId = isOpenShared ? '' : (c.assignedTo || c.actionedBy);
-        const isConflict = Boolean(followerId && currentUser?.id && followerId !== currentUser.id);
         const lCount = customerLoginsCountMap[d] || 0;
+        const isConflict = !c.isCustomer && lCount === 0 && Boolean(followerId && currentUser?.id && followerId !== currentUser.id);
         results.push({
           id: c.id,
           customerId: c.isCustomer ? (c.customerId || c.id) : '',
@@ -314,9 +314,8 @@ export const BankLoginPage = () => {
       const d = clean10Digits(b.mobile);
       if (d && d.includes(enteredDigits) && !seen.has(d)) {
         seen.add(d);
-        const followerId = b.assignedRMId;
-        const isConflict = Boolean(followerId && currentUser?.id && followerId !== currentUser.id);
         const lCount = customerLoginsCountMap[d] || 1;
+        const isConflict = false;
         results.push({
           id: b.id,
           customerId: b.customerId || '',
@@ -349,26 +348,17 @@ export const BankLoginPage = () => {
 
     // Build conflict/processing alerts
     const alerts = [];
-    const otherUserLogin = matchedLogins.find(
-      b => currentUser?.id && b.assignedRMId && b.assignedRMId !== currentUser.id
-    );
-
-    if (otherUserLogin) {
-      alerts.push({
-        type: 'login',
-        severity: 'danger',
-        message: `Alert: Another user (${otherUserLogin.assignedRMName || 'RM'}) is managing a Bank Login for this customer (${otherUserLogin.bankName} — Status: ${otherUserLogin.status}).`
-      });
-    } else if (matchedLogins.length > 0) {
+    if (matchedLogins.length > 0) {
       alerts.push({
         type: 'existing-logins',
         severity: 'info',
         count: matchedLogins.length,
         logins: matchedLogins,
-        message: `Customer already has ${matchedLogins.length} Bank Login${matchedLogins.length > 1 ? 's' : ''} on file: ${matchedLogins.map(l => `${l.bankName} (${l.status})`).join(', ')}. You can add an additional bank login below.`
+        message: `Customer already has ${matchedLogins.length} Bank Login${matchedLogins.length > 1 ? 's' : ''} on file: ${matchedLogins.map(l => `${l.bankName} (${l.status}${l.assignedRMName ? ` • ${l.assignedRMName}` : ''})`).join(', ')}. You can add an additional bank login below.`
       });
     }
 
+    const hasExistingCustomerLogin = matchedLogins.length > 0 || Boolean(matchedCustomer?.isCustomer);
     const isTransferredToCurrentUser = Boolean(
       currentUser?.id &&
       matchedLead?.assignmentType === 'transfer_case' &&
@@ -380,13 +370,13 @@ export const BankLoginPage = () => {
       matchedCustomer?.callingStatus === 'No Need';
     const followerId = isOpenSharedFollow ? '' : (matchedCustomer?.assignedTo || matchedCustomer?.actionedBy);
     const followerName = matchedCustomer?.assignedName || matchedCustomer?.actionedByName;
-    if (!isTransferredToCurrentUser && followerId && currentUser?.id && followerId !== currentUser.id) {
+    if (!hasExistingCustomerLogin && !isTransferredToCurrentUser && followerId && currentUser?.id && followerId !== currentUser.id) {
       alerts.push({
         type: 'follow',
         severity: 'danger',
         message: `Alert: Another user (${followerName || followerId}) is following this customer (Status: ${matchedCustomer.callingStatus || 'Active'}${matchedCustomer.reminderDate ? `, Follow-up: ${formatDate(matchedCustomer.reminderDate)}` : ''}).`
       });
-    } else if (!isTransferredToCurrentUser && matchedLead && matchedLead.assignedToId && currentUser?.id && matchedLead.assignedToId !== currentUser.id) {
+    } else if (!hasExistingCustomerLogin && !isTransferredToCurrentUser && matchedLead && matchedLead.assignedToId && currentUser?.id && matchedLead.assignedToId !== currentUser.id) {
       alerts.push({
         type: 'follow',
         severity: 'danger',

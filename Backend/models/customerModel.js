@@ -938,25 +938,17 @@ const customerModel = {
     const alerts = [];
     const currentUserId = currentUser?.id;
 
-    const otherUserLogin = loginRows.find(
-      b => currentUserId && b.assignedRMId && b.assignedRMId !== currentUserId
-    );
-    if (otherUserLogin) {
-      alerts.push({
-        type: 'login',
-        severity: 'danger',
-        message: `Alert: Another user (${otherUserLogin.assignedRMName || 'RM'}) is managing a Bank Login for this customer (${otherUserLogin.bankName} — Status: ${otherUserLogin.status}).`
-      });
-    } else if (loginRows.length > 0) {
+    if (loginRows.length > 0) {
       alerts.push({
         type: 'existing-logins',
         severity: 'info',
         count: loginRows.length,
         logins: loginRows,
-        message: `Customer already has ${loginRows.length} Bank Login${loginRows.length > 1 ? 's' : ''} on file: ${loginRows.map(l => `${l.bankName} (${l.status})`).join(', ')}. You can add an additional bank login below.`
+        message: `Customer already has ${loginRows.length} Bank Login${loginRows.length > 1 ? 's' : ''} on file: ${loginRows.map(l => `${l.bankName} (${l.status}${l.assignedRMName ? ` • ${l.assignedRMName}` : ''})`).join(', ')}. You can add an additional bank login below.`
       });
     }
 
+    const hasExistingCustomerLogin = loginRows.length > 0 || Boolean(matchedCustomer?.isCustomer);
     const isTransferredToCurrentUser = Boolean(
       currentUserId &&
       matchedLead?.assignmentType === 'transfer_case' &&
@@ -969,13 +961,13 @@ const customerModel = {
     const followerId = isOpenSharedFollow ? '' : (matchedCustomer?.assignedTo || matchedCustomer?.actionedBy);
     const followerName = matchedCustomer?.assignedName || matchedCustomer?.actionedByName;
 
-    if (!isTransferredToCurrentUser && followerId && currentUserId && followerId !== currentUserId) {
+    if (!hasExistingCustomerLogin && !isTransferredToCurrentUser && followerId && currentUserId && followerId !== currentUserId) {
       alerts.push({
         type: 'follow',
         severity: 'danger',
         message: `Alert: Another user (${followerName || followerId}) is following this customer (Status: ${matchedCustomer.callingStatus || 'Active'}${matchedCustomer.reminderDate ? `, Follow-up: ${matchedCustomer.reminderDate}` : ''}).`
       });
-    } else if (!isTransferredToCurrentUser && matchedLead && matchedLead.assignedToId && currentUserId && matchedLead.assignedToId !== currentUserId) {
+    } else if (!hasExistingCustomerLogin && !isTransferredToCurrentUser && matchedLead && matchedLead.assignedToId && currentUserId && matchedLead.assignedToId !== currentUserId) {
       alerts.push({
         type: 'follow',
         severity: 'danger',
