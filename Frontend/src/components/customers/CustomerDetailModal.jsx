@@ -27,6 +27,7 @@ import { NumberLifecycleModal } from '../common/NumberLifecycleModal';
 export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const {
     customers = [],
+    bankLogins = [],
     updateCustomer,
     addCustomerDocument,
     deleteCustomerDocument,
@@ -136,6 +137,16 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   };
 
   const custMob10 = String(customer.mobile || '').replace(/\D/g, '').slice(-10);
+  const linkedBankLogins = (bankLogins || []).filter(b =>
+    (b.customerId && (b.customerId === customer.id || b.customerId === customer.customerId)) ||
+    (b.databaseId && (b.databaseId === customer.id || b.databaseId === customer.databaseId)) ||
+    (custMob10 && custMob10.length === 10 && String(b.mobile || '').replace(/\D/g, '').slice(-10) === custMob10)
+  );
+  const primaryBankLogin = linkedBankLogins[0] || null;
+  const resolvedDob = customer.dob || primaryBankLogin?.dob || '';
+  const resolvedBusiness = customer.business || primaryBankLogin?.business || '';
+  const resolvedCity = customer.city || primaryBankLogin?.city || '';
+
   const customerCalls = calls.filter(c =>
     (c.databaseId && (c.databaseId === customer.id || c.databaseId === customer.databaseId)) ||
     (c.customerId && (c.customerId === customer.id || c.customerId === customer.customerId)) ||
@@ -229,6 +240,14 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                   </div>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between">
+                      <span className="text-slate-500">Customer Name:</span>
+                      <span className="font-bold text-slate-900">{customer.name || primaryBankLogin?.customerName || 'N/A'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Date of Birth:</span>
+                      <span className="font-semibold text-slate-800">{resolvedDob ? formatDate(resolvedDob) : 'Not Provided'}</span>
+                    </div>
+                    <div className="flex justify-between">
                       <span className="text-slate-500">Mobile Number:</span>
                       <span className="font-bold text-slate-800">{formatMobileNumber(customer.mobile)}</span>
                     </div>
@@ -239,12 +258,14 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                       </div>
                     )}
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Business / Occupation:</span>
-                      <span className="font-semibold text-slate-800">{customer.business || 'N/A'}</span>
+                      <span className="text-slate-500">Business / Enterprise:</span>
+                      <span className="font-semibold text-slate-800">{resolvedBusiness || 'N/A'}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">State & Region:</span>
-                      <span className="font-semibold text-slate-800">{customer.city}, {customer.state}</span>
+                      <span className="text-slate-500">Location / City:</span>
+                      <span className="font-semibold text-slate-800">
+                        {resolvedCity || 'Tamil Nadu'}{customer.state ? `, ${customer.state}` : ''}
+                      </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Registered Address:</span>
@@ -320,6 +341,83 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Bank Syndication & Loan Specifications + Login Submission Notes */}
+              <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/50 space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                  <span className="text-xs font-bold uppercase tracking-wider text-burgundy-900 flex items-center gap-1.5">
+                    <Briefcase className="w-3.5 h-3.5 text-burgundy-800" />
+                    <span>Bank Syndication &amp; Loan Specifications ({linkedBankLogins.length})</span>
+                  </span>
+                </div>
+
+                {linkedBankLogins.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic py-2">
+                    No bank file login recorded for this customer yet.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {linkedBankLogins.map((bl) => {
+                      const rawAmt = bl.disbursementDetails?.loanAmount ?? bl.loanAmount;
+                      const amtNum = typeof rawAmt === 'number' ? rawAmt : Number(String(rawAmt || '').replace(/[^\d.-]/g, ''));
+                      const formattedAmt = rawAmt && !Number.isNaN(amtNum) && amtNum > 0
+                        ? `₹${amtNum.toLocaleString('en-IN')}`
+                        : (rawAmt || '—');
+                      const loginNotes = bl.notes || bl.remarks || (bl.updates && bl.updates[0]?.note) || '';
+                      return (
+                        <div key={bl.id} className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 shadow-2xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                            <div>
+                              <div className="text-xs font-extrabold text-slate-900">
+                                {bl.bankName || 'Bank'} • {bl.loanType || 'Loan'}
+                              </div>
+                              <div className="text-[11px] font-mono text-slate-500">
+                                File ID: {bl.id} {bl.bankId ? `• Bank ID: ${bl.bankId}` : ''}
+                              </div>
+                            </div>
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(bl.status)}`}>
+                              {bl.status || 'In Progress'}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                            <div>
+                              <span className="text-[10px] font-bold uppercase text-slate-400 block">Loan Amount</span>
+                              <span className="font-bold text-slate-900">{formattedAmt}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] font-bold uppercase text-slate-400 block">Interest Rate</span>
+                              <span className="font-semibold text-slate-800">{bl.interestRate || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] font-bold uppercase text-slate-400 block">Login Date</span>
+                              <span className="font-semibold text-slate-800">{bl.loginDate ? formatDate(bl.loginDate) : '—'}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] font-bold uppercase text-slate-400 block">Submitted By</span>
+                              <span className="font-semibold text-slate-800">{bl.createdByName || bl.submittedByName || bl.assignedRMName || '—'}</span>
+                            </div>
+                          </div>
+
+                          <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-3 py-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">
+                              Login Submission Notes
+                            </span>
+                            <p className="text-xs text-slate-700">
+                              {loginNotes || <span className="italic text-slate-400">No login submission notes recorded.</span>}
+                            </p>
+                            {bl.rejectionRemarks && (
+                              <p className="text-xs text-rose-700 font-semibold mt-1">
+                                Rejection Reason: {bl.rejectionRemarks}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {customer.reminderRemark && (
