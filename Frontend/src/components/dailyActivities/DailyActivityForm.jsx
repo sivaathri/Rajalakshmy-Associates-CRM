@@ -326,10 +326,12 @@ export const DailyActivityForm = () => {
               <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
               <input
                 type="tel"
+                inputMode="numeric"
+                maxLength={10}
                 required
                 placeholder="10-digit mobile (e.g. 9840123456)"
                 value={mobile}
-                onChange={(e) => setMobile(e.target.value)}
+                onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 className={`w-full h-11 text-xs md:text-sm rounded-xl border py-2.5 pl-10 pr-3 focus:outline-none focus:ring-1 transition bg-white ${
                   duplicateMatch
                     ? 'border-rose-500 focus:border-rose-600 focus:ring-rose-500'
