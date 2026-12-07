@@ -161,8 +161,7 @@ export const FollowUpReminderModal = () => {
     currentUser &&
       (String(currentUser.role || '').toLowerCase().trim() === 'admin' ||
         String(currentUser.role || '').toLowerCase().includes('admin') ||
-        currentUser.id === 'admin' ||
-        currentUser.id === 'EMP001')
+        String(currentUser.id || '').toLowerCase() === 'admin')
   );
 
   // Determine Daily Punch-In status strictly in IST (Asia/Kolkata) — Admin, IST Sunday & Holidays exempted

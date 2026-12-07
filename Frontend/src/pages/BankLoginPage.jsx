@@ -749,14 +749,14 @@ export const BankLoginPage = () => {
       loanAmount: loanAmount.trim(),
       loginDate,
       notes: initialNotes.trim() || `Submitted file to ${bankName}`,
-      assignedRMId: currentUser?.id || 'EMP004',
-      assignedRMName: currentUser?.name || 'Ananya Subramanian',
-      assignedToRole: currentUser?.role || 'RM',
-      createdBy: currentUser?.id || 'EMP004',
-      createdByName: currentUser?.name || 'Ananya Subramanian',
-      createdByRole: currentUser?.role || 'RM',
-      submittedBy: currentUser?.id || 'EMP004',
-      submittedByName: currentUser?.name || 'Ananya Subramanian'
+      assignedRMId: currentUser?.id || '',
+      assignedRMName: currentUser?.name || '',
+      assignedToRole: currentUser?.role || '',
+      createdBy: currentUser?.id || '',
+      createdByName: currentUser?.name || '',
+      createdByRole: currentUser?.role || '',
+      submittedBy: currentUser?.id || '',
+      submittedByName: currentUser?.name || ''
     });
 
     // Reset
@@ -2534,7 +2534,7 @@ export const BankLoginPage = () => {
                   </div>
                   <div>
                     <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Assigned RM</span>
-                    <span className="text-xs font-semibold text-slate-700 mt-0.5 block">{viewHistoryLogin.assignedRMName || 'Ananya Subramanian'}</span>
+                    <span className="text-xs font-semibold text-slate-700 mt-0.5 block">{viewHistoryLogin.assignedRMName || '—'}</span>
                   </div>
                   <div>
                     <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Next 2-Day Due Date</span>

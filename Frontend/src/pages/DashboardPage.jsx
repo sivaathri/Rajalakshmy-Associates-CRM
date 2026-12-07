@@ -38,7 +38,7 @@ import {
   AreaChart,
   Area
 } from 'recharts';
-import { formatCurrency, formatDate, getStatusBadgeClass, formatMobileNumber } from '../utils/formatters';
+import { formatCurrency, formatDate, getStatusBadgeClass, formatMobileNumber, getISTDateISO } from '../utils/formatters';
 import { CaseSubmissionModal } from '../components/performance/CaseSubmissionModal';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { FadeArc } from '../components/common/FadeArc';
@@ -110,9 +110,9 @@ export const DashboardPage = () => {
     } else if (/^\d{4}-\d{2}-\d{2}/.test(d)) {
       d = d.slice(0, 10);
     }
-    const today = new Date().toISOString().split('T')[0];
+    const today = getISTDateISO();
     if (dateFilter === 'today') {
-      return d === today || d === '2026-11-16' || d === '2026-11-30';
+      return d === today;
     }
     if (dateFilter === 'custom') {
       if (customStartDate && d < customStartDate) return false;
@@ -241,8 +241,8 @@ export const DashboardPage = () => {
   const newUnknown = filteredCustomers.filter(c => c.databaseType !== 'old' && c.customerType === 'unknown').length;
 
   const totalCalls = filteredCalls.length;
-  const todayStr = new Date().toISOString().split('T')[0];
-  const todayCalls = filteredCalls.filter(c => c.callDate === todayStr || c.callDate === '2026-11-16').length;
+  const todayStr = getISTDateISO();
+  const todayCalls = filteredCalls.filter(c => String(c.callDate || c.date || '').slice(0, 10) === todayStr).length;
   const okContactsCount = filteredCustomers.filter(c => c.callingStatus === 'OK').length;
   const fieldVisitContactsCount = filteredCustomers.filter(c => c.callingStatus === 'Field Visit').length;
 
@@ -257,16 +257,21 @@ export const DashboardPage = () => {
     .filter(c => c.status === 'Approved')
     .reduce((sum, c) => sum + (c.caseAmount || 0), 0);
 
-  // Daily Call Activity Bar Chart Data (For non-RM roles)
-  const callActivityData = [
-    { day: 'Mon 10th', calls: 14, converted: 6 },
-    { day: 'Tue 11th', calls: 22, converted: 9 },
-    { day: 'Wed 12th', calls: 18, converted: 8 },
-    { day: 'Thu 13th', calls: 26, converted: 12 },
-    { day: 'Fri 14th', calls: 31, converted: 15 },
-    { day: 'Sat 15th', calls: 24, converted: 11 },
-    { day: 'Today (16th)', calls: todayCalls, converted: calls.filter(c => (c.callDate === todayStr || c.callDate === '2026-11-16') && c.outcome === 'OK').length }
-  ];
+  // Daily Call Activity Bar Chart Data (last 7 real calendar days in IST)
+  const callActivityData = Array.from({ length: 7 }, (_, idx) => {
+    const offsetDays = 6 - idx;
+    const dayIso = getISTDateISO(Date.now() - offsetDays * 86400000);
+    const dt = new Date(`${dayIso}T00:00:00Z`);
+    const label = offsetDays === 0
+      ? 'Today'
+      : dt.toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric' });
+    const dayCalls = calls.filter(c => String(c.callDate || c.date || '').slice(0, 10) === dayIso);
+    return {
+      day: label,
+      calls: dayCalls.length,
+      converted: dayCalls.filter(c => c.outcome === 'OK').length
+    };
+  });
 
   // Helper to extract "YYYY-MM" from date strings (supports YYYY-MM-DD, DD-MM-YYYY, ISO)
   const getRecordMonthKey = (dateStr) => {
@@ -473,19 +478,35 @@ export const DashboardPage = () => {
     };
   });
 
+  // Actual monthly performance trend for Admin / Manager / Ops
+  const actualMonthlyOrgData = activeMonthKeys.map(mKey => {
+    const [, monthNum] = mKey.split('-').map(Number);
+    const monthLabel = monthNames[monthNum - 1] || mKey;
+    const loggedInMonth = (bankLogins || []).filter(b => getRecordMonthKey(b.loginDate || b.createdAt) === mKey);
+    const disbursedInMonth = (bankLogins || []).filter(
+      b => b.status === 'Disbursed' && getRecordMonthKey(b.disbursementDetails?.disbursementDate || b.lastUpdateDate || b.loginDate || b.createdAt) === mKey
+    );
+    const casesInMonth = scopedCases.filter(c => getRecordMonthKey(c.submissionDate || c.date || c.createdAt) === mKey);
+    const approvedInMonth = casesInMonth.filter(c => c.status === 'Approved');
+    const vol =
+      disbursedInMonth.reduce((sum, b) => sum + (Number(b.disbursedAmount) || Number(b.loanAmount) || 0), 0) +
+      approvedInMonth.reduce((sum, c) => sum + (Number(c.caseAmount) || 0), 0);
+
+    return {
+      month: monthLabel,
+      monthKey: mKey,
+      submitted: loggedInMonth.length + casesInMonth.length,
+      approved: disbursedInMonth.length + approvedInMonth.length,
+      amountLakhs: Math.round(vol / 100000)
+    };
+  });
+
   // Monthly Performance Chart Data
   const monthlyPerformanceData = isRM
     ? actualMonthlyRMData
     : isSalesManager
     ? actualMonthlySMData
-    : [
-        { month: 'Jun', submitted: 85, approved: 65, amountLakhs: 140 },
-        { month: 'Jul', submitted: 110, approved: 92, amountLakhs: 210 },
-        { month: 'Aug', submitted: 135, approved: 108, amountLakhs: 260 },
-        { month: 'Sep', submitted: 160, approved: 130, amountLakhs: 310 },
-        { month: 'Oct', submitted: 190, approved: 155, amountLakhs: 380 },
-        { month: 'Nov (Mtd)', submitted: totalCases * 15, approved: approvedCases * 14, amountLakhs: Math.round(approvedVolume / 100000) }
-      ];
+    : actualMonthlyOrgData;
 
   // Known vs Unknown Donut Chart Data
   const knownUnknownData = [

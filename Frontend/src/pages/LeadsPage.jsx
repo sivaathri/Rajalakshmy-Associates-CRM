@@ -131,7 +131,7 @@ export const LeadsPage = () => {
   const [newLeadService, setNewLeadService] = useState('Working Capital (CC/OD)');
   const [newLeadAmount, setNewLeadAmount] = useState('2500000');
   const [newLeadSource, setNewLeadSource] = useState('Direct / Reference');
-  const [newLeadAssigneeId, setNewLeadAssigneeId] = useState(currentUser?.id || 'EMP004');
+  const [newLeadAssigneeId, setNewLeadAssigneeId] = useState(currentUser?.id || '');
   const [newLeadRemarks, setNewLeadRemarks] = useState('');
 
   // Assign Modal State
@@ -1120,7 +1120,7 @@ export const LeadsPage = () => {
                   {/* Quick Assign to Myself */}
                   <button
                     type="button"
-                    onClick={() => setSelectedAssigneeId(currentUser?.id || 'EMP004')}
+                    onClick={() => setSelectedAssigneeId(currentUser?.id || '')}
                     className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-bold transition ${
                       selectedAssigneeId === currentUser?.id
                         ? 'border-emerald-600 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-500/20'

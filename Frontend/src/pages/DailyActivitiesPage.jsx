@@ -38,7 +38,7 @@ export const DailyActivitiesPage = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Reports Filter state: default to 'all' so users immediately see all contacts they have added!
-  const [selectedEmp, setSelectedEmp] = useState(isSalesManager ? (currentUser?.id || 'EMP005') : 'All');
+  const [selectedEmp, setSelectedEmp] = useState(isSalesManager ? (currentUser?.id || 'All') : 'All');
   const [dateFilterMode, setDateFilterMode] = useState('all'); // 'all' | 'today' | 'month' | 'range'
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');

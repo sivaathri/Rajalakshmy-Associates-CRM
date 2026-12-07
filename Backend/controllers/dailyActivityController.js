@@ -58,7 +58,7 @@ const dailyActivityController = {
     try {
       const payload = {
         ...req.body,
-        submittedBy: req.user?.id || req.body.submittedBy || 'EMP005',
+        submittedBy: req.user?.id || req.body.submittedBy || null,
         submittedByName: req.user?.name || req.body.submittedByName || 'Staff'
       };
       const activity = await dailyActivityModel.create(payload);
