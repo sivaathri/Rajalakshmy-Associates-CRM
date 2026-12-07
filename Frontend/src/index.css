@@ -57,20 +57,18 @@
   animation: call-wave 1s ease-in-out infinite 0.3s;
 }
 
-/* Smooth page transition when switching menus */
+/* Smooth page transition when switching menus (opacity-only so position:fixed modals are never trapped) */
 @keyframes page-enter {
   0% {
     opacity: 0;
-    transform: translateY(8px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 .animate-page-enter {
-  animation: page-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: page-enter 0.22s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
