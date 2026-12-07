@@ -72,7 +72,7 @@ export const SettingsPage = () => {
     dateOfJoining: emp.dateOfJoining || emp.joiningDate || '',
     address: emp.address || emp.location || '',
     target: emp.target || '',
-    password: emp.password || 'password123'
+    password: emp.password || ''
   });
 
   const [profileForm, setProfileForm] = useState(() => buildFormFromEmployee(liveEmployee));
@@ -129,9 +129,6 @@ export const SettingsPage = () => {
     } else if (digits.length !== 10) {
       errors.mobile = 'Please enter a valid 10-digit Mobile Number';
     }
-    if (!profileForm.password.trim()) {
-      errors.password = 'Password is required';
-    }
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
@@ -149,9 +146,11 @@ export const SettingsPage = () => {
       avatar: profileForm.avatar || '',
       mobile: formattedMobile,
       dob: profileForm.dob || '',
-      address: profileForm.address.trim(),
-      password: profileForm.password.trim()
+      address: profileForm.address.trim()
     };
+    if (profileForm.password.trim()) {
+      updatedPayload.password = profileForm.password.trim();
+    }
 
     if (currentUser?.id) {
       setSaving(true);
@@ -389,15 +388,14 @@ export const SettingsPage = () => {
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
               <Lock className="w-3.5 h-3.5 text-slate-400" />
-              <span>Password {isEditing && <span className="text-rose-500">*</span>}</span>
+              <span>Password</span>
             </label>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
-                required={isEditing}
                 readOnly={!isEditing}
                 disabled={!isEditing}
-                placeholder="Enter password"
+                placeholder={isEditing ? 'Enter new password (leave blank to keep)' : '••••••••'}
                 value={profileForm.password}
                 onChange={(e) => {
                   clearFieldError('password');

@@ -13,14 +13,13 @@ import {
 } from 'lucide-react';
 
 export const LoginPage = () => {
-  const { login, loginAsRole, showToast } = useAuth();
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin123');
+  const { login, showToast } = useAuth();
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showDemoRoles, setShowDemoRoles] = useState(false);
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
@@ -40,17 +39,6 @@ export const LoginPage = () => {
       setLoading(false);
     }
   };
-
-  const handleQuickRole = (roleName) => {
-    const user = loginAsRole(roleName);
-    if (user) {
-      navigate('/dashboard');
-    }
-  };
-
-  const demoAccounts = [
-    { role: 'Admin', name: 'Admin', id: 'admin', tag: 'Full Privileges' }
-  ];
 
   return (
     <div className="min-h-screen w-full relative flex flex-col items-center justify-center p-4 sm:p-6 overflow-hidden bg-gradient-to-br from-[#6A081A] via-[#520412] to-[#3A010A]">
@@ -175,44 +163,6 @@ export const LoginPage = () => {
               }}
             />
           </div>
-        </div>
-
-        {/* Discreet Quick-Role Demo Helper */}
-        <div className="mt-4 text-center">
-          <button
-            type="button"
-            onClick={() => setShowDemoRoles(!showDemoRoles)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/40 hover:bg-black/60 text-gold-300 text-[11px] font-bold border border-gold-400/30 backdrop-blur-sm transition shadow-sm"
-          >
-            <Sparkles className="w-3 h-3 text-gold-400" />
-            <span>1-Click Demo Accounts</span>
-            {showDemoRoles ? (
-              <ChevronUp className="w-3 h-3" />
-            ) : (
-              <ChevronDown className="w-3 h-3" />
-            )}
-          </button>
-
-          {showDemoRoles && (
-            <div className="mt-2.5 p-3 rounded-2xl bg-black/75 backdrop-blur-md border border-white/20 shadow-2xl grid grid-cols-2 sm:grid-cols-3 gap-2 animate-fade-in text-left">
-              {demoAccounts.map((acc) => (
-                <button
-                  key={acc.id}
-                  type="button"
-                  onClick={() => handleQuickRole(acc.role)}
-                  className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition border border-white/10 text-left"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-gold-300">{acc.role}</span>
-                    <span className="text-[9px] font-mono bg-white/20 px-1 rounded">{acc.id}</span>
-                  </div>
-                  <div className="text-[10px] text-white/90 truncate font-medium mt-0.5">
-                    {acc.name}
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       </div>
     </div>

@@ -162,7 +162,7 @@ export const AuthProvider = ({ children }) => {
       setCurrentUser(normalized);
       setLoginSessionNonce(n => n + 1);
       try {
-        const res = await api.auth.login(normalized.id, normalized.password || 'admin123');
+        const res = await api.auth.login(normalized.id, normalized.password || '');
         if (res && res.token) {
           sessionStorage.setItem('rajalakshmy_token', res.token);
         }

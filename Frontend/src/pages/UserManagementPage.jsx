@@ -385,7 +385,7 @@ export const UserManagementPage = () => {
       role: emp.role || 'RM',
       title: emp.title || '',
       department: emp.department || '',
-      location: emp.location || 'Chennai Head Office',
+      location: emp.location || '',
       email: emp.email || '',
       mobile: emp.mobile ? formatMobileNumber(emp.mobile) : '',
       password: emp.password || '',
@@ -740,7 +740,7 @@ export const UserManagementPage = () => {
                             </div>
                             <div className="flex items-center gap-2">
                               <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                              <span className="truncate text-slate-500">{emp.location || 'Chennai'}</span>
+                              <span className="truncate text-slate-500">{emp.location || '—'}</span>
                             </div>
                           </div>
                         </div>
@@ -1248,7 +1248,7 @@ export const UserManagementPage = () => {
 
                           {/* Location */}
                           <td className="px-4 py-3 text-slate-600">
-                            {emp.location || 'Chennai'}
+                            {emp.location || '—'}
                           </td>
 
                           {/* Status */}

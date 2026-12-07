@@ -1332,9 +1332,9 @@ export const CRMProvider = ({ children }) => {
       title: (employeeData.title || '').trim() || `${employeeData.role || 'Relationship'} Specialist`,
       department: (employeeData.department || '').trim() || 'Operations & Client Services',
       email: (employeeData.email || '').trim() || `${empId.toLowerCase()}@rajalakshmy.com`,
-      mobile: employeeData.mobile?.trim() ? formatMobileNumber(employeeData.mobile.trim()) : '+91 9840000000',
-      location: (employeeData.location || '').trim() || 'Chennai Head Office',
-      password: employeeData.password || 'admin123',
+      mobile: employeeData.mobile?.trim() ? formatMobileNumber(employeeData.mobile.trim()) : '',
+      location: (employeeData.location || '').trim(),
+      password: employeeData.password || '',
       status: employeeData.status || 'Active',
       createdAt: new Date().toISOString()
     };
