@@ -211,8 +211,7 @@ export const NotificationsPage = () => {
             { id: 'Bank File', label: 'Bank 2-Day Due' },
             ...(!(
               String(currentUser?.role || '').toLowerCase().includes('admin') ||
-              String(currentUser?.title || currentUser?.designation || '').toLowerCase().includes('admin') ||
-              String(currentUser?.id || '').toUpperCase().trim() === 'EMP001'
+              String(currentUser?.title || currentUser?.designation || '').toLowerCase().includes('admin')
             )
               ? [{ id: 'Attendance', label: 'Attendance' }]
               : []),

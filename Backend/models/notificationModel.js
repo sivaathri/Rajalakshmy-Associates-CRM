@@ -258,7 +258,6 @@ const notificationModel = {
     const userId = user.id;
     const roleLower = String(user.role || '').toLowerCase().trim();
     const titleLower = String(user.title || user.designation || '').toLowerCase().trim();
-    const idUpper = String(user.id || '').toUpperCase().trim();
     const isOpsOrAdmin = roleLower === 'admin' || roleLower === 'ops' || roleLower === 'operations';
     const isAdminOrManager = roleLower === 'admin' || roleLower === 'manager';
     const isStrictAdmin =
@@ -268,8 +267,7 @@ const notificationModel = {
       roleLower.includes('managing director') ||
       titleLower.includes('admin') ||
       titleLower.includes('managing director') ||
-      titleLower === 'md' ||
-      idUpper === 'EMP001';
+      titleLower === 'md';
 
     const todayIso = getISTDateISO();
     const todayFormatted = getISTDateDDMMYYYY();

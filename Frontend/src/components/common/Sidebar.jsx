@@ -34,7 +34,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
 
   const isSalesManager = currentUser?.role === 'Sales Manager';
   const roleLower = String(currentUser?.role || '').toLowerCase();
-  const isAdmin = roleLower === 'admin' || roleLower.includes('admin') || currentUser?.id === 'admin' || currentUser?.id === 'EMP001';
+  const isAdmin = roleLower === 'admin' || roleLower.includes('admin') || String(currentUser?.id || '').toLowerCase() === 'admin';
   const isOpsOrAdmin = isAdmin || roleLower === 'ops' || roleLower === 'operations';
 
   // Compute pending counts (strictly scoped to logged-in user)

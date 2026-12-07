@@ -250,7 +250,6 @@ export const getSystemNotifications = ({
   // 3. Attendance Alert (if not punched in today - employees only, strictly skip for Admin / Executive accounts and non-working days)
   const userRole = String(currentUser.role || '').toLowerCase().trim();
   const userTitle = String(currentUser.title || currentUser.designation || '').toLowerCase().trim();
-  const userIdUpper = String(currentUser.id || currentUser.employeeId || '').toUpperCase().trim();
   const isAdmin =
     userRole === 'admin' ||
     userRole.includes('admin') ||
@@ -258,8 +257,7 @@ export const getSystemNotifications = ({
     userRole.includes('managing director') ||
     userTitle.includes('admin') ||
     userTitle.includes('managing director') ||
-    userTitle === 'md' ||
-    userIdUpper === 'EMP001';
+    userTitle === 'md';
   const isSunday = isISTSunday();
   const isDeclaredHoliday = (holidays || []).some(h => h.date === todayIso);
   const userTodayPunched = (attendance || []).some(
