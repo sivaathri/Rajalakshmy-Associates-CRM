@@ -53,6 +53,7 @@ export const AdvanceAmountPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFilter, setDateFilter] = useState('');
 
+  const isAdminRole = String(currentUser?.role || '').toLowerCase().trim() === 'admin';
   const canReview = currentUser?.role === 'Admin' || currentUser?.role === 'Manager';
   const isOps = ['ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase().trim());
 
@@ -243,15 +244,17 @@ export const AdvanceAmountPage = () => {
 
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setShowModal(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-gold-500 hover:bg-gold-600 px-4 py-2.5 text-xs font-bold text-amber-950 shadow-md transition active:scale-98 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Request Advance</span>
-          </button>
-        </div>
+        {!isAdminRole && (
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setShowModal(true)}
+              className="flex items-center gap-1.5 rounded-xl bg-gold-500 hover:bg-gold-600 px-4 py-2.5 text-xs font-bold text-amber-950 shadow-md transition active:scale-98 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Request Advance</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Quick KPI Metric Cards */}
@@ -527,8 +530,8 @@ export const AdvanceAmountPage = () => {
         />
       </div>
 
-      {/* Modal 1: Request Advance Form (All users including Admin) */}
-      {showModal && createPortal(
+      {/* Modal 1: Request Advance Form (Staff roles only; hidden for Admin) */}
+      {!isAdminRole && showModal && createPortal(
         <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/65 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-800 px-6 py-4 text-white flex items-center justify-between">
