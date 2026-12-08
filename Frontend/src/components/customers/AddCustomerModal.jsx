@@ -269,8 +269,8 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/65 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
-      <div className="relative my-auto w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/65 backdrop-blur-sm p-3 sm:p-4">
+      <div className="relative w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
         {/* Header */}
         <div className="bg-gradient-to-r from-burgundy-900 via-burgundy-800 to-burgundy-950 px-4 sm:px-6 py-3.5 sm:py-4 text-white flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-3">
@@ -293,7 +293,8 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {/* Core Info Fields */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
@@ -548,17 +549,20 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                               <input
                                 type="file"
                                 className="hidden"
-                                onChange={(e) => handleRowFileChange(row.id, e.target.files[0])}
+                                onChange={(e) => {
+                                  handleRowFileChange(row.id, e.target.files?.[0]);
+                                  e.target.value = '';
+                                }}
                               />
                             </label>
 
                             {row.fileName ? (
-                              <div className="text-[11px] font-semibold text-emerald-700 truncate max-w-[210px]" title={row.fileName}>
+                              <div className="text-[11px] font-semibold text-emerald-700 truncate max-w-[210px] leading-4" title={row.fileName}>
                                 ✓ {row.fileName} <span className="text-slate-400 font-normal">({row.fileSize})</span>
                               </div>
                             ) : (
-                              <div className="text-[10px] text-slate-400">
-                                All file types supported (Auto-compressed up to 50MB)
+                              <div className="text-[10px] text-slate-400 truncate max-w-[210px] leading-4">
+                                All file types supported (Max 50MB)
                               </div>
                             )}
                           </div>
@@ -598,8 +602,10 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
             </div>
           </div>
 
-          {/* Form Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+          </div>
+
+          {/* Form Actions (Pinned Footer) */}
+          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100 bg-white shrink-0">
             <button
               type="button"
               onClick={onClose}
