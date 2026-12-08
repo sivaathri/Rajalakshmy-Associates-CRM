@@ -139,7 +139,10 @@ export const TelecallingPage = () => {
   const activeEmployeesByRole = useMemo(() => {
     const groups = {};
     (employees || [])
-      .filter(e => e.status !== 'Inactive' && e.id !== currentUser?.id)
+      .filter(e => {
+        const roleLower = String(e.role || '').trim().toLowerCase();
+        return e.status !== 'Inactive' && e.id !== currentUser?.id && !['admin', 'ops', 'operations'].includes(roleLower);
+      })
       .forEach(emp => {
         const roleLabel = emp.role || 'Staff';
         if (!groups[roleLabel]) groups[roleLabel] = [];

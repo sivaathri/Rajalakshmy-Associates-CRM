@@ -143,11 +143,14 @@ export const LeadsPage = () => {
   const [convertLoanAmount, setConvertLoanAmount] = useState('');
   const [convertNotes, setConvertNotes] = useState('');
 
-  // Group all active employees by role so leads can be assigned to any role
+  // Group all active assignable employees by role (exclude Admin and Ops roles)
   const activeEmployeesByRole = useMemo(() => {
     const groups = {};
     (employees || [])
-      .filter(e => e.status !== 'Inactive')
+      .filter(e => {
+        const roleLower = String(e.role || '').trim().toLowerCase();
+        return e.status !== 'Inactive' && !['admin', 'ops', 'operations'].includes(roleLower);
+      })
       .forEach(emp => {
         const roleLabel = emp.role || 'Other';
         if (!groups[roleLabel]) groups[roleLabel] = [];
