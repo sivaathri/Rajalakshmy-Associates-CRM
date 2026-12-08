@@ -715,16 +715,6 @@ export const StatementPage = () => {
                     <Table className="w-3.5 h-3.5" />
                     <span>Statement Table</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('raw')}
-                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg transition ${
-                      viewMode === 'raw' ? 'bg-white text-burgundy-900 shadow-2xs' : 'text-slate-600'
-                    }`}
-                  >
-                    <AlignLeft className="w-3.5 h-3.5" />
-                    <span>All Text</span>
-                  </button>
                   {currentPdfUrl && (
                     <button
                       type="button"
@@ -738,26 +728,6 @@ export const StatementPage = () => {
                     </button>
                   )}
                 </div>
-
-                <button
-                  type="button"
-                  onClick={handleCopyFilteredText}
-                  disabled={activeItems.length === 0}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40"
-                >
-                  {copiedFull ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedFull ? 'Copied' : 'Copy'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleExportFiltered}
-                  disabled={activeItems.length === 0}
-                  className="inline-flex items-center gap-1 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40"
-                >
-                  <Download className="w-3.5 h-3.5 text-gold-300" />
-                  <span>Export CSV</span>
-                </button>
               </div>
             </div>
 
