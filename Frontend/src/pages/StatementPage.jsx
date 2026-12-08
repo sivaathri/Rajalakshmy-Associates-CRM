@@ -21,7 +21,10 @@ import {
   Check,
   AlertCircle,
   Eye,
-  Building2
+  Building2,
+  Calculator,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { formatDate, exportToCSV } from '../utils/formatters';
 
@@ -83,6 +86,7 @@ export const StatementPage = () => {
   const [showAllRows, setShowAllRows] = useState(true); // Show all extracted rows without hiding pages by default
   const [currentPage, setCurrentPage] = useState(1);
   const [copiedFull, setCopiedFull] = useState(false);
+  const [showAbbDetails, setShowAbbDetails] = useState(false);
   const itemsPerPage = 50;
 
   const activeStatement = useMemo(() => {
@@ -348,6 +352,136 @@ export const StatementPage = () => {
       balanceIdx: -1
     };
   }, [activeStatement, hasStructuredTable, filteredTableRows, fromDate, toDate, searchText]);
+
+  // Compute ABB (Average Bank Balance) using closing balances on dates 5, 10, 15, 20, 25 of each month
+  // If a target date has no entry, walks backwards (5 -> 4 -> 3 -> ... -> 1, then latest prior closing balance)
+  const abbSummary = useMemo(() => {
+    if (!activeStatement || !hasStructuredTable) return null;
+    const cols = activeStatement.columns || [];
+    const balanceIdx = cols.findIndex(c => /\b(balances?|bal|closing\s*bal|running\s*bal|avail(?:able)?\s*bal)\b/i.test(c.label));
+    if (balanceIdx < 0) return null;
+
+    const parseBal = (raw = '') => {
+      const val = parseNumericAmount(raw);
+      return /\b\d[\d,]*(?:\.\d+)?\s*dr\.?$/i.test(String(raw || '').trim()) && val > 0 ? -val : val;
+    };
+
+    const hasDateFilter = Boolean(fromDate || toDate);
+    const datedRows = [];
+
+    (activeStatement.tableRows || []).forEach(r => {
+      if (r.isBalanceBanner || r.isFullWidthRow) return;
+      if (!r.date || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) return;
+      if (hasDateFilter) {
+        if (fromDate && r.date < fromDate) return;
+        if (toDate && r.date > toDate) return;
+      }
+      if (!isMoneyLikeCell(r.cells?.[balanceIdx] || '')) return;
+      datedRows.push({
+        date: r.date,
+        balance: parseBal(r.cells[balanceIdx])
+      });
+    });
+
+    if (datedRows.length === 0) return null;
+
+    const isDescending = datedRows[0].date > datedRows[datedRows.length - 1].date;
+    const dayClosingMap = new Map();
+    datedRows.forEach(item => {
+      if (isDescending) {
+        if (!dayClosingMap.has(item.date)) {
+          dayClosingMap.set(item.date, item.balance);
+        }
+      } else {
+        dayClosingMap.set(item.date, item.balance);
+      }
+    });
+
+    const sortedDates = Array.from(dayClosingMap.keys()).sort();
+    const months = Array.from(new Set(sortedDates.map(d => d.slice(0, 7)))).sort();
+    const checkpointDays = [5, 10, 15, 20, 25];
+    const extractedOpening = activeStatement.statementSummary?.openingBalance ?? null;
+
+    const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const formatMonthLabel = (ym) => {
+      const [y, m] = ym.split('-');
+      const idx = parseInt(m, 10) - 1;
+      return `${monthLabels[idx] || m} ${y}`;
+    };
+
+    const monthlyBreakdown = months.map(ym => {
+      const checkpoints = checkpointDays.map(targetDay => {
+        let resolvedDate = null;
+        let resolvedBalance = null;
+        let isFallback = false;
+
+        // 1. Check targetDay down to 1 within the same month (e.g. 5 -> 4 -> 3 -> 2 -> 1)
+        for (let d = targetDay; d >= 1; d--) {
+          const candidate = `${ym}-${String(d).padStart(2, '0')}`;
+          if (dayClosingMap.has(candidate)) {
+            resolvedDate = candidate;
+            resolvedBalance = dayClosingMap.get(candidate);
+            isFallback = d !== targetDay;
+            break;
+          }
+        }
+
+        // 2. If no entry in days 1..targetDay of this month, carry forward latest prior closing balance
+        if (resolvedBalance === null) {
+          const monthStart = `${ym}-01`;
+          for (let i = sortedDates.length - 1; i >= 0; i--) {
+            if (sortedDates[i] < monthStart) {
+              resolvedDate = sortedDates[i];
+              resolvedBalance = dayClosingMap.get(sortedDates[i]);
+              isFallback = true;
+              break;
+            }
+          }
+        }
+
+        // 3. If still none (first month before first txn), use extracted opening balance if available
+        if (resolvedBalance === null && extractedOpening !== null && extractedOpening !== undefined) {
+          resolvedDate = 'Opening';
+          resolvedBalance = extractedOpening;
+          isFallback = true;
+        }
+
+        return {
+          targetDay,
+          actualDate: resolvedDate,
+          balance: resolvedBalance,
+          isFallback
+        };
+      });
+
+      const valid = checkpoints.filter(cp => cp.balance !== null && !isNaN(cp.balance));
+      const monthTotal = valid.reduce((sum, cp) => sum + cp.balance, 0);
+      const monthAbb = valid.length > 0 ? monthTotal / valid.length : null;
+
+      return {
+        monthKey: ym,
+        monthLabel: formatMonthLabel(ym),
+        checkpoints,
+        validCount: valid.length,
+        monthTotal,
+        monthAbb
+      };
+    });
+
+    const totalSum = monthlyBreakdown.reduce((sum, m) => sum + m.monthTotal, 0);
+    const totalCheckpoints = monthlyBreakdown.reduce((sum, m) => sum + m.validCount, 0);
+    const averageBalance = totalCheckpoints > 0 ? totalSum / totalCheckpoints : null;
+
+    if (totalCheckpoints === 0) return null;
+
+    return {
+      monthsCount: monthlyBreakdown.length,
+      totalCheckpoints,
+      totalSum,
+      averageBalance,
+      monthlyBreakdown
+    };
+  }, [activeStatement, hasStructuredTable, fromDate, toDate]);
 
   const activeItems = (viewMode === 'table' && hasStructuredTable) ? filteredTableRows : filteredLines;
   const paginatedItems = useMemo(() => {
@@ -788,6 +922,128 @@ export const StatementPage = () => {
                       : '—'}
                   </span>
                 </div>
+              </div>
+            )}
+
+            {/* ABB (Average Bank Balance) — 5, 10, 15, 20, 25 Closing Balance Method */}
+            {abbSummary && (
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex items-start sm:items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-900 text-gold-300 shadow-sm">
+                      <Calculator className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-950">
+                          ABB (Average Bank Balance)
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
+                          Dates: 5, 10, 15, 20, 25 (Auto-Fallback)
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        {abbSummary.monthsCount} {abbSummary.monthsCount === 1 ? 'Month' : 'Months'} • {abbSummary.totalCheckpoints} Checkpoint Dates Summed
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="rounded-xl border border-indigo-200 bg-white px-3.5 py-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                        All Dates Total ({abbSummary.totalCheckpoints} Dates)
+                      </span>
+                      <span className="text-sm font-extrabold font-mono text-indigo-950">
+                        {formatStatementCurrency(abbSummary.totalSum)}
+                      </span>
+                    </div>
+
+                    <div className="rounded-xl border border-burgundy-200 bg-burgundy-900 px-4 py-2 text-white shadow-sm">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gold-300 block">
+                        Average Bank Balance (ABB)
+                      </span>
+                      <span className="text-sm font-extrabold font-mono text-white">
+                        {abbSummary.averageBalance !== null ? formatStatementCurrency(abbSummary.averageBalance) : '—'}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowAbbDetails(prev => !prev)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900 transition shadow-sm"
+                    >
+                      <span>{showAbbDetails ? 'Hide Breakdown' : 'Month-wise Breakdown'}</span>
+                      {showAbbDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                </div>
+
+                {showAbbDetails && (
+                  <div className="overflow-x-auto rounded-xl border border-indigo-200/80 bg-white shadow-sm">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-indigo-50/80 border-b border-indigo-100 text-[10px] font-bold uppercase tracking-wider text-indigo-950">
+                          <th className="py-2.5 px-3">Month</th>
+                          <th className="py-2.5 px-3 text-right">5th</th>
+                          <th className="py-2.5 px-3 text-right">10th</th>
+                          <th className="py-2.5 px-3 text-right">15th</th>
+                          <th className="py-2.5 px-3 text-right">20th</th>
+                          <th className="py-2.5 px-3 text-right">25th</th>
+                          <th className="py-2.5 px-3 text-right bg-indigo-100/60">Month Total</th>
+                          <th className="py-2.5 px-3 text-right bg-burgundy-50 text-burgundy-900">Month ABB</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {abbSummary.monthlyBreakdown.map(m => (
+                          <tr key={m.monthKey} className="hover:bg-slate-50/80">
+                            <td className="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap">
+                              {m.monthLabel}
+                            </td>
+                            {m.checkpoints.map(cp => (
+                              <td key={cp.targetDay} className="py-2.5 px-3 text-right font-mono whitespace-nowrap">
+                                {cp.balance !== null ? (
+                                  <div>
+                                    <span className="font-semibold text-slate-900 block">
+                                      {formatStatementCurrency(cp.balance)}
+                                    </span>
+                                    <span className={`text-[10px] block ${cp.isFallback ? 'text-amber-700 font-semibold' : 'text-slate-400'}`}>
+                                      {cp.actualDate === 'Opening'
+                                        ? 'Fallback • Opening Bal'
+                                        : cp.isFallback
+                                          ? `Fallback • ${formatDate(cp.actualDate)}`
+                                          : formatDate(cp.actualDate)}
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </td>
+                            ))}
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-indigo-950 bg-indigo-50/40 whitespace-nowrap">
+                              {formatStatementCurrency(m.monthTotal)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono font-extrabold text-burgundy-900 bg-burgundy-50/40 whitespace-nowrap">
+                              {m.monthAbb !== null ? formatStatementCurrency(m.monthAbb) : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-indigo-950 text-white font-bold text-xs">
+                          <td colSpan={6} className="py-2.5 px-3 text-right uppercase tracking-wider text-[11px] text-gold-300">
+                            Grand Total ({abbSummary.monthsCount} {abbSummary.monthsCount === 1 ? 'Month' : 'Months'} • {abbSummary.totalCheckpoints} Dates)
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">
+                            {formatStatementCurrency(abbSummary.totalSum)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-gold-300 whitespace-nowrap">
+                            ABB: {abbSummary.averageBalance !== null ? formatStatementCurrency(abbSummary.averageBalance) : '—'}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
           </div>
