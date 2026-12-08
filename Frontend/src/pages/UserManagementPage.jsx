@@ -387,7 +387,7 @@ export const UserManagementPage = () => {
       department: emp.department || '',
       location: emp.location || '',
       email: emp.email || '',
-      mobile: emp.mobile ? formatMobileNumber(emp.mobile) : '',
+      mobile: emp.mobile ? sanitizeMobileInput(emp.mobile) : '',
       password: emp.password || '',
       status: emp.status || 'Active'
     });
@@ -396,7 +396,7 @@ export const UserManagementPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const mobileDigits = String(formData.mobile || '').replace(/\D/g, '');
+    const mobileDigits = sanitizeMobileInput(formData.mobile);
     const emailPrefix = String(formData.email || '').split('@')[0].trim();
     const errors = {};
 

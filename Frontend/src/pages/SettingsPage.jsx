@@ -67,7 +67,7 @@ export const SettingsPage = () => {
     avatar: emp.avatar || '',
     id: emp.id || '',
     role: emp.role || '',
-    mobile: emp.mobile ? formatMobileNumber(emp.mobile) : '',
+    mobile: emp.mobile ? sanitizeMobileInput(emp.mobile) : '',
     dob: emp.dob || '',
     dateOfJoining: emp.dateOfJoining || emp.joiningDate || '',
     address: emp.address || emp.location || '',
@@ -118,7 +118,7 @@ export const SettingsPage = () => {
 
   const handleSaveProfileSettings = async (e) => {
     e.preventDefault();
-    const digits = String(profileForm.mobile || '').replace(/\D/g, '');
+    const digits = sanitizeMobileInput(profileForm.mobile);
     const errors = {};
 
     if (!profileForm.name.trim()) {
