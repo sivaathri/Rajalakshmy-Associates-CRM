@@ -72,15 +72,19 @@ export const useServerPagination = (
         console.warn('[Pagination API]', err?.message || err);
       }
     } finally {
-      if (!silent && seq === requestSeqRef.current) {
+      if (seq === requestSeqRef.current) {
         setLoading(false);
       }
     }
   }, [enabled, pageSize, paramsKey, currentPage]);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
     loadPage(currentPage, { silent: liveRevision > 0 });
-  }, [loadPage, syncKey, liveRevision]);
+  }, [enabled, loadPage, syncKey, liveRevision]);
 
   return {
     rows,
