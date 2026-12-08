@@ -1296,14 +1296,16 @@ export const UserManagementPage = () => {
                                     <Edit3 className="w-3.5 h-3.5" />
                                   </button>
 
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDelete(emp)}
-                                    className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
-                                    title="Delete Staff Account (Admin & Ops)"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
+                                  {String(emp.role || '').trim().toLowerCase() !== 'admin' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDelete(emp)}
+                                      className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
+                                      title="Delete Staff Account (Admin & Ops)"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
                                 </>
                               )}
                             </div>
