@@ -132,7 +132,10 @@ export const LoginPage = () => {
                   required
                   placeholder="Username or Email"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    if (error) setError('');
+                  }}
                   className="w-full text-xs rounded-2xl border border-slate-200 py-3.5 pl-11 pr-4 font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#5C0617] focus:ring-2 focus:ring-[#5C0617]/15 transition shadow-xs"
                 />
               </div>
@@ -147,7 +150,10 @@ export const LoginPage = () => {
                   required
                   placeholder="Password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (error) setError('');
+                  }}
                   className="w-full text-xs rounded-2xl border border-slate-200 py-3.5 pl-11 pr-11 font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#5C0617] focus:ring-2 focus:ring-[#5C0617]/15 transition shadow-xs"
                 />
                 <button
