@@ -28,7 +28,13 @@ const authMiddleware = async (req, res, next) => {
           if (rows[0].status === 'Inactive') {
             return res.status(401).json({ success: false, message: 'Account is Inactive. Please contact Admin.' });
           }
-          if (!rows[0].active_session_id || rows[0].active_session_id !== decoded.jti) {
+          if (rows[0].active_session_id && rows[0].active_session_id !== decoded.jti) {
+            return res.status(401).json({
+              success: false,
+              message: 'Logged out: Your account was signed in from another browser or device.'
+            });
+          }
+          if (!rows[0].active_session_id) {
             return res.status(401).json({ success: false, message: 'Session expired. Please log in again.' });
           }
         }

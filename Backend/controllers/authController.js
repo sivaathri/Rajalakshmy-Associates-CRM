@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const userModel = require('../models/userModel');
 const { query } = require('../config/db');
+const { emitToUser } = require('../socket/socketHandler');
 
 const authController = {
   async login(req, res) {
@@ -29,6 +30,13 @@ const authController = {
       // Generate a brand-new unique session ID (jti) so any previous token expires immediately
       const sessionId = crypto.randomUUID();
       await query(`UPDATE users SET active_session_id = ? WHERE id = ?`, [sessionId, user.id]).catch(() => {});
+
+      // Immediately notify any other open device/browser logged in as this user
+      emitToUser(user.id, 'auth:session_superseded', {
+        userId: user.id,
+        activeSessionId: sessionId,
+        message: 'Logged out: Your account was signed in from another browser or device.'
+      });
 
       const secret = process.env.JWT_SECRET || 'rajalakshmy_crm_secret_key_2026';
       const token = jwt.sign(

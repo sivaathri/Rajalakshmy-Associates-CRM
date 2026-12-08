@@ -538,7 +538,8 @@ export const CRMProvider = ({ children }) => {
         'resignation:submitted', 'resignation:status_updated', 'resignation:deleted',
         'performance:created', 'performance:status_updated', 'performance:deleted',
         'holiday:published', 'holiday:deleted',
-        'user:created', 'user:updated', 'user:deleted'
+        'user:created', 'user:updated', 'user:deleted',
+        'auth:session_superseded'
       ];
       socketEvents.forEach(ev => socket.off(ev));
 
@@ -822,10 +823,35 @@ export const CRMProvider = ({ children }) => {
       socket.on('user:updated', (item) => {
         if (!item || !item.id) return;
         setEmployees(prev => (prev || []).map(e => (e && e.id === item.id) ? item : e));
+        if (currentUser?.id && item.id === currentUser.id && item.status === 'Inactive') {
+          const reason = 'Account is Inactive. Please contact Admin.';
+          try {
+            sessionStorage.setItem('rajalakshmy_logout_reason', reason);
+          } catch {}
+          window.dispatchEvent(new CustomEvent('auth:session-expired', { detail: reason }));
+        }
       });
       socket.on('user:deleted', (data) => {
         if (!data || !data.id) return;
         setEmployees(prev => (prev || []).filter(e => e && e.id !== data.id));
+      });
+      socket.on('auth:session_superseded', (payload) => {
+        if (!payload || !currentUser?.id || payload.userId !== currentUser.id) return;
+        try {
+          const token = sessionStorage.getItem('rajalakshmy_token');
+          if (token && payload.activeSessionId) {
+            const parts = token.split('.');
+            if (parts.length >= 2) {
+              const decoded = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+              if (decoded?.jti && decoded.jti === payload.activeSessionId) {
+                return; // This is the newly signed-in device/session; keep it active
+              }
+            }
+          }
+          const reason = payload.message || 'Logged out: Your account was signed in from another browser or device.';
+          sessionStorage.setItem('rajalakshmy_logout_reason', reason);
+          window.dispatchEvent(new CustomEvent('auth:session-expired', { detail: reason }));
+        } catch {}
       });
 
       return () => {

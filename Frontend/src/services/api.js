@@ -37,12 +37,14 @@ async function request(endpoint, options = {}) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       if (res.status === 401 && !endpoint.startsWith('/auth/login')) {
+        const reason = data.message || 'Session expired. Please log in again.';
         try {
           sessionStorage.removeItem('rajalakshmy_token');
           sessionStorage.removeItem('rajalakshmy_auth_user');
           localStorage.removeItem('rajalakshmy_token');
           localStorage.removeItem('rajalakshmy_auth_user');
-          window.dispatchEvent(new CustomEvent('auth:session-expired', { detail: data.message }));
+          sessionStorage.setItem('rajalakshmy_logout_reason', reason);
+          window.dispatchEvent(new CustomEvent('auth:session-expired', { detail: reason }));
         } catch (e) {}
       }
       throw new Error(data.message || `Request failed with status ${res.status}`);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -9,7 +9,9 @@ import {
   LogIn,
   Sparkles,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  AlertTriangle,
+  X
 } from 'lucide-react';
 
 export const LoginPage = () => {
@@ -19,8 +21,34 @@ export const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
+  const [sessionAlert, setSessionAlert] = useState(() => {
+    try {
+      return sessionStorage.getItem('rajalakshmy_logout_reason') || '';
+    } catch {
+      return '';
+    }
+  });
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const syncLogoutReason = () => {
+      try {
+        const reason = sessionStorage.getItem('rajalakshmy_logout_reason') || '';
+        if (reason) setSessionAlert(reason);
+      } catch {}
+    };
+    syncLogoutReason();
+    window.addEventListener('auth:session-expired', syncLogoutReason);
+    return () => window.removeEventListener('auth:session-expired', syncLogoutReason);
+  }, []);
+
+  const dismissSessionAlert = () => {
+    setSessionAlert('');
+    try {
+      sessionStorage.removeItem('rajalakshmy_logout_reason');
+    } catch {}
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -66,6 +94,25 @@ export const LoginPage = () => {
               Business Management System
             </p>
           </div>
+
+          {/* Persistent Forced Session Termination Alert */}
+          {sessionAlert && (
+            <div
+              role="alert"
+              className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 font-semibold flex items-start gap-2.5 shadow-sm"
+            >
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span className="flex-1 leading-relaxed">{sessionAlert}</span>
+              <button
+                type="button"
+                onClick={dismissSessionAlert}
+                className="text-amber-700/70 hover:text-amber-900 p-0.5 shrink-0"
+                title="Dismiss"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
 
           {/* Error Message */}
           {error && (

@@ -69,13 +69,15 @@ export const AuthProvider = ({ children }) => {
     } catch (e) {}
 
     const handleSessionExpired = (ev) => {
+      const reason = ev?.detail || 'Session expired. Please log in again.';
       try {
         sessionStorage.removeItem(STORAGE_KEY_AUTH);
         sessionStorage.removeItem('rajalakshmy_token');
+        sessionStorage.setItem('rajalakshmy_logout_reason', reason);
       } catch (e) {}
       setCurrentUser(null);
       setShowFollowUpModal(false);
-      showToast(ev?.detail || 'Session expired. Please log in again.', 'error');
+      showToast(reason, 'error');
     };
     window.addEventListener('auth:session-expired', handleSessionExpired);
 
@@ -99,9 +101,12 @@ export const AuthProvider = ({ children }) => {
         })
         .catch(err => {
           const msg = String(err?.message || '').toLowerCase();
-          if (msg.includes('inactive') || msg.includes('not found') || msg.includes('expired') || msg.includes('invalid') || msg.includes('authenticated')) {
+          if (msg.includes('inactive') || msg.includes('another') || msg.includes('not found') || msg.includes('expired') || msg.includes('invalid') || msg.includes('authenticated')) {
             sessionStorage.removeItem(STORAGE_KEY_AUTH);
             sessionStorage.removeItem('rajalakshmy_token');
+            if (err?.message) {
+              sessionStorage.setItem('rajalakshmy_logout_reason', err.message);
+            }
             setCurrentUser(null);
           }
         });
@@ -131,6 +136,7 @@ export const AuthProvider = ({ children }) => {
           sessionStorage.setItem('rajalakshmy_token', res.token);
           localStorage.removeItem('rajalakshmy_token');
         }
+        sessionStorage.removeItem('rajalakshmy_logout_reason');
         const employee = normalizeUserContact(res.user);
         sessionStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(employee));
         localStorage.removeItem(STORAGE_KEY_AUTH);
