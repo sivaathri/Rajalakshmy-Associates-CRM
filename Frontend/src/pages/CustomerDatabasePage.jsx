@@ -48,7 +48,7 @@ export const CustomerDatabasePage = () => {
     if (routeDb && (routeDb.toLowerCase() === 'old' || routeDb.toLowerCase() === 'new')) {
       return routeDb.toLowerCase();
     }
-    return 'old';
+    return null;
   });
 
   // 2. Step 2: Classification selection (null | 'known' | 'unknown')
@@ -56,7 +56,7 @@ export const CustomerDatabasePage = () => {
     if (routeType && (routeType.toLowerCase() === 'known' || routeType.toLowerCase() === 'unknown')) {
       return routeType.toLowerCase();
     }
-    return 'known';
+    return null;
   });
 
   // Enforce rule: Classification cannot be selected without selecting Database first
