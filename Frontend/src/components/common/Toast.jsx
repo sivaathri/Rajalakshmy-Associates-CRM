@@ -21,7 +21,7 @@ export const Toast = () => {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 animate-slide-up max-w-md">
+    <div className="fixed bottom-5 right-5 z-[10000] animate-slide-up max-w-md">
       <div className={`flex items-center gap-3 px-4 py-3 rounded-xl border shadow-xl ${borders[type] || borders.info}`}>
         {icons[type] || icons.info}
         <span className="text-sm font-medium text-slate-800">{message}</span>

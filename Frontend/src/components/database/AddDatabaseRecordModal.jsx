@@ -36,6 +36,16 @@ export const AddDatabaseRecordModal = ({
   const [state, setState] = useState('');
   const [remoteMatch, setRemoteMatch] = useState(null);
   const [isCheckingMobile, setIsCheckingMobile] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
+
+  const clearFieldError = (field) => {
+    setFormErrors(prev => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const cleanEnteredMobile = mobile.replace(/\D/g, '').slice(-10);
 
@@ -43,6 +53,7 @@ export const AddDatabaseRecordModal = ({
   useEffect(() => {
     if (isOpen) {
       setCustomerType(defaultType || 'known');
+      setFormErrors({});
     }
   }, [isOpen, defaultType]);
 
@@ -91,31 +102,38 @@ export const AddDatabaseRecordModal = ({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const errors = {};
 
-    if (!mobile.trim() || cleanEnteredMobile.length < 10) {
-      alert('Please enter a valid 10-digit mobile number');
+    if (customerType === 'known' && !name.trim()) {
+      errors.name = 'Contact / Proprietor Name is required';
+    }
+    if (!mobile.trim()) {
+      errors.mobile = 'Mobile Number is required';
+    } else if (cleanEnteredMobile.length < 10) {
+      errors.mobile = 'Please enter a valid 10-digit mobile number';
+    }
+    if (!source) {
+      errors.source = 'Please select a Database Source';
+    }
+    if (source === 'Reference' && !referenceFrom.trim()) {
+      errors.referenceFrom = 'Please specify who provided this reference';
+    }
+    if (source === 'Activities' && !city.trim()) {
+      errors.city = 'Please enter location for Activities source';
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      showToast('Please fill in all mandatory fields', 'error');
       return;
     }
 
     if (existingRecord) {
-      alert(`Telephone number ${formatMobileNumber(existingRecord.mobile)} already exists in ${existingRecord.databaseType?.toUpperCase()} Database (${existingRecord.name || 'Unknown'})!`);
+      showToast(`Telephone number ${formatMobileNumber(existingRecord.mobile)} already exists in ${existingRecord.databaseType?.toUpperCase()} Database (${existingRecord.name || 'Unknown'})!`, 'error');
       return;
     }
 
-    if (!source) {
-      alert('Please select a Database Source');
-      return;
-    }
-
-    if (source === 'Reference' && !referenceFrom.trim()) {
-      alert('Please specify who provided this reference');
-      return;
-    }
-
-    if (source === 'Activities' && !city.trim()) {
-      alert('Please enter location for Activities source');
-      return;
-    }
+    setFormErrors({});
 
     const formattedMobile = `+91 ${cleanEnteredMobile}`;
 
@@ -172,7 +190,7 @@ export const AddDatabaseRecordModal = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 flex-1 overflow-y-auto">
+        <form onSubmit={handleSubmit} noValidate className="p-4 sm:p-6 space-y-4 flex-1 overflow-y-auto">
           {/* Classification Selector: Known vs Unknown */}
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
@@ -221,10 +239,20 @@ export const AddDatabaseRecordModal = ({
                     required
                     placeholder="e.g. S. Ramanathan"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full text-xs rounded-xl border border-slate-300 py-2 pl-9 pr-3 focus:outline-none focus:border-burgundy-800"
+                    onChange={(e) => {
+                      clearFieldError('name');
+                      setName(e.target.value);
+                    }}
+                    className={`w-full text-xs rounded-xl border py-2 pl-9 pr-3 focus:outline-none ${
+                      formErrors.name
+                        ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                        : 'border-slate-300 focus:border-burgundy-800'
+                    }`}
                   />
                 </div>
+                {formErrors.name && (
+                  <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.name}</p>
+                )}
               </div>
             ) : (
               <div>
@@ -252,12 +280,20 @@ export const AddDatabaseRecordModal = ({
                   required
                   placeholder="10-digit mobile number"
                   value={mobile}
-                  onChange={(e) => setMobile(sanitizeMobileInput(e.target.value))}
+                  onChange={(e) => {
+                    clearFieldError('mobile');
+                    setMobile(sanitizeMobileInput(e.target.value));
+                  }}
                   className={`w-full text-xs rounded-xl border py-2 pl-9 pr-3 focus:outline-none ${
-                    existingRecord ? 'border-rose-400 bg-rose-50' : 'border-slate-300 focus:border-burgundy-800'
+                    existingRecord || formErrors.mobile
+                      ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                      : 'border-slate-300 focus:border-burgundy-800'
                   }`}
                 />
               </div>
+              {formErrors.mobile && !existingRecord && (
+                <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.mobile}</p>
+              )}
               {isCheckingMobile && !existingRecord && (
                 <div className="text-[11px] text-slate-500 font-medium mt-1">
                   Checking database...
@@ -295,8 +331,17 @@ export const AddDatabaseRecordModal = ({
                 <select
                   required
                   value={source}
-                  onChange={(e) => setSource(e.target.value)}
-                  className={`w-full text-xs rounded-xl border border-slate-300 py-2 px-3 bg-white focus:outline-none focus:border-burgundy-800 cursor-pointer ${
+                  onChange={(e) => {
+                    clearFieldError('source');
+                    clearFieldError('referenceFrom');
+                    clearFieldError('city');
+                    setSource(e.target.value);
+                  }}
+                  className={`w-full text-xs rounded-xl border py-2 px-3 bg-white focus:outline-none cursor-pointer ${
+                    formErrors.source
+                      ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                      : 'border-slate-300 focus:border-burgundy-800'
+                  } ${
                     source ? 'text-slate-800' : 'text-slate-400'
                   }`}
                 >
@@ -306,6 +351,9 @@ export const AddDatabaseRecordModal = ({
                   <option value="Reference" className="text-slate-800">3. Reference</option>
                   <option value="Activities" className="text-slate-800">4. Activities</option>
                 </select>
+                {formErrors.source && (
+                  <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.source}</p>
+                )}
               </div>
             </div>
 
@@ -325,10 +373,20 @@ export const AddDatabaseRecordModal = ({
                     required={source === 'Reference'}
                     placeholder={source === 'Reference' ? 'Enter recommender or client name' : 'Enter reference'}
                     value={referenceFrom}
-                    onChange={(e) => setReferenceFrom(e.target.value)}
-                    className="w-full text-xs rounded-xl border border-amber-300 py-2 pl-9 pr-3 bg-amber-50/50 focus:outline-none focus:border-amber-600"
+                    onChange={(e) => {
+                      clearFieldError('referenceFrom');
+                      setReferenceFrom(e.target.value);
+                    }}
+                    className={`w-full text-xs rounded-xl border py-2 pl-9 pr-3 focus:outline-none ${
+                      formErrors.referenceFrom
+                        ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                        : 'border-amber-300 bg-amber-50/50 focus:border-amber-600'
+                    }`}
                   />
                 </div>
+                {formErrors.referenceFrom && (
+                  <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.referenceFrom}</p>
+                )}
               </div>
             )}
 
@@ -344,10 +402,20 @@ export const AddDatabaseRecordModal = ({
                     required
                     placeholder="Enter location"
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className="w-full text-xs rounded-xl border border-emerald-300 py-2 pl-9 pr-3 bg-emerald-50/50 focus:outline-none focus:border-emerald-600"
+                    onChange={(e) => {
+                      clearFieldError('city');
+                      setCity(e.target.value);
+                    }}
+                    className={`w-full text-xs rounded-xl border py-2 pl-9 pr-3 focus:outline-none ${
+                      formErrors.city
+                        ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                        : 'border-emerald-300 bg-emerald-50/50 focus:border-emerald-600'
+                    }`}
                   />
                 </div>
+                {formErrors.city && (
+                  <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.city}</p>
+                )}
               </div>
             )}
           </div>
