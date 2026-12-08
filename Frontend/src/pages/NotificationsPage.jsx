@@ -17,13 +17,15 @@ import {
   Search,
   UserCheck,
   Sparkles,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react';
 
 export const NotificationsPage = () => {
   const { currentUser, showToast } = useAuth();
   const crm = useCRM();
   const navigate = useNavigate();
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
 
   const storageKey = `rajalakshmy_read_notifications_${currentUser?.id || 'guest'}`;
 
@@ -111,6 +113,7 @@ export const NotificationsPage = () => {
   const clearAllNotifications = async () => {
     const visibleIds = allNotifications.map(n => n.notifKey || n.id).filter(Boolean);
     await crm.clearAllNotifications?.(visibleIds);
+    setShowClearConfirm(false);
     showToast('All notifications cleared', 'info');
   };
 
@@ -186,7 +189,7 @@ export const NotificationsPage = () => {
           {allNotifications.length > 0 && (
             <button
               type="button"
-              onClick={clearAllNotifications}
+              onClick={() => setShowClearConfirm(true)}
               className="flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 text-xs font-bold border border-rose-500 transition shadow-sm cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
@@ -337,6 +340,48 @@ export const NotificationsPage = () => {
         onPageChange={(page) => setCurrentPage(page)}
         summaryLabel="notifications"
       />
+
+      {showClearConfirm && (
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-950 px-5 py-3.5 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Trash2 className="w-4 h-4 text-rose-300" />
+                <h3 className="text-sm font-bold text-white">Clear All Notifications</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowClearConfirm(false)}
+                className="p-1 rounded-lg text-white/80 hover:bg-white/10 transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                Are you sure you want to clear all <span className="font-bold text-slate-900">{allNotifications.length}</span> notifications? This action cannot be undone.
+              </p>
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowClearConfirm(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={clearAllNotifications}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Yes, Clear All</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
