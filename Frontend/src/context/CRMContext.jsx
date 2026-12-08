@@ -393,27 +393,9 @@ export const CRMProvider = ({ children }) => {
           setDbNotifications(notifRes.data);
         }
       } else if (path.startsWith('/database') || path.startsWith('/customer-database')) {
-        const [newRes, oldRes] = await Promise.all([
-          api.database.getNew().catch(() => null),
-          api.database.getOld().catch(() => null)
-        ]);
-        const combined = [];
-        if (newRes && newRes.success && Array.isArray(newRes.data)) {
-          combined.push(...newRes.data.map(d => ({ ...d, databaseType: 'new' })));
-        }
-        if (oldRes && oldRes.success && Array.isArray(oldRes.data)) {
-          combined.push(...oldRes.data.map(d => ({ ...d, databaseType: 'old' })));
-        }
-        if (combined.length > 0) {
-          setCustomers(prev => {
-            const map = new Map((prev || []).filter(c => c && c.id).map(c => [c.id, c]));
-            combined.forEach(c => {
-              if (c && c.id) {
-                map.set(c.id, { ...(map.get(c.id) || {}), ...c });
-              }
-            });
-            return Array.from(map.values());
-          });
+        const res = await api.customers.getAll().catch(() => null);
+        if (res && res.success && Array.isArray(res.data)) {
+          setCustomers(ensureUniqueCustomerIds(res.data));
         }
       } else if (path.startsWith('/bank-logins') || path.startsWith('/logins')) {
         const res = await api.bankLogins.getAll();

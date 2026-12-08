@@ -113,11 +113,7 @@ export const CustomerDatabasePage = () => {
   const [selectedCallingStatus, setSelectedCallingStatus] = useState('All');
   const [selectedSource, setSelectedSource] = useState('All');
 
-  const fetchDatabasePage = useMemo(() => {
-    if (selectedDb === 'new') return api.database.getNew;
-    if (selectedDb === 'old') return api.database.getOld;
-    return api.customers.getAll;
-  }, [selectedDb]);
+  const fetchDatabasePage = api.customers.getAll;
 
   const {
     rows: paginatedData,
