@@ -204,7 +204,7 @@ export const getNextISTMidnightMs = (dateInput = Date.now()) => {
   return Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + 1, 0, 0, 0, 0) - IST_OFFSET_MS;
 };
 
-export const formatISTTime = (dateInput = Date.now(), withSeconds = true) => {
+export const formatISTTime = (dateInput = Date.now(), withSeconds = false) => {
   const ms = dateInput instanceof Date ? dateInput.getTime() : Number(dateInput);
   const safeDate = Number.isFinite(ms) ? new Date(ms) : new Date();
   return safeDate.toLocaleTimeString('en-IN', {
@@ -214,6 +214,14 @@ export const formatISTTime = (dateInput = Date.now(), withSeconds = true) => {
     ...(withSeconds ? { second: '2-digit' } : {}),
     hour12: true
   });
+};
+
+// Strip seconds from formatted time strings (e.g. "03:45:57 PM" -> "03:45 PM")
+export const formatTimeNoSeconds = (timeStr) => {
+  if (!timeStr) return '—';
+  return String(timeStr)
+    .trim()
+    .replace(/^(\d{1,2}:\d{2}):\d{2}(\s*[AP]M)?$/i, (_, hm, ampm) => `${hm}${ampm ? ampm.toUpperCase() : ''}`);
 };
 
 // CSV Export Utility

@@ -2268,7 +2268,7 @@ export const CRMProvider = ({ children }) => {
 
     const nowMs = Date.now();
     const todayDate = getISTDateDDMMYYYY(nowMs); // Strictly IST (UTC+05:30) DD-MM-YYYY
-    const nowTime = formatISTTime(nowMs, true);
+    const nowTime = formatISTTime(nowMs, false);
 
     // Check if user already punched in for TODAY's calendar date (DD-MM-YYYY) directly from MySQL state
     const todayPunch = attendance.find(a =>

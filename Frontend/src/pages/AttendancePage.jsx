@@ -37,7 +37,8 @@ import {
   toIsoDateString,
   getISTDateDDMMYYYY,
   getISTDateISO,
-  isISTSunday
+  isISTSunday,
+  formatTimeNoSeconds
 } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
 import { api } from '../services/api';
@@ -725,7 +726,7 @@ export const AttendancePage = ({ initialTab }) => {
             {todayFormatted}
           </div>
           <div className="text-xs font-mono text-emerald-400 font-bold mt-1 bg-white/10 py-1 px-2.5 rounded-lg inline-block">
-            {currentTime.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
+            {currentTime.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}
           </div>
           <div className="text-[10px] text-white/60 mt-1 capitalize">
             {currentTime.toLocaleDateString('en-IN', { weekday: 'long' })}
@@ -1042,7 +1043,7 @@ export const AttendancePage = ({ initialTab }) => {
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    Recorded at <strong className="font-mono text-emerald-900">{userTodayPunch.inTime}</strong> on <strong className="font-mono">{formatDate(userTodayPunch.date)}</strong>
+                    Recorded at <strong className="font-mono text-emerald-900">{formatTimeNoSeconds(userTodayPunch.inTime)}</strong> on <strong className="font-mono">{formatDate(userTodayPunch.date)}</strong>
                   </p>
                 </div>
               </div>
@@ -1211,7 +1212,7 @@ export const AttendancePage = ({ initialTab }) => {
                           <td className="px-4 py-3 font-mono font-bold text-emerald-800">
                             <div className="flex items-center gap-1.5">
                               <Clock className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>{item.inTime}</span>
+                              <span>{formatTimeNoSeconds(item.inTime)}</span>
                             </div>
                           </td>
                           <td className="px-4 py-3">

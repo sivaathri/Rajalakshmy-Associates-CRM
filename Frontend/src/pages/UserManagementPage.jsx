@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCRM } from '../context/CRMContext';
 import { Pagination } from '../components/common/Pagination';
 import { FadeArc } from '../components/common/FadeArc';
-import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency, sanitizeMobileInput, toIsoDateString } from '../utils/formatters';
+import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency, sanitizeMobileInput, toIsoDateString, formatTimeNoSeconds } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 import {
@@ -1033,8 +1033,7 @@ export const UserManagementPage = () => {
                             <th className="px-4 py-3 whitespace-nowrap">Date</th>
                             <th className="px-4 py-3 whitespace-nowrap">Time</th>
                             <th className="px-4 py-3 whitespace-nowrap">Category</th>
-                            <th className="px-4 py-3">Activity &amp; Details</th>
-                            <th className="px-4 py-3 whitespace-nowrap">Customer / Mobile</th>
+                          
                             <th className="px-4 py-3 text-right whitespace-nowrap">Status</th>
                           </tr>
                         </thead>
@@ -1049,7 +1048,7 @@ export const UserManagementPage = () => {
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap">
                                 <span className="font-mono text-[11px] font-extrabold text-burgundy-900 bg-gold-50 px-2 py-0.5 rounded border border-gold-200">
-                                  {action.time}
+                                  {formatTimeNoSeconds(action.time)}
                                 </span>
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap">
@@ -1072,34 +1071,8 @@ export const UserManagementPage = () => {
                                   <span>{action.category}</span>
                                 </span>
                               </td>
-                              <td className="px-4 py-3 max-w-md">
-                                <div className="font-bold text-slate-900">{action.title}</div>
-                                <div className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                                  {action.details}
-                                </div>
-                                {(action.duration || action.location) && (
-                                  <div className="mt-1 flex flex-wrap gap-2 text-[10px] text-slate-500">
-                                    {action.duration && <span className="font-mono">Duration: {action.duration}</span>}
-                                    {action.location && <span>Location: {action.location}</span>}
-                                  </div>
-                                )}
-                              </td>
-                              <td className="px-4 py-3 whitespace-nowrap">
-                                {action.customerName || action.mobile ? (
-                                  <div>
-                                    {action.customerName && (
-                                      <div className="font-semibold text-slate-800">{action.customerName}</div>
-                                    )}
-                                    {action.mobile && (
-                                      <div className="font-mono text-[11px] text-slate-600">
-                                        {formatMobileNumber(action.mobile)}
-                                      </div>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <span className="text-slate-400">—</span>
-                                )}
-                              </td>
+                              
+                              
                               <td className="px-4 py-3 text-right whitespace-nowrap">
                                 <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                                   action.status === 'OK' || action.status === 'Interested' || action.status === 'Disbursed' || action.status === 'Present'
