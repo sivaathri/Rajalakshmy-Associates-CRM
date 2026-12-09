@@ -145,7 +145,7 @@ export const getSystemNotifications = ({
       category: 'Telecalling',
       title: `Call Reminder: ${c.name}`,
       message: c.reminderRemark || `Follow-up scheduled with ${c.business || 'client'}`,
-      time: c.reminderDate ? `Due: ${c.reminderDate}` : 'Follow-up Due',
+      time: c.reminderDate ? `Due: ${formatDateDDMMYYYY(c.reminderDate)}` : 'Follow-up Due',
       link: '/telecalling',
       priority: 'high',
       createdAt: c.reminderDate || c.lastCallDate || todayIso
@@ -187,7 +187,7 @@ export const getSystemNotifications = ({
       category: 'Bank File',
       title: `2-Day Update Due: ${b.customerName}`,
       message: `${b.bankName} - ₹${b.loanAmount?.toLocaleString?.('en-IN') || b.loanAmount} (${b.loanType})`,
-      time: b.nextFollowUpDate ? `Due: ${b.nextFollowUpDate}` : '2-Day Due',
+      time: b.nextFollowUpDate ? `Due: ${formatDateDDMMYYYY(b.nextFollowUpDate)}` : '2-Day Due',
       link: roleLower === 'admin' ? adminCustomerLink : '/bank-logins',
       customerId: b.customerId || '',
       mobile: cleanMob,
@@ -291,8 +291,8 @@ export const getSystemNotifications = ({
           type: 'approval',
           category: 'Leave Approval',
           title: `Leave Application: ${l.employeeName}`,
-          message: `${l.leaveType} (${l.duration || l.startDate}) - ${l.reason || 'Pending review'}`,
-          time: l.appliedOn || l.startDate || 'Pending',
+          message: `${l.leaveType} (${l.startDate ? (l.endDate && l.endDate !== l.startDate ? `${formatDateDDMMYYYY(l.startDate)} to ${formatDateDDMMYYYY(l.endDate)}` : formatDateDDMMYYYY(l.startDate)) : (l.duration || 'requested date')}) - ${l.reason || 'Pending review'}`,
+          time: l.appliedOn ? formatDateDDMMYYYY(l.appliedOn) : (l.startDate ? formatDateDDMMYYYY(l.startDate) : 'Pending'),
           link: '/attendance',
           priority: 'medium',
           createdAt: l.requestedAt || l.createdAt || l.appliedOn || todayIso
@@ -308,8 +308,8 @@ export const getSystemNotifications = ({
           type: 'approval',
           category: 'Attendance Regularization',
           title: `Regularization Request: ${r.employeeName}`,
-          message: `${r.formattedDate || r.missedDate} • ${r.reason}${r.remarks ? ` — "${r.remarks}"` : ''}`,
-          time: r.formattedDate || r.missedDate || 'Pending',
+          message: `${r.formattedDate ? formatDateDDMMYYYY(r.formattedDate) : formatDateDDMMYYYY(r.missedDate)} • ${r.reason}${r.remarks ? ` — "${r.remarks}"` : ''}`,
+          time: r.formattedDate ? formatDateDDMMYYYY(r.formattedDate) : (r.missedDate ? formatDateDDMMYYYY(r.missedDate) : 'Pending'),
           link: '/attendance',
           priority: 'high',
           createdAt: r.requestedAt || r.createdAt || todayIso
@@ -329,7 +329,7 @@ export const getSystemNotifications = ({
           type: isAppr ? 'status' : 'alert',
           category: 'Attendance Regularization',
           title: isAppr ? `Regularization Approved: ${r.employeeName}` : `Regularization Rejected: ${r.employeeName}`,
-          message: `${r.formattedDate || r.missedDate} (${r.reason}) • Marked ${isAppr ? 'Present' : 'Rejected'} by ${r.actionedBy || 'Admin'}${r.actionRemarks ? ` — "${r.actionRemarks}"` : ''}`,
+          message: `${r.formattedDate ? formatDateDDMMYYYY(r.formattedDate) : formatDateDDMMYYYY(r.missedDate)} (${r.reason}) • Marked ${isAppr ? 'Present' : 'Rejected'} by ${r.actionedBy || 'Admin'}${r.actionRemarks ? ` — "${r.actionRemarks}"` : ''}`,
           time: r.actionedAt ? formatDateDDMMYYYY(r.actionedAt) : 'Recent',
           link: '/attendance',
           priority: isAppr ? 'medium' : 'high',
@@ -388,7 +388,7 @@ export const getSystemNotifications = ({
           category: 'Resignation',
           title: `Resignation Notice: ${r.employeeName}`,
           message: `${r.department || 'Operations'} - ${r.reason || 'Notice submitted'}`,
-          time: r.resignationDate || 'Pending',
+          time: r.resignationDate ? formatDateDDMMYYYY(r.resignationDate) : 'Pending',
           link: '/resignation',
           priority: 'high',
           createdAt: r.resignationDate || todayIso
@@ -405,7 +405,7 @@ export const getSystemNotifications = ({
           category: 'Case Approval',
           title: `Case Approval: ${p.customerName}`,
           message: `₹${p.caseAmount?.toLocaleString?.('en-IN') || p.caseAmount} submitted by ${p.submittedByName || 'RM'}`,
-          time: p.caseDate || 'Pending',
+          time: p.caseDate ? formatDateDDMMYYYY(p.caseDate) : 'Pending',
           link: '/performance',
           priority: 'medium',
           createdAt: p.caseDate || todayIso
@@ -484,7 +484,7 @@ export const getSystemNotifications = ({
         category: 'Performance',
         title: `Case Approved: ${p.customerName}`,
         message: `Your proposal for ₹${p.caseAmount?.toLocaleString?.('en-IN') || p.caseAmount} was approved!`,
-        time: p.approvalDate || p.caseDate || 'Approved',
+        time: p.approvalDate ? formatDateDDMMYYYY(p.approvalDate) : (p.caseDate ? formatDateDDMMYYYY(p.caseDate) : 'Approved'),
         link: '/performance',
         priority: 'low',
         createdAt: p.approvalDate || todayIso
@@ -506,7 +506,7 @@ export const getSystemNotifications = ({
         message: isAppr
           ? `Your advance request for ₹${Number(a.requestedAmount || 0).toLocaleString('en-IN')} has been approved!`
           : `Your advance request was rejected.${a.actionRemarks ? ` Remarks: ${a.actionRemarks}` : ''}`,
-        time: a.actionedAt || a.requestDate || 'Recent',
+        time: a.actionedAt ? formatDateDDMMYYYY(a.actionedAt) : (a.requestDate ? formatDateDDMMYYYY(a.requestDate) : 'Recent'),
         link: '/advance',
         priority: isAppr ? 'medium' : 'high',
         createdAt: a.actionedAt || a.requestDate || todayIso
@@ -524,9 +524,9 @@ export const getSystemNotifications = ({
         category: 'Resignation',
         title: isAppr ? 'Resignation Notice Accepted' : 'Resignation Notice Declined',
         message: isAppr
-          ? `Your resignation notice submitted on ${r.resignationDate || 'recent date'} has been accepted.`
+          ? `Your resignation notice submitted on ${r.resignationDate ? formatDateDDMMYYYY(r.resignationDate) : 'recent date'} has been accepted.`
           : `Your resignation notice was declined.${r.actionRemarks ? ` Remarks: ${r.actionRemarks}` : ''}`,
-        time: r.actionedAt || r.resignationDate || 'Recent',
+        time: r.actionedAt ? formatDateDDMMYYYY(r.actionedAt) : (r.resignationDate ? formatDateDDMMYYYY(r.resignationDate) : 'Recent'),
         link: '/resignation',
         priority: isAppr ? 'medium' : 'high',
         createdAt: r.actionedAt || r.resignationDate || todayIso

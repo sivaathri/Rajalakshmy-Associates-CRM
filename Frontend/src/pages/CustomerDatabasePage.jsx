@@ -29,7 +29,7 @@ import {
   Printer,
   RefreshCw
 } from 'lucide-react';
-import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY, getISTDateDDMMYYYY } from '../utils/formatters';
+import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY, getISTDateDDMMYYYY, formatISTTime } from '../utils/formatters';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { AddDatabaseRecordModal } from '../components/database/AddDatabaseRecordModal';
 import { Pagination } from '../components/common/Pagination';
@@ -320,7 +320,7 @@ export const CustomerDatabasePage = () => {
         { maxWidth: 190 }
       );
       doc.text(
-        `Exported By: ${currentUser?.name || 'Administrator'} (${currentUser?.role || 'Admin'})  |  Generated: ${new Date().toLocaleString('en-IN')}`,
+        `Exported By: ${currentUser?.name || 'Administrator'} (${currentUser?.role || 'Admin'})  |  Generated: ${formatDateDDMMYYYY(new Date())} ${formatISTTime(new Date(), false)}`,
         10,
         25,
         { maxWidth: 190 }

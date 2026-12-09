@@ -31,12 +31,13 @@ const regularizationController = {
     try {
       const item = await regularizationModel.create(req.body);
       emitEvent('regularization:requested', item);
+      const regDateDisplay = item.formattedDate ? notificationModel.formatDateDDMMYYYY(item.formattedDate) : notificationModel.formatDateDDMMYYYY(item.missedDate);
       await notificationModel.createForRoles(['admin', 'manager'], {
         notifKey: `notif-reg-${item.id}`,
         type: 'approval',
         category: 'Attendance Regularization',
         title: `Regularization Request: ${item.employeeName}`,
-        message: `${item.formattedDate || item.missedDate} • ${item.reason}${item.remarks ? ` — "${item.remarks}"` : ''}`,
+        message: `${regDateDisplay} • ${item.reason}${item.remarks ? ` — "${item.remarks}"` : ''}`,
         link: '/approve-leaves',
         priority: 'high',
         entityType: 'regularization',
@@ -60,14 +61,15 @@ const regularizationController = {
       }
       const isAppr = status === 'Approved';
       const nowIso = item.actionedAt || new Date().toISOString();
+      const regDateDisplay = item.formattedDate ? notificationModel.formatDateDDMMYYYY(item.formattedDate) : notificationModel.formatDateDDMMYYYY(item.missedDate);
       await notificationModel.upsertForUser(item.employeeId, {
         notifKey: `notif-reg-status-${item.id}`,
         type: isAppr ? 'status' : 'alert',
         category: 'Attendance Regularization',
         title: isAppr ? 'Attendance Regularized & Marked Present!' : 'Regularization Request Rejected',
         message: isAppr
-          ? `Your missed punch for ${item.formattedDate || item.missedDate} (${item.reason}) was approved by ${actionedBy || 'Admin'}. You are marked Present!`
-          : `Your regularization request for ${item.formattedDate || item.missedDate} was rejected by ${actionedBy || 'Admin'}. Remarks: ${actionRemarks || 'Declined'}`,
+          ? `Your missed punch for ${regDateDisplay} (${item.reason}) was approved by ${actionedBy || 'Admin'}. You are marked Present!`
+          : `Your regularization request for ${regDateDisplay} was rejected by ${actionedBy || 'Admin'}. Remarks: ${actionRemarks || 'Declined'}`,
         link: '/attendance',
         priority: isAppr ? 'medium' : 'high',
         entityType: 'regularization',
@@ -79,7 +81,7 @@ const regularizationController = {
         type: isAppr ? 'status' : 'alert',
         category: 'Attendance Regularization',
         title: isAppr ? `Regularization Approved: ${item.employeeName}` : `Regularization Rejected: ${item.employeeName}`,
-        message: `${item.formattedDate || item.missedDate} (${item.reason}) • Marked ${isAppr ? 'Present' : 'Rejected'} by ${actionedBy || 'Admin'}${actionRemarks ? ` — "${actionRemarks}"` : ''}`,
+        message: `${regDateDisplay} (${item.reason}) • Marked ${isAppr ? 'Present' : 'Rejected'} by ${actionedBy || 'Admin'}${actionRemarks ? ` — "${actionRemarks}"` : ''}`,
         link: '/approve-leaves',
         priority: isAppr ? 'medium' : 'high',
         entityType: 'regularization',

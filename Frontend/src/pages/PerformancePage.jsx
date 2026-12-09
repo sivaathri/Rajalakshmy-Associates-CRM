@@ -79,12 +79,12 @@ export const PerformancePage = () => {
       "Customer Name": c.customerName,
       "Mobile": formatMobileNumber(c.mobile),
       "Sanction Amount": c.caseAmount,
-      "Case Date": c.caseDate,
+      "Case Date": formatDate(c.caseDate),
       "Details": c.details,
       "Submitted By": `${c.submittedByName} (${c.submittedBy})`,
       "Status": c.status,
       "Approved By": c.approvedBy || '-',
-      "Approval Date": c.approvalDate || '-',
+      "Approval Date": c.approvalDate ? formatDate(c.approvalDate) : '-',
       "Rejection Remarks": c.rejectionRemarks || '-'
     }));
     exportToCSV(data, 'rajalakshmy_performance_case_dispositions.csv');

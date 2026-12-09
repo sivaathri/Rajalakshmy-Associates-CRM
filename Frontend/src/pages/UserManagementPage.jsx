@@ -278,7 +278,7 @@ export const UserManagementPage = () => {
       'Employee ID': selectedEmployee.id,
       'Employee Name': selectedEmployee.name,
       'Role': selectedEmployee.role,
-      'Date (YYYY-MM-DD)': a.date,
+      'Date (DD-MM-YYYY)': formatDate(a.date),
       'Time': a.time,
       'Category': a.category,
       'Activity Title': a.title,

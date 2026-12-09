@@ -1475,7 +1475,7 @@ export const BankLoginPage = () => {
                                 {isDue ? (
                                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">
                                     <AlertTriangle className="w-3 h-3 text-amber-600" />
-                                    <span>2-Day Update Due! ({login.nextFollowUpDate})</span>
+                                    <span>2-Day Update Due! ({login.nextFollowUpDate ? formatDate(login.nextFollowUpDate) : 'Immediate'})</span>
                                   </span>
                                 ) : (
                                   <span className="text-[11px] text-slate-600 flex items-center gap-1">

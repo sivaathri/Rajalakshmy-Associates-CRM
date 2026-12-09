@@ -1017,7 +1017,7 @@ export const FollowUpReminderModal = () => {
                     <span className="text-[10px] font-bold uppercase text-slate-400 block">Last Punch In</span>
                     <span className="font-semibold text-slate-700">
                       {punchStatus.lastPunch
-                        ? `${punchStatus.lastPunch.date} • ${punchStatus.lastPunch.inTime}`
+                        ? `${formatDateDDMMYYYY(punchStatus.lastPunch.date)} • ${punchStatus.lastPunch.inTime}`
                         : 'None'}
                     </span>
                   </div>

@@ -31,12 +31,17 @@ const leaveController = {
     try {
       const leave = await leaveModel.create(req.body);
       emitEvent('leave:applied', leave);
+      const leavePeriodText = leave.startDate
+        ? (leave.endDate && leave.endDate !== leave.startDate
+            ? `${notificationModel.formatDateDDMMYYYY(leave.startDate)} to ${notificationModel.formatDateDDMMYYYY(leave.endDate)}`
+            : notificationModel.formatDateDDMMYYYY(leave.startDate))
+        : (leave.duration || 'requested date');
       await notificationModel.createForRoles(['admin', 'manager'], {
         notifKey: `notif-leave-${leave.id}`,
         type: 'approval',
         category: 'Leave Approval',
         title: `Leave Application: ${leave.employeeName}`,
-        message: `${leave.leaveType} (${leave.duration || leave.startDate}) - ${leave.reason || 'Pending review'}`,
+        message: `${leave.leaveType} (${leavePeriodText}) - ${leave.reason || 'Pending review'}`,
         link: '/approve-leaves',
         priority: 'medium',
         entityType: 'leave',
@@ -57,6 +62,11 @@ const leaveController = {
       await notificationModel.deleteByKey(`notif-leave-${leave.id}`);
       const isAppr = status === 'Approved';
       const nowIso = leave.actionedAt || new Date().toISOString();
+      const leavePeriodText = leave.startDate
+        ? (leave.endDate && leave.endDate !== leave.startDate
+            ? `${notificationModel.formatDateDDMMYYYY(leave.startDate)} to ${notificationModel.formatDateDDMMYYYY(leave.endDate)}`
+            : notificationModel.formatDateDDMMYYYY(leave.startDate))
+        : (leave.duration || 'requested date');
       await notificationModel.upsertForUser(leave.employeeId, {
         notifKey: `notif-leave-status-${leave.id}`,
         type: isAppr ? 'status' : 'alert',
@@ -74,7 +84,7 @@ const leaveController = {
         type: isAppr ? 'status' : 'alert',
         category: 'Leave Approval',
         title: isAppr ? `Leave Approved: ${leave.employeeName}` : `Leave Rejected: ${leave.employeeName}`,
-        message: `${leave.leaveType} (${leave.duration || leave.startDate}) • ${status} by ${actionedBy || 'Admin'}${actionRemarks ? ` — "${actionRemarks}"` : ''}`,
+        message: `${leave.leaveType} (${leavePeriodText}) • ${status} by ${actionedBy || 'Admin'}${actionRemarks ? ` — "${actionRemarks}"` : ''}`,
         link: '/approve-leaves',
         priority: isAppr ? 'medium' : 'high',
         entityType: 'leave',

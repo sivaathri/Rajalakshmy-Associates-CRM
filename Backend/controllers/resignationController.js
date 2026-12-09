@@ -62,7 +62,7 @@ const resignationController = {
         category: 'Resignation',
         title: isAppr ? 'Resignation Notice Accepted' : 'Resignation Notice Declined',
         message: isAppr
-          ? `Your resignation notice submitted on ${item.resignationDate || 'recent date'} has been accepted.`
+          ? `Your resignation notice submitted on ${item.resignationDate ? notificationModel.formatDateDDMMYYYY(item.resignationDate) : 'recent date'} has been accepted.`
           : `Your resignation notice was declined.${actionRemarks ? ` Remarks: ${actionRemarks}` : ''}`,
         link: '/resignation',
         priority: isAppr ? 'medium' : 'high',

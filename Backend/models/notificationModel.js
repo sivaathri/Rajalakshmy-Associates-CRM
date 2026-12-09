@@ -393,7 +393,7 @@ const notificationModel = {
             type: 'approval',
             category: 'Leave Approval',
             title: `Leave Application: ${l.employeeName}`,
-            message: `${l.leaveType} (${l.duration || l.startDate}) - ${l.reason || 'Pending review'}`,
+            message: `${l.leaveType} (${l.startDate ? (l.endDate && l.endDate !== l.startDate ? `${formatDateDDMMYYYY(l.startDate)} to ${formatDateDDMMYYYY(l.endDate)}` : formatDateDDMMYYYY(l.startDate)) : (l.duration || 'requested date')}) - ${l.reason || 'Pending review'}`,
             link: '/approve-leaves',
             priority: 'medium',
             entityType: 'leave',
@@ -742,5 +742,7 @@ const notificationModel = {
     return this.getForUser(userId);
   }
 };
+
+notificationModel.formatDateDDMMYYYY = formatDateDDMMYYYY;
 
 module.exports = notificationModel;

@@ -21,7 +21,7 @@ const holidayController = {
         type: 'holiday',
         category: 'Company Holiday',
         title: `Official Holiday Declared: ${item.name}`,
-        message: `${item.date} (${item.type || 'Holiday'}) • Declared by ${item.declaredBy || 'Admin'}${item.notes ? ` — ${item.notes}` : ''} • Office closed`,
+        message: `${notificationModel.formatDateDDMMYYYY(item.date)} (${item.type || 'Holiday'}) • Declared by ${item.declaredBy || 'Admin'}${item.notes ? ` — ${item.notes}` : ''} • Office closed`,
         link: '/attendance',
         priority: 'high',
         entityType: 'holiday',

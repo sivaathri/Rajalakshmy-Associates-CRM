@@ -1000,7 +1000,7 @@ export const AttendancePage = ({ initialTab }) => {
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    Recorded at <strong className="font-mono text-emerald-900">{userTodayPunch.inTime}</strong> on <strong className="font-mono">{userTodayPunch.date}</strong>
+                    Recorded at <strong className="font-mono text-emerald-900">{userTodayPunch.inTime}</strong> on <strong className="font-mono">{formatDate(userTodayPunch.date)}</strong>
                   </p>
                 </div>
               </div>
@@ -1155,7 +1155,7 @@ export const AttendancePage = ({ initialTab }) => {
                             {(currentPage - 1) * itemsPerPage + idx + 1}
                           </td>
                           <td className="px-4 py-3 font-mono font-bold text-slate-900 bg-amber-50/50">
-                            {item.date}
+                            {formatDate(item.date)}
                           </td>
                           <td className="px-4 py-3">
                             <div className="font-bold text-slate-900">{item.employeeName}</div>
@@ -1635,7 +1635,7 @@ export const AttendancePage = ({ initialTab }) => {
                                   </div>
                                 ) : (
                                   <span className="text-[11px] text-slate-400 font-medium italic">
-                                    Actioned ({leave.actionedAt || 'Done'})
+                                    Actioned ({leave.actionedAt ? formatDate(leave.actionedAt) : 'Done'})
                                   </span>
                                 )}
                               </td>
