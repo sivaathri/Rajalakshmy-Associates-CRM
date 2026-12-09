@@ -436,7 +436,7 @@ export const CustomerDatabasePage = () => {
             <Filter className="w-4 h-4 text-burgundy-900" />
             <span>Database Selection &amp; Calendar Date Range Filters</span>
           </span>
-          {(selectedDb || selectedType || startDate || endDate) && (
+          {(selectedDb || selectedType || startDate || endDate || searchTerm.trim() || selectedState !== 'All' || selectedCallingStatus !== 'All' || selectedSource !== 'All') && (
             <button
               onClick={() => {
                 setSelectedDb(null);
@@ -749,21 +749,7 @@ export const CustomerDatabasePage = () => {
             </select>
           </div>
 
-          {/* State Filter */}
-          <div>
-            <select
-              value={selectedState}
-              onChange={(e) => setSelectedState(e.target.value)}
-              className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 bg-white"
-            >
-              <option value="All">All States</option>
-              <option value="Tamil Nadu">Tamil Nadu</option>
-              <option value="Puducherry">Puducherry</option>
-              <option value="Kerala">Kerala</option>
-              <option value="Karnataka">Karnataka</option>
-              <option value="Andhra Pradesh">Andhra Pradesh</option>
-            </select>
-          </div>
+        
         </div>
 
         {/* Active Filter Pills Bar */}
@@ -786,14 +772,31 @@ export const CustomerDatabasePage = () => {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsExportModalOpen(true)}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-slate-600" />
-            <span>Download Filtered ({filteredCustomers.length})</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {(searchTerm.trim() || selectedState !== 'All' || selectedCallingStatus !== 'All' || selectedSource !== 'All') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchTerm('');
+                  setSelectedState('All');
+                  setSelectedCallingStatus('All');
+                  setSelectedSource('All');
+                }}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsExportModalOpen(true)}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-600" />
+              <span>Download Filtered ({filteredCustomers.length})</span>
+            </button>
+          </div>
         </div>
       </div>
 
