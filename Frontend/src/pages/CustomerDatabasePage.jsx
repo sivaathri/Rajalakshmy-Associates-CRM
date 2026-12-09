@@ -649,10 +649,7 @@ export const CustomerDatabasePage = () => {
             <div className="flex items-center gap-1 flex-wrap">
               {[
                 { id: 'all', label: 'All' },
-                { id: 'today', label: 'Today' },
-                { id: 'week', label: 'This Week' },
-                { id: 'month', label: 'This Month' },
-                { id: 'last30', label: '30 Days' }
+                { id: 'today', label: 'Today' }
               ].map(p => (
                 <button
                   key={p.id}
