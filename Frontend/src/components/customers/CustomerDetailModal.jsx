@@ -18,9 +18,10 @@ import {
   Briefcase,
   Upload,
   History,
-  Download
+  Download,
+  Edit3
 } from 'lucide-react';
-import { formatDate, getStatusBadgeClass, formatMobileNumber } from '../../utils/formatters';
+import { formatDate, getStatusBadgeClass, formatMobileNumber, sanitizeMobileInput } from '../../utils/formatters';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../../utils/documentUtils';
 import { NumberLifecycleModal } from '../common/NumberLifecycleModal';
 
@@ -29,6 +30,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     customers = [],
     bankLogins = [],
     updateCustomer,
+    updateBankLogin,
     addCustomerDocument,
     deleteCustomerDocument,
     addCustomerService,
@@ -41,9 +43,36 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
 
   const [activeTab, setActiveTab] = useState('details'); // 'details' | 'documents' | 'services' | 'calls'
   const [panInput, setPanInput] = useState('');
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profileEditForm, setProfileEditForm] = useState({
+    name: '',
+    dob: '',
+    mobile: '',
+    altMobile: '',
+    business: '',
+    city: '',
+    state: '',
+    address: '',
+    panNumber: '',
+    source: '',
+    referenceFrom: ''
+  });
+  const [editingBankLoginId, setEditingBankLoginId] = useState(null);
+  const [bankEditForm, setBankEditForm] = useState({
+    bankName: '',
+    bankId: '',
+    loanType: '',
+    loanAmount: '',
+    interestRate: '',
+    loginDate: '',
+    status: 'In Progress',
+    remarks: ''
+  });
 
   useEffect(() => {
     setPanInput(customer?.panNumber || customer?.pan || '');
+    setIsEditingProfile(false);
+    setEditingBankLoginId(null);
   }, [customer?.id, customer?.panNumber, customer?.pan]);
 
   // Document upload state
@@ -236,9 +265,198 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/50 space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-burgundy-900 pb-2 border-b border-slate-200">
-                    Contact & Personal Information
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                    <span className="text-xs font-bold uppercase tracking-wider text-burgundy-900">
+                      Contact & Personal Information
+                    </span>
+                    {canEditOrDelete && !isEditingProfile && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          let normDob = resolvedDob || '';
+                          if (normDob && /^\d{2}[/-]\d{2}[/-]\d{4}$/.test(normDob)) {
+                            const [dd, mm, yyyy] = normDob.split(/[/-]/);
+                            normDob = `${yyyy}-${mm}-${dd}`;
+                          }
+                          setProfileEditForm({
+                            name: customer.name || primaryBankLogin?.customerName || '',
+                            dob: normDob,
+                            mobile: sanitizeMobileInput(customer.mobile || ''),
+                            altMobile: sanitizeMobileInput(customer.altMobile || ''),
+                            business: resolvedBusiness || '',
+                            city: resolvedCity || '',
+                            state: customer.state || '',
+                            address: resolvedAddress || '',
+                            panNumber: (customer.panNumber || customer.pan || '').toUpperCase(),
+                            source: customer.source || '',
+                            referenceFrom: customer.referenceFrom || ''
+                          });
+                          setIsEditingProfile(true);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-burgundy-50 hover:border-burgundy-300 text-[11px] font-bold text-slate-700 hover:text-burgundy-900 transition cursor-pointer"
+                        title="Edit Customer Profile Details"
+                      >
+                        <Edit3 className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
+                    )}
                   </div>
+
+                  {isEditingProfile ? (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const mobDigits = sanitizeMobileInput(profileEditForm.mobile);
+                        if (mobDigits.length !== 10) {
+                          showToast('Please enter a valid 10-digit mobile number', 'error');
+                          return;
+                        }
+                        const altDigits = profileEditForm.altMobile.trim() ? sanitizeMobileInput(profileEditForm.altMobile) : '';
+                        if (profileEditForm.altMobile.trim() && altDigits.length !== 10) {
+                          showToast('Please enter a valid 10-digit alternate mobile number', 'error');
+                          return;
+                        }
+                        await updateCustomer(customer.id, {
+                          name: profileEditForm.name.trim() || customer.name,
+                          dob: profileEditForm.dob || '',
+                          mobile: `+91 ${mobDigits}`,
+                          altMobile: altDigits ? `+91 ${altDigits}` : '',
+                          business: profileEditForm.business.trim(),
+                          city: profileEditForm.city.trim(),
+                          state: profileEditForm.state.trim(),
+                          address: profileEditForm.address.trim(),
+                          panNumber: profileEditForm.panNumber.trim().toUpperCase(),
+                          source: profileEditForm.source.trim(),
+                          referenceFrom: profileEditForm.referenceFrom.trim()
+                        });
+                        setIsEditingProfile(false);
+                        showToast('Customer profile updated successfully', 'success');
+                      }}
+                      className="space-y-2.5 text-xs"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Customer Name *</label>
+                          <input
+                            type="text"
+                            required
+                            value={profileEditForm.name}
+                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, name: e.target.value }))}
+                            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Date of Birth</label>
+                          <input
+                            type="date"
+                            value={profileEditForm.dob}
+                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, dob: e.target.value }))}
+                            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Mobile Number *</label>
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            required
+                            value={profileEditForm.mobile}
+                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, mobile: sanitizeMobileInput(e.target.value) }))}
+                            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 font-mono text-xs focus:outline-none focus:border-burgundy-800"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Alternate Mobile</label>
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            value={profileEditForm.altMobile}
+                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, altMobile: sanitizeMobileInput(e.target.value) }))}
+                            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 font-mono text-xs focus:outline-none focus:border-burgundy-800"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Business / Enterprise</label>
+                          <input
+                            type="text"
+                            value={profileEditForm.business}
+                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, business: e.target.value }))}
+                            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">PAN Card Number</label>
+                          <input
+                            type="text"
+                            maxLength={10}
+                            value={profileEditForm.panNumber}
+                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, panNumber: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) }))}
+                            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 font-mono font-bold uppercase text-xs focus:outline-none focus:border-burgundy-800"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">City</label>
+                          <input
+                            type="text"
+                            value={profileEditForm.city}
+                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, city: e.target.value }))}
+                            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">State</label>
+                          <input
+                            type="text"
+                            value={profileEditForm.state}
+                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, state: e.target.value }))}
+                            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Database Source</label>
+                          <input
+                            type="text"
+                            value={profileEditForm.source}
+                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, source: e.target.value }))}
+                            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Reference From</label>
+                          <input
+                            type="text"
+                            value={profileEditForm.referenceFrom}
+                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, referenceFrom: e.target.value }))}
+                            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Registered Address</label>
+                        <textarea
+                          rows={2}
+                          value={profileEditForm.address}
+                          onChange={(e) => setProfileEditForm(prev => ({ ...prev, address: e.target.value }))}
+                          className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs focus:outline-none focus:border-burgundy-800"
+                        />
+                      </div>
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingProfile(false)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="px-4 py-1.5 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 text-xs font-bold text-white shadow-sm"
+                        >
+                          Save Changes
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between">
                       <span className="text-slate-500">Customer Name:</span>
@@ -303,6 +521,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                       </div>
                     )}
                   </div>
+                  )}
                 </div>
 
                 <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/50 space-y-3">
@@ -366,6 +585,17 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                         ? `₹${amtNum.toLocaleString('en-IN')}`
                         : (rawAmt || '—');
                       const loginNotes = bl.notes || bl.remarks || (bl.updates && bl.updates[0]?.note) || '';
+                      const isEditingThisBl = editingBankLoginId === bl.id;
+                      const normalizeLoginDateForInput = (val) => {
+                        if (!val) return '';
+                        const s = String(val).trim();
+                        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+                        if (/^\d{2}-\d{2}-\d{4}$/.test(s)) {
+                          const [d, m, y] = s.split('-');
+                          return `${y}-${m}-${d}`;
+                        }
+                        return '';
+                      };
                       return (
                         <div key={bl.id} className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5 shadow-2xs">
                           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
@@ -377,43 +607,193 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                                 File ID: {bl.id} {bl.bankId ? `• Bank ID: ${bl.bankId}` : ''}
                               </div>
                             </div>
-                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(bl.status)}`}>
-                              {bl.status || 'In Progress'}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(bl.status)}`}>
+                                {bl.status || 'In Progress'}
+                              </span>
+                              {canEditOrDelete && !isEditingThisBl && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingBankLoginId(bl.id);
+                                    setBankEditForm({
+                                      bankName: bl.bankName || '',
+                                      bankId: bl.bankId || '',
+                                      loanType: bl.loanType || '',
+                                      loanAmount: rawAmt !== undefined && rawAmt !== null ? String(rawAmt) : '',
+                                      interestRate: bl.interestRate || '',
+                                      loginDate: normalizeLoginDateForInput(bl.loginDate),
+                                      status: bl.status || 'In Progress',
+                                      remarks: loginNotes
+                                    });
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-burgundy-50 hover:border-burgundy-300 text-[11px] font-bold text-slate-700 hover:text-burgundy-900 transition cursor-pointer"
+                                  title="Edit Bank Syndication & Loan Specifications"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                  <span>Edit</span>
+                                </button>
+                              )}
+                            </div>
                           </div>
 
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                            <div>
-                              <span className="text-[10px] font-bold uppercase text-slate-400 block">Loan Amount</span>
-                              <span className="font-bold text-slate-900">{formattedAmt}</span>
-                            </div>
-                            <div>
-                              <span className="text-[10px] font-bold uppercase text-slate-400 block">Interest Rate</span>
-                              <span className="font-semibold text-slate-800">{bl.interestRate || '—'}</span>
-                            </div>
-                            <div>
-                              <span className="text-[10px] font-bold uppercase text-slate-400 block">Login Date</span>
-                              <span className="font-semibold text-slate-800">{bl.loginDate ? formatDate(bl.loginDate) : '—'}</span>
-                            </div>
-                            <div>
-                              <span className="text-[10px] font-bold uppercase text-slate-400 block">Submitted By</span>
-                              <span className="font-semibold text-slate-800">{bl.createdByName || bl.submittedByName || bl.assignedRMName || '—'}</span>
-                            </div>
-                          </div>
+                          {isEditingThisBl ? (
+                            <form
+                              onSubmit={async (e) => {
+                                e.preventDefault();
+                                if (!bankEditForm.bankName.trim() || !bankEditForm.loanType.trim()) {
+                                  showToast('Bank Name and Loan Type are required', 'error');
+                                  return;
+                                }
+                                const parsedAmt = Number(String(bankEditForm.loanAmount || '').replace(/[^\d.]/g, ''));
+                                await updateBankLogin?.(bl.id, {
+                                  bankName: bankEditForm.bankName.trim(),
+                                  bankId: bankEditForm.bankId.trim(),
+                                  loanType: bankEditForm.loanType.trim(),
+                                  loanAmount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : bankEditForm.loanAmount,
+                                  interestRate: bankEditForm.interestRate.trim(),
+                                  loginDate: bankEditForm.loginDate || bl.loginDate,
+                                  status: bankEditForm.status,
+                                  remarks: bankEditForm.remarks.trim()
+                                });
+                                setEditingBankLoginId(null);
+                              }}
+                              className="space-y-3 pt-1"
+                            >
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                                <div>
+                                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Bank Name *</label>
+                                  <input
+                                    type="text"
+                                    required
+                                    value={bankEditForm.bankName}
+                                    onChange={(e) => setBankEditForm(prev => ({ ...prev, bankName: e.target.value }))}
+                                    className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Bank Ref / App ID</label>
+                                  <input
+                                    type="text"
+                                    value={bankEditForm.bankId}
+                                    onChange={(e) => setBankEditForm(prev => ({ ...prev, bankId: e.target.value }))}
+                                    className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 font-mono text-xs focus:outline-none focus:border-burgundy-800"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Loan Type *</label>
+                                  <input
+                                    type="text"
+                                    required
+                                    value={bankEditForm.loanType}
+                                    onChange={(e) => setBankEditForm(prev => ({ ...prev, loanType: e.target.value }))}
+                                    className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Loan Amount (₹)</label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={bankEditForm.loanAmount}
+                                    onChange={(e) => setBankEditForm(prev => ({ ...prev, loanAmount: e.target.value }))}
+                                    className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 font-mono text-xs focus:outline-none focus:border-burgundy-800"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Interest Rate (%)</label>
+                                  <input
+                                    type="text"
+                                    placeholder="e.g. 9.5%"
+                                    value={bankEditForm.interestRate}
+                                    onChange={(e) => setBankEditForm(prev => ({ ...prev, interestRate: e.target.value }))}
+                                    className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Login Date</label>
+                                  <input
+                                    type="date"
+                                    value={bankEditForm.loginDate}
+                                    onChange={(e) => setBankEditForm(prev => ({ ...prev, loginDate: e.target.value }))}
+                                    className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Status</label>
+                                  <select
+                                    value={bankEditForm.status}
+                                    onChange={(e) => setBankEditForm(prev => ({ ...prev, status: e.target.value }))}
+                                    className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                                  >
+                                    <option value="In Progress">In Progress</option>
+                                    <option value="Disbursed">Disbursed</option>
+                                    <option value="Rejected">Rejected</option>
+                                  </select>
+                                </div>
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Login Submission Notes</label>
+                                <textarea
+                                  rows={2}
+                                  value={bankEditForm.remarks}
+                                  onChange={(e) => setBankEditForm(prev => ({ ...prev, remarks: e.target.value }))}
+                                  className="w-full rounded-lg border border-slate-300 p-2 text-xs focus:outline-none focus:border-burgundy-800"
+                                  placeholder="Enter login submission notes..."
+                                />
+                              </div>
+                              <div className="flex items-center justify-end gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingBankLoginId(null)}
+                                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="submit"
+                                  className="px-4 py-1.5 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 text-xs font-bold text-white shadow-sm"
+                                >
+                                  Save Loan Details
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                                <div>
+                                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Loan Amount</span>
+                                  <span className="font-bold text-slate-900">{formattedAmt}</span>
+                                </div>
+                                <div>
+                                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Interest Rate</span>
+                                  <span className="font-semibold text-slate-800">{bl.interestRate || '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Login Date</span>
+                                  <span className="font-semibold text-slate-800">{bl.loginDate ? formatDate(bl.loginDate) : '—'}</span>
+                                </div>
+                                <div>
+                                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Submitted By</span>
+                                  <span className="font-semibold text-slate-800">{bl.createdByName || bl.submittedByName || bl.assignedRMName || '—'}</span>
+                                </div>
+                              </div>
 
-                          <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-3 py-2">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">
-                              Login Submission Notes
-                            </span>
-                            <p className="text-xs text-slate-700">
-                              {loginNotes || <span className="italic text-slate-400">No login submission notes recorded.</span>}
-                            </p>
-                            {bl.rejectionRemarks && (
-                              <p className="text-xs text-rose-700 font-semibold mt-1">
-                                Rejection Reason: {bl.rejectionRemarks}
-                              </p>
-                            )}
-                          </div>
+                              <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-3 py-2">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-0.5">
+                                  Login Submission Notes
+                                </span>
+                                <p className="text-xs text-slate-700">
+                                  {loginNotes || <span className="italic text-slate-400">No login submission notes recorded.</span>}
+                                </p>
+                                {bl.rejectionRemarks && (
+                                  <p className="text-xs text-rose-700 font-semibold mt-1">
+                                    Rejection Reason: {bl.rejectionRemarks}
+                                  </p>
+                                )}
+                              </div>
+                            </>
+                          )}
                         </div>
                       );
                     })}
