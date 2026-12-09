@@ -172,24 +172,33 @@ export const AdvanceAmountPage = () => {
     const reqAmt = Number(approvingItem.requestedAmount || 0);
     const parsedPartial = Number(partialAmount);
     if (approvalType === 'Partial') {
+      if (!/^\d+(\.\d{1,2})?$/.test(String(partialAmount || '').trim())) {
+        showToast?.('Enter a valid amount with at most 2 decimal places.', 'error');
+        return;
+      }
       if (!Number.isFinite(parsedPartial) || parsedPartial <= 0) {
-        alert('Please enter a valid partial amount greater than 0.');
+        showToast?.('Please enter a valid partial amount greater than 0.', 'error');
         return;
       }
       if (parsedPartial > reqAmt) {
-        alert(`Partial approved amount cannot be greater than requested amount (₹${reqAmt.toLocaleString('en-IN')}).`);
+        showToast?.(`Partial approved amount cannot be greater than requested amount (₹${reqAmt.toLocaleString('en-IN')}).`, 'error');
+        return;
+      }
+      if (parsedPartial >= reqAmt) {
+        showToast?.(`Partial amount must be less than ₹${reqAmt.toLocaleString('en-IN')}. Select Full for the entire amount.`, 'error');
         return;
       }
     }
+    const roundedPartial = Math.round(parsedPartial * 100) / 100;
     const res = await updateAdvanceStatus(approvingItem.id, 'Approved', approveRemarks.trim(), {
       approvalType,
-      approvedAmount: approvalType === 'Partial' ? parsedPartial : reqAmt
+      approvedAmount: approvalType === 'Partial' ? roundedPartial : reqAmt
     });
     if (res) {
       setApprovingItem(null);
       setApproveRemarks('');
       if (showToast) {
-        const finalAmt = approvalType === 'Partial' ? parsedPartial : reqAmt;
+        const finalAmt = approvalType === 'Partial' ? roundedPartial : reqAmt;
         showToast(`Advance request ${approvingItem.id} approved (${approvalType}: ${formatCurrency(finalAmt)})! Ops & requester notified.`, 'success');
       }
     }
@@ -654,21 +663,39 @@ export const AdvanceAmountPage = () => {
               {approvalType === 'Partial' && (
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                    Partial Approved Amount (₹) * (Max: {formatCurrency(approvingItem.requestedAmount)})
+                    Partial Approved Amount (₹) <span className="text-rose-500">*</span> (Less than {formatCurrency(approvingItem.requestedAmount)})
                   </label>
                   <input
-                    type="number"
-                    min="1"
-                    max={approvingItem.requestedAmount}
+                    type="text"
+                    inputMode="decimal"
                     required
-                    placeholder={`Enter amount ≤ ${approvingItem.requestedAmount}`}
+                    placeholder={`Enter amount < ${approvingItem.requestedAmount}`}
                     value={partialAmount}
-                    onChange={(e) => setPartialAmount(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 p-2.5 font-bold text-slate-900 focus:outline-none focus:border-emerald-600"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === '' || /^\d*(?:\.\d{0,2})?$/.test(val)) {
+                        setPartialAmount(val);
+                      }
+                    }}
+                    className={`w-full rounded-xl border p-2.5 font-bold text-slate-900 focus:outline-none ${
+                      partialAmount !== '' && (Number(partialAmount) <= 0 || Number(partialAmount) >= Number(approvingItem.requestedAmount))
+                        ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                        : 'border-slate-300 focus:border-emerald-600'
+                    }`}
                   />
+                  {partialAmount !== '' && Number(partialAmount) <= 0 && (
+                    <p className="text-[11px] font-bold text-rose-600 mt-1">
+                      Partial amount must be greater than ₹0.
+                    </p>
+                  )}
                   {partialAmount !== '' && Number(partialAmount) > Number(approvingItem.requestedAmount) && (
                     <p className="text-[11px] font-bold text-rose-600 mt-1">
                       Approved amount cannot exceed requested amount ({formatCurrency(approvingItem.requestedAmount)}).
+                    </p>
+                  )}
+                  {partialAmount !== '' && Number(partialAmount) === Number(approvingItem.requestedAmount) && (
+                    <p className="text-[11px] font-bold text-rose-600 mt-1">
+                      Partial amount must be less than {formatCurrency(approvingItem.requestedAmount)}. Select Full instead.
                     </p>
                   )}
                 </div>
@@ -697,7 +724,7 @@ export const AdvanceAmountPage = () => {
                 </button>
                 <button
                   type="button"
-                  disabled={approvalType === 'Partial' && (!partialAmount || Number(partialAmount) <= 0 || Number(partialAmount) > Number(approvingItem.requestedAmount))}
+                  disabled={approvalType === 'Partial' && (!partialAmount || !/^\d+(\.\d{1,2})?$/.test(String(partialAmount).trim()) || Number(partialAmount) <= 0 || Number(partialAmount) >= Number(approvingItem.requestedAmount))}
                   onClick={confirmApprove}
                   className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold transition shadow-sm flex items-center gap-1.5 cursor-pointer"
                 >

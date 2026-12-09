@@ -49,7 +49,10 @@ const advanceModel = {
         if (parsed > reqAmt) {
           throw new Error(`Approved amount cannot exceed requested amount (₹${reqAmt})`);
         }
-        finalApprovedAmt = parsed;
+        if (parsed === reqAmt) {
+          throw new Error(`Partial approved amount must be less than requested amount (₹${reqAmt}). Use Full approval instead.`);
+        }
+        finalApprovedAmt = Math.round(parsed * 100) / 100;
       } else {
         finalType = 'Full';
         finalApprovedAmt = reqAmt;

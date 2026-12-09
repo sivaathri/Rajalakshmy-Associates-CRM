@@ -504,6 +504,25 @@ export const AttendancePage = ({ initialTab }) => {
   const [rejectingReg, setRejectingReg] = useState(null);
   const [rejectRegRemarks, setRejectRegRemarks] = useState('');
 
+  // Lock background page scroll whenever any modal is open
+  const isAnyModalOpen = Boolean(
+    showHolidayModal ||
+    showRequestModal ||
+    showRegularizeModal ||
+    approvingLeave ||
+    rejectingLeave ||
+    approvingReg ||
+    rejectingReg
+  );
+  useEffect(() => {
+    if (!isAnyModalOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isAnyModalOpen]);
+
   // Regularization Filters (Default to current month)
   const [regStatusFilter, setRegStatusFilter] = useState('All');
   const [regRoleFilter, setRegRoleFilter] = useState('All');
@@ -2978,7 +2997,7 @@ export const AttendancePage = ({ initialTab }) => {
       {/* MODAL 4: COMPANY HOLIDAY MANAGEMENT (Admin & Users) */}
       {/* ==================================================== */}
       {showHolidayModal && (
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center overflow-hidden overscroll-contain bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
             {/* Modal Header */}
             <div className="bg-gradient-to-r from-burgundy-900 via-burgundy-950 to-slate-900 p-4 text-white flex items-center justify-between shrink-0">
@@ -3002,7 +3021,7 @@ export const AttendancePage = ({ initialTab }) => {
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto space-y-5 text-xs flex-1">
+            <div className="p-5 overflow-y-auto overscroll-contain space-y-5 text-xs flex-1">
               {/* ADMIN DECLARE HOLIDAY SECTION */}
               {isAdmin && (
                 <div className="rounded-2xl border-2 border-burgundy-200 bg-gradient-to-br from-[#FAF6EF]/60 via-white to-amber-50/40 p-4 space-y-3 shadow-xs">

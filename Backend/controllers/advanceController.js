@@ -59,6 +59,22 @@ const advanceController = {
   async updateStatus(req, res) {
     try {
       const { status, actionedBy, actionRemarks, approvalType, approvedAmount } = req.body;
+      if (status === 'Approved' && approvalType === 'Partial') {
+        const rawStr = String(approvedAmount ?? '').trim();
+        if (!/^\d+(\.\d{1,2})?$/.test(rawStr)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Partial approved amount must be a valid number with at most 2 decimal places.'
+          });
+        }
+        const parsed = Number(rawStr);
+        if (!Number.isFinite(parsed) || parsed <= 0) {
+          return res.status(400).json({
+            success: false,
+            message: 'Partial approved amount must be greater than 0.'
+          });
+        }
+      }
       const item = await advanceModel.updateStatus(req.params.id, {
         status,
         actionedBy,
