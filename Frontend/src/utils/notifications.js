@@ -122,8 +122,9 @@ export const getSystemNotifications = ({
       });
   }
 
-  // 1. Telecalling Reminders
-  const myReminders = customers.filter(c => {
+  // 1. Telecalling Reminders (Excluded for Admin & Ops roles who do not have /telecalling access)
+  const isExcludedFromTelecallingNotif = ['admin', 'ops', 'operations'].includes(roleLower) || roleLower.includes('admin');
+  const myReminders = isExcludedFromTelecallingNotif ? [] : customers.filter(c => {
     if (c.callingStatus !== 'Reminder') return false;
     if (currentUser.role === 'RM') {
       return c.assignedTo === currentUser.id || c.actionedBy === currentUser.id;
