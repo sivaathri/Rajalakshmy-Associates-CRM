@@ -1033,7 +1033,7 @@ export const UserManagementPage = () => {
                         <div className="flex items-center gap-2">
                           <Calendar className="w-4 h-4 text-burgundy-900" />
                           <span className="text-xs font-extrabold text-slate-900 font-corporate">
-                            {formatDate(dayDate)} ({dayDate})
+                            {formatDate(dayDate)} 
                           </span>
                         </div>
                         <span className="text-[11px] font-bold text-burgundy-900 bg-white px-2.5 py-0.5 rounded-full border border-gold-300">
