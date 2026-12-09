@@ -19,7 +19,8 @@ const customerController = {
         callingStatus,
         telecallingMode,
         startDate,
-        endDate
+        endDate,
+        searchScope
       } = req.query || {};
 
       if (isCustomer === '1' || isCustomer === 'true') {
@@ -76,9 +77,10 @@ const customerController = {
         });
       }
       if (search) {
-        customers = customers.filter(c =>
-          matchesTextQuery(c, search, ['id', 'customerId', 'databaseId', 'name', 'mobile', 'altMobile', 'business', 'city', 'source', 'panNumber', 'submittedByName', 'actionedByName', 'assignedName', 'lastActionedByName'])
-        );
+        const searchFields = searchScope === 'contact_id'
+          ? ['id', 'customerId', 'databaseId', 'name', 'mobile', 'altMobile']
+          : ['id', 'customerId', 'databaseId', 'name', 'mobile', 'altMobile', 'business', 'city', 'source', 'panNumber', 'submittedByName', 'actionedByName', 'assignedName', 'lastActionedByName'];
+        customers = customers.filter(c => matchesTextQuery(c, search, searchFields));
       }
 
       if (['ok_field_visit', 'OK', 'Field Visit', 'Not Attend', 'No Need', 'Reminder', 'actioned'].includes(callingStatus)) {

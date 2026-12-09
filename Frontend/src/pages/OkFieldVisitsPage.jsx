@@ -76,7 +76,8 @@ export const OkFieldVisitsPage = () => {
     pageSize: 15,
     params: {
       callingStatus: statusFilter === 'All' ? 'ok_field_visit' : statusFilter,
-      search: searchTerm.trim() || undefined
+      search: searchTerm.trim() || undefined,
+      searchScope: 'contact_id'
     },
     syncKey: `${customers.length}:${bankLogins.length}`,
     domains: ['customers', 'bankLogins', 'leads']
@@ -259,7 +260,7 @@ export const OkFieldVisitsPage = () => {
             <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
             <input
               type="text"
-              placeholder="Search name, mobile, created by, actioned by..."
+              placeholder="Search mobile, name, customer ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full text-xs rounded-xl border border-slate-300 py-1.5 pl-8 pr-3 focus:outline-none focus:border-burgundy-800"
