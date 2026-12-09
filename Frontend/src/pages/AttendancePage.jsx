@@ -245,6 +245,20 @@ export const AttendancePage = ({ initialTab }) => {
   const [newHolidayCustomType, setNewHolidayCustomType] = useState('');
   const [newHolidayNotes, setNewHolidayNotes] = useState('');
 
+  const resetHolidayForm = () => {
+    setNewHolidayName('');
+    setNewHolidayDate(todayIso);
+    setNewHolidayType('Festival Holiday');
+    setNewHolidayCustomType('');
+    setNewHolidayNotes('');
+  };
+
+  useEffect(() => {
+    if (showHolidayModal) {
+      resetHolidayForm();
+    }
+  }, [showHolidayModal]);
+
   const handleDeclareHoliday = async (e) => {
     e.preventDefault();
     if (!newHolidayName.trim()) {
@@ -3014,7 +3028,10 @@ export const AttendancePage = ({ initialTab }) => {
               </div>
               <button
                 type="button"
-                onClick={() => setShowHolidayModal(false)}
+                onClick={() => {
+                  resetHolidayForm();
+                  setShowHolidayModal(false);
+                }}
                 className="p-1 rounded-lg text-white/80 hover:bg-white/10 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
