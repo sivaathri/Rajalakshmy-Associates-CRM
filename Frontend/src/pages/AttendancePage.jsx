@@ -689,7 +689,7 @@ export const AttendancePage = ({ initialTab }) => {
       'Employee ID': a.employeeId,
       'Employee Name': a.employeeName,
       'Role': a.role,
-      'In Time': a.inTime,
+      'In Time': formatTimeNoSeconds(a.inTime),
       'Status': a.status,
       'Punch Mode': a.punchMode || 'Web In-Punch'
     }));
@@ -922,7 +922,7 @@ export const AttendancePage = ({ initialTab }) => {
                   ) : userTodayPunch ? (
                     <>
                       <Clock className="w-3.5 h-3.5 text-slate-400" />
-                      <span>In-Time: <strong className="font-mono text-slate-900">{userTodayPunch.inTime}</strong></span>
+                      <span>In-Time: <strong className="font-mono text-slate-900">{formatTimeNoSeconds(userTodayPunch.inTime)}</strong></span>
                     </>
                   ) : (
                     <>
