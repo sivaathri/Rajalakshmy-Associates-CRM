@@ -73,10 +73,12 @@ export const UserManagementPage = () => {
   const [dossierRoleFilter, setDossierRoleFilter] = useState('ALL');
 
   // Date Range Filters for Employee Work Inspection
-  const todayIso = new Date().toISOString().split('T')[0];
-  const [startDateFilter, setStartDateFilter] = useState(todayIso);
+  const nowDate = new Date();
+  const todayIso = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
+  const monthStartIso = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-01`;
+  const [startDateFilter, setStartDateFilter] = useState(monthStartIso);
   const [endDateFilter, setEndDateFilter] = useState(todayIso);
-  const [datePreset, setDatePreset] = useState('today'); // 'today' | 'month' | 'custom'
+  const [datePreset, setDatePreset] = useState('month'); // 'month' | 'custom'
   const [categoryFilter, setCategoryFilter] = useState('All'); // 'All' | 'Phone Call' | 'Field Activity' | 'Bank File Login' | 'Attendance Punch'
   const [actionSearch, setActionSearch] = useState('');
 
@@ -84,13 +86,10 @@ export const UserManagementPage = () => {
   const applyDatePreset = (preset) => {
     setDatePreset(preset);
     const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-    if (preset === 'today') {
-      setStartDateFilter(todayStr);
-      setEndDateFilter(todayStr);
-    } else if (preset === 'month') {
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+    if (preset === 'month') {
+      const startOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
       setStartDateFilter(startOfMonth);
       setEndDateFilter(todayStr);
     }
@@ -728,7 +727,7 @@ export const UserManagementPage = () => {
                         key={emp.id}
                         onClick={() => {
                           setSelectedEmployee(emp);
-                          applyDatePreset('today');
+                          applyDatePreset('month');
                         }}
                         className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md hover:border-gold-300 transition cursor-pointer flex flex-col justify-between group transform active:scale-98"
                       >
@@ -879,7 +878,6 @@ export const UserManagementPage = () => {
                   {/* Preset Pills */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     {[
-                      { id: 'today', label: 'Today' },
                       { id: 'month', label: 'This Month' }
                     ].map(p => (
                       <button
@@ -1017,7 +1015,7 @@ export const UserManagementPage = () => {
                   </span>
                 </div>
 
-                {actionsGroupedByDay.length === 0 ? (
+                {filteredEmployeeActions.length === 0 ? (
                   <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-slate-500">
                     <Activity className="w-12 h-12 text-slate-300 mx-auto mb-2" />
                     <p className="text-sm font-bold text-slate-800">No activities recorded for this date range</p>
@@ -1026,116 +1024,99 @@ export const UserManagementPage = () => {
                     </p>
                   </div>
                 ) : (
-                  actionsGroupedByDay.map(([dayDate, dayActions]) => (
-                    <div key={dayDate} className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                      {/* Day Header */}
-                      <div className="px-5 py-3 bg-[#FAF6EF] border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <Calendar className="w-4 h-4 text-burgundy-900" />
-                          <span className="text-xs font-extrabold text-slate-900 font-corporate">
-                            {formatDate(dayDate)} 
-                          </span>
-                        </div>
-                        <span className="text-[11px] font-bold text-burgundy-900 bg-white px-2.5 py-0.5 rounded-full border border-gold-300">
-                          {dayActions.length} Action{dayActions.length !== 1 ? 's' : ''} on this day
-                        </span>
-                      </div>
-
-                      {/* Day's Chronological Work Items */}
-                      <div className="divide-y divide-slate-100 p-2">
-                        {dayActions.map(action => (
-                          <div
-                            key={action.id}
-                            className="p-3.5 hover:bg-slate-50/80 transition rounded-xl flex flex-col sm:flex-row sm:items-start justify-between gap-3"
-                          >
-                            <div className="flex items-start gap-3">
-                              {/* Icon Badge */}
-                              <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-xs ${
-                                action.category === 'Phone Call'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : action.category === 'Field Activity'
-                                  ? 'bg-indigo-100 text-indigo-800'
-                                  : action.category === 'Bank File Login'
-                                  ? 'bg-blue-100 text-blue-800'
-                                  : action.category === 'Attendance Punch'
-                                  ? 'bg-teal-100 text-teal-800'
-                                  : 'bg-purple-100 text-purple-800'
-                              }`}>
-                                {action.category === 'Phone Call' && <PhoneCall className="w-4 h-4" />}
-                                {action.category === 'Field Activity' && <Briefcase className="w-4 h-4" />}
-                                {action.category === 'Bank File Login' && <Landmark className="w-4 h-4" />}
-                                {action.category === 'Attendance Punch' && <Clock className="w-4 h-4" />}
-                                {action.category === 'CRM Action' && <ShieldCheck className="w-4 h-4" />}
-                              </div>
-
-                              <div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-xs font-bold text-slate-900">
-                                    {action.title}
-                                  </span>
-                                  <span className={`inline-block px-2 py-0.2 rounded-md text-[10px] font-extrabold uppercase border ${
-                                    action.category === 'Phone Call'
-                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                      : action.category === 'Field Activity'
-                                      ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                                      : action.category === 'Bank File Login'
-                                      ? 'bg-blue-50 text-blue-800 border-blue-200'
-                                      : action.category === 'Attendance Punch'
-                                      ? 'bg-teal-50 text-teal-800 border-teal-200'
-                                      : 'bg-purple-50 text-purple-800 border-purple-200'
-                                  }`}>
-                                    {action.category}
-                                  </span>
+                  <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs text-slate-700 min-w-[850px]">
+                        <thead className="bg-[#FAF6EF] border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          <tr>
+                            <th className="px-4 py-3 w-12">Sl No</th>
+                            <th className="px-4 py-3 whitespace-nowrap">Date</th>
+                            <th className="px-4 py-3 whitespace-nowrap">Time</th>
+                            <th className="px-4 py-3 whitespace-nowrap">Category</th>
+                            <th className="px-4 py-3">Activity &amp; Details</th>
+                            <th className="px-4 py-3 whitespace-nowrap">Customer / Mobile</th>
+                            <th className="px-4 py-3 text-right whitespace-nowrap">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredEmployeeActions.map((action, idx) => (
+                            <tr key={action.id} className="hover:bg-slate-50/80 transition align-top">
+                              <td className="px-4 py-3 font-mono font-bold text-slate-500">
+                                {idx + 1}
+                              </td>
+                              <td className="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                                {formatDate(action.date)}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <span className="font-mono text-[11px] font-extrabold text-burgundy-900 bg-gold-50 px-2 py-0.5 rounded border border-gold-200">
+                                  {action.time}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase border ${
+                                  action.category === 'Phone Call'
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    : action.category === 'Field Activity'
+                                    ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                                    : action.category === 'Bank File Login'
+                                    ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                    : action.category === 'Attendance Punch'
+                                    ? 'bg-teal-50 text-teal-800 border-teal-200'
+                                    : 'bg-purple-50 text-purple-800 border-purple-200'
+                                }`}>
+                                  {action.category === 'Phone Call' && <PhoneCall className="w-3 h-3" />}
+                                  {action.category === 'Field Activity' && <Briefcase className="w-3 h-3" />}
+                                  {action.category === 'Bank File Login' && <Landmark className="w-3 h-3" />}
+                                  {action.category === 'Attendance Punch' && <Clock className="w-3 h-3" />}
+                                  {action.category === 'CRM Action' && <ShieldCheck className="w-3 h-3" />}
+                                  <span>{action.category}</span>
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 max-w-md">
+                                <div className="font-bold text-slate-900">{action.title}</div>
+                                <div className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
+                                  {action.details}
                                 </div>
-
-                                {/* Customer & Contact Details */}
-                                {(action.customerName || action.mobile) && (
-                                  <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-600">
-                                    {action.customerName && (
-                                      <span>Customer: <strong className="text-slate-800">{action.customerName}</strong></span>
-                                    )}
-                                    {action.mobile && (
-                                      <span className="font-mono text-slate-700">Mobile: <strong>{formatMobileNumber(action.mobile)}</strong></span>
-                                    )}
-                                    {action.duration && (
-                                      <span className="text-slate-500 font-mono">Duration: {action.duration}</span>
-                                    )}
-                                    {action.location && (
-                                      <span className="text-slate-500">Location: {action.location}</span>
-                                    )}
+                                {(action.duration || action.location) && (
+                                  <div className="mt-1 flex flex-wrap gap-2 text-[10px] text-slate-500">
+                                    {action.duration && <span className="font-mono">Duration: {action.duration}</span>}
+                                    {action.location && <span>Location: {action.location}</span>}
                                   </div>
                                 )}
-
-                                {/* Specific Work Details / Notes / Remarks */}
-                                <p className="text-xs text-slate-700 mt-1.5 leading-relaxed bg-slate-50/80 p-2 rounded-lg border border-slate-100 max-w-2xl">
-                                  {action.details}
-                                </p>
-                              </div>
-                            </div>
-
-                            {/* Date, Time & Status Pill */}
-                            <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-1 shrink-0 pt-1 sm:pt-0">
-                              <span className="font-mono text-xs font-extrabold text-burgundy-900 bg-gold-50 px-2 py-0.5 rounded border border-gold-200">
-                                {action.time}
-                              </span>
-                              <span className="text-[10px] text-slate-400 font-mono">
-                                {formatDate(action.date)}
-                              </span>
-                              <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                action.status === 'OK' || action.status === 'Interested' || action.status === 'Disbursed' || action.status === 'Present'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : action.status === 'Reminder' || action.status === 'In Progress'
-                                  ? 'bg-amber-100 text-amber-900'
-                                  : 'bg-slate-100 text-slate-700'
-                              }`}>
-                                {action.status}
-                              </span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                {action.customerName || action.mobile ? (
+                                  <div>
+                                    {action.customerName && (
+                                      <div className="font-semibold text-slate-800">{action.customerName}</div>
+                                    )}
+                                    {action.mobile && (
+                                      <div className="font-mono text-[11px] text-slate-600">
+                                        {formatMobileNumber(action.mobile)}
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-right whitespace-nowrap">
+                                <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  action.status === 'OK' || action.status === 'Interested' || action.status === 'Disbursed' || action.status === 'Present'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : action.status === 'Reminder' || action.status === 'In Progress'
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : 'bg-slate-100 text-slate-700'
+                                }`}>
+                                  {action.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                  ))
+                  </div>
                 )}
               </div>
             </div>
@@ -1291,7 +1272,7 @@ export const UserManagementPage = () => {
                                 onClick={() => {
                                   setSelectedEmployee(emp);
                                   setActiveAdminTab('activities');
-                                  applyDatePreset('today');
+                                  applyDatePreset('month');
                                 }}
                                 className="p-1.5 rounded-lg border border-gold-300 bg-gold-50 hover:bg-gold-100 text-burgundy-900 transition"
                                 title="Inspect Employee Daily Work Timeline"
