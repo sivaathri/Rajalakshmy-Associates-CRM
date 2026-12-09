@@ -179,15 +179,7 @@ export const LoginPage = () => {
                 <span>Remember me</span>
               </label>
 
-              <button
-                type="button"
-                onClick={() =>
-                  showToast('Password reset link sent to your corporate email address.', 'info')
-                }
-                className="font-bold text-[#5C0617] hover:underline transition"
-              >
-                Forgot Password?
-              </button>
+             
             </div>
 
             {/* Login Button */}
