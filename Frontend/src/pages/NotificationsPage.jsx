@@ -359,7 +359,7 @@ export const NotificationsPage = () => {
             </div>
             <div className="p-5 space-y-4">
               <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                Are you sure you want to clear all <span className="font-bold text-slate-900">{allNotifications.length}</span> notifications? This action cannot be undone.
+                Are you sure you want to clear all <span className="font-bold text-slate-900">{allNotifications.length}</span> notifications? 
               </p>
               <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
                 <button

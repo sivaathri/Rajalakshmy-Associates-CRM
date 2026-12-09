@@ -145,6 +145,17 @@ export const CustomerDatabasePage = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
+  // Lock background page scroll whenever any modal is open
+  const isAnyModalOpen = Boolean(selectedCustomer || isAddModalOpen || isExportModalOpen);
+  useEffect(() => {
+    if (!isAnyModalOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isAnyModalOpen]);
+
   // Partition Counts
   const oldKnownCount = useMemo(() => customers.filter(c => c.databaseType === 'old' && c.customerType === 'known').length, [customers]);
   const oldUnknownCount = useMemo(() => customers.filter(c => c.databaseType === 'old' && c.customerType === 'unknown').length, [customers]);
@@ -933,8 +944,8 @@ export const CustomerDatabasePage = () => {
       {/* EXPORT OPTIONS MODAL (Excel / PDF / CSV)             */}
       {/* ==================================================== */}
       {isExportModalOpen && createPortal(
-        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
-          <div className="relative my-auto w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center overflow-hidden overscroll-contain bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+          <div className="relative my-auto w-full max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl bg-white shadow-2xl border border-slate-200">
             {/* Header */}
             <div className="bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 p-4 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
