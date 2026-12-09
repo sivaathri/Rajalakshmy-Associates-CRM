@@ -383,9 +383,7 @@ export const CustomerDatabasePage = () => {
           <h2 className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1 font-corporate">
             Database Partitions, Classification &amp; Export
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Filter Old or New Database by Classification and Calendar Date Range to preview and download.
-          </p>
+         
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -441,10 +439,13 @@ export const CustomerDatabasePage = () => {
           {(selectedDb || selectedType || startDate || endDate) && (
             <button
               onClick={() => {
-                setSelectedDb('old');
-                setSelectedType('known');
+                setSelectedDb(null);
+                setSelectedType(null);
                 applyDatePreset('all');
                 setSearchTerm('');
+                setSelectedState('All');
+                setSelectedCallingStatus('All');
+                setSelectedSource('All');
               }}
               className="flex items-center gap-1 rounded-xl bg-rose-600 hover:bg-rose-700 border border-rose-700 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition cursor-pointer"
             >
