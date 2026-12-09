@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
@@ -927,8 +928,8 @@ export const CustomerDatabasePage = () => {
       {/* ==================================================== */}
       {/* EXPORT OPTIONS MODAL (Excel / PDF / CSV)             */}
       {/* ==================================================== */}
-      {isExportModalOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+      {isExportModalOpen && createPortal(
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative my-auto w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             {/* Header */}
             <div className="bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 p-4 text-white flex items-center justify-between">
@@ -1042,7 +1043,8 @@ export const CustomerDatabasePage = () => {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Customer Detail & Document Modal */}

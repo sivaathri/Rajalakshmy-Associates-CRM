@@ -51,7 +51,7 @@ const getDefaultDocNameForIndex = (index) => {
 
 export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', defaultType = 'known' }) => {
   const { addCustomer, customers } = useCRM();
-  const { currentUser } = useAuth();
+  const { currentUser, showToast } = useAuth();
 
   const [customerType, setCustomerType] = useState(defaultType); // 'known' | 'unknown'
   const [databaseType, setDatabaseType] = useState(defaultDatabase); // 'old' | 'new'
@@ -62,6 +62,16 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
   const [address, setAddress] = useState('');
   const [state, setState] = useState('Tamil Nadu');
   const [city, setCity] = useState('Chennai');
+  const [formErrors, setFormErrors] = useState({});
+
+  const clearFieldError = (field) => {
+    setFormErrors(prev => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   // Compute next guaranteed unique customer ID (format: RA-CUST-X, starting with 1)
   const nextCustomerId = React.useMemo(() => {
@@ -89,6 +99,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
   React.useEffect(() => {
     if (isOpen) {
       setCustomerId(nextCustomerId);
+      setFormErrors({});
     }
   }, [nextCustomerId, isOpen]);
 
@@ -153,7 +164,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
   const handleRowFileChange = (id, file) => {
     if (!file) return;
     if (file.size > MAX_KYC_FILE_BYTES) {
-      alert(`"${file.name}" exceeds the 50 MB upload limit.`);
+      showToast(`"${file.name}" exceeds the 50 MB upload limit.`, 'error');
       return;
     }
     const sizeStr = file.size > 1024 * 1024
@@ -191,19 +202,39 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!mobile.trim() || mobile.replace(/\D/g, '').length < 10) {
-      alert('Please enter a valid 10-digit mobile number');
-      return;
+    const errors = {};
+    const mobileDigits = sanitizeMobileInput(mobile);
+    const altDigits = altMobile.trim() ? sanitizeMobileInput(altMobile) : '';
+
+    if (customerType === 'known' && !name.trim()) {
+      errors.name = 'Customer / Enterprise Name is required';
+    }
+    if (!mobile.trim()) {
+      errors.mobile = 'Primary Mobile Number is required';
+    } else if (mobileDigits.length !== 10) {
+      errors.mobile = 'Please enter a valid 10-digit mobile number';
+    }
+    if (altMobile.trim() && altDigits.length !== 10) {
+      errors.altMobile = 'Please enter a valid 10-digit alternate mobile number';
+    }
+    if (!state) {
+      errors.state = 'State is required';
     }
 
-    // Validate if any row selected as 'Others' has empty document name
     for (let i = 0; i < docRows.length; i++) {
       const r = docRows[i];
       if (r.docName === 'Others' && !r.customDocName.trim()) {
-        alert(`Please enter the document name for Sl No ${i + 1} (Others)`);
-        return;
+        errors[`doc_${r.id}`] = `Please enter the document name for Sl No ${i + 1}`;
       }
     }
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      showToast('Please fix the highlighted mandatory fields', 'error');
+      return;
+    }
+
+    setFormErrors({});
 
     // Process documents from rows (including reading real binary file payloads for DB LONGBLOB storage)
     let processedDocuments = [];
@@ -232,7 +263,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
         })
       );
     } catch (fileErr) {
-      alert(fileErr?.message || 'Failed to read attached document file.');
+      showToast(fileErr?.message || 'Failed to read attached document file.', 'error');
       return;
     }
 
@@ -293,7 +324,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0">
           <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {/* Core Info Fields */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -336,9 +367,19 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                   required
                   placeholder="e.g. S. Swaminathan"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                  onChange={(e) => {
+                    clearFieldError('name');
+                    setName(e.target.value);
+                  }}
+                  className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none ${
+                    formErrors.name
+                      ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                      : 'border-slate-300 focus:border-burgundy-800'
+                  }`}
                 />
+                {formErrors.name && (
+                  <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.name}</p>
+                )}
               </div>
             ) : (
               <div>
@@ -364,9 +405,19 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                 required
                 placeholder="10-digit (e.g. 9840123456)"
                 value={mobile}
-                onChange={(e) => setMobile(sanitizeMobileInput(e.target.value))}
-                className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                onChange={(e) => {
+                  clearFieldError('mobile');
+                  setMobile(sanitizeMobileInput(e.target.value));
+                }}
+                className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none ${
+                  formErrors.mobile
+                    ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                    : 'border-slate-300 focus:border-burgundy-800'
+                }`}
               />
+              {formErrors.mobile && (
+                <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.mobile}</p>
+              )}
             </div>
 
             <div>
@@ -378,9 +429,19 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                 inputMode="numeric"
                 placeholder="Optional backup contact"
                 value={altMobile}
-                onChange={(e) => setAltMobile(sanitizeMobileInput(e.target.value))}
-                className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                onChange={(e) => {
+                  clearFieldError('altMobile');
+                  setAltMobile(sanitizeMobileInput(e.target.value));
+                }}
+                className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none ${
+                  formErrors.altMobile
+                    ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                    : 'border-slate-300 focus:border-burgundy-800'
+                }`}
               />
+              {formErrors.altMobile && (
+                <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.altMobile}</p>
+              )}
             </div>
 
             <div>
@@ -526,12 +587,19 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                                   required
                                   placeholder="Enter document name *"
                                   value={row.customDocName}
-                                  onChange={(e) => handleRowCustomDocNameChange(row.id, e.target.value)}
-                                  className="w-full text-xs rounded-lg border border-amber-400 bg-amber-50/70 py-1.5 px-2.5 font-medium text-slate-800 placeholder-amber-700/60 focus:outline-none focus:border-amber-600 focus:bg-white shadow-sm"
+                                  onChange={(e) => {
+                                    clearFieldError(`doc_${row.id}`);
+                                    handleRowCustomDocNameChange(row.id, e.target.value);
+                                  }}
+                                  className={`w-full text-xs rounded-lg border py-1.5 px-2.5 font-medium text-slate-800 placeholder-amber-700/60 focus:outline-none focus:bg-white shadow-sm ${
+                                    formErrors[`doc_${row.id}`]
+                                      ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40'
+                                      : 'border-amber-400 bg-amber-50/70 focus:border-amber-600'
+                                  }`}
                                   autoFocus
                                 />
-                                <span className="text-[10px] text-amber-700 font-bold block">
-                                  * Required: Enter custom document name
+                                <span className={`text-[10px] font-bold block ${formErrors[`doc_${row.id}`] ? 'text-rose-600' : 'text-amber-700'}`}>
+                                  {formErrors[`doc_${row.id}`] || '* Required: Enter custom document name'}
                                 </span>
                               </div>
                             )}
