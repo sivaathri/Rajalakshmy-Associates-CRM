@@ -16,10 +16,25 @@ import {
 
 export const LoginPage = () => {
   const { login, showToast } = useAuth();
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(() => {
+    try {
+      return localStorage.getItem('rajalakshmy_remember_me') === 'true'
+        ? (localStorage.getItem('rajalakshmy_remembered_user') || '')
+        : '';
+    } catch {
+      return '';
+    }
+  });
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(() => {
+    try {
+      const saved = localStorage.getItem('rajalakshmy_remember_me');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [error, setError] = useState('');
   const [sessionAlert, setSessionAlert] = useState(() => {
     try {
@@ -57,6 +72,15 @@ export const LoginPage = () => {
     try {
       const res = await login(username, password);
       if (res && res.success) {
+        try {
+          if (rememberMe) {
+            localStorage.setItem('rajalakshmy_remember_me', 'true');
+            localStorage.setItem('rajalakshmy_remembered_user', username.trim());
+          } else {
+            localStorage.removeItem('rajalakshmy_remember_me');
+            localStorage.removeItem('rajalakshmy_remembered_user');
+          }
+        } catch {}
         navigate('/dashboard');
       } else {
         setError(res?.message || 'Login failed. Please check credentials.');
@@ -173,7 +197,18 @@ export const LoginPage = () => {
                 <input
                   type="checkbox"
                   checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setRememberMe(checked);
+                    try {
+                      if (!checked) {
+                        localStorage.setItem('rajalakshmy_remember_me', 'false');
+                        localStorage.removeItem('rajalakshmy_remembered_user');
+                      } else {
+                        localStorage.setItem('rajalakshmy_remember_me', 'true');
+                      }
+                    } catch {}
+                  }}
                   className="w-3.5 h-3.5 rounded text-[#5C0617] focus:ring-[#5C0617] border-slate-300 accent-[#5C0617]"
                 />
                 <span>Remember me</span>
