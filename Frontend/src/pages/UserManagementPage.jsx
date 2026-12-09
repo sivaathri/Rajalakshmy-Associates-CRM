@@ -402,23 +402,42 @@ export const UserManagementPage = () => {
 
     if (!formData.id?.trim()) errors.id = 'Employee ID is required';
     if (!formData.role) errors.role = 'System Role is required';
-    if (!formData.name?.trim()) errors.name = 'Employee Full Name is required';
+    const trimmedName = String(formData.name || '').trim();
+    if (!trimmedName) {
+      errors.name = 'Employee Full Name is required';
+    } else if (!/^[A-Za-z][A-Za-z\s._-]*$/.test(trimmedName)) {
+      errors.name = 'Please enter a valid alphabetic name (letters, spaces, or . _ - only)';
+    }
     if (!formData.title?.trim()) errors.title = 'Designation / Title is required';
     if (!formData.department?.trim()) errors.department = 'Department is required';
     if (!mobileDigits) {
       errors.mobile = 'Mobile Phone is required';
     } else if (mobileDigits.length !== 10) {
       errors.mobile = 'Please enter a valid 10-digit mobile number';
+    } else {
+      const dupEmp = (employees || []).find(
+        emp => emp.id !== editingUserId && sanitizeMobileInput(emp.mobile) === mobileDigits
+      );
+      if (dupEmp) {
+        errors.mobile = `Mobile number is already registered to ${dupEmp.name} (${dupEmp.id})`;
+      }
     }
     if (!emailPrefix) errors.email = 'Corporate Email is required';
     if (!formData.status) errors.status = 'Account Status is required';
-    if (!editingUserId && !formData.password?.trim()) {
-      errors.password = 'Login Password is required';
+    const trimmedPassword = String(formData.password || '').trim();
+    if (!editingUserId) {
+      if (!trimmedPassword) {
+        errors.password = 'Login Password is required';
+      } else if (trimmedPassword.length < 6) {
+        errors.password = 'Password must be at least 6 characters long';
+      }
+    } else if (trimmedPassword && trimmedPassword.length < 6) {
+      errors.password = 'Password must be at least 6 characters long';
     }
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
-      showToast('Please fill in all mandatory fields', 'error');
+      showToast(errors.mobile || errors.name || errors.password || 'Please fill in all mandatory fields', 'error');
       return;
     }
 
@@ -1164,18 +1183,6 @@ export const UserManagementPage = () => {
                 <option value="Active">Active</option>
                 <option value="Inactive">Inactive</option>
               </select>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleOpenAddModal}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 text-white text-xs font-bold shadow-md transition"
-              >
-                <UserPlus className="w-4 h-4" />
-                <span>Add Employee</span>
-              </button>
             </div>
           </div>
 

@@ -2,6 +2,9 @@ const userModel = require('../models/userModel');
 const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
+const clean10Mobile = (val) => String(val || '').replace(/\D/g, '').slice(-10);
+const isValidEmployeeName = (val) => /^[A-Za-z][A-Za-z\s._-]*$/.test(String(val || '').trim());
+
 const userController = {
   async getAll(req, res) {
     try {
@@ -114,6 +117,24 @@ const userController = {
 
   async create(req, res) {
     try {
+      const { name, mobile, password } = req.body || {};
+      if (!isValidEmployeeName(name)) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid alphabetic employee name.' });
+      }
+      if (!password || String(password).trim().length < 6) {
+        return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+      }
+      const mob10 = clean10Mobile(mobile);
+      if (mob10.length === 10) {
+        const existingUsers = await userModel.getAll();
+        const dup = existingUsers.find(u => clean10Mobile(u.mobile) === mob10);
+        if (dup) {
+          return res.status(409).json({
+            success: false,
+            message: `Mobile number is already registered to ${dup.name} (${dup.id}).`
+          });
+        }
+      }
       const user = await userModel.create(req.body);
       const { password: _, ...userSafe } = user;
       emitEvent('user:created', userSafe);
@@ -125,6 +146,26 @@ const userController = {
 
   async update(req, res) {
     try {
+      const { name, mobile, password } = req.body || {};
+      if (name !== undefined && !isValidEmployeeName(name)) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid alphabetic employee name.' });
+      }
+      if (password !== undefined && String(password).trim() !== '' && String(password).trim().length < 6) {
+        return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+      }
+      if (mobile !== undefined) {
+        const mob10 = clean10Mobile(mobile);
+        if (mob10.length === 10) {
+          const existingUsers = await userModel.getAll();
+          const dup = existingUsers.find(u => u.id !== req.params.id && clean10Mobile(u.mobile) === mob10);
+          if (dup) {
+            return res.status(409).json({
+              success: false,
+              message: `Mobile number is already registered to ${dup.name} (${dup.id}).`
+            });
+          }
+        }
+      }
       const user = await userModel.update(req.params.id, req.body);
       const { password: _, ...userSafe } = user;
       emitEvent('user:updated', userSafe);

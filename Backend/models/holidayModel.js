@@ -22,17 +22,16 @@ const holidayModel = {
   },
 
   async create(item) {
-    const existing = await query(`SELECT id FROM holidays WHERE date = ? LIMIT 1`, [item.date]);
+    const existing = await query(`SELECT id, name FROM holidays WHERE date = ? LIMIT 1`, [item.date]);
     const notesVal = item.description || item.notes || null;
     const creatorVal = item.createdBy || item.declaredBy || 'Admin';
 
     if (existing.length > 0) {
-      const existingId = existing[0].id;
-      await query(
-        `UPDATE holidays SET name = ?, type = ?, description = ?, createdBy = ? WHERE id = ?`,
-        [item.name, item.type || 'Company Declared Holiday', notesVal, creatorVal, existingId]
-      );
-      return this.getById(existingId);
+      const [y, m, d] = String(item.date || '').split('-');
+      const displayDate = (y && m && d && y.length === 4) ? `${d}-${m}-${y}` : item.date;
+      const err = new Error(`A holiday ("${existing[0].name}") already exists on ${displayDate}.`);
+      err.statusCode = 409;
+      throw err;
     }
 
     const id = await getNextSequentialId('holidays', 'HOL');

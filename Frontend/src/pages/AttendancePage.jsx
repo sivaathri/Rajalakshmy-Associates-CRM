@@ -255,6 +255,15 @@ export const AttendancePage = ({ initialTab }) => {
       showToast('Please select holiday date.', 'error');
       return;
     }
+    if (newHolidayDate < todayIso) {
+      showToast('Past dates cannot be declared as holidays.', 'error');
+      return;
+    }
+    const existingHoliday = (holidays || []).find(h => h.date === newHolidayDate);
+    if (existingHoliday) {
+      showToast(`A holiday ("${existingHoliday.name}") already exists on ${formatDateDDMMYYYY(newHolidayDate)}.`, 'error');
+      return;
+    }
     const resolvedHolidayType = newHolidayType === 'Other' ? newHolidayCustomType.trim() : newHolidayType;
     if (!resolvedHolidayType) {
       showToast('Please enter custom holiday type.', 'error');
@@ -3030,6 +3039,7 @@ export const AttendancePage = ({ initialTab }) => {
                       <input
                         type="date"
                         required
+                        min={todayIso}
                         value={newHolidayDate}
                         onChange={(e) => setNewHolidayDate(e.target.value)}
                         className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 bg-white cursor-pointer font-mono"

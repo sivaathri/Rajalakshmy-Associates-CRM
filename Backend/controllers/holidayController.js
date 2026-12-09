@@ -14,7 +14,24 @@ const holidayController = {
 
   async create(req, res) {
     try {
-      const item = await holidayModel.create(req.body);
+      const { name, date } = req.body || {};
+      if (!name || !String(name).trim()) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid holiday title.' });
+      }
+      if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(String(date).trim())) {
+        return res.status(400).json({ success: false, message: 'Please provide a valid holiday date.' });
+      }
+      const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+      const todayIso = istNow.toISOString().slice(0, 10);
+      if (String(date).trim() < todayIso) {
+        return res.status(400).json({ success: false, message: 'Past dates cannot be declared as holidays.' });
+      }
+
+      const item = await holidayModel.create({
+        ...req.body,
+        name: String(name).trim(),
+        date: String(date).trim()
+      });
       emitEvent('holiday:published', item);
       await notificationModel.createForAllActiveUsers({
         notifKey: `notif-holiday-${item.id}`,
@@ -30,7 +47,7 @@ const holidayController = {
       });
       return res.status(201).json({ success: true, message: 'Company holiday published to all users', data: item });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.statusCode || 500).json({ success: false, message: error.message });
     }
   },
 

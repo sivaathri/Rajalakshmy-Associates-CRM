@@ -2441,6 +2441,16 @@ export const CRMProvider = ({ children }) => {
       showToast('Please provide both holiday title and date.', 'error');
       return null;
     }
+    const todayIso = getISTDateISO();
+    if (holidayData.date < todayIso) {
+      showToast('Past dates cannot be declared as holidays.', 'error');
+      return null;
+    }
+    const existingHoliday = (holidays || []).find(h => h.date === holidayData.date);
+    if (existingHoliday) {
+      showToast(`A holiday ("${existingHoliday.name}") already exists on ${formatDateDDMMYYYY(holidayData.date)}.`, 'error');
+      return null;
+    }
     const tempId = `HOL-TMP-${Date.now().toString().slice(-4)}`;
     const actor = `${currentUser.name} (${currentUser.role})`;
     const newHoliday = {
@@ -2454,10 +2464,7 @@ export const CRMProvider = ({ children }) => {
       notes: holidayData.notes || '',
       description: holidayData.notes || ''
     };
-    setHolidays(prev => {
-      const filtered = (prev || []).filter(h => h.date !== newHoliday.date);
-      return [...filtered, newHoliday].sort((a, b) => a.date.localeCompare(b.date));
-    });
+    setHolidays(prev => [...(prev || []), newHoliday].sort((a, b) => a.date.localeCompare(b.date)));
     try {
       const res = await api.holidays.create(newHoliday);
       if (res && res.success && res.data) {
