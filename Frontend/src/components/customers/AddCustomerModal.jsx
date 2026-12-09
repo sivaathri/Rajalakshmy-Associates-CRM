@@ -60,8 +60,8 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
   const [altMobile, setAltMobile] = useState('');
   const [business, setBusiness] = useState('');
   const [address, setAddress] = useState('');
-  const [state, setState] = useState('Tamil Nadu');
-  const [city, setCity] = useState('Chennai');
+  const [state, setState] = useState('Puducherry');
+  const [city, setCity] = useState('');
   const [formErrors, setFormErrors] = useState({});
 
   const clearFieldError = (field) => {
@@ -214,11 +214,22 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     } else if (mobileDigits.length !== 10) {
       errors.mobile = 'Please enter a valid 10-digit mobile number';
     }
-    if (altMobile.trim() && altDigits.length !== 10) {
+    if (!altMobile.trim()) {
+      errors.altMobile = 'Alternate Mobile Number is required';
+    } else if (altDigits.length !== 10) {
       errors.altMobile = 'Please enter a valid 10-digit alternate mobile number';
+    }
+    if (!business.trim()) {
+      errors.business = 'Business / Occupation is required';
     }
     if (!state) {
       errors.state = 'State is required';
+    }
+    if (!city.trim()) {
+      errors.city = 'City / District is required';
+    }
+    if (!address.trim()) {
+      errors.address = 'Registered Street Address is required';
     }
 
     for (let i = 0; i < docRows.length; i++) {
@@ -422,12 +433,13 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Alternate Mobile Number
+                Alternate Mobile Number <span className="text-rose-500">*</span>
               </label>
               <input
                 type="tel"
                 inputMode="numeric"
-                placeholder="Optional backup contact"
+                required
+                placeholder="10-digit alternate contact"
                 value={altMobile}
                 onChange={(e) => {
                   clearFieldError('altMobile');
@@ -446,15 +458,26 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Business / Occupation
+                Business / Occupation <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
+                required
                 placeholder="e.g. Textiles, Auto Spares, Pharmacy"
                 value={business}
-                onChange={(e) => setBusiness(e.target.value)}
-                className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                onChange={(e) => {
+                  clearFieldError('business');
+                  setBusiness(e.target.value);
+                }}
+                className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none ${
+                  formErrors.business
+                    ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                    : 'border-slate-300 focus:border-burgundy-800'
+                }`}
               />
+              {formErrors.business && (
+                <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.business}</p>
+              )}
             </div>
 
             <div>
@@ -462,39 +485,72 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                 State <span className="text-rose-500">*</span>
               </label>
               <select
+                required
                 value={state}
-                onChange={(e) => setState(e.target.value)}
-                className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 bg-white"
+                onChange={(e) => {
+                  clearFieldError('state');
+                  setState(e.target.value);
+                }}
+                className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none bg-white ${
+                  formErrors.state
+                    ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                    : 'border-slate-300 focus:border-burgundy-800'
+                }`}
               >
-                <option value="Tamil Nadu">Tamil Nadu</option>
                 <option value="Puducherry">Puducherry</option>
+                <option value="Tamil Nadu">Tamil Nadu</option>
               </select>
+              {formErrors.state && (
+                <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.state}</p>
+              )}
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                City / District
+                City / District <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
-                placeholder="e.g. Chennai, Madurai, Trichy"
+                required
+                placeholder="Enter city or district"
                 value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                onChange={(e) => {
+                  clearFieldError('city');
+                  setCity(e.target.value);
+                }}
+                className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none ${
+                  formErrors.city
+                    ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                    : 'border-slate-300 focus:border-burgundy-800'
+                }`}
               />
+              {formErrors.city && (
+                <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.city}</p>
+              )}
             </div>
 
             <div className="sm:col-span-2 lg:col-span-3">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Registered Street Address
+                Registered Street Address <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
+                required
                 placeholder="Door No, Street Name, Commercial Complex, Pincode"
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
+                onChange={(e) => {
+                  clearFieldError('address');
+                  setAddress(e.target.value);
+                }}
+                className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none ${
+                  formErrors.address
+                    ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                    : 'border-slate-300 focus:border-burgundy-800'
+                }`}
               />
+              {formErrors.address && (
+                <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.address}</p>
+              )}
             </div>
           </div>
 
