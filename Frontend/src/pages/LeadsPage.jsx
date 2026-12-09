@@ -127,7 +127,7 @@ export const LeadsPage = () => {
   const [newLeadName, setNewLeadName] = useState('');
   const [newLeadMobile, setNewLeadMobile] = useState('');
   const [newLeadBusiness, setNewLeadBusiness] = useState('');
-  const [newLeadCity, setNewLeadCity] = useState('Chennai');
+  const [newLeadCity, setNewLeadCity] = useState('');
   const [newLeadService, setNewLeadService] = useState('Working Capital (CC/OD)');
   const [newLeadAmount, setNewLeadAmount] = useState('2500000');
   const [newLeadSource, setNewLeadSource] = useState('Direct / Reference');
@@ -1046,7 +1046,7 @@ export const LeadsPage = () => {
                     <optgroup key={roleName} label={roleName}>
                       {members.map(emp => (
                         <option key={emp.id} value={emp.id}>
-                          {emp.name} ({emp.role} - {emp.location || 'Head Office'})
+                          {emp.name} ({emp.role}{emp.location ? ` - ${emp.location}` : ''})
                         </option>
                       ))}
                     </optgroup>
@@ -1149,7 +1149,7 @@ export const LeadsPage = () => {
                       <optgroup key={roleName} label={roleName}>
                         {members.map(emp => (
                           <option key={emp.id} value={emp.id}>
-                            {emp.name} ({emp.role} - {emp.location || 'Head Office'})
+                            {emp.name} ({emp.role}{emp.location ? ` - ${emp.location}` : ''})
                           </option>
                         ))}
                       </optgroup>
@@ -1280,7 +1280,7 @@ export const LeadsPage = () => {
                           <optgroup key={roleName} label={roleName}>
                             {filteredMembers.map(emp => (
                               <option key={emp.id} value={emp.id}>
-                                {emp.name} ({emp.role} - {emp.location || 'Head Office'})
+                                {emp.name} ({emp.role}{emp.location ? ` - ${emp.location}` : ''})
                               </option>
                             ))}
                           </optgroup>
@@ -1610,7 +1610,7 @@ export const LeadsPage = () => {
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. Chennai"
+                        placeholder="Enter city"
                         value={editLeadCity}
                         onChange={(e) => setEditLeadCity(e.target.value)}
                         className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2.5 bg-white focus:outline-none focus:border-burgundy-800"

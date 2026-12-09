@@ -1919,7 +1919,7 @@ export const BankLoginPage = () => {
                           required={!profileLocks.city}
                           readOnly={profileLocks.city}
                           disabled={profileLocks.city}
-                          placeholder={profileLocks.city ? '' : 'e.g. Chennai, Madurai'}
+                          placeholder={profileLocks.city ? '' : 'Enter city'}
                           value={customerCity}
                           onChange={(e) => setCustomerCity(e.target.value)}
                           className={`w-full text-xs rounded-xl border py-2 px-3 transition focus:outline-none ${
@@ -1938,7 +1938,7 @@ export const BankLoginPage = () => {
                           required={!profileLocks.address}
                           readOnly={profileLocks.address}
                           disabled={profileLocks.address}
-                          placeholder={profileLocks.address ? '' : 'e.g. No. 12, Gandhi Nagar, Main Road, Chennai - 600001'}
+                          placeholder={profileLocks.address ? '' : 'Enter full address'}
                           value={customerAddress}
                           onChange={(e) => setCustomerAddress(e.target.value)}
                           className={`w-full text-xs rounded-xl border py-2 px-3 transition focus:outline-none ${

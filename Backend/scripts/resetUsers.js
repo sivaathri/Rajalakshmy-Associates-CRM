@@ -13,7 +13,7 @@ async function resetUsers() {
     department: 'Administration',
     email: 'admin@rajalakshmy.com',
     mobile: '+91 9840111001',
-    location: 'Chennai Head Office',
+    location: '',
     status: 'Active',
     password: 'admin123'
   };

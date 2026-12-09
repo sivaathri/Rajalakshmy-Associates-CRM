@@ -482,6 +482,6 @@ CREATE TABLE IF NOT EXISTS `notifications` (
 
 -- Default Admin Account (no mock data)
 INSERT IGNORE INTO `users` (`id`, `name`, `role`, `title`, `department`, `email`, `mobile`, `location`, `status`, `password`)
-VALUES ('admin', 'Admin', 'Admin', 'System Administrator', 'Administration', 'admin@rajalakshmy.com', '+91 9840111001', 'Chennai Head Office', 'Active', 'admin123');
+VALUES ('admin', 'Admin', 'Admin', 'System Administrator', 'Administration', 'admin@rajalakshmy.com', '+91 9840111001', '', 'Active', 'admin123');
 
 SET FOREIGN_KEY_CHECKS = 1;
