@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCRM } from '../context/CRMContext';
 import { Pagination } from '../components/common/Pagination';
 import { FadeArc } from '../components/common/FadeArc';
-import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency, sanitizeMobileInput } from '../utils/formatters';
+import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency, sanitizeMobileInput, toIsoDateString } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 import {
@@ -120,13 +120,21 @@ export const UserManagementPage = () => {
 
     const items = [];
 
+    const normalizeActionDate = (val) => {
+      if (!val) return '';
+      const iso = toIsoDateString(val);
+      if (iso) return iso;
+      const str = String(val).trim();
+      return /^\d{4}-\d{2}-\d{2}/.test(str) ? str.slice(0, 10) : str;
+    };
+
     // 1. Phone Calls Logged
     (calls || []).forEach(c => {
       if (c.employeeId === empId || (empName && c.employeeName?.toLowerCase().includes(empName))) {
         items.push({
           id: c.id || `call-${c.callDate}-${c.callTime}`,
           category: 'Phone Call',
-          date: c.callDate,
+          date: normalizeActionDate(c.callDate),
           time: c.callTime || '10:00 AM',
           title: `Call with ${c.customerName || 'Client'}`,
           customerName: c.customerName,
@@ -151,7 +159,7 @@ export const UserManagementPage = () => {
         items.push({
           id: a.id || `act-${a.submissionDate || a.date}-${a.submissionTime || a.time}`,
           category: 'Field Activity',
-          date: a.submissionDate || a.date,
+          date: normalizeActionDate(a.submissionDate || a.date),
           time: a.submissionTime || a.time || '11:00 AM',
           title: `${a.activityType || 'Field Activity'}: ${a.customerName || 'Business Contact'}`,
           customerName: a.customerName,
@@ -176,7 +184,7 @@ export const UserManagementPage = () => {
         items.push({
           id: b.id || `login-${b.loginDate}`,
           category: 'Bank File Login',
-          date: b.loginDate,
+          date: normalizeActionDate(b.loginDate),
           time: b.loginTime || '12:00 PM',
           title: `Bank Login: ${b.bankName || 'Partner Bank'} - ${formatCurrency(b.loanAmount || 0)}`,
           customerName: b.customerName,
@@ -221,7 +229,7 @@ export const UserManagementPage = () => {
         items.push({
           id: aud.id || `aud-${aud.date}-${aud.time}`,
           category: 'CRM Action',
-          date: aud.date,
+          date: normalizeActionDate(aud.date),
           time: aud.time || '01:00 PM',
           title: `${aud.action || 'CRM Event'}: ${aud.stage || 'Pipeline'}`,
           customerName: aud.customerName,
@@ -684,7 +692,7 @@ export const UserManagementPage = () => {
                   <span className="text-xs font-bold text-slate-500 mr-1 flex items-center gap-1">
                     <Filter className="w-3.5 h-3.5 text-slate-400" /> Role:
                   </span>
-                  {['ALL', 'RM', 'Sales Manager', 'Ops', 'Manager'].map(role => (
+                  {['ALL', 'Admin', 'RM', 'Sales Manager', 'Ops', 'Manager'].map(role => (
                     <button
                       key={role}
                       type="button"
