@@ -59,8 +59,8 @@ export const AdvanceAmountPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!requestedAmount || !reason) {
-      alert('Please fill all fields');
+    if (!requestedAmount || !reason.trim()) {
+      showToast?.('Please fill all fields', 'error');
       return;
     }
     const saved = await submitAdvance({
@@ -215,7 +215,7 @@ export const AdvanceAmountPage = () => {
     e.preventDefault();
     if (!payingItem) return;
     if (!String(paymentMode || '').trim()) {
-      alert('Please select a payment mode.');
+      showToast?.('Please select a payment mode.', 'error');
       return;
     }
     const res = await recordAdvancePayout(payingItem.id, {
@@ -233,7 +233,7 @@ export const AdvanceAmountPage = () => {
   const confirmReject = async () => {
     if (!rejectingItem) return;
     if (!rejectReason.trim()) {
-      alert('Please enter a reason for rejecting this advance request.');
+      showToast?.('Please enter a reason for rejecting this advance request.', 'error');
       return;
     }
     await updateAdvanceStatus(rejectingItem.id, 'Rejected', rejectReason);
