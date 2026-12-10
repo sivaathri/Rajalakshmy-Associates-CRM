@@ -78,6 +78,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const [docCategory, setDocCategory] = useState('KYC 1');
   const [docFileName, setDocFileName] = useState('');
   const [docFileObj, setDocFileObj] = useState(null);
+  const [docErrors, setDocErrors] = useState({});
 
   // New Service request state
   const [showAddService, setShowAddService] = useState(false);
@@ -100,13 +101,19 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
 
   const handleDocUpload = async (e) => {
     e.preventDefault();
-    if (docCategory === 'Other' && !docFileName.trim()) {
-      showToast('Please enter the document name for "Other" category', 'error');
-      return;
+    const nextErrors = {};
+    if (!docCategory) {
+      nextErrors.category = 'Please select a Document Category';
     }
-
-    if (!docFileName.trim() && !docFileObj) {
-      showToast('Please specify a document name or pick a file', 'error');
+    if (!docFileName.trim()) {
+      nextErrors.label = docCategory === 'Other' ? 'Please enter the document name' : 'Please enter a Document Label';
+    }
+    if (!docFileObj) {
+      nextErrors.file = 'Please choose a file to upload';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setDocErrors(nextErrors);
+      showToast('Please fill all mandatory document fields.', 'error');
       return;
     }
 
@@ -115,21 +122,10 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
       return;
     }
 
-    const defaultNames = {
-      'KYC 1': 'Aadhaar_ID_Proof.pdf',
-      'KYC 2': 'PAN_Card_Proof.pdf',
-      'KYC 3': 'GST_Business_License.pdf',
-      'Other': `${docFileName.trim() || 'Document'}.pdf`
-    };
-
-    const name = docFileObj
-      ? docFileObj.name
-      : (docFileName.trim() ? `${docFileName.trim()}.pdf` : defaultNames[docCategory]);
-    const size = docFileObj
-      ? (docFileObj.size > 1024 * 1024
-          ? `${(docFileObj.size / (1024 * 1024)).toFixed(1)} MB`
-          : `${(docFileObj.size / 1024).toFixed(1)} KB`)
-      : '—';
+    const name = docFileObj.name;
+    const size = docFileObj.size > 1024 * 1024
+      ? `${(docFileObj.size / (1024 * 1024)).toFixed(1)} MB`
+      : `${(docFileObj.size / 1024).toFixed(1)} KB`;
 
     const categoryLabel = docCategory === 'Other' && docFileName.trim()
       ? `Other: ${docFileName.trim()}`
@@ -138,13 +134,15 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     await addCustomerDocument(customer.id, {
       category: categoryLabel,
       name,
-      docTitle: docFileName.trim() || name,
+      docTitle: docFileName.trim(),
       size,
-      file: docFileObj || null
+      file: docFileObj
     });
 
     setDocFileName('');
     setDocFileObj(null);
+    setDocErrors({});
+    e.target.reset();
   };
 
   const handleServiceSubmit = (e) => {
@@ -802,43 +800,63 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Document Category</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Document Category <span className="text-rose-600">*</span>
+                    </label>
                     <select
                       value={docCategory}
-                      onChange={(e) => setDocCategory(e.target.value)}
-                      className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"
+                      onChange={(e) => {
+                        setDocCategory(e.target.value);
+                        setDocErrors(prev => ({ ...prev, category: undefined }));
+                      }}
+                      className={`w-full text-xs rounded-lg border py-1.5 px-2 bg-white ${
+                        docErrors.category ? 'border-rose-500 ring-1 ring-rose-500/20' : 'border-slate-300'
+                      }`}
                     >
                       <option value="KYC 1">KYC 1 (Aadhaar / ID)</option>
                       <option value="KYC 2">KYC 2 (PAN Card Proof)</option>
                       <option value="KYC 3">KYC 3 (GST / Business License)</option>
                       <option value="Other">Other</option>
                     </select>
+                    {docErrors.category && <p className="mt-1 text-[10px] font-medium text-rose-600">{docErrors.category}</p>}
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      {docCategory === 'Other' ? (
-                        <span className="text-amber-700 font-bold">Document Name *</span>
-                      ) : (
-                        'Document Label (Optional)'
-                      )}
+                      {docCategory === 'Other' ? 'Document Name' : 'Document Label'} <span className="text-rose-600">*</span>
                     </label>
                     <input
                       type="text"
-                      placeholder={docCategory === 'Other' ? 'Enter document name (e.g. Bank Statement, ITR)' : 'Auto-assigned if empty'}
+                      placeholder={docCategory === 'Other' ? 'Enter document name (e.g. Bank Statement, ITR)' : 'Enter document label'}
                       value={docFileName}
-                      onChange={(e) => setDocFileName(e.target.value)}
+                      onChange={(e) => {
+                        setDocFileName(e.target.value);
+                        setDocErrors(prev => ({ ...prev, label: undefined }));
+                      }}
                       className={`w-full text-xs rounded-lg border py-1.5 px-2 bg-white ${
-                        docCategory === 'Other' ? 'border-amber-400 bg-amber-50/30' : 'border-slate-300'
+                        docErrors.label
+                          ? 'border-rose-500 ring-1 ring-rose-500/20'
+                          : docCategory === 'Other'
+                            ? 'border-amber-400 bg-amber-50/30'
+                            : 'border-slate-300'
                       }`}
                     />
+                    {docErrors.label && <p className="mt-1 text-[10px] font-medium text-rose-600">{docErrors.label}</p>}
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Choose File (All types • Auto-compressed)</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Choose File (All types • Auto-compressed) <span className="text-rose-600">*</span>
+                    </label>
                     <input
                       type="file"
-                      onChange={(e) => setDocFileObj(e.target.files[0])}
-                      className="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:bg-burgundy-900 file:text-white"
+                      onChange={(e) => {
+                        setDocFileObj(e.target.files[0] || null);
+                        setDocErrors(prev => ({ ...prev, file: undefined }));
+                      }}
+                      className={`w-full text-xs text-slate-600 rounded-lg file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:bg-burgundy-900 file:text-white ${
+                        docErrors.file ? 'border border-rose-500 p-0.5' : ''
+                      }`}
                     />
+                    {docErrors.file && <p className="mt-1 text-[10px] font-medium text-rose-600">{docErrors.file}</p>}
                   </div>
                 </div>
                 <div className="flex justify-end pt-1">
