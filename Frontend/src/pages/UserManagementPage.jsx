@@ -1350,6 +1350,7 @@ export const UserManagementPage = () => {
                   </label>
                   <select
                     required
+                    disabled={Boolean(editingUserId)}
                     value={formData.role}
                     onChange={(e) => {
                       clearFieldError('role');
@@ -1386,7 +1387,7 @@ export const UserManagementPage = () => {
                         department: suggestedDept
                       });
                     }}
-                    className={`w-full px-3 py-2 rounded-xl border bg-white font-bold text-slate-800 text-xs focus:outline-none focus:ring-2 ${
+                    className={`w-full px-3 py-2 rounded-xl border bg-white font-bold text-slate-800 text-xs disabled:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 ${
                       formErrors.role ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
                     }`}
                   >
@@ -1439,12 +1440,14 @@ export const UserManagementPage = () => {
                   <input
                     type="text"
                     required
+                    disabled={Boolean(editingUserId)}
+                    readOnly={Boolean(editingUserId)}
                     value={formData.title}
                     onChange={(e) => {
                       clearFieldError('title');
                       setFormData({ ...formData, title: e.target.value });
                     }}
-                    className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-2 ${
+                    className={`w-full px-3 py-2 rounded-xl border text-xs disabled:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 ${
                       formErrors.title ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
                     }`}
                     placeholder="Senior RM / Specialist"
@@ -1458,12 +1461,14 @@ export const UserManagementPage = () => {
                   <input
                     type="text"
                     required
+                    disabled={Boolean(editingUserId)}
+                    readOnly={Boolean(editingUserId)}
                     value={formData.department}
                     onChange={(e) => {
                       clearFieldError('department');
                       setFormData({ ...formData, department: e.target.value });
                     }}
-                    className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-2 ${
+                    className={`w-full px-3 py-2 rounded-xl border text-xs disabled:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 ${
                       formErrors.department ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
                     }`}
                     placeholder="Telecalling & Client Relations"
