@@ -236,6 +236,50 @@ export const AttendancePage = ({ initialTab }) => {
     return workingDays;
   }, [todayFormatted, holidays]);
 
+  // Total absent working days in current calendar month up to yesterday
+  // (Excludes Sundays, company declared holidays, Present punches, Approved leaves, and pre-joining days)
+  const myMonthAbsentDays = useMemo(() => {
+    if (!currentUser?.id) return 0;
+    const parts = todayIso.split('-');
+    if (parts.length !== 3) return 0;
+    const y = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const todayDay = parseInt(parts[2], 10);
+    if (!y || !m || !todayDay || todayDay <= 1) return 0;
+
+    const joiningIso = toIsoDateString(currentUser.dateOfJoining || currentUser.joiningDate || '');
+    const presentDates = new Set(
+      (attendance || [])
+        .filter(a => a.employeeId === currentUser.id)
+        .map(a => a.date)
+    );
+    const holidaySet = new Set((holidays || []).map(h => h.date));
+    const approvedLeaves = (leaves || []).filter(
+      l => l.employeeId === currentUser.id && l.status === 'Approved'
+    );
+
+    let absentCount = 0;
+    for (let day = 1; day < todayDay; day++) {
+      const d = new Date(y, m - 1, day);
+      if (d.getDay() === 0) continue; // Sunday
+      const dd = String(day).padStart(2, '0');
+      const mm = String(m).padStart(2, '0');
+      const iso = `${y}-${mm}-${dd}`;
+      if (joiningIso && iso < joiningIso) continue;
+      if (holidaySet.has(iso)) continue;
+      const ddmmyyyy = `${dd}-${mm}-${y}`;
+      if (presentDates.has(ddmmyyyy)) continue;
+      const onApprovedLeave = approvedLeaves.some(l => {
+        const s = toIsoDateString(l.startDate);
+        const e = toIsoDateString(l.endDate || l.startDate);
+        return s && e && iso >= s && iso <= e;
+      });
+      if (onApprovedLeave) continue;
+      absentCount++;
+    }
+    return absentCount;
+  }, [currentUser, todayIso, attendance, holidays, leaves]);
+
   // ----------------------------------------------------
   // COMPANY HOLIDAY MANAGEMENT STATE
   // ----------------------------------------------------
@@ -880,8 +924,8 @@ export const AttendancePage = ({ initialTab }) => {
             </div>
           )}
 
-          {/* 1. Personal Summary Metric Cards (Compact 3-Card Row with No Extra White Space) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {/* 1. Personal Summary Metric Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Card 1: Today's Status */}
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
               <div className={`absolute top-0 left-0 h-1 w-full ${isTodaySunday ? 'bg-indigo-500' : todayHoliday ? 'bg-amber-500' : userTodayPunch ? 'bg-emerald-500' : 'bg-amber-500'}`} />
@@ -973,6 +1017,28 @@ export const AttendancePage = ({ initialTab }) => {
                 </div>
                 <p className="text-xs text-slate-500 mt-1.5">
                   Authorized leave approved for this month
+                </p>
+              </div>
+            </div>
+
+            {/* Card 4: Absent Days (Current Month) */}
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
+              <div className="absolute top-0 left-0 h-1 w-full bg-rose-500" />
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-500 tracking-wide">Absent This Month</span>
+                <span className="p-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200">
+                  <XCircle className="w-4 h-4 text-rose-600" />
+                </span>
+              </div>
+              <div className="mt-3">
+                <div className="text-2xl font-extrabold text-rose-700 font-mono flex items-baseline gap-1.5">
+                  {myMonthAbsentDays}
+                  <span className="text-xs font-bold text-slate-400 font-sans uppercase">
+                    {myMonthAbsentDays === 1 ? 'Day' : 'Days'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1.5">
+                  Working days missed (excl. holidays &amp; leaves)
                 </p>
               </div>
             </div>
@@ -2920,7 +2986,8 @@ export const AttendancePage = ({ initialTab }) => {
                 <button
                   type="button"
                   onClick={() => {
-                    approveRegularization(approvingReg.id, approveRegRemarks);
+                    const trimmedRemarks = approveRegRemarks.trim();
+                    approveRegularization(approvingReg.id, trimmedRemarks || null);
                     setApprovingReg(null);
                   }}
                   className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold transition shadow-sm cursor-pointer"
@@ -2995,7 +3062,7 @@ export const AttendancePage = ({ initialTab }) => {
                       showToast('Please state a rejection reason.', 'error');
                       return;
                     }
-                    rejectRegularization(rejectingReg.id, rejectRegRemarks);
+                    rejectRegularization(rejectingReg.id, rejectRegRemarks.trim());
                     setRejectingReg(null);
                   }}
                   className="px-5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold transition shadow-sm cursor-pointer"

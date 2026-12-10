@@ -187,10 +187,6 @@ export const StatementPage = () => {
   };
 
   const handleDeleteStatement = (id) => {
-    if (!canEditOrDelete) {
-      showToast('Permission denied: Only Admin and Ops roles can delete statements.', 'error');
-      return;
-    }
     if (originalPdfUrls[id]) {
       URL.revokeObjectURL(originalPdfUrls[id]);
     }
@@ -198,7 +194,21 @@ export const StatementPage = () => {
     if (activeStatementId === id) {
       setActiveStatementId(null);
     }
+    if (fileInputRef.current) fileInputRef.current.value = '';
     showToast('Statement removed', 'info');
+  };
+
+  const handleClearAllStatements = () => {
+    Object.values(originalPdfUrls).forEach((url) => {
+      if (url) URL.revokeObjectURL(url);
+    });
+    setStatements([]);
+    setActiveStatementId(null);
+    setPendingPdfFile(null);
+    setPdfPassword('');
+    setPdfError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    showToast('Uploaded document(s) removed', 'info');
   };
 
   const hasStructuredTable = Boolean(activeStatement?.columns?.length && activeStatement?.tableRows?.length);
@@ -560,8 +570,8 @@ export const StatementPage = () => {
           </div>
         </div>
 
-        <div>
-          <label className="flex w-full items-center justify-center gap-2 h-11 rounded-xl border-2 border-dashed border-burgundy-300 bg-[#FAF6EF] hover:bg-burgundy-50/60 px-4 text-xs font-bold text-burgundy-950 cursor-pointer transition">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <label className="flex flex-1 items-center justify-center gap-2 h-11 rounded-xl border-2 border-dashed border-burgundy-300 bg-[#FAF6EF] hover:bg-burgundy-50/60 px-4 text-xs font-bold text-burgundy-950 cursor-pointer transition">
             <Upload className="w-4 h-4 text-burgundy-800" />
             <span>
               {isParsing ? 'Analyzing Bank Statement...' : 'Select Bank Statement (PDF, Excel, CSV, TXT)'}
@@ -575,6 +585,17 @@ export const StatementPage = () => {
               className="hidden"
             />
           </label>
+          {statements.length > 0 && (
+            <button
+              type="button"
+              onClick={() => (activeStatement ? handleDeleteStatement(activeStatement.id) : handleClearAllStatements())}
+              className="inline-flex items-center justify-center gap-1.5 h-11 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-4 text-xs font-bold transition cursor-pointer shrink-0"
+              title="Remove uploaded document"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Remove Document</span>
+            </button>
+          )}
         </div>
 
         {/* Password Protected PDF Prompt */}
@@ -618,9 +639,20 @@ export const StatementPage = () => {
         {/* Uploaded Statements List */}
         {statements.length > 0 && (
           <div className="pt-2 border-t border-slate-100 space-y-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-              Uploaded Statements ({statements.length})
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Uploaded Statements ({statements.length})
+              </span>
+              {statements.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleClearAllStatements}
+                  className="text-[11px] font-semibold text-rose-600 hover:text-rose-800 hover:underline cursor-pointer"
+                >
+                  Remove All
+                </button>
+              )}
+            </div>
             <div className="flex flex-wrap gap-2">
               {statements.map((st) => {
                 const isSelected = activeStatement?.id === st.id;
@@ -636,7 +668,7 @@ export const StatementPage = () => {
                     <button
                       type="button"
                       onClick={() => setActiveStatementId(st.id)}
-                      className="text-left flex items-center gap-2"
+                      className="text-left flex items-center gap-2 cursor-pointer"
                     >
                       <span className="text-[10px] font-mono font-bold bg-white border border-slate-200 px-1.5 py-0.5 rounded">
                         {st.fileType}
@@ -646,16 +678,14 @@ export const StatementPage = () => {
                         ({st.totalRows ? `${st.totalRows} rows` : `${st.totalLines} lines`})
                       </span>
                     </button>
-                    {canEditOrDelete && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteStatement(st.id)}
-                        className="text-slate-400 hover:text-rose-600 p-0.5"
-                        title="Delete statement (Admin & Ops)"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteStatement(st.id)}
+                      className="text-slate-400 hover:text-rose-600 p-0.5 cursor-pointer"
+                      title="Remove uploaded document"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 );
               })}

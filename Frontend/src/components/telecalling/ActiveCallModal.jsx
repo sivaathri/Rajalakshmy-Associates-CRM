@@ -28,7 +28,7 @@ export const ActiveCallModal = () => {
     calls,
     employees = []
   } = useCRM();
-  const { currentUser } = useAuth();
+  const { currentUser, showToast } = useAuth();
 
   const [selectedOutcome, setSelectedOutcome] = useState('OK');
   const [remarks, setRemarks] = useState('');
@@ -71,18 +71,18 @@ export const ActiveCallModal = () => {
 
   const handleSaveResponse = () => {
     if (!selectedOutcome) {
-      alert('Please select a Call Outcome (OK, Not Attend, No Need, Reminder, or Field Visit)');
+      showToast('Please select a Call Outcome (OK, Not Attend, No Need, Reminder, or Field Visit)', 'error');
       return;
     }
 
     if (selectedOutcome === 'Reminder' && !reminderDate) {
-      alert('Please pick a Follow-up Date for Reminder');
+      showToast('Please pick a Follow-up Date for Reminder', 'error');
       return;
     }
 
     const isPositive = selectedOutcome === 'OK' || selectedOutcome === 'Field Visit';
     if (isPositive && (assignOption === 'collect_docs' || assignOption === 'transfer_case') && !assigneeId) {
-      alert('Please select a user to assign this customer to');
+      showToast('Please select a user to assign this customer to', 'error');
       return;
     }
 
@@ -159,7 +159,7 @@ export const ActiveCallModal = () => {
             <div>
               <span className="text-white/60 block text-[10px]">Location:</span>
               <span className="font-semibold text-white">
-                {activeCallContact.city || 'Tamil Nadu'}, {activeCallContact.state}
+                {[activeCallContact.city, activeCallContact.state].filter(Boolean).join(', ') || 'N/A'}
               </span>
             </div>
           </div>

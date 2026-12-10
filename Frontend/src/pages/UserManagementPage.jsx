@@ -404,7 +404,6 @@ export const UserManagementPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const mobileDigits = sanitizeMobileInput(formData.mobile);
-    const emailPrefix = String(formData.email || '').split('@')[0].trim();
     const errors = {};
 
     if (!formData.id?.trim()) errors.id = 'Employee ID is required';
@@ -429,7 +428,6 @@ export const UserManagementPage = () => {
         errors.mobile = `Mobile number is already registered to ${dupEmp.name} (${dupEmp.id})`;
       }
     }
-    if (!emailPrefix) errors.email = 'Corporate Email is required';
     if (!formData.status) errors.status = 'Account Status is required';
     const trimmedPassword = String(formData.password || '').trim();
     if (!editingUserId) {
@@ -1350,6 +1348,7 @@ export const UserManagementPage = () => {
                   </label>
                   <select
                     required
+                    disabled={Boolean(editingUserId)}
                     value={formData.role}
                     onChange={(e) => {
                       clearFieldError('role');
@@ -1386,7 +1385,7 @@ export const UserManagementPage = () => {
                         department: suggestedDept
                       });
                     }}
-                    className={`w-full px-3 py-2 rounded-xl border bg-white font-bold text-slate-800 text-xs focus:outline-none focus:ring-2 ${
+                    className={`w-full px-3 py-2 rounded-xl border bg-white font-bold text-slate-800 text-xs disabled:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 ${
                       formErrors.role ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
                     }`}
                   >
@@ -1411,7 +1410,7 @@ export const UserManagementPage = () => {
                   required
                   value={formData.name}
                   onChange={(e) => {
-                    const nextName = e.target.value;
+                    const nextName = e.target.value.replace(/[^A-Za-z\s.]/g, '');
                     clearFieldError('name');
                     if (!editingUserId && !isEmailManuallyEdited) {
                       clearFieldError('email');
@@ -1439,12 +1438,14 @@ export const UserManagementPage = () => {
                   <input
                     type="text"
                     required
+                    disabled={Boolean(editingUserId)}
+                    readOnly={Boolean(editingUserId)}
                     value={formData.title}
                     onChange={(e) => {
                       clearFieldError('title');
                       setFormData({ ...formData, title: e.target.value });
                     }}
-                    className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-2 ${
+                    className={`w-full px-3 py-2 rounded-xl border text-xs disabled:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 ${
                       formErrors.title ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
                     }`}
                     placeholder="Senior RM / Specialist"
@@ -1458,12 +1459,14 @@ export const UserManagementPage = () => {
                   <input
                     type="text"
                     required
+                    disabled={Boolean(editingUserId)}
+                    readOnly={Boolean(editingUserId)}
                     value={formData.department}
                     onChange={(e) => {
                       clearFieldError('department');
                       setFormData({ ...formData, department: e.target.value });
                     }}
-                    className={`w-full px-3 py-2 rounded-xl border text-xs focus:outline-none focus:ring-2 ${
+                    className={`w-full px-3 py-2 rounded-xl border text-xs disabled:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 ${
                       formErrors.department ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
                     }`}
                     placeholder="Telecalling & Client Relations"
@@ -1472,55 +1475,27 @@ export const UserManagementPage = () => {
                 </div>
               </div>
 
-              {/* Mobile Contact & Email */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Mobile Phone (10-Digits) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    required
-                    minLength={10}
-                    value={formData.mobile}
-                    onChange={(e) => {
-                      clearFieldError('mobile');
-                      setFormData({ ...formData, mobile: sanitizeMobileInput(e.target.value) });
-                    }}
-                    className={`w-full px-3 py-2 rounded-xl border font-mono text-xs focus:outline-none focus:ring-2 ${
-                      formErrors.mobile ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
-                    }`}
-                    placeholder="9840123456"
-                  />
-                  {formErrors.mobile && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.mobile}</p>}
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Corporate Email <span className="text-rose-500">*</span>
-                  </label>
-                  <div className={`flex items-center rounded-xl border overflow-hidden focus-within:ring-2 bg-white ${
-                    formErrors.email ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus-within:ring-rose-500' : 'border-slate-200 focus-within:ring-burgundy-800'
-                  }`}>
-                    <input
-                      type="text"
-                      required
-                      value={String(formData.email || '').split('@')[0]}
-                      onChange={(e) => {
-                        setIsEmailManuallyEdited(true);
-                        clearFieldError('email');
-                        const prefix = e.target.value.replace(/@.*/g, '').replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase();
-                        setFormData({ ...formData, email: prefix ? `${prefix}@rajalakshmy.com` : '' });
-                      }}
-                      className="flex-1 min-w-0 px-3 py-2 text-xs focus:outline-none bg-transparent"
-                      placeholder="name"
-                    />
-                    <span className="px-2.5 py-2 bg-slate-100 border-l border-slate-200 text-xs font-semibold text-slate-500 select-none shrink-0">
-                      @rajalakshmy.com
-                    </span>
-                  </div>
-                  {formErrors.email && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.email}</p>}
-                </div>
+              {/* Mobile Contact */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Mobile Phone (10-Digits) <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  required
+                  minLength={10}
+                  value={formData.mobile}
+                  onChange={(e) => {
+                    clearFieldError('mobile');
+                    setFormData({ ...formData, mobile: sanitizeMobileInput(e.target.value) });
+                  }}
+                  className={`w-full px-3 py-2 rounded-xl border font-mono text-xs focus:outline-none focus:ring-2 ${
+                    formErrors.mobile ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
+                  }`}
+                  placeholder="9840123456"
+                />
+                {formErrors.mobile && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.mobile}</p>}
               </div>
 
               {/* Account Status & Login Password */}

@@ -248,7 +248,11 @@ export const FollowUpReminderModal = () => {
     if (outcome === 'Reminder') {
       const remDate = rescheduleDates[customerId] || '';
       if (!remDate) {
-        alert('Please select a Follow-up Date for Reminder');
+        showToast('Please select a Follow-up Date for Reminder', 'error');
+        return;
+      }
+      if (remDate < todayIsoStr) {
+        showToast('Past dates are not allowed for Follow-up Date.', 'error');
         return;
       }
       const remNote = remarksMap[customerId]?.trim() || customer.reminderRemark || 'Rescheduled follow-up call';
@@ -258,7 +262,8 @@ export const FollowUpReminderModal = () => {
         outcome: 'Reminder',
         duration: 'Manual Call',
         remarks: remNote,
-        reminderDate: remDate
+        reminderDate: remDate,
+        silent: true
       });
 
       updateCustomer(customerId, {
@@ -268,8 +273,13 @@ export const FollowUpReminderModal = () => {
         lastCalledDate: new Date().toISOString().split('T')[0]
       });
 
-      showToast(`Follow-up rescheduled for ${cName} to ${remDate}`, 'info');
+      showToast(`Follow-up rescheduled for ${cName} to ${formatDate(remDate)}`, 'info');
     } else {
+      const plannedVisitDate = outcome === 'Field Visit' ? (rescheduleDates[customerId] || '') : '';
+      if (outcome === 'Field Visit' && plannedVisitDate && plannedVisitDate < todayIsoStr) {
+        showToast('Past dates are not allowed for Planned Visit Date.', 'error');
+        return;
+      }
       const defaultNotes = {
         'OK': 'Interested / Converted - Customer confirmed interest in advisory services',
         'Not Attend': 'Not Attend - Ringing / Busy / Switched Off',
@@ -283,7 +293,8 @@ export const FollowUpReminderModal = () => {
         outcome,
         duration: 'Manual Call',
         remarks: note,
-        reminderDate: outcome === 'Field Visit' ? (rescheduleDates[customerId] || '') : ''
+        reminderDate: plannedVisitDate,
+        silent: true
       });
 
       updateCustomer(customerId, {
@@ -349,13 +360,13 @@ export const FollowUpReminderModal = () => {
 
     if (actionType === 'update') {
       if (!form.updateNote?.trim()) {
-        alert('Please enter today\'s update / bank progress note');
+        showToast("Please enter today's update / bank progress note", 'error');
         return;
       }
       addLoginUpdate(login.id, form.updateNote.trim());
     } else if (actionType === 'disburse') {
       if (!form.bankName?.trim() || !String(form.loanAmount || '').trim() || !form.loanType?.trim()) {
-        alert('Please enter Bank Name, Disbursed Amount, and Loan Type');
+        showToast('Please enter Bank Name, Disbursed Amount, and Loan Type', 'error');
         return;
       }
       disburseLogin(login.id, {
@@ -368,7 +379,7 @@ export const FollowUpReminderModal = () => {
       });
     } else if (actionType === 'reject') {
       if (!form.rejectionRemarks?.trim()) {
-        alert('Please enter rejection remarks / reason');
+        showToast('Please enter rejection remarks / reason', 'error');
         return;
       }
       rejectLogin(login.id, {
@@ -856,6 +867,7 @@ export const FollowUpReminderModal = () => {
                                   </label>
                                   <input
                                     type="date"
+                                    min={todayIsoStr}
                                     value={rescheduleDates[c.id] || ''}
                                     onChange={(e) => setRescheduleDates({ ...rescheduleDates, [c.id]: e.target.value })}
                                     className="w-full text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 focus:outline-none focus:border-burgundy-800"
@@ -882,6 +894,7 @@ export const FollowUpReminderModal = () => {
                                   </label>
                                   <input
                                     type="date"
+                                    min={todayIsoStr}
                                     value={rescheduleDates[c.id] || ''}
                                     onChange={(e) => setRescheduleDates({ ...rescheduleDates, [c.id]: e.target.value })}
                                     className="w-full text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 focus:outline-none focus:border-burgundy-800"

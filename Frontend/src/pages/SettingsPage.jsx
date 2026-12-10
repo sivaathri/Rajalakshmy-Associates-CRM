@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
 import { formatMobileNumber, sanitizeMobileInput } from '../utils/formatters';
 import {
   User,
@@ -104,7 +105,7 @@ export const SettingsPage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      alert('Please select a valid image file (PNG, JPG, WEBP).');
+      showToast('Please select a valid image file (PNG, JPG, WEBP).', 'error');
       return;
     }
     try {
@@ -121,18 +122,27 @@ export const SettingsPage = () => {
     const digits = sanitizeMobileInput(profileForm.mobile);
     const errors = {};
 
-    if (!profileForm.name.trim()) {
+    const trimmedName = profileForm.name.trim();
+    if (!trimmedName) {
       errors.name = 'Name is required';
+    } else if (!/^[A-Za-z][A-Za-z\s._-]*$/.test(trimmedName)) {
+      errors.name = 'Please enter a valid alphabetic name (no special characters)';
     }
     if (!digits) {
       errors.mobile = 'Mobile Number is required';
     } else if (digits.length !== 10) {
       errors.mobile = 'Please enter a valid 10-digit Mobile Number';
     }
+    const trimmedPassword = String(profileForm.password || '').trim();
+    if (!trimmedPassword) {
+      errors.password = 'Password is required';
+    } else if (trimmedPassword.length < 6) {
+      errors.password = 'Password must be at least 6 characters long';
+    }
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
-      showToast('Please fill in all mandatory fields', 'error');
+      showToast(errors.name || errors.password || errors.mobile || 'Please fill in all mandatory fields', 'error');
       return;
     }
 
@@ -164,6 +174,21 @@ export const SettingsPage = () => {
         showToast('Failed to save to database: ' + (err.message || 'Error'), 'error');
       } finally {
         setSaving(false);
+      }
+    }
+  };
+
+  const handleStartEdit = async () => {
+    setIsEditing(true);
+    setShowPassword(true);
+    if (currentUser?.id) {
+      try {
+        const res = await api.users.getById(currentUser.id);
+        if (res?.success && res?.data?.password !== undefined) {
+          setProfileForm(prev => ({ ...prev, password: res.data.password || '' }));
+        }
+      } catch {
+        // Keep current form password if fetch fails
       }
     }
   };
@@ -268,7 +293,8 @@ export const SettingsPage = () => {
               value={profileForm.name}
               onChange={(e) => {
                 clearFieldError('name');
-                setProfileForm(prev => ({ ...prev, name: e.target.value }));
+                const sanitized = e.target.value.replace(/[^A-Za-z\s._-]/g, '');
+                setProfileForm(prev => ({ ...prev, name: sanitized }));
               }}
               className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-semibold text-slate-900 transition ${
                 isEditing
@@ -447,7 +473,7 @@ export const SettingsPage = () => {
           {!isEditing ? (
             <button
               type="button"
-              onClick={() => setIsEditing(true)}
+              onClick={handleStartEdit}
               className="inline-flex items-center gap-2 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 px-6 py-2.5 text-xs font-bold text-white shadow-md transition"
             >
               <Edit3 className="w-4 h-4 text-gold-300" />

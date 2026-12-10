@@ -24,5 +24,6 @@ router.delete('/:id/documents/:docId', customerController.deleteDocument);
 
 // Customer Services
 router.post('/:id/services', customerController.addService);
+router.put('/:id/services/:serviceId', customerController.updateService);
 
 module.exports = router;

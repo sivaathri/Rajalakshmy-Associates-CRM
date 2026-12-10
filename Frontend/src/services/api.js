@@ -112,7 +112,8 @@ export const api = {
       };
     },
     deleteDocument: (id, docId) => request(`/customers/${id}/documents/${docId}`, { method: 'DELETE' }),
-    addService: (id, service) => request(`/customers/${id}/services`, { method: 'POST', body: JSON.stringify(service) })
+    addService: (id, service) => request(`/customers/${id}/services`, { method: 'POST', body: JSON.stringify(service) }),
+    updateService: (id, serviceId, service) => request(`/customers/${id}/services/${serviceId}`, { method: 'PUT', body: JSON.stringify(service) })
   },
 
   // Partitioned Database Tables (New Database & Old Database)

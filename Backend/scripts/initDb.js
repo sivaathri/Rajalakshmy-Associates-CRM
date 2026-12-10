@@ -223,6 +223,8 @@ async function init() {
         customerId VARCHAR(50) NOT NULL,
         databaseId VARCHAR(50),
         serviceName VARCHAR(200) NOT NULL,
+        status VARCHAR(50) DEFAULT 'In Review',
+        requestDate VARCHAR(50),
         details TEXT,
         remarks TEXT,
         createdBy VARCHAR(50),

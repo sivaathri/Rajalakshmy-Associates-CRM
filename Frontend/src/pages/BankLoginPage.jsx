@@ -690,33 +690,33 @@ export const BankLoginPage = () => {
   const handleCreateLogin = (e) => {
     e.preventDefault();
     if (!customerMobile.trim() || customerMobile.replace(/\D/g, '').length < 10) {
-      alert('Please enter a valid 10-digit mobile number');
+      showToast('Please enter a valid 10-digit mobile number', 'error');
       return;
     }
 
     if (!String(customerDob || '').trim()) {
-      alert('Date of Birth is mandatory');
+      showToast('Date of Birth is mandatory', 'error');
       return;
     }
     if (!String(customerBusiness || '').trim()) {
-      alert('Business / Enterprise is mandatory');
+      showToast('Business / Enterprise is mandatory', 'error');
       return;
     }
     if (!String(customerCity || '').trim()) {
-      alert('Location / City is mandatory');
+      showToast('Location / City is mandatory', 'error');
       return;
     }
     if (!String(customerAddress || '').trim()) {
-      alert('Address is mandatory');
+      showToast('Address is mandatory', 'error');
       return;
     }
     if (!String(bankId || '').trim()) {
-      alert('Bank ID is mandatory');
+      showToast('Bank ID is mandatory', 'error');
       return;
     }
 
     if (hasConflict) {
-      alert('Cannot create bank login: This customer is currently being followed or processed by another user.');
+      showToast('Cannot create bank login: This customer is currently being followed or processed by another user.', 'error');
       return;
     }
 
@@ -786,7 +786,7 @@ export const BankLoginPage = () => {
   const handleSaveUpdate = (e) => {
     e.preventDefault();
     if (!updatingLogin || !todayUpdateNote.trim()) {
-      alert('Please enter the current update/progress details from the bank');
+      showToast('Please enter the current update/progress details from the bank', 'error');
       return;
     }
 
@@ -811,7 +811,7 @@ export const BankLoginPage = () => {
     e.preventDefault();
     if (!disbursingLogin) return;
     if (!disburseBankName.trim() || !String(disburseLoanAmount).trim() || !disburseLoanType.trim()) {
-      alert('Please enter Bank Name, Disbursed Loan Amount, and Type of Loan');
+      showToast('Please enter Bank Name, Disbursed Loan Amount, and Type of Loan', 'error');
       return;
     }
 
@@ -838,7 +838,7 @@ export const BankLoginPage = () => {
     e.preventDefault();
     if (!rejectingLogin) return;
     if (!rejectionRemarks.trim()) {
-      alert('Please enter rejection remarks / reason');
+      showToast('Please enter rejection remarks / reason', 'error');
       return;
     }
 

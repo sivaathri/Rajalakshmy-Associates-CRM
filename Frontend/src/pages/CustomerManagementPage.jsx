@@ -32,6 +32,7 @@ import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
 import { AddCustomerModal, DOCUMENT_NAME_OPTIONS } from '../components/customers/AddCustomerModal';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
+import { DocumentPreviewModal } from '../components/common/DocumentPreviewModal';
 import { Pagination } from '../components/common/Pagination';
 import { FadeArc } from '../components/common/FadeArc';
 import { api } from '../services/api';
@@ -47,6 +48,25 @@ export const CustomerManagementPage = () => {
   // State
   const [searchTerm, setSearchTerm] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  const handleClosePreview = () => {
+    if (previewDoc?.objectUrl) URL.revokeObjectURL(previewDoc.objectUrl);
+    setPreviewDoc(null);
+  };
+
+  const handlePreviewDoc = async (targetCustomerId, doc) => {
+    setPreviewLoading(true);
+    await openOrDownloadDocument({
+      customerId: targetCustomerId,
+      doc,
+      download: false,
+      showToast,
+      onPreview: (data) => setPreviewDoc({ ...data, customerId: targetCustomerId })
+    });
+    setPreviewLoading(false);
+  };
 
   const {
     rows: paginatedData,
@@ -93,7 +113,6 @@ export const CustomerManagementPage = () => {
   const [editForm, setEditForm] = useState({
     name: '',
     mobile: '',
-    altMobile: '',
     dob: '',
     panNumber: '',
     business: '',
@@ -124,7 +143,6 @@ export const CustomerManagementPage = () => {
     setEditForm({
       name: c.name || '',
       mobile: c.mobile ? sanitizeMobileInput(c.mobile) : '',
-      altMobile: c.altMobile ? sanitizeMobileInput(c.altMobile) : '',
       dob: normalizedDob,
       panNumber: (c.panNumber || c.pan || '').toUpperCase(),
       business: c.business || '',
@@ -204,18 +222,11 @@ export const CustomerManagementPage = () => {
       showToast('Please enter a valid 10-digit mobile number', 'error');
       return;
     }
-    const altDigits = editForm.altMobile.trim() ? sanitizeMobileInput(editForm.altMobile) : '';
-    if (editForm.altMobile.trim() && altDigits.length !== 10) {
-      showToast('Please enter a valid 10-digit alternate mobile number', 'error');
-      return;
-    }
     const formattedMobile = `+91 ${digits}`;
-    const formattedAltMobile = altDigits ? `+91 ${altDigits}` : '';
 
     updateCustomer(editingCustomer.id, {
       name: editForm.name.trim() || editingCustomer.name,
       mobile: formattedMobile,
-      altMobile: formattedAltMobile,
       dob: editForm.dob || '',
       panNumber: editForm.panNumber.trim().toUpperCase(),
       business: editForm.business.trim(),
@@ -338,13 +349,7 @@ export const CustomerManagementPage = () => {
             <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
 
-          <button
-            onClick={handleExport}
-            className="flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20 transition shadow-sm"
-          >
-            <Download className="w-3.5 h-3.5 text-gold-300" />
-            <span>Export CSV</span>
-          </button>
+
 
           {/* Add Customer Button: Disabled/Hidden for RM role (Req: RM not able to add customer, able to add only in database menu) */}
           {currentUser?.role !== 'RM' && (
@@ -479,8 +484,8 @@ export const CustomerManagementPage = () => {
                       </td>
 
                       <td className="px-4 py-3">
-                        <span className="font-medium text-slate-700">{c.city || 'Tamil Nadu'}</span>
-                        <span className="text-[10px] text-slate-400 block">{c.state}</span>
+                        <span className="font-medium text-slate-700">{c.city || '—'}</span>
+                        <span className="text-[10px] text-slate-400 block">{c.state || ''}</span>
                       </td>
 
                       <td className="px-4 py-3">
@@ -505,25 +510,15 @@ export const CustomerManagementPage = () => {
                             <span>View</span>
                           </button>
                           {canEditOrDelete && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditModal(c)}
-                                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition"
-                                title="Edit Customer Details (Admin & Ops)"
-                              >
-                                <Edit3 className="w-3 h-3" />
-                                <span>Edit</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteCustomer(c)}
-                                className="p-1 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg transition"
-                                title="Delete Customer (Admin & Ops)"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditModal(c)}
+                              className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition"
+                              title="Edit Customer Details (Admin & Ops)"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
                           )}
                         </div>
                       </td>
@@ -661,19 +656,6 @@ export const CustomerManagementPage = () => {
                       required
                       value={editForm.mobile}
                       onChange={(e) => setEditForm(prev => ({ ...prev, mobile: sanitizeMobileInput(e.target.value) }))}
-                      className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 font-mono focus:outline-none focus:border-burgundy-800"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Alternate Mobile
-                    </label>
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      placeholder="Optional"
-                      value={editForm.altMobile}
-                      onChange={(e) => setEditForm(prev => ({ ...prev, altMobile: sanitizeMobileInput(e.target.value) }))}
                       className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 font-mono focus:outline-none focus:border-burgundy-800"
                     />
                   </div>
@@ -963,15 +945,10 @@ export const CustomerManagementPage = () => {
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
-                            {doc.hasFile && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                {doc.isCompressed ? 'Compressed' : 'Binary'}
-                              </span>
-                            )}
                             <button
                               type="button"
-                              onClick={() => openOrDownloadDocument({ customerId: liveEditingCustomer.id, doc, download: false, showToast })}
-                              className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg border border-slate-200 transition"
+                              onClick={() => handlePreviewDoc(liveEditingCustomer.id, doc)}
+                              className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg border border-slate-200 transition cursor-pointer"
                               title="Preview stored document"
                             >
                               <Eye className="w-3.5 h-3.5" />
@@ -1022,6 +999,13 @@ export const CustomerManagementPage = () => {
         </div>,
         document.body
       )}
+
+      <DocumentPreviewModal
+        previewDoc={previewDoc}
+        loading={previewLoading}
+        onClose={handleClosePreview}
+        onDownload={() => previewDoc && openOrDownloadDocument({ customerId: previewDoc.customerId, doc: previewDoc.doc, download: true, showToast })}
+      />
     </div>
   );
 };

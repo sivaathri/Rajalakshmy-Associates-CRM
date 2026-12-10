@@ -816,13 +816,15 @@ const customerModel = {
   async addService(customerId, service, databaseId = null) {
     const serviceId = await getNextSequentialId('customer_services', 'SRV');
     await query(
-      `INSERT INTO customer_services (id, customerId, databaseId, serviceName, details, remarks, createdBy, createdByName)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO customer_services (id, customerId, databaseId, serviceName, status, requestDate, details, remarks, createdBy, createdByName)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         serviceId,
         customerId,
         databaseId || service.databaseId || (!String(customerId || '').startsWith('RA-CUST-') ? customerId : null),
         service.serviceName || service.name || 'Financial Service',
+        service.status || 'In Review',
+        service.requestDate || new Date().toISOString().split('T')[0],
         service.details || null,
         service.remarks || null,
         service.createdBy || null,
@@ -831,6 +833,30 @@ const customerModel = {
     );
     const rows = await query(`SELECT * FROM customer_services WHERE id = ?`, [serviceId]);
     return rows[0];
+  },
+
+  async updateService(customerId, serviceId, updates = {}) {
+    const allowed = ['serviceName', 'status', 'requestDate', 'details', 'remarks'];
+    const fields = [];
+    const values = [];
+
+    for (const key of allowed) {
+      if (updates[key] !== undefined) {
+        fields.push(`${key} = ?`);
+        values.push(updates[key] === '' ? null : updates[key]);
+      }
+    }
+
+    if (fields.length > 0) {
+      values.push(serviceId, customerId, customerId);
+      await query(
+        `UPDATE customer_services SET ${fields.join(', ')} WHERE id = ? AND (customerId = ? OR databaseId = ?)`,
+        values
+      );
+    }
+
+    const rows = await query(`SELECT * FROM customer_services WHERE id = ?`, [serviceId]);
+    return rows[0] || null;
   },
 
   async checkMobile(mobile) {

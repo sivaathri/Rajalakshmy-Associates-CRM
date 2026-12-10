@@ -532,18 +532,18 @@ export const TelecallingPage = () => {
     if (!currentFocusedContact) return;
 
     if (!outcome) {
-      alert('Please select a Call Outcome');
+      showToast('Please select a Call Outcome', 'error');
       return;
     }
 
     if (outcome === 'Reminder' && !reminderDate) {
-      alert('Please select a Follow-up Date for Reminder');
+      showToast('Please select a Follow-up Date for Reminder', 'error');
       return;
     }
 
     const isPositive = outcome === 'OK' || outcome === 'Field Visit';
     if (isPositive && (assignOption === 'collect_docs' || assignOption === 'transfer_case') && !assigneeId) {
-      alert('Please select a user to assign this customer to');
+      showToast('Please select a user to assign this customer to', 'error');
       return;
     }
 

@@ -80,6 +80,8 @@ async function ensureSchemaUpgrades() {
     await ensureColumn(dbName, 'customer_documents', 'compression', 'VARCHAR(20) NULL AFTER mimeType');
     await ensureColumn(dbName, 'customer_documents', 'fileData', 'LONGBLOB NULL AFTER url');
     await ensureColumn(dbName, 'customer_services', 'databaseId', 'VARCHAR(50) NULL AFTER customerId');
+    await ensureColumn(dbName, 'customer_services', 'status', "VARCHAR(50) DEFAULT 'In Review' AFTER serviceName");
+    await ensureColumn(dbName, 'customer_services', 'requestDate', 'VARCHAR(50) NULL AFTER status');
 
     // 2. Ensure bank_logins full persistence columns
     await ensureColumn(dbName, 'bank_logins', 'fileNumber', 'INT DEFAULT 1');

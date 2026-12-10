@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -19,11 +21,14 @@ import {
   Upload,
   History,
   Download,
-  Edit3
+  Edit3,
+  Eye,
+  FileDown
 } from 'lucide-react';
 import { formatDate, getStatusBadgeClass, formatMobileNumber, sanitizeMobileInput } from '../../utils/formatters';
-import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../../utils/documentUtils';
+import { MAX_KYC_FILE_BYTES, openOrDownloadDocument, fetchAppLogoForPdf, fetchDocumentPagesForPdf } from '../../utils/documentUtils';
 import { NumberLifecycleModal } from '../common/NumberLifecycleModal';
+import { DocumentPreviewModal } from '../common/DocumentPreviewModal';
 
 export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const {
@@ -34,6 +39,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     addCustomerDocument,
     deleteCustomerDocument,
     addCustomerService,
+    updateCustomerService,
     startCallingCustomer,
     calls
   } = useCRM();
@@ -42,13 +48,12 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const customer = initialCustomer ? (customers.find(c => c.id === initialCustomer.id) || initialCustomer) : null;
 
   const [activeTab, setActiveTab] = useState('details'); // 'details' | 'documents' | 'services' | 'calls'
-  const [panInput, setPanInput] = useState('');
+  const [panInput, setPanInput] = useState(() => customer?.panNumber || customer?.pan || '');
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [profileEditForm, setProfileEditForm] = useState({
     name: '',
     dob: '',
     mobile: '',
-    altMobile: '',
     business: '',
     city: '',
     state: '',
@@ -73,26 +78,56 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     setPanInput(customer?.panNumber || customer?.pan || '');
     setIsEditingProfile(false);
     setEditingBankLoginId(null);
+    setEditingServiceId(null);
   }, [customer?.id, customer?.panNumber, customer?.pan]);
 
   // Document upload state
   const [docCategory, setDocCategory] = useState('KYC 1');
   const [docFileName, setDocFileName] = useState('');
   const [docFileObj, setDocFileObj] = useState(null);
+  const [docErrors, setDocErrors] = useState({});
 
   // New Service request state
   const [showAddService, setShowAddService] = useState(false);
   const [serviceName, setServiceName] = useState('');
   const [serviceDetails, setServiceDetails] = useState('');
   const [serviceRemarks, setServiceRemarks] = useState('');
+  const [editingServiceId, setEditingServiceId] = useState(null);
+  const [serviceEditForm, setServiceEditForm] = useState({
+    serviceName: '',
+    status: 'In Review',
+    requestDate: '',
+    details: '',
+    remarks: ''
+  });
   const [showLifecycleModal, setShowLifecycleModal] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+
+  const handleClosePreview = () => {
+    if (previewDoc?.objectUrl) URL.revokeObjectURL(previewDoc.objectUrl);
+    setPreviewDoc(null);
+  };
+
+  const handlePreviewDoc = async (doc) => {
+    setPreviewLoading(true);
+    await openOrDownloadDocument({
+      customerId: customer.id,
+      doc,
+      download: false,
+      showToast,
+      onPreview: (data) => setPreviewDoc(data)
+    });
+    setPreviewLoading(false);
+  };
 
   if (!customer) return null;
 
   const handleSavePan = (e) => {
     e.preventDefault();
     if (!canEditOrDelete) {
-      alert('Permission denied: Only Admin and Ops can update PAN details.');
+      showToast('Permission denied: Only Admin and Ops can update PAN details.', 'error');
       return;
     }
     const cleanedPan = panInput.trim().toUpperCase();
@@ -101,36 +136,31 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
 
   const handleDocUpload = async (e) => {
     e.preventDefault();
-    if (docCategory === 'Other' && !docFileName.trim()) {
-      alert('Please enter the document name for "Other" category');
-      return;
+    const nextErrors = {};
+    if (!docCategory) {
+      nextErrors.category = 'Please select a Document Category';
     }
-
-    if (!docFileName.trim() && !docFileObj) {
-      alert('Please specify a document name or pick a file');
+    if (!docFileName.trim()) {
+      nextErrors.label = docCategory === 'Other' ? 'Please enter the document name' : 'Please enter a Document Label';
+    }
+    if (!docFileObj) {
+      nextErrors.file = 'Please choose a file to upload';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setDocErrors(nextErrors);
+      showToast('Please fill all mandatory document fields.', 'error');
       return;
     }
 
     if (docFileObj && docFileObj.size > MAX_KYC_FILE_BYTES) {
-      alert(`"${docFileObj.name}" exceeds the 50 MB upload limit.`);
+      showToast(`"${docFileObj.name}" exceeds the 50 MB upload limit.`, 'error');
       return;
     }
 
-    const defaultNames = {
-      'KYC 1': 'Aadhaar_ID_Proof.pdf',
-      'KYC 2': 'PAN_Card_Proof.pdf',
-      'KYC 3': 'GST_Business_License.pdf',
-      'Other': `${docFileName.trim() || 'Document'}.pdf`
-    };
-
-    const name = docFileObj
-      ? docFileObj.name
-      : (docFileName.trim() ? `${docFileName.trim()}.pdf` : defaultNames[docCategory]);
-    const size = docFileObj
-      ? (docFileObj.size > 1024 * 1024
-          ? `${(docFileObj.size / (1024 * 1024)).toFixed(1)} MB`
-          : `${(docFileObj.size / 1024).toFixed(1)} KB`)
-      : '—';
+    const name = docFileObj.name;
+    const size = docFileObj.size > 1024 * 1024
+      ? `${(docFileObj.size / (1024 * 1024)).toFixed(1)} MB`
+      : `${(docFileObj.size / 1024).toFixed(1)} KB`;
 
     const categoryLabel = docCategory === 'Other' && docFileName.trim()
       ? `Other: ${docFileName.trim()}`
@@ -139,18 +169,23 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     await addCustomerDocument(customer.id, {
       category: categoryLabel,
       name,
-      docTitle: docFileName.trim() || name,
+      docTitle: docFileName.trim(),
       size,
-      file: docFileObj || null
+      file: docFileObj
     });
 
     setDocFileName('');
     setDocFileObj(null);
+    setDocErrors({});
+    e.target.reset();
   };
 
   const handleServiceSubmit = (e) => {
     e.preventDefault();
-    if (!serviceName.trim()) return;
+    if (!serviceName.trim()) {
+      showToast('Please select a Service Name / Type', 'error');
+      return;
+    }
 
     addCustomerService(customer.id, {
       serviceName,
@@ -163,6 +198,34 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     setServiceDetails('');
     setServiceRemarks('');
     setShowAddService(false);
+  };
+
+  const handleStartEditService = (srv) => {
+    setEditingServiceId(srv.id);
+    setServiceEditForm({
+      serviceName: srv.serviceName || '',
+      status: srv.status || 'In Review',
+      requestDate: srv.requestDate ? String(srv.requestDate).slice(0, 10) : '',
+      details: srv.details || '',
+      remarks: srv.remarks || ''
+    });
+  };
+
+  const handleSaveEditService = async (e) => {
+    e.preventDefault();
+    if (!editingServiceId) return;
+    if (!serviceEditForm.serviceName.trim()) {
+      showToast('Please select a Service Name / Type', 'error');
+      return;
+    }
+    await updateCustomerService(customer.id, editingServiceId, {
+      serviceName: serviceEditForm.serviceName.trim(),
+      status: serviceEditForm.status,
+      requestDate: serviceEditForm.requestDate || null,
+      details: serviceEditForm.details.trim(),
+      remarks: serviceEditForm.remarks.trim()
+    });
+    setEditingServiceId(null);
   };
 
   const custMob10 = String(customer.mobile || '').replace(/\D/g, '').slice(-10);
@@ -182,6 +245,253 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     (c.customerId && (c.customerId === customer.id || c.customerId === customer.customerId)) ||
     (custMob10 && custMob10.length === 10 && String(c.mobile || '').replace(/\D/g, '').slice(-10) === custMob10)
   );
+
+  const handleExportCustomerPdf = async () => {
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 14;
+      const contentWidth = pageWidth - margin * 2;
+
+      // Top Brand Header with Logo
+      const logoData = await fetchAppLogoForPdf();
+      pdf.setFillColor(95, 2, 22);
+      pdf.rect(0, 0, pageWidth, 28, 'F');
+      let headerTextX = margin;
+      if (logoData) {
+        const boxSize = 20;
+        const boxX = margin;
+        const boxY = 4;
+        pdf.setFillColor(255, 255, 255);
+        pdf.roundedRect(boxX, boxY, boxSize, boxSize, 2, 2, 'F');
+        const innerMax = boxSize - 4;
+        const scale = Math.min(innerMax / Math.max(logoData.width, 1), innerMax / Math.max(logoData.height, 1));
+        const drawW = logoData.width * scale;
+        const drawH = logoData.height * scale;
+        const drawX = boxX + (boxSize - drawW) / 2;
+        const drawY = boxY + (boxSize - drawH) / 2;
+        pdf.addImage(logoData.dataUrl, logoData.format, drawX, drawY, drawW, drawH);
+        headerTextX = boxX + boxSize + 5;
+      }
+      pdf.setTextColor(255, 255, 255);
+      pdf.setFontSize(15);
+      pdf.setFont('helvetica', 'bold');
+      pdf.text('RAJALAKSHMY ASSOCIATES', headerTextX, 12);
+      pdf.setFontSize(9.5);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text('Customer Complete Profile & Dossier', headerTextX, 19);
+      pdf.setFontSize(8.5);
+      pdf.text(`Exported: ${formatDate(new Date().toISOString())}`, pageWidth - margin, 19, { align: 'right' });
+
+      let cursorY = 36;
+
+      const addSectionTitle = (title) => {
+        if (cursorY > pageHeight - 28) {
+          pdf.addPage();
+          cursorY = 16;
+        }
+        pdf.setTextColor(95, 2, 22);
+        pdf.setFontSize(11);
+        pdf.setFont('helvetica', 'bold');
+        pdf.text(title, margin, cursorY);
+        cursorY += 3;
+      };
+
+      // 1. Customer Profile & Contact Information
+      addSectionTitle('1. Customer Profile & Contact Information');
+      const profileRows = [
+        ['Customer Name', customer.name || 'N/A', 'Customer ID', customer.customerId || customer.id || 'N/A'],
+        ['Database ID', customer.databaseId || 'N/A', 'Type / Partition', `${customer.databaseType || '—'} / ${customer.customerType || '—'}`],
+        ['Primary Mobile', formatMobileNumber(customer.mobile) || 'N/A', 'Date of Birth', resolvedDob ? formatDate(resolvedDob) : 'N/A'],
+        ['Business / Enterprise', resolvedBusiness || 'N/A', 'PAN Card Number', customer.panNumber || customer.pan || 'Not Verified'],
+        ['Location / City & State', [resolvedCity, customer.state].filter(Boolean).join(', ') || 'N/A', 'Assigned Executive', customer.assignedName || 'General Pool'],
+        ['Calling / Flow Status', customer.callingStatus || customer.status || 'Active', 'Registered Date', customer.createdAt ? formatDate(customer.createdAt) : 'N/A'],
+        ['Lead Source', customer.source || 'N/A', 'Reference From', customer.referenceFrom || 'N/A'],
+        ['Registered Address', resolvedAddress || 'N/A', 'Profile Remarks', customer.remarks || '—']
+      ];
+
+      autoTable(pdf, {
+        startY: cursorY,
+        body: profileRows,
+        theme: 'grid',
+        margin: { left: margin, right: margin },
+        styles: { fontSize: 8.5, cellPadding: 2.2, textColor: [30, 41, 59] },
+        columnStyles: {
+          0: { fontStyle: 'bold', fillColor: [248, 250, 252], cellWidth: 36 },
+          1: { cellWidth: 55 },
+          2: { fontStyle: 'bold', fillColor: [248, 250, 252], cellWidth: 36 },
+          3: { cellWidth: 55 }
+        }
+      });
+      cursorY = pdf.lastAutoTable.finalY + 8;
+
+      // 2. Bank Syndication & Loan Specifications
+      addSectionTitle(`2. Bank Syndication & Loan Specifications (${linkedBankLogins.length})`);
+      if (linkedBankLogins.length > 0) {
+        autoTable(pdf, {
+          startY: cursorY,
+          head: [['File #', 'Bank Name', 'Bank ID', 'Loan Type', 'Amount', 'Rate', 'Login Date', 'Status', 'RM / Remarks']],
+          body: linkedBankLogins.map((b, idx) => [
+            b.fileNumber ? `#${b.fileNumber}` : `#${idx + 1}`,
+            b.bankName || 'N/A',
+            b.bankId || '—',
+            b.loanType || '—',
+            b.loanAmount ? `Rs. ${Number(b.loanAmount).toLocaleString('en-IN')}` : '—',
+            b.interestRate ? `${b.interestRate}%` : '—',
+            b.loginDate ? formatDate(b.loginDate) : '—',
+            b.status || 'In Progress',
+            [b.assignedRMName, b.remarks].filter(Boolean).join(' • ') || '—'
+          ]),
+          theme: 'striped',
+          margin: { left: margin, right: margin },
+          headStyles: { fillColor: [95, 2, 22], textColor: 255, fontSize: 8 },
+          styles: { fontSize: 7.8, cellPadding: 2 }
+        });
+        cursorY = pdf.lastAutoTable.finalY + 8;
+      } else {
+        pdf.setTextColor(100, 116, 139);
+        pdf.setFontSize(8.5);
+        pdf.setFont('helvetica', 'italic');
+        pdf.text('No bank login records found.', margin, cursorY + 3);
+        cursorY += 10;
+      }
+
+      // 3. Service History
+      const services = customer.services || [];
+      addSectionTitle(`3. Service History (${services.length})`);
+      if (services.length > 0) {
+        autoTable(pdf, {
+          startY: cursorY,
+          head: [['Service Name / Type', 'Status', 'Requested Date', 'Details', 'Remarks']],
+          body: services.map(s => [
+            s.serviceName || '—',
+            s.status || 'In Review',
+            formatDate(s.requestDate || s.createdAt) || '—',
+            s.details || '—',
+            s.remarks || '—'
+          ]),
+          theme: 'striped',
+          margin: { left: margin, right: margin },
+          headStyles: { fillColor: [95, 2, 22], textColor: 255, fontSize: 8 },
+          styles: { fontSize: 8, cellPadding: 2 }
+        });
+        cursorY = pdf.lastAutoTable.finalY + 8;
+      } else {
+        pdf.setTextColor(100, 116, 139);
+        pdf.setFontSize(8.5);
+        pdf.setFont('helvetica', 'italic');
+        pdf.text('No service history recorded.', margin, cursorY + 3);
+        cursorY += 10;
+      }
+
+      // 4. Call & Telecalling History
+      addSectionTitle(`4. Call & Telecalling History (${customerCalls.length})`);
+      if (customerCalls.length > 0) {
+        autoTable(pdf, {
+          startY: cursorY,
+          head: [['Date', 'Time', 'Caller', 'Outcome', 'Reminder Date', 'Remarks']],
+          body: customerCalls.map(c => [
+            formatDate(c.callDate || c.calledAt) || '—',
+            c.callTime || '—',
+            c.callerName || c.employeeName || '—',
+            c.outcome || '—',
+            c.reminderDate ? formatDate(c.reminderDate) : '—',
+            c.remarks || '—'
+          ]),
+          theme: 'striped',
+          margin: { left: margin, right: margin },
+          headStyles: { fillColor: [95, 2, 22], textColor: 255, fontSize: 8 },
+          styles: { fontSize: 7.8, cellPadding: 2 }
+        });
+        cursorY = pdf.lastAutoTable.finalY + 8;
+      } else {
+        pdf.setTextColor(100, 116, 139);
+        pdf.setFontSize(8.5);
+        pdf.setFont('helvetica', 'italic');
+        pdf.text('No telecalling logs recorded.', margin, cursorY + 3);
+        cursorY += 10;
+      }
+
+      // 5. KYC & Verification Documents (+ Uploaded Images if any)
+      const docs = customer.documents || [];
+      addSectionTitle(`5. KYC & Verification Documents (${docs.length})`);
+      if (docs.length > 0) {
+        autoTable(pdf, {
+          startY: cursorY,
+          head: [['#', 'Category', 'Document Name / Label', 'Size', 'Upload Date']],
+          body: docs.map((d, idx) => [
+            idx + 1,
+            d.category || '—',
+            d.docTitle || d.name || '—',
+            d.size || '—',
+            formatDate(d.uploadDate) || '—'
+          ]),
+          theme: 'striped',
+          margin: { left: margin, right: margin },
+          headStyles: { fillColor: [95, 2, 22], textColor: 255, fontSize: 8 },
+          styles: { fontSize: 8, cellPadding: 2 }
+        });
+        cursorY = pdf.lastAutoTable.finalY + 8;
+
+        // Embed uploaded images and PDF pages when available
+        const resolvedVisuals = await Promise.all(
+          docs.map(async (d) => ({
+            doc: d,
+            pages: await fetchDocumentPagesForPdf({ customerId: customer.id, doc: d })
+          }))
+        );
+        const visualEntries = resolvedVisuals.filter((item) => item.pages.length > 0);
+
+        if (visualEntries.length > 0) {
+          addSectionTitle('Uploaded Documents & Attachments');
+          for (const { doc: d, pages } of visualEntries) {
+            for (const pg of pages) {
+              const maxImgW = contentWidth;
+              const maxImgH = pageHeight - margin * 2 - 20;
+              const ratio = Math.min(maxImgW / pg.width, maxImgH / pg.height, 1);
+              const drawW = pg.width * ratio;
+              const drawH = pg.height * ratio;
+
+              if (cursorY + drawH + 16 > pageHeight - margin) {
+                pdf.addPage();
+                cursorY = 16;
+              }
+
+              pdf.setTextColor(51, 65, 85);
+              pdf.setFontSize(8.5);
+              pdf.setFont('helvetica', 'bold');
+              const label = `${d.category || 'Document'} — ${d.docTitle || d.name}${pg.pageLabel ? ` (${pg.pageLabel})` : ''}`;
+              pdf.text(label, margin, cursorY);
+              cursorY += 3;
+
+              pdf.setDrawColor(203, 213, 225);
+              pdf.rect(margin, cursorY, drawW, drawH);
+              pdf.addImage(pg.dataUrl, pg.format, margin, cursorY, drawW, drawH);
+              cursorY += drawH + 8;
+            }
+          }
+        }
+      } else {
+        pdf.setTextColor(100, 116, 139);
+        pdf.setFontSize(8.5);
+        pdf.setFont('helvetica', 'italic');
+        pdf.text('No KYC documents uploaded.', margin, cursorY + 3);
+      }
+
+      const safeName = String(customer.name || 'Customer').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const idTag = customer.customerId || customer.id || 'PROFILE';
+      pdf.save(`${safeName}_${idTag}_Profile.pdf`);
+      showToast('Customer PDF exported successfully', 'success');
+    } catch (err) {
+      console.error('Customer PDF export failed:', err);
+      showToast('Failed to export customer PDF', 'error');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/65 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
@@ -282,7 +592,6 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                             name: customer.name || primaryBankLogin?.customerName || '',
                             dob: normDob,
                             mobile: sanitizeMobileInput(customer.mobile || ''),
-                            altMobile: sanitizeMobileInput(customer.altMobile || ''),
                             business: resolvedBusiness || '',
                             city: resolvedCity || '',
                             state: customer.state || '',
@@ -311,16 +620,10 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           showToast('Please enter a valid 10-digit mobile number', 'error');
                           return;
                         }
-                        const altDigits = profileEditForm.altMobile.trim() ? sanitizeMobileInput(profileEditForm.altMobile) : '';
-                        if (profileEditForm.altMobile.trim() && altDigits.length !== 10) {
-                          showToast('Please enter a valid 10-digit alternate mobile number', 'error');
-                          return;
-                        }
                         await updateCustomer(customer.id, {
                           name: profileEditForm.name.trim() || customer.name,
                           dob: profileEditForm.dob || '',
                           mobile: `+91 ${mobDigits}`,
-                          altMobile: altDigits ? `+91 ${altDigits}` : '',
                           business: profileEditForm.business.trim(),
                           city: profileEditForm.city.trim(),
                           state: profileEditForm.state.trim(),
@@ -362,16 +665,6 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                             required
                             value={profileEditForm.mobile}
                             onChange={(e) => setProfileEditForm(prev => ({ ...prev, mobile: sanitizeMobileInput(e.target.value) }))}
-                            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 font-mono text-xs focus:outline-none focus:border-burgundy-800"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Alternate Mobile</label>
-                          <input
-                            type="tel"
-                            inputMode="numeric"
-                            value={profileEditForm.altMobile}
-                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, altMobile: sanitizeMobileInput(e.target.value) }))}
                             className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 font-mono text-xs focus:outline-none focus:border-burgundy-800"
                           />
                         </div>
@@ -483,7 +776,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                     <div className="flex justify-between">
                       <span className="text-slate-500">Location / City:</span>
                       <span className="font-semibold text-slate-800">
-                        {resolvedCity || 'Tamil Nadu'}{customer.state ? `, ${customer.state}` : ''}
+                        {[resolvedCity, customer.state].filter(Boolean).join(', ') || 'N/A'}
                       </span>
                     </div>
                     <div className="flex justify-between">
@@ -820,43 +1113,63 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Document Category</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Document Category <span className="text-rose-600">*</span>
+                    </label>
                     <select
                       value={docCategory}
-                      onChange={(e) => setDocCategory(e.target.value)}
-                      className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"
+                      onChange={(e) => {
+                        setDocCategory(e.target.value);
+                        setDocErrors(prev => ({ ...prev, category: undefined }));
+                      }}
+                      className={`w-full text-xs rounded-lg border py-1.5 px-2 bg-white ${
+                        docErrors.category ? 'border-rose-500 ring-1 ring-rose-500/20' : 'border-slate-300'
+                      }`}
                     >
                       <option value="KYC 1">KYC 1 (Aadhaar / ID)</option>
                       <option value="KYC 2">KYC 2 (PAN Card Proof)</option>
                       <option value="KYC 3">KYC 3 (GST / Business License)</option>
                       <option value="Other">Other</option>
                     </select>
+                    {docErrors.category && <p className="mt-1 text-[10px] font-medium text-rose-600">{docErrors.category}</p>}
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      {docCategory === 'Other' ? (
-                        <span className="text-amber-700 font-bold">Document Name *</span>
-                      ) : (
-                        'Document Label (Optional)'
-                      )}
+                      {docCategory === 'Other' ? 'Document Name' : 'Document Label'} <span className="text-rose-600">*</span>
                     </label>
                     <input
                       type="text"
-                      placeholder={docCategory === 'Other' ? 'Enter document name (e.g. Bank Statement, ITR)' : 'Auto-assigned if empty'}
+                      placeholder={docCategory === 'Other' ? 'Enter document name (e.g. Bank Statement, ITR)' : 'Enter document label'}
                       value={docFileName}
-                      onChange={(e) => setDocFileName(e.target.value)}
+                      onChange={(e) => {
+                        setDocFileName(e.target.value);
+                        setDocErrors(prev => ({ ...prev, label: undefined }));
+                      }}
                       className={`w-full text-xs rounded-lg border py-1.5 px-2 bg-white ${
-                        docCategory === 'Other' ? 'border-amber-400 bg-amber-50/30' : 'border-slate-300'
+                        docErrors.label
+                          ? 'border-rose-500 ring-1 ring-rose-500/20'
+                          : docCategory === 'Other'
+                            ? 'border-amber-400 bg-amber-50/30'
+                            : 'border-slate-300'
                       }`}
                     />
+                    {docErrors.label && <p className="mt-1 text-[10px] font-medium text-rose-600">{docErrors.label}</p>}
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Choose File (All types • Auto-compressed)</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Choose File (All types • Auto-compressed) <span className="text-rose-600">*</span>
+                    </label>
                     <input
                       type="file"
-                      onChange={(e) => setDocFileObj(e.target.files[0])}
-                      className="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:bg-burgundy-900 file:text-white"
+                      onChange={(e) => {
+                        setDocFileObj(e.target.files[0] || null);
+                        setDocErrors(prev => ({ ...prev, file: undefined }));
+                      }}
+                      className={`w-full text-xs text-slate-600 rounded-lg cursor-pointer file:cursor-pointer file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:bg-burgundy-900 file:text-white hover:file:bg-burgundy-800 ${
+                        docErrors.file ? 'border border-rose-500 p-0.5' : ''
+                      }`}
                     />
+                    {docErrors.file && <p className="mt-1 text-[10px] font-medium text-rose-600">{docErrors.file}</p>}
                   </div>
                 </div>
                 <div className="flex justify-end pt-1">
@@ -901,18 +1214,14 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          {doc.hasFile && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              {doc.isCompressed ? 'Compressed' : 'DB Binary'}
-                            </span>
-                          )}
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => openOrDownloadDocument({ customerId: customer.id, doc, download: false, showToast })}
-                            className="text-xs font-semibold text-gold-700 hover:text-gold-900 underline"
+                            onClick={() => handlePreviewDoc(doc)}
+                            className="p-1 text-slate-500 hover:text-burgundy-800 transition cursor-pointer"
+                            title="Preview document"
                           >
-                            Preview
+                            <Eye className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
@@ -1032,24 +1341,129 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                     {customer.services.map(srv => (
                       <div key={srv.id} className="relative rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                         <div className="absolute -left-[23px] top-4 h-3 w-3 rounded-full bg-burgundy-800 ring-4 ring-white"></div>
-                        <div className="flex items-center justify-between mb-1">
-                          <h5 className="text-xs font-bold text-slate-900">{srv.serviceName}</h5>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(srv.status)}`}>
-                            {srv.status}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 mb-2">
-                          Requested: {formatDate(srv.requestDate)}
-                        </div>
-                        {srv.details && (
-                          <p className="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                            {srv.details}
-                          </p>
-                        )}
-                        {srv.remarks && (
-                          <div className="mt-2 text-[11px] text-slate-500 italic">
-                            Note: {srv.remarks}
-                          </div>
+                        {editingServiceId === srv.id ? (
+                          <form onSubmit={handleSaveEditService} className="space-y-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                  Service Name / Type <span className="text-rose-600">*</span>
+                                </label>
+                                <select
+                                  value={serviceEditForm.serviceName}
+                                  onChange={(e) => setServiceEditForm(prev => ({ ...prev, serviceName: e.target.value }))}
+                                  className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"
+                                >
+                                  <option value="">Select Service...</option>
+                                  <option value="MSME Udyam Registration & Subsidy">MSME Udyam Registration & Subsidy</option>
+                                  <option value="Working Capital / CC Loan Advisory">Working Capital / CC Loan Advisory</option>
+                                  <option value="Project Loan & Machinery Finance">Project Loan & Machinery Finance</option>
+                                  <option value="GST & Financial Audit Compliance">GST & Financial Audit Compliance</option>
+                                  <option value="Export Credit Insurance & LC Advisory">Export Credit Insurance & LC Advisory</option>
+                                  {serviceEditForm.serviceName &&
+                                    ![
+                                      'MSME Udyam Registration & Subsidy',
+                                      'Working Capital / CC Loan Advisory',
+                                      'Project Loan & Machinery Finance',
+                                      'GST & Financial Audit Compliance',
+                                      'Export Credit Insurance & LC Advisory'
+                                    ].includes(serviceEditForm.serviceName) && (
+                                      <option value={serviceEditForm.serviceName}>{serviceEditForm.serviceName}</option>
+                                    )}
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Status</label>
+                                <select
+                                  value={serviceEditForm.status}
+                                  onChange={(e) => setServiceEditForm(prev => ({ ...prev, status: e.target.value }))}
+                                  className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"
+                                >
+                                  <option value="In Review">In Review</option>
+                                  <option value="In Progress">In Progress</option>
+                                  <option value="Approved">Approved</option>
+                                  <option value="Completed">Completed</option>
+                                  <option value="On Hold">On Hold</option>
+                                  <option value="Rejected">Rejected</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Requested Date</label>
+                                <input
+                                  type="date"
+                                  value={serviceEditForm.requestDate}
+                                  onChange={(e) => setServiceEditForm(prev => ({ ...prev, requestDate: e.target.value }))}
+                                  className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"
+                                />
+                              </div>
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-700 mb-1">Remarks & Target Amount</label>
+                              <input
+                                type="text"
+                                placeholder="e.g. Target ₹25 Lakhs, Canara Bank"
+                                value={serviceEditForm.remarks}
+                                onChange={(e) => setServiceEditForm(prev => ({ ...prev, remarks: e.target.value }))}
+                                className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-700 mb-1">Detailed Description</label>
+                              <textarea
+                                rows={2}
+                                placeholder="Enter specific requirements, bank branches involved, milestones..."
+                                value={serviceEditForm.details}
+                                onChange={(e) => setServiceEditForm(prev => ({ ...prev, details: e.target.value }))}
+                                className="w-full text-xs rounded-lg border border-slate-300 p-2 bg-white"
+                              />
+                            </div>
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditingServiceId(null)}
+                                className="px-3 py-1 text-xs text-slate-600 hover:text-slate-800 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                className="px-4 py-1.5 text-xs font-bold bg-burgundy-900 text-white rounded-lg hover:bg-burgundy-800 cursor-pointer"
+                              >
+                                Save Changes
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <>
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <h5 className="text-xs font-bold text-slate-900">{srv.serviceName}</h5>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(srv.status)}`}>
+                                  {srv.status}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditService(srv)}
+                                  className="p-1 rounded-md text-slate-500 hover:text-burgundy-800 hover:bg-burgundy-50 transition cursor-pointer"
+                                  title="Edit service history"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                            <div className="text-[11px] text-slate-500 mb-2">
+                              Requested: {formatDate(srv.requestDate || srv.createdAt)}
+                            </div>
+                            {srv.details && (
+                              <p className="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                                {srv.details}
+                              </p>
+                            )}
+                            {srv.remarks && (
+                              <div className="mt-2 text-[11px] text-slate-500 italic">
+                                Note: {srv.remarks}
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
                     ))}
@@ -1061,19 +1475,31 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between bg-slate-50 px-6 py-3 border-t border-slate-200">
-          <button
-            type="button"
-            onClick={() => setShowLifecycleModal(true)}
-            className="rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 px-4 py-2 text-xs font-bold text-amber-950 transition flex items-center gap-1.5"
-          >
-            <History className="w-3.5 h-3.5 text-amber-900" />
-            <span>Full Lifecycle & Audit Trail</span>
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-6 py-3 border-t border-slate-200">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLifecycleModal(true)}
+              className="rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 px-4 py-2 text-xs font-bold text-amber-950 transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <History className="w-3.5 h-3.5 text-amber-900" />
+              <span>Full Lifecycle & Audit Trail</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportCustomerPdf}
+              disabled={isExportingPdf}
+              className="rounded-xl bg-burgundy-900 hover:bg-burgundy-800 disabled:opacity-60 px-4 py-2 text-xs font-bold text-white shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5 text-gold-400" />
+              <span>{isExportingPdf ? 'Exporting PDF...' : 'Export PDF'}</span>
+            </button>
+          </div>
 
           <button
             onClick={onClose}
-            className="rounded-xl bg-slate-200 hover:bg-slate-300 px-5 py-2 text-xs font-semibold text-slate-800 transition"
+            className="rounded-xl bg-slate-200 hover:bg-slate-300 px-5 py-2 text-xs font-semibold text-slate-800 transition cursor-pointer"
           >
             Close Window
           </button>
@@ -1083,6 +1509,13 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
       <NumberLifecycleModal
         target={showLifecycleModal ? customer : null}
         onClose={() => setShowLifecycleModal(false)}
+      />
+
+      <DocumentPreviewModal
+        previewDoc={previewDoc}
+        loading={previewLoading}
+        onClose={handleClosePreview}
+        onDownload={() => previewDoc && openOrDownloadDocument({ customerId: customer.id, doc: previewDoc.doc, download: true, showToast })}
       />
     </div>,
     document.body

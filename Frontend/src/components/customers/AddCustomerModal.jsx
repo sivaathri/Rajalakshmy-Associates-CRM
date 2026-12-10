@@ -57,7 +57,6 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
   const [databaseType, setDatabaseType] = useState(defaultDatabase); // 'old' | 'new'
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
-  const [altMobile, setAltMobile] = useState('');
   const [business, setBusiness] = useState('');
   const [address, setAddress] = useState('');
   const [state, setState] = useState('Puducherry');
@@ -204,7 +203,6 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     e.preventDefault();
     const errors = {};
     const mobileDigits = sanitizeMobileInput(mobile);
-    const altDigits = altMobile.trim() ? sanitizeMobileInput(altMobile) : '';
 
     if (customerType === 'known' && !name.trim()) {
       errors.name = 'Customer / Enterprise Name is required';
@@ -213,11 +211,6 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       errors.mobile = 'Primary Mobile Number is required';
     } else if (mobileDigits.length !== 10) {
       errors.mobile = 'Please enter a valid 10-digit mobile number';
-    }
-    if (!altMobile.trim()) {
-      errors.altMobile = 'Alternate Mobile Number is required';
-    } else if (altDigits.length !== 10) {
-      errors.altMobile = 'Please enter a valid 10-digit alternate mobile number';
     }
     if (!business.trim()) {
       errors.business = 'Business / Occupation is required';
@@ -280,11 +273,10 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
 
     const digits = mobile.replace(/\D/g, '').slice(-10);
     const formattedMobile = `+91 ${digits}`;
-    const formattedAltMobile = altMobile.trim() ? formatMobileNumber(altMobile.trim()) : '';
 
     const finalId = (customerId && customerId.trim()) ? customerId.trim().toUpperCase() : nextCustomerId;
     if (customers.some(c => c.id?.toLowerCase() === finalId.toLowerCase() || c.customerId?.toLowerCase() === finalId.toLowerCase())) {
-      alert(`Customer ID "${finalId}" is already taken. Please choose a unique ID.`);
+      showToast(`Customer ID "${finalId}" is already taken. Please choose a unique ID.`, 'error');
       return;
     }
 
@@ -294,7 +286,6 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       isCustomer: true,
       name: customerType === 'known' ? name : 'Unknown / Lead',
       mobile: formattedMobile,
-      altMobile: formattedAltMobile,
       business,
       address,
       state,
@@ -428,31 +419,6 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
               />
               {formErrors.mobile && (
                 <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.mobile}</p>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Alternate Mobile Number <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="tel"
-                inputMode="numeric"
-                required
-                placeholder="10-digit alternate contact"
-                value={altMobile}
-                onChange={(e) => {
-                  clearFieldError('altMobile');
-                  setAltMobile(sanitizeMobileInput(e.target.value));
-                }}
-                className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none ${
-                  formErrors.altMobile
-                    ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
-                    : 'border-slate-300 focus:border-burgundy-800'
-                }`}
-              />
-              {formErrors.altMobile && (
-                <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.altMobile}</p>
               )}
             </div>
 

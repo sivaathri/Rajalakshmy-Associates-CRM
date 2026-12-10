@@ -53,7 +53,8 @@ const regularizationController = {
   async updateStatus(req, res) {
     try {
       const { status, actionedBy, actionRemarks } = req.body;
-      const item = await regularizationModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
+      const cleanRemarks = actionRemarks ? String(actionRemarks).trim() : '';
+      const item = await regularizationModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks: cleanRemarks || null });
       emitEvent('regularization:status_updated', item);
       await notificationModel.deleteByKey(`notif-reg-${item.id}`);
       if (status === 'Approved') {
@@ -69,7 +70,7 @@ const regularizationController = {
         title: isAppr ? 'Attendance Regularized & Marked Present!' : 'Regularization Request Rejected',
         message: isAppr
           ? `Your missed punch for ${regDateDisplay} (${item.reason}) was approved by ${actionedBy || 'Admin'}. You are marked Present!`
-          : `Your regularization request for ${regDateDisplay} was rejected by ${actionedBy || 'Admin'}. Remarks: ${actionRemarks || 'Declined'}`,
+          : `Your regularization request for ${regDateDisplay} was rejected by ${actionedBy || 'Admin'}. Remarks: ${cleanRemarks || 'Declined'}`,
         link: '/attendance',
         priority: isAppr ? 'medium' : 'high',
         entityType: 'regularization',
@@ -81,7 +82,7 @@ const regularizationController = {
         type: isAppr ? 'status' : 'alert',
         category: 'Attendance Regularization',
         title: isAppr ? `Regularization Approved: ${item.employeeName}` : `Regularization Rejected: ${item.employeeName}`,
-        message: `${regDateDisplay} (${item.reason}) • Marked ${isAppr ? 'Present' : 'Rejected'} by ${actionedBy || 'Admin'}${actionRemarks ? ` — "${actionRemarks}"` : ''}`,
+        message: `${regDateDisplay} (${item.reason}) • Marked ${isAppr ? 'Present' : 'Rejected'} by ${actionedBy || 'Admin'}${cleanRemarks ? ` — "${cleanRemarks}"` : ''}`,
         link: '/approve-leaves',
         priority: isAppr ? 'medium' : 'high',
         entityType: 'regularization',
