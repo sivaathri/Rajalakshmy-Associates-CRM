@@ -48,7 +48,6 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     name: '',
     dob: '',
     mobile: '',
-    altMobile: '',
     business: '',
     city: '',
     state: '',
@@ -282,7 +281,6 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                             name: customer.name || primaryBankLogin?.customerName || '',
                             dob: normDob,
                             mobile: sanitizeMobileInput(customer.mobile || ''),
-                            altMobile: sanitizeMobileInput(customer.altMobile || ''),
                             business: resolvedBusiness || '',
                             city: resolvedCity || '',
                             state: customer.state || '',
@@ -311,16 +309,10 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           showToast('Please enter a valid 10-digit mobile number', 'error');
                           return;
                         }
-                        const altDigits = profileEditForm.altMobile.trim() ? sanitizeMobileInput(profileEditForm.altMobile) : '';
-                        if (profileEditForm.altMobile.trim() && altDigits.length !== 10) {
-                          showToast('Please enter a valid 10-digit alternate mobile number', 'error');
-                          return;
-                        }
                         await updateCustomer(customer.id, {
                           name: profileEditForm.name.trim() || customer.name,
                           dob: profileEditForm.dob || '',
                           mobile: `+91 ${mobDigits}`,
-                          altMobile: altDigits ? `+91 ${altDigits}` : '',
                           business: profileEditForm.business.trim(),
                           city: profileEditForm.city.trim(),
                           state: profileEditForm.state.trim(),
@@ -362,16 +354,6 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                             required
                             value={profileEditForm.mobile}
                             onChange={(e) => setProfileEditForm(prev => ({ ...prev, mobile: sanitizeMobileInput(e.target.value) }))}
-                            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 font-mono text-xs focus:outline-none focus:border-burgundy-800"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Alternate Mobile</label>
-                          <input
-                            type="tel"
-                            inputMode="numeric"
-                            value={profileEditForm.altMobile}
-                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, altMobile: sanitizeMobileInput(e.target.value) }))}
                             className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 font-mono text-xs focus:outline-none focus:border-burgundy-800"
                           />
                         </div>

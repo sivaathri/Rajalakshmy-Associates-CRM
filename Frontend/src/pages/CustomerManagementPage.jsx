@@ -93,7 +93,6 @@ export const CustomerManagementPage = () => {
   const [editForm, setEditForm] = useState({
     name: '',
     mobile: '',
-    altMobile: '',
     dob: '',
     panNumber: '',
     business: '',
@@ -124,7 +123,6 @@ export const CustomerManagementPage = () => {
     setEditForm({
       name: c.name || '',
       mobile: c.mobile ? sanitizeMobileInput(c.mobile) : '',
-      altMobile: c.altMobile ? sanitizeMobileInput(c.altMobile) : '',
       dob: normalizedDob,
       panNumber: (c.panNumber || c.pan || '').toUpperCase(),
       business: c.business || '',
@@ -204,18 +202,11 @@ export const CustomerManagementPage = () => {
       showToast('Please enter a valid 10-digit mobile number', 'error');
       return;
     }
-    const altDigits = editForm.altMobile.trim() ? sanitizeMobileInput(editForm.altMobile) : '';
-    if (editForm.altMobile.trim() && altDigits.length !== 10) {
-      showToast('Please enter a valid 10-digit alternate mobile number', 'error');
-      return;
-    }
     const formattedMobile = `+91 ${digits}`;
-    const formattedAltMobile = altDigits ? `+91 ${altDigits}` : '';
 
     updateCustomer(editingCustomer.id, {
       name: editForm.name.trim() || editingCustomer.name,
       mobile: formattedMobile,
-      altMobile: formattedAltMobile,
       dob: editForm.dob || '',
       panNumber: editForm.panNumber.trim().toUpperCase(),
       business: editForm.business.trim(),
@@ -651,19 +642,6 @@ export const CustomerManagementPage = () => {
                       required
                       value={editForm.mobile}
                       onChange={(e) => setEditForm(prev => ({ ...prev, mobile: sanitizeMobileInput(e.target.value) }))}
-                      className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 font-mono focus:outline-none focus:border-burgundy-800"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Alternate Mobile
-                    </label>
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      placeholder="Optional"
-                      value={editForm.altMobile}
-                      onChange={(e) => setEditForm(prev => ({ ...prev, altMobile: sanitizeMobileInput(e.target.value) }))}
                       className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 font-mono focus:outline-none focus:border-burgundy-800"
                     />
                   </div>
