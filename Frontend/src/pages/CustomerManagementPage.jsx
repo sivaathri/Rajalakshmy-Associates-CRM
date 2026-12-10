@@ -505,25 +505,15 @@ export const CustomerManagementPage = () => {
                             <span>View</span>
                           </button>
                           {canEditOrDelete && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditModal(c)}
-                                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition"
-                                title="Edit Customer Details (Admin & Ops)"
-                              >
-                                <Edit3 className="w-3 h-3" />
-                                <span>Edit</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteCustomer(c)}
-                                className="p-1 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg transition"
-                                title="Delete Customer (Admin & Ops)"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditModal(c)}
+                              className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition"
+                              title="Edit Customer Details (Admin & Ops)"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
                           )}
                         </div>
                       </td>
