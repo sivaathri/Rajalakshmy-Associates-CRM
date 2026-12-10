@@ -1410,7 +1410,7 @@ export const UserManagementPage = () => {
                   required
                   value={formData.name}
                   onChange={(e) => {
-                    const nextName = e.target.value;
+                    const nextName = e.target.value.replace(/[^A-Za-z\s.]/g, '');
                     clearFieldError('name');
                     if (!editingUserId && !isEmailManuallyEdited) {
                       clearFieldError('email');
