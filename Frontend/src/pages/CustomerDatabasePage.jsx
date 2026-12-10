@@ -116,6 +116,8 @@ export const CustomerDatabasePage = () => {
 
   const fetchDatabasePage = api.customers.getAll;
 
+  const hasSelection = Boolean(selectedDb && selectedType);
+
   const {
     rows: paginatedData,
     totalItems: serverTotalRecords,
@@ -126,6 +128,7 @@ export const CustomerDatabasePage = () => {
     reload
   } = useServerPagination(fetchDatabasePage, {
     pageSize: 15,
+    enabled: hasSelection,
     params: {
       databaseType: selectedDb || 'all',
       customerType: selectedType || 'all',
@@ -136,7 +139,7 @@ export const CustomerDatabasePage = () => {
       callingStatus: selectedCallingStatus !== 'All' && selectedDb !== 'new' ? selectedCallingStatus : undefined,
       source: selectedSource !== 'All' ? selectedSource : undefined
     },
-    syncKey: `${selectedDb || 'all'}:${customers.length}`,
+    syncKey: `${selectedDb || 'all'}:${selectedType || 'all'}:${customers.length}`,
     domains: ['customers']
   });
 
@@ -383,8 +386,12 @@ export const CustomerDatabasePage = () => {
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-burgundy-900 flex-wrap">
             <Database className="w-4 h-4 text-gold-600" />
             <span>Master Database Console</span>
-            <span>•</span>
-            <span className="text-slate-500 font-mono">Total {filteredCustomers.length} Records Matched</span>
+            {hasSelection && (
+              <>
+                <span>•</span>
+                <span className="text-slate-500 font-mono">Total {filteredCustomers.length} Records Matched</span>
+              </>
+            )}
             {currentUser?.role && (
               <span className="text-[10px] bg-gold-100 text-amber-900 border border-gold-300 px-2 py-0.5 rounded-full font-bold">
                 Logged in as {currentUser.name} ({currentUser.role})
@@ -428,13 +435,15 @@ export const CustomerDatabasePage = () => {
             <span>Add Record</span>
           </button>
 
-          <button
-            onClick={() => setIsExportModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-xs font-bold transition shadow-sm cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>Export Database ({filteredCustomers.length})</span>
-          </button>
+          {hasSelection && (
+            <button
+              onClick={() => setIsExportModalOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-xs font-bold transition shadow-sm cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+              <span>Export Database ({filteredCustomers.length})</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -706,8 +715,20 @@ export const CustomerDatabasePage = () => {
       </div>
 
       {/* ==================================================== */}
-      {/* FILTER & SEARCH BAR                                  */}
+      {/* FILTER & SEARCH BAR + TABLE (ONLY WHEN SELECTED)     */}
       {/* ==================================================== */}
+      {!hasSelection ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center shadow-sm">
+          <Database className="w-10 h-10 mx-auto text-slate-300 mb-2.5" />
+          <p className="font-bold text-slate-800 text-sm">
+            Select Database Partition &amp; Classification
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            Choose <span className="font-semibold text-burgundy-900">1. Select Database</span> (Old / New) and <span className="font-semibold text-amber-800">2. Select Classification</span> (Known / Unknown) above to view and export records.
+          </p>
+        </div>
+      ) : (
+      <>
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* Universal Search */}
@@ -936,6 +957,8 @@ export const CustomerDatabasePage = () => {
           summaryLabel="database records"
         />
       </div>
+      </>
+      )}
 
       {/* ==================================================== */}
       {/* EXPORT OPTIONS MODAL (Excel / PDF / CSV)             */}
