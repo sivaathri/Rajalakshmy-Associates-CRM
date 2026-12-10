@@ -525,7 +525,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                     <div className="flex justify-between">
                       <span className="text-slate-500">Location / City:</span>
                       <span className="font-semibold text-slate-800">
-                        {resolvedCity || 'Tamil Nadu'}{customer.state ? `, ${customer.state}` : ''}
+                        {[resolvedCity, customer.state].filter(Boolean).join(', ') || 'N/A'}
                       </span>
                     </div>
                     <div className="flex justify-between">

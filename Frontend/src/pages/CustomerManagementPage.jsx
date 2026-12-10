@@ -349,13 +349,7 @@ export const CustomerManagementPage = () => {
             <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
 
-          <button
-            onClick={handleExport}
-            className="flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20 transition shadow-sm"
-          >
-            <Download className="w-3.5 h-3.5 text-gold-300" />
-            <span>Export CSV</span>
-          </button>
+
 
           {/* Add Customer Button: Disabled/Hidden for RM role (Req: RM not able to add customer, able to add only in database menu) */}
           {currentUser?.role !== 'RM' && (
@@ -490,8 +484,8 @@ export const CustomerManagementPage = () => {
                       </td>
 
                       <td className="px-4 py-3">
-                        <span className="font-medium text-slate-700">{c.city || 'Tamil Nadu'}</span>
-                        <span className="text-[10px] text-slate-400 block">{c.state}</span>
+                        <span className="font-medium text-slate-700">{c.city || '—'}</span>
+                        <span className="text-[10px] text-slate-400 block">{c.state || ''}</span>
                       </td>
 
                       <td className="px-4 py-3">

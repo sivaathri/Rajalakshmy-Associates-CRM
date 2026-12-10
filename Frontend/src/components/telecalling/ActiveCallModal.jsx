@@ -159,7 +159,7 @@ export const ActiveCallModal = () => {
             <div>
               <span className="text-white/60 block text-[10px]">Location:</span>
               <span className="font-semibold text-white">
-                {activeCallContact.city || 'Tamil Nadu'}, {activeCallContact.state}
+                {[activeCallContact.city, activeCallContact.state].filter(Boolean).join(', ') || 'N/A'}
               </span>
             </div>
           </div>
