@@ -1438,7 +1438,8 @@ export const CRMProvider = ({ children }) => {
     reminderDate = '',
     assignmentType = 'none',
     assigneeId = '',
-    docCollectionNote = ''
+    docCollectionNote = '',
+    silent = false
   }) => {
     const customer = customers.find(c => c.id === customerId || c.databaseId === customerId || c.customerId === customerId);
     if (!customer) return;
@@ -1702,7 +1703,7 @@ export const CRMProvider = ({ children }) => {
               ? `Docs needed: ${docCollectionNote}${currentLeadRemarks ? ` • Call notes: ${currentLeadRemarks}` : ''}`
               : `Assigned to ${targetAssignee.name} (${targetAssignee.role}) for document collection`
           });
-          showToast(`Sent for Document Collection to ${targetAssignee.name} (${targetAssignee.role})!`, 'success');
+          if (!silent) showToast(`Sent for Document Collection to ${targetAssignee.name} (${targetAssignee.role})!`, 'success');
         } else {
           recordLifecycleEvent({
             mobile: customer.mobile,
@@ -1720,7 +1721,7 @@ export const CRMProvider = ({ children }) => {
             assigneeRole: targetAssignee.role || '',
             details: `Transferred to ${targetAssignee.name} (${targetAssignee.role})${currentLeadRemarks ? ` • ${currentLeadRemarks}` : ''}`
           });
-          showToast(`Case assigned to ${targetAssignee.name} (${targetAssignee.role})! Notification sent.`, 'success');
+          if (!silent) showToast(`Case assigned to ${targetAssignee.name} (${targetAssignee.role})! Notification sent.`, 'success');
         }
       } else {
         // Handle Myself: keep response in calls table only (do not insert into assign_leads)
@@ -1740,12 +1741,12 @@ export const CRMProvider = ({ children }) => {
           assigneeRole: actionUser.role || 'RM',
           details: currentLeadRemarks || `Saved response (${outcome}) for self follow-up`
         });
-        showToast(`Contact saved as ${outcome}!`, 'success');
+        if (!silent) showToast(`Contact saved as ${outcome}!`, 'success');
       }
     } else if (isOpenSharedOutcome) {
-      showToast(`Response (${outcome}) saved! Number remains visible to all users.`, 'success');
+      if (!silent) showToast(`Response (${outcome}) saved! Number remains visible to all users.`, 'success');
     } else {
-      showToast(`Response saved! Number now follows you (${currentUser?.name || 'RM'})`, 'success');
+      if (!silent) showToast(`Response saved! Number now follows you (${currentUser?.name || 'RM'})`, 'success');
     }
   };
 

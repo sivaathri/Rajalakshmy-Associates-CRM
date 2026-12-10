@@ -248,7 +248,11 @@ export const FollowUpReminderModal = () => {
     if (outcome === 'Reminder') {
       const remDate = rescheduleDates[customerId] || '';
       if (!remDate) {
-        alert('Please select a Follow-up Date for Reminder');
+        showToast('Please select a Follow-up Date for Reminder', 'error');
+        return;
+      }
+      if (remDate < todayIsoStr) {
+        showToast('Past dates are not allowed for Follow-up Date.', 'error');
         return;
       }
       const remNote = remarksMap[customerId]?.trim() || customer.reminderRemark || 'Rescheduled follow-up call';
@@ -258,7 +262,8 @@ export const FollowUpReminderModal = () => {
         outcome: 'Reminder',
         duration: 'Manual Call',
         remarks: remNote,
-        reminderDate: remDate
+        reminderDate: remDate,
+        silent: true
       });
 
       updateCustomer(customerId, {
@@ -268,8 +273,13 @@ export const FollowUpReminderModal = () => {
         lastCalledDate: new Date().toISOString().split('T')[0]
       });
 
-      showToast(`Follow-up rescheduled for ${cName} to ${remDate}`, 'info');
+      showToast(`Follow-up rescheduled for ${cName} to ${formatDate(remDate)}`, 'info');
     } else {
+      const plannedVisitDate = outcome === 'Field Visit' ? (rescheduleDates[customerId] || '') : '';
+      if (outcome === 'Field Visit' && plannedVisitDate && plannedVisitDate < todayIsoStr) {
+        showToast('Past dates are not allowed for Planned Visit Date.', 'error');
+        return;
+      }
       const defaultNotes = {
         'OK': 'Interested / Converted - Customer confirmed interest in advisory services',
         'Not Attend': 'Not Attend - Ringing / Busy / Switched Off',
@@ -283,7 +293,8 @@ export const FollowUpReminderModal = () => {
         outcome,
         duration: 'Manual Call',
         remarks: note,
-        reminderDate: outcome === 'Field Visit' ? (rescheduleDates[customerId] || '') : ''
+        reminderDate: plannedVisitDate,
+        silent: true
       });
 
       updateCustomer(customerId, {
@@ -856,6 +867,7 @@ export const FollowUpReminderModal = () => {
                                   </label>
                                   <input
                                     type="date"
+                                    min={todayIsoStr}
                                     value={rescheduleDates[c.id] || ''}
                                     onChange={(e) => setRescheduleDates({ ...rescheduleDates, [c.id]: e.target.value })}
                                     className="w-full text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 focus:outline-none focus:border-burgundy-800"
@@ -882,6 +894,7 @@ export const FollowUpReminderModal = () => {
                                   </label>
                                   <input
                                     type="date"
+                                    min={todayIsoStr}
                                     value={rescheduleDates[c.id] || ''}
                                     onChange={(e) => setRescheduleDates({ ...rescheduleDates, [c.id]: e.target.value })}
                                     className="w-full text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 focus:outline-none focus:border-burgundy-800"
