@@ -951,11 +951,6 @@ export const CustomerManagementPage = () => {
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
-                            {doc.hasFile && (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                {doc.isCompressed ? 'Compressed' : 'Binary'}
-                              </span>
-                            )}
                             <button
                               type="button"
                               onClick={() => handlePreviewDoc(liveEditingCustomer.id, doc)}

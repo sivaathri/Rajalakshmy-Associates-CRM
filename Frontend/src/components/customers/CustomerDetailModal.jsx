@@ -19,7 +19,8 @@ import {
   Upload,
   History,
   Download,
-  Edit3
+  Edit3,
+  Eye
 } from 'lucide-react';
 import { formatDate, getStatusBadgeClass, formatMobileNumber, sanitizeMobileInput } from '../../utils/formatters';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../../utils/documentUtils';
@@ -921,18 +922,14 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          {doc.hasFile && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              {doc.isCompressed ? 'Compressed' : 'DB Binary'}
-                            </span>
-                          )}
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => handlePreviewDoc(doc)}
-                            className="text-xs font-semibold text-gold-700 hover:text-gold-900 underline cursor-pointer"
+                            className="p-1 text-slate-500 hover:text-burgundy-800 transition cursor-pointer"
+                            title="Preview document"
                           >
-                            Preview
+                            <Eye className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
