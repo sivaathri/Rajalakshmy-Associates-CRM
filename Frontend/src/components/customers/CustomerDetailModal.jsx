@@ -852,7 +852,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                         setDocFileObj(e.target.files[0] || null);
                         setDocErrors(prev => ({ ...prev, file: undefined }));
                       }}
-                      className={`w-full text-xs text-slate-600 rounded-lg file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:bg-burgundy-900 file:text-white ${
+                      className={`w-full text-xs text-slate-600 rounded-lg cursor-pointer file:cursor-pointer file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:bg-burgundy-900 file:text-white hover:file:bg-burgundy-800 ${
                         docErrors.file ? 'border border-rose-500 p-0.5' : ''
                       }`}
                     />
