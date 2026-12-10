@@ -121,18 +121,27 @@ export const SettingsPage = () => {
     const digits = sanitizeMobileInput(profileForm.mobile);
     const errors = {};
 
-    if (!profileForm.name.trim()) {
+    const trimmedName = profileForm.name.trim();
+    if (!trimmedName) {
       errors.name = 'Name is required';
+    } else if (!/^[A-Za-z][A-Za-z\s._-]*$/.test(trimmedName)) {
+      errors.name = 'Please enter a valid alphabetic name (no special characters)';
     }
     if (!digits) {
       errors.mobile = 'Mobile Number is required';
     } else if (digits.length !== 10) {
       errors.mobile = 'Please enter a valid 10-digit Mobile Number';
     }
+    const trimmedPassword = String(profileForm.password || '').trim();
+    if (!trimmedPassword) {
+      errors.password = 'Password is required';
+    } else if (trimmedPassword.length < 6) {
+      errors.password = 'Password must be at least 6 characters long';
+    }
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
-      showToast('Please fill in all mandatory fields', 'error');
+      showToast(errors.name || errors.password || errors.mobile || 'Please fill in all mandatory fields', 'error');
       return;
     }
 
@@ -268,7 +277,8 @@ export const SettingsPage = () => {
               value={profileForm.name}
               onChange={(e) => {
                 clearFieldError('name');
-                setProfileForm(prev => ({ ...prev, name: e.target.value }));
+                const sanitized = e.target.value.replace(/[^A-Za-z\s._-]/g, '');
+                setProfileForm(prev => ({ ...prev, name: sanitized }));
               }}
               className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-semibold text-slate-900 transition ${
                 isEditing
