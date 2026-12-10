@@ -381,24 +381,24 @@ export const CustomerDatabasePage = () => {
       {/* ==================================================== */}
       {/* TOP BANNER & ACTION HEADER                           */}
       {/* ==================================================== */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 p-6 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-burgundy-900 flex-wrap">
-            <Database className="w-4 h-4 text-gold-600" />
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gold-300 flex-wrap">
+            <Database className="w-4 h-4 text-gold-400" />
             <span>Master Database Console</span>
             {hasSelection && (
               <>
-                <span>•</span>
-                <span className="text-slate-500 font-mono">Total {filteredCustomers.length} Records Matched</span>
+                <span className="text-white/50">•</span>
+                <span className="text-white/85 font-mono">Total {filteredCustomers.length} Records Matched</span>
               </>
             )}
             {currentUser?.role && (
-              <span className="text-[10px] bg-gold-100 text-amber-900 border border-gold-300 px-2 py-0.5 rounded-full font-bold">
+              <span className="text-[10px] bg-white/15 text-gold-200 border border-white/25 px-2 py-0.5 rounded-full font-bold">
                 Logged in as {currentUser.name} ({currentUser.role})
               </span>
             )}
           </div>
-          <h2 className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1 font-corporate">
+          <h2 className="text-xl md:text-2xl font-extrabold text-white mt-1 font-corporate">
             Database Partitions, Classification &amp; Export
           </h2>
          
@@ -416,29 +416,29 @@ export const CustomerDatabasePage = () => {
               }
             }}
             disabled={isRefreshing || loading}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 text-xs font-bold transition shadow-sm cursor-pointer disabled:opacity-60"
+            className="flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 hover:bg-white/20 text-white px-3.5 py-2 text-xs font-bold transition shadow-sm cursor-pointer disabled:opacity-60"
             title="Refresh database records"
           >
             {(isRefreshing || loading) ? (
-              <FadeArc className="w-3.5 h-3.5 text-burgundy-800" />
+              <FadeArc className="w-3.5 h-3.5 text-gold-300" />
             ) : (
-              <RefreshCw className="w-3.5 h-3.5 text-burgundy-800" />
+              <RefreshCw className="w-3.5 h-3.5 text-gold-300" />
             )}
             <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
 
           <button
             onClick={() => setIsAddModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 text-white px-3.5 py-2 text-xs font-bold transition shadow-sm cursor-pointer"
+            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 text-xs font-bold transition shadow-sm cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-gold-400" />
+            <Plus className="w-4 h-4 text-white" />
             <span>Add Record</span>
           </button>
 
           {hasSelection && (
             <button
               onClick={() => setIsExportModalOpen(true)}
-              className="flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-xs font-bold transition shadow-sm cursor-pointer"
+              className="flex items-center gap-1.5 rounded-xl bg-gold-400 hover:bg-gold-300 text-burgundy-950 px-4 py-2 text-xs font-bold transition shadow-sm cursor-pointer"
             >
               <Download className="w-4 h-4" />
               <span>Export Database ({filteredCustomers.length})</span>
