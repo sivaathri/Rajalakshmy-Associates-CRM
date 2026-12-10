@@ -95,8 +95,8 @@ export const DashboardPage = () => {
       })
     : (bankLogins || []);
 
-  // Dashboard Date Filter State (Today, Custom Range)
-  const [dateFilter, setDateFilter] = useState('today'); // 'today' | 'custom'
+  // Dashboard Date Filter State (All, Custom Range)
+  const [dateFilter, setDateFilter] = useState('all'); // 'all' | 'custom'
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
 
@@ -110,9 +110,8 @@ export const DashboardPage = () => {
     } else if (/^\d{4}-\d{2}-\d{2}/.test(d)) {
       d = d.slice(0, 10);
     }
-    const today = getISTDateISO();
-    if (dateFilter === 'today') {
-      return d === today;
+    if (dateFilter === 'all') {
+      return true;
     }
     if (dateFilter === 'custom') {
       if (customStartDate && d < customStartDate) return false;
@@ -829,16 +828,16 @@ export const DashboardPage = () => {
               )}
               <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
             </button>
-            {(dateFilter !== 'today' || customStartDate || customEndDate) && (
+            {(dateFilter !== 'all' || customStartDate || customEndDate) && (
               <button
                 type="button"
                 onClick={() => {
-                  setDateFilter('today');
+                  setDateFilter('all');
                   setCustomStartDate('');
                   setCustomEndDate('');
                 }}
                 className="flex items-center gap-1 text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-700 px-2.5 py-1 rounded-lg border border-rose-700 shadow-sm transition cursor-pointer"
-                title="Reset filters to Today"
+                title="Reset filters to All"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Reset</span>
@@ -849,7 +848,7 @@ export const DashboardPage = () => {
           {/* Segmented Pill Group (Replaces native select) */}
           <div className="inline-flex flex-wrap items-center bg-black/30 backdrop-blur-md p-1.5 rounded-2xl border border-gold-400/30 shadow-inner gap-1">
             {[
-              { id: 'today', label: 'Today' },
+              { id: 'all', label: 'All' },
               { id: 'custom', label: 'Custom Range', icon: <Calendar className="w-3 h-3" /> }
             ].map(tab => {
               const isActive = dateFilter === tab.id;
