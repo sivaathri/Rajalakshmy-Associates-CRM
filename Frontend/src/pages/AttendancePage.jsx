@@ -2920,7 +2920,8 @@ export const AttendancePage = ({ initialTab }) => {
                 <button
                   type="button"
                   onClick={() => {
-                    approveRegularization(approvingReg.id, approveRegRemarks);
+                    const trimmedRemarks = approveRegRemarks.trim();
+                    approveRegularization(approvingReg.id, trimmedRemarks || null);
                     setApprovingReg(null);
                   }}
                   className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold transition shadow-sm cursor-pointer"
@@ -2995,7 +2996,7 @@ export const AttendancePage = ({ initialTab }) => {
                       showToast('Please state a rejection reason.', 'error');
                       return;
                     }
-                    rejectRegularization(rejectingReg.id, rejectRegRemarks);
+                    rejectRegularization(rejectingReg.id, rejectRegRemarks.trim());
                     setRejectingReg(null);
                   }}
                   className="px-5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold transition shadow-sm cursor-pointer"

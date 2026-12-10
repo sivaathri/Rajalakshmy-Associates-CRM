@@ -33,9 +33,10 @@ const regularizationModel = {
   },
 
   async updateStatus(id, { status, actionedBy, actionRemarks }) {
+    const cleanRemarks = actionRemarks ? String(actionRemarks).trim() : '';
     await query(
       `UPDATE attendance_regularizations SET status = ?, actionedBy = ?, actionedAt = ?, actionRemarks = ? WHERE id = ?`,
-      [status, actionedBy || 'Admin', new Date().toISOString(), actionRemarks || null, id]
+      [status, actionedBy || 'Admin', new Date().toISOString(), cleanRemarks || null, id]
     );
 
     const updated = await this.getById(id);
