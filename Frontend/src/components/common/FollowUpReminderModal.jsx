@@ -360,13 +360,13 @@ export const FollowUpReminderModal = () => {
 
     if (actionType === 'update') {
       if (!form.updateNote?.trim()) {
-        alert('Please enter today\'s update / bank progress note');
+        showToast("Please enter today's update / bank progress note", 'error');
         return;
       }
       addLoginUpdate(login.id, form.updateNote.trim());
     } else if (actionType === 'disburse') {
       if (!form.bankName?.trim() || !String(form.loanAmount || '').trim() || !form.loanType?.trim()) {
-        alert('Please enter Bank Name, Disbursed Amount, and Loan Type');
+        showToast('Please enter Bank Name, Disbursed Amount, and Loan Type', 'error');
         return;
       }
       disburseLogin(login.id, {
@@ -379,7 +379,7 @@ export const FollowUpReminderModal = () => {
       });
     } else if (actionType === 'reject') {
       if (!form.rejectionRemarks?.trim()) {
-        alert('Please enter rejection remarks / reason');
+        showToast('Please enter rejection remarks / reason', 'error');
         return;
       }
       rejectLogin(login.id, {

@@ -89,7 +89,7 @@ export const DailyActivityForm = () => {
         setBulkResult(result);
         showToast(`Bulk Excel imported: ${result.importedCount} new leads added to Open Source Database!`, 'success');
       } catch (err) {
-        alert("Failed to parse Excel file. Please ensure it is a valid .xlsx or .xls file.");
+        showToast("Failed to parse Excel file. Please ensure it is a valid .xlsx or .xls file.", 'error');
         console.error(err);
       } finally {
         setIsBulkParsing(false);
@@ -176,32 +176,32 @@ export const DailyActivityForm = () => {
     e.preventDefault();
 
     if (!mobile.trim() || cleanEnteredMobile.length < 10) {
-      alert('Please enter a valid 10-digit mobile number');
+      showToast('Please enter a valid 10-digit mobile number', 'error');
       return;
     }
 
     if (duplicateMatch) {
-      alert(`Mobile number ${formatMobileNumber(duplicateMatch.mobile)} already exists in ${duplicateMatch.location} (${duplicateMatch.name}). Duplicate entries cannot be saved!`);
+      showToast(`Mobile number ${formatMobileNumber(duplicateMatch.mobile)} already exists in ${duplicateMatch.location} (${duplicateMatch.name}). Duplicate entries cannot be saved!`, 'error');
       return;
     }
 
     if (!business.trim()) {
-      alert('Please enter Business / Occupation');
+      showToast('Please enter Business / Occupation', 'error');
       return;
     }
 
     if (!source) {
-      alert('Please select a Database Source');
+      showToast('Please select a Database Source', 'error');
       return;
     }
 
     if (source === 'Reference' && !referenceFrom.trim()) {
-      alert('Please specify "Reference From / Who?" for reference sourced leads');
+      showToast('Please specify "Reference From / Who?" for reference sourced leads', 'error');
       return;
     }
 
     if (source === 'Activities' && !location.trim()) {
-      alert('Please enter the Location for Activities');
+      showToast('Please enter the Location for Activities', 'error');
       return;
     }
 

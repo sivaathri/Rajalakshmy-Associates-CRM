@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
+import { useAuth } from '../../context/AuthContext';
 import { X, AlertCircle } from 'lucide-react';
 
 export const RejectCaseModal = ({ caseItem, onClose }) => {
   const { rejectPerformanceCase } = useCRM();
+  const { showToast } = useAuth();
   const [remarks, setRemarks] = useState('');
 
   if (!caseItem) return null;
@@ -12,7 +14,7 @@ export const RejectCaseModal = ({ caseItem, onClose }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!remarks.trim()) {
-      alert('Please enter reason for case rejection');
+      showToast('Please enter reason for case rejection', 'error');
       return;
     }
     rejectPerformanceCase(caseItem.id, remarks);

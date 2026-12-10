@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { useCRM } from '../../context/CRMContext';
+import { useAuth } from '../../context/AuthContext';
 import {
   UploadCloud,
   FileSpreadsheet,
@@ -15,6 +16,7 @@ import { FadeArc } from '../common/FadeArc';
 
 export const ExcelBulkUploader = () => {
   const { processBulkExcelImport } = useCRM();
+  const { showToast } = useAuth();
 
   const [file, setFile] = useState(null);
   const [parsing, setParsing] = useState(false);
@@ -92,7 +94,7 @@ export const ExcelBulkUploader = () => {
         const result = processBulkExcelImport(data);
         setImportResult(result);
       } catch (err) {
-        alert("Failed to parse Excel file. Please ensure it is a valid .xlsx or .xls file.");
+        showToast("Failed to parse Excel file. Please ensure it is a valid .xlsx or .xls file.", 'error');
         console.error(err);
       } finally {
         setParsing(false);

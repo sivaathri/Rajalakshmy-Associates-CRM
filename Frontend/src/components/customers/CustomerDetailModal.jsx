@@ -91,7 +91,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const handleSavePan = (e) => {
     e.preventDefault();
     if (!canEditOrDelete) {
-      alert('Permission denied: Only Admin and Ops can update PAN details.');
+      showToast('Permission denied: Only Admin and Ops can update PAN details.', 'error');
       return;
     }
     const cleanedPan = panInput.trim().toUpperCase();
@@ -101,17 +101,17 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const handleDocUpload = async (e) => {
     e.preventDefault();
     if (docCategory === 'Other' && !docFileName.trim()) {
-      alert('Please enter the document name for "Other" category');
+      showToast('Please enter the document name for "Other" category', 'error');
       return;
     }
 
     if (!docFileName.trim() && !docFileObj) {
-      alert('Please specify a document name or pick a file');
+      showToast('Please specify a document name or pick a file', 'error');
       return;
     }
 
     if (docFileObj && docFileObj.size > MAX_KYC_FILE_BYTES) {
-      alert(`"${docFileObj.name}" exceeds the 50 MB upload limit.`);
+      showToast(`"${docFileObj.name}" exceeds the 50 MB upload limit.`, 'error');
       return;
     }
 

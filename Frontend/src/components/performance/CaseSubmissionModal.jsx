@@ -7,7 +7,7 @@ import { X, Award, IndianRupee, Calendar, User, Phone, FileText } from 'lucide-r
 
 export const CaseSubmissionModal = ({ isOpen, onClose }) => {
   const { submitPerformanceCase, customers } = useCRM();
-  const { currentUser } = useAuth();
+  const { currentUser, showToast } = useAuth();
 
   const [customerName, setCustomerName] = useState('');
   const [mobile, setMobile] = useState('');
@@ -29,7 +29,7 @@ export const CaseSubmissionModal = ({ isOpen, onClose }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!customerName || !mobile || !caseAmount) {
-      alert('Please fill all required fields');
+      showToast('Please fill all required fields', 'error');
       return;
     }
 

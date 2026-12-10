@@ -10,7 +10,7 @@ import { useServerPagination } from '../hooks/useServerPagination';
 
 export const ResignationPage = () => {
   const { resignations, submitResignation, updateResignationStatus, refreshMenuData } = useCRM();
-  const { currentUser } = useAuth();
+  const { currentUser, showToast } = useAuth();
 
   useEffect(() => {
     refreshMenuData?.('/resignation');
@@ -42,7 +42,7 @@ export const ResignationPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!lastWorkingDate || !reason) {
-      alert('Please fill all fields');
+      showToast('Please fill all fields', 'error');
       return;
     }
     const saved = await submitResignation({

@@ -221,7 +221,7 @@ export const LeadsPage = () => {
   const handleCreateLead = (e) => {
     e.preventDefault();
     if (!newLeadMobile.trim() || newLeadMobile.replace(/\D/g, '').length < 10) {
-      alert('Please enter a valid 10-digit mobile number');
+      showToast('Please enter a valid 10-digit mobile number', 'error');
       return;
     }
 
@@ -369,16 +369,16 @@ export const LeadsPage = () => {
 
   const handleAddLeadDocument = async () => {
     if (editDocCategory === 'Other' && !editDocName.trim()) {
-      alert('Please enter the document name for "Other" category');
+      showToast('Please enter the document name for "Other" category', 'error');
       return;
     }
     if (!editDocName.trim() && !editDocFileObj) {
-      alert('Please enter a document name or select a file');
+      showToast('Please enter a document name or select a file', 'error');
       return;
     }
 
     if (editDocFileObj && editDocFileObj.size > MAX_KYC_FILE_BYTES) {
-      alert(`"${editDocFileObj.name}" exceeds the 50 MB upload limit.`);
+      showToast(`"${editDocFileObj.name}" exceeds the 50 MB upload limit.`, 'error');
       return;
     }
 

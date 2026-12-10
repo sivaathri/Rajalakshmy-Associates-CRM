@@ -156,7 +156,7 @@ export const AssignLeadsPage = () => {
     e.preventDefault();
     if (!collectingLead) return;
     if (!completionNote.trim() && responseStatus !== 'Documents Collected') {
-      alert('Please enter response details / remarks');
+      showToast('Please enter response details / remarks', 'error');
       return;
     }
     markAssignedDocsCompleted(
