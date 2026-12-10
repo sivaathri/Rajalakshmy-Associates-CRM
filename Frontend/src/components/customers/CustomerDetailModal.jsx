@@ -45,7 +45,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const customer = initialCustomer ? (customers.find(c => c.id === initialCustomer.id) || initialCustomer) : null;
 
   const [activeTab, setActiveTab] = useState('details'); // 'details' | 'documents' | 'services' | 'calls'
-  const [panInput, setPanInput] = useState('');
+  const [panInput, setPanInput] = useState(() => customer?.panNumber || customer?.pan || '');
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [profileEditForm, setProfileEditForm] = useState({
     name: '',
