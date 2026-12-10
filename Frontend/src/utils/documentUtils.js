@@ -85,7 +85,7 @@ export const readFileAsDataUrl = async (rawFile) => {
   });
 };
 
-export const openOrDownloadDocument = async ({ customerId, doc, download = false, showToast }) => {
+export const openOrDownloadDocument = async ({ customerId, doc, download = false, showToast, onPreview }) => {
   try {
     let blob = null;
     if (doc?.file instanceof File || doc?.file instanceof Blob) {
@@ -105,7 +105,6 @@ export const openOrDownloadDocument = async ({ customerId, doc, download = false
     if (!blob) {
       const msg = `No binary file stored for "${doc?.name || 'this document'}".`;
       if (showToast) showToast(msg, 'info');
-      else alert(msg);
       return;
     }
 
@@ -117,13 +116,22 @@ export const openOrDownloadDocument = async ({ customerId, doc, download = false
       document.body.appendChild(anchor);
       anchor.click();
       document.body.removeChild(anchor);
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    } else if (onPreview) {
+      onPreview({
+        objectUrl,
+        mimeType: blob.type || doc?.mimeType || '',
+        name: doc?.name || 'Document',
+        category: doc?.category || '',
+        size: doc?.size || '',
+        doc
+      });
     } else {
       window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
     }
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
   } catch (err) {
     const msg = err?.message || 'Unable to load stored document.';
     if (showToast) showToast(msg, 'error');
-    else alert(msg);
   }
 };

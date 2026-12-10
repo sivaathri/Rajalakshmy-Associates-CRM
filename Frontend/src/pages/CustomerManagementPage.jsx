@@ -32,6 +32,7 @@ import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
 import { AddCustomerModal, DOCUMENT_NAME_OPTIONS } from '../components/customers/AddCustomerModal';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
+import { DocumentPreviewModal } from '../components/common/DocumentPreviewModal';
 import { Pagination } from '../components/common/Pagination';
 import { FadeArc } from '../components/common/FadeArc';
 import { api } from '../services/api';
@@ -47,6 +48,25 @@ export const CustomerManagementPage = () => {
   // State
   const [searchTerm, setSearchTerm] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  const handleClosePreview = () => {
+    if (previewDoc?.objectUrl) URL.revokeObjectURL(previewDoc.objectUrl);
+    setPreviewDoc(null);
+  };
+
+  const handlePreviewDoc = async (targetCustomerId, doc) => {
+    setPreviewLoading(true);
+    await openOrDownloadDocument({
+      customerId: targetCustomerId,
+      doc,
+      download: false,
+      showToast,
+      onPreview: (data) => setPreviewDoc({ ...data, customerId: targetCustomerId })
+    });
+    setPreviewLoading(false);
+  };
 
   const {
     rows: paginatedData,
@@ -938,8 +958,8 @@ export const CustomerManagementPage = () => {
                             )}
                             <button
                               type="button"
-                              onClick={() => openOrDownloadDocument({ customerId: liveEditingCustomer.id, doc, download: false, showToast })}
-                              className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg border border-slate-200 transition"
+                              onClick={() => handlePreviewDoc(liveEditingCustomer.id, doc)}
+                              className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg border border-slate-200 transition cursor-pointer"
                               title="Preview stored document"
                             >
                               <Eye className="w-3.5 h-3.5" />
@@ -990,6 +1010,13 @@ export const CustomerManagementPage = () => {
         </div>,
         document.body
       )}
+
+      <DocumentPreviewModal
+        previewDoc={previewDoc}
+        loading={previewLoading}
+        onClose={handleClosePreview}
+        onDownload={() => previewDoc && openOrDownloadDocument({ customerId: previewDoc.customerId, doc: previewDoc.doc, download: true, showToast })}
+      />
     </div>
   );
 };

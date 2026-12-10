@@ -24,6 +24,7 @@ import {
 import { formatDate, getStatusBadgeClass, formatMobileNumber, sanitizeMobileInput } from '../../utils/formatters';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../../utils/documentUtils';
 import { NumberLifecycleModal } from '../common/NumberLifecycleModal';
+import { DocumentPreviewModal } from '../common/DocumentPreviewModal';
 
 export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const {
@@ -86,6 +87,25 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const [serviceDetails, setServiceDetails] = useState('');
   const [serviceRemarks, setServiceRemarks] = useState('');
   const [showLifecycleModal, setShowLifecycleModal] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  const handleClosePreview = () => {
+    if (previewDoc?.objectUrl) URL.revokeObjectURL(previewDoc.objectUrl);
+    setPreviewDoc(null);
+  };
+
+  const handlePreviewDoc = async (doc) => {
+    setPreviewLoading(true);
+    await openOrDownloadDocument({
+      customerId: customer.id,
+      doc,
+      download: false,
+      showToast,
+      onPreview: (data) => setPreviewDoc(data)
+    });
+    setPreviewLoading(false);
+  };
 
   if (!customer) return null;
 
@@ -909,8 +929,8 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           )}
                           <button
                             type="button"
-                            onClick={() => openOrDownloadDocument({ customerId: customer.id, doc, download: false, showToast })}
-                            className="text-xs font-semibold text-gold-700 hover:text-gold-900 underline"
+                            onClick={() => handlePreviewDoc(doc)}
+                            className="text-xs font-semibold text-gold-700 hover:text-gold-900 underline cursor-pointer"
                           >
                             Preview
                           </button>
@@ -1083,6 +1103,13 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
       <NumberLifecycleModal
         target={showLifecycleModal ? customer : null}
         onClose={() => setShowLifecycleModal(false)}
+      />
+
+      <DocumentPreviewModal
+        previewDoc={previewDoc}
+        loading={previewLoading}
+        onClose={handleClosePreview}
+        onDownload={() => previewDoc && openOrDownloadDocument({ customerId: customer.id, doc: previewDoc.doc, download: true, showToast })}
       />
     </div>,
     document.body

@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch, sanitizeMobileInput } from '../utils/formatters';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
+import { DocumentPreviewModal } from '../components/common/DocumentPreviewModal';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
@@ -43,6 +44,25 @@ export const LeadsPage = () => {
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  const handleClosePreview = () => {
+    if (previewDoc?.objectUrl) URL.revokeObjectURL(previewDoc.objectUrl);
+    setPreviewDoc(null);
+  };
+
+  const handlePreviewDoc = async (targetCustomerId, doc) => {
+    setPreviewLoading(true);
+    await openOrDownloadDocument({
+      customerId: targetCustomerId,
+      doc,
+      download: false,
+      showToast,
+      onPreview: (data) => setPreviewDoc({ ...data, customerId: targetCustomerId })
+    });
+    setPreviewLoading(false);
+  };
   const [statusFilter, setStatusFilter] = useState('All');
   const [roleFilter, setRoleFilter] = useState('All');
   const [onlyMyLeads, setOnlyMyLeads] = useState(false);
@@ -1923,8 +1943,8 @@ export const LeadsPage = () => {
                               <>
                                 <button
                                   type="button"
-                                  onClick={() => openOrDownloadDocument({ customerId: viewingLead.customerId || viewingLead.databaseId, doc, download: false, showToast })}
-                                  className="p-1 text-slate-600 hover:text-burgundy-800"
+                                  onClick={() => handlePreviewDoc(viewingLead.customerId || viewingLead.databaseId, doc)}
+                                  className="p-1 text-slate-600 hover:text-burgundy-800 cursor-pointer"
                                   title="Preview"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
@@ -2005,6 +2025,13 @@ export const LeadsPage = () => {
       <NumberLifecycleModal
         target={trackingLead}
         onClose={() => setTrackingLead(null)}
+      />
+
+      <DocumentPreviewModal
+        previewDoc={previewDoc}
+        loading={previewLoading}
+        onClose={handleClosePreview}
+        onDownload={() => previewDoc && openOrDownloadDocument({ customerId: previewDoc.customerId, doc: previewDoc.doc, download: true, showToast })}
       />
     </div>
   );
