@@ -174,6 +174,8 @@ CREATE TABLE IF NOT EXISTS `customer_services` (
   `customerId` varchar(50) NOT NULL,
   `databaseId` varchar(50) DEFAULT NULL,
   `serviceName` varchar(200) NOT NULL,
+  `status` varchar(50) DEFAULT 'In Review',
+  `requestDate` varchar(50) DEFAULT NULL,
   `details` text DEFAULT NULL,
   `remarks` text DEFAULT NULL,
   `createdBy` varchar(50) DEFAULT NULL,

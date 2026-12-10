@@ -36,6 +36,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     addCustomerDocument,
     deleteCustomerDocument,
     addCustomerService,
+    updateCustomerService,
     startCallingCustomer,
     calls
   } = useCRM();
@@ -74,6 +75,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     setPanInput(customer?.panNumber || customer?.pan || '');
     setIsEditingProfile(false);
     setEditingBankLoginId(null);
+    setEditingServiceId(null);
   }, [customer?.id, customer?.panNumber, customer?.pan]);
 
   // Document upload state
@@ -87,6 +89,14 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const [serviceName, setServiceName] = useState('');
   const [serviceDetails, setServiceDetails] = useState('');
   const [serviceRemarks, setServiceRemarks] = useState('');
+  const [editingServiceId, setEditingServiceId] = useState(null);
+  const [serviceEditForm, setServiceEditForm] = useState({
+    serviceName: '',
+    status: 'In Review',
+    requestDate: '',
+    details: '',
+    remarks: ''
+  });
   const [showLifecycleModal, setShowLifecycleModal] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -168,7 +178,10 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
 
   const handleServiceSubmit = (e) => {
     e.preventDefault();
-    if (!serviceName.trim()) return;
+    if (!serviceName.trim()) {
+      showToast('Please select a Service Name / Type', 'error');
+      return;
+    }
 
     addCustomerService(customer.id, {
       serviceName,
@@ -181,6 +194,34 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     setServiceDetails('');
     setServiceRemarks('');
     setShowAddService(false);
+  };
+
+  const handleStartEditService = (srv) => {
+    setEditingServiceId(srv.id);
+    setServiceEditForm({
+      serviceName: srv.serviceName || '',
+      status: srv.status || 'In Review',
+      requestDate: srv.requestDate ? String(srv.requestDate).slice(0, 10) : '',
+      details: srv.details || '',
+      remarks: srv.remarks || ''
+    });
+  };
+
+  const handleSaveEditService = async (e) => {
+    e.preventDefault();
+    if (!editingServiceId) return;
+    if (!serviceEditForm.serviceName.trim()) {
+      showToast('Please select a Service Name / Type', 'error');
+      return;
+    }
+    await updateCustomerService(customer.id, editingServiceId, {
+      serviceName: serviceEditForm.serviceName.trim(),
+      status: serviceEditForm.status,
+      requestDate: serviceEditForm.requestDate || null,
+      details: serviceEditForm.details.trim(),
+      remarks: serviceEditForm.remarks.trim()
+    });
+    setEditingServiceId(null);
   };
 
   const custMob10 = String(customer.mobile || '').replace(/\D/g, '').slice(-10);
@@ -1049,24 +1090,129 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                     {customer.services.map(srv => (
                       <div key={srv.id} className="relative rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                         <div className="absolute -left-[23px] top-4 h-3 w-3 rounded-full bg-burgundy-800 ring-4 ring-white"></div>
-                        <div className="flex items-center justify-between mb-1">
-                          <h5 className="text-xs font-bold text-slate-900">{srv.serviceName}</h5>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(srv.status)}`}>
-                            {srv.status}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 mb-2">
-                          Requested: {formatDate(srv.requestDate)}
-                        </div>
-                        {srv.details && (
-                          <p className="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                            {srv.details}
-                          </p>
-                        )}
-                        {srv.remarks && (
-                          <div className="mt-2 text-[11px] text-slate-500 italic">
-                            Note: {srv.remarks}
-                          </div>
+                        {editingServiceId === srv.id ? (
+                          <form onSubmit={handleSaveEditService} className="space-y-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                                  Service Name / Type <span className="text-rose-600">*</span>
+                                </label>
+                                <select
+                                  value={serviceEditForm.serviceName}
+                                  onChange={(e) => setServiceEditForm(prev => ({ ...prev, serviceName: e.target.value }))}
+                                  className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"
+                                >
+                                  <option value="">Select Service...</option>
+                                  <option value="MSME Udyam Registration & Subsidy">MSME Udyam Registration & Subsidy</option>
+                                  <option value="Working Capital / CC Loan Advisory">Working Capital / CC Loan Advisory</option>
+                                  <option value="Project Loan & Machinery Finance">Project Loan & Machinery Finance</option>
+                                  <option value="GST & Financial Audit Compliance">GST & Financial Audit Compliance</option>
+                                  <option value="Export Credit Insurance & LC Advisory">Export Credit Insurance & LC Advisory</option>
+                                  {serviceEditForm.serviceName &&
+                                    ![
+                                      'MSME Udyam Registration & Subsidy',
+                                      'Working Capital / CC Loan Advisory',
+                                      'Project Loan & Machinery Finance',
+                                      'GST & Financial Audit Compliance',
+                                      'Export Credit Insurance & LC Advisory'
+                                    ].includes(serviceEditForm.serviceName) && (
+                                      <option value={serviceEditForm.serviceName}>{serviceEditForm.serviceName}</option>
+                                    )}
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Status</label>
+                                <select
+                                  value={serviceEditForm.status}
+                                  onChange={(e) => setServiceEditForm(prev => ({ ...prev, status: e.target.value }))}
+                                  className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"
+                                >
+                                  <option value="In Review">In Review</option>
+                                  <option value="In Progress">In Progress</option>
+                                  <option value="Approved">Approved</option>
+                                  <option value="Completed">Completed</option>
+                                  <option value="On Hold">On Hold</option>
+                                  <option value="Rejected">Rejected</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-700 mb-1">Requested Date</label>
+                                <input
+                                  type="date"
+                                  value={serviceEditForm.requestDate}
+                                  onChange={(e) => setServiceEditForm(prev => ({ ...prev, requestDate: e.target.value }))}
+                                  className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"
+                                />
+                              </div>
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-700 mb-1">Remarks & Target Amount</label>
+                              <input
+                                type="text"
+                                placeholder="e.g. Target ₹25 Lakhs, Canara Bank"
+                                value={serviceEditForm.remarks}
+                                onChange={(e) => setServiceEditForm(prev => ({ ...prev, remarks: e.target.value }))}
+                                className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-700 mb-1">Detailed Description</label>
+                              <textarea
+                                rows={2}
+                                placeholder="Enter specific requirements, bank branches involved, milestones..."
+                                value={serviceEditForm.details}
+                                onChange={(e) => setServiceEditForm(prev => ({ ...prev, details: e.target.value }))}
+                                className="w-full text-xs rounded-lg border border-slate-300 p-2 bg-white"
+                              />
+                            </div>
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditingServiceId(null)}
+                                className="px-3 py-1 text-xs text-slate-600 hover:text-slate-800 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                className="px-4 py-1.5 text-xs font-bold bg-burgundy-900 text-white rounded-lg hover:bg-burgundy-800 cursor-pointer"
+                              >
+                                Save Changes
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <>
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <h5 className="text-xs font-bold text-slate-900">{srv.serviceName}</h5>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(srv.status)}`}>
+                                  {srv.status}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditService(srv)}
+                                  className="p-1 rounded-md text-slate-500 hover:text-burgundy-800 hover:bg-burgundy-50 transition cursor-pointer"
+                                  title="Edit service history"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                            <div className="text-[11px] text-slate-500 mb-2">
+                              Requested: {formatDate(srv.requestDate || srv.createdAt)}
+                            </div>
+                            {srv.details && (
+                              <p className="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                                {srv.details}
+                              </p>
+                            )}
+                            {srv.remarks && (
+                              <div className="mt-2 text-[11px] text-slate-500 italic">
+                                Note: {srv.remarks}
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
                     ))}

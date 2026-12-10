@@ -1273,23 +1273,73 @@ export const CRMProvider = ({ children }) => {
     showToast('Document removed', 'info');
   };
 
-  const addCustomerService = (customerId, service) => {
+  const addCustomerService = async (customerId, service) => {
+    const tempId = `SRV-${Date.now().toString().slice(-4)}`;
+    const newServiceItem = {
+      id: tempId,
+      serviceName: service.serviceName,
+      requestDate: service.requestDate || new Date().toISOString().split('T')[0],
+      details: service.details || '',
+      status: service.status || 'In Review',
+      remarks: service.remarks || ''
+    };
     setCustomers(prev => prev.map(c => {
       if (c.id === customerId) {
         const newServices = c.services || [];
-        const newServiceItem = {
-          id: `SRV-${Date.now().toString().slice(-4)}`,
-          serviceName: service.serviceName,
-          requestDate: service.requestDate || new Date().toISOString().split('T')[0],
-          details: service.details || '',
-          status: service.status || 'In Review',
-          remarks: service.remarks || ''
-        };
         return { ...c, services: [newServiceItem, ...newServices] };
       }
       return c;
     }));
+    try {
+      const res = await api.customers.addService(customerId, {
+        ...newServiceItem,
+        createdBy: currentUser?.id || null,
+        createdByName: currentUser?.name || null
+      });
+      if (res && res.success && res.data) {
+        setCustomers(prev => prev.map(c => {
+          if (c.id === customerId) {
+            return {
+              ...c,
+              services: (c.services || []).map(s => (s.id === tempId ? res.data : s))
+            };
+          }
+          return c;
+        }));
+      }
+    } catch (err) {
+      console.warn('[CRM Context] Failed to persist service in MySQL:', err.message);
+    }
     showToast('Service history entry recorded', 'success');
+  };
+
+  const updateCustomerService = async (customerId, serviceId, updates) => {
+    setCustomers(prev => prev.map(c => {
+      if (c.id === customerId) {
+        return {
+          ...c,
+          services: (c.services || []).map(s => (s.id === serviceId ? { ...s, ...updates } : s))
+        };
+      }
+      return c;
+    }));
+    try {
+      const res = await api.customers.updateService(customerId, serviceId, updates);
+      if (res && res.success && res.data) {
+        setCustomers(prev => prev.map(c => {
+          if (c.id === customerId) {
+            return {
+              ...c,
+              services: (c.services || []).map(s => (s.id === serviceId ? res.data : s))
+            };
+          }
+          return c;
+        }));
+      }
+    } catch (err) {
+      console.warn('[CRM Context] Failed to update service in MySQL:', err.message);
+    }
+    showToast('Service history updated', 'success');
   };
 
   // Ops feature: distribute customer contacts to RM
@@ -3624,6 +3674,7 @@ export const CRMProvider = ({ children }) => {
         addCustomerDocument,
         deleteCustomerDocument,
         addCustomerService,
+        updateCustomerService,
         assignCustomersToRM,
         logCall,
         addDailyActivity,

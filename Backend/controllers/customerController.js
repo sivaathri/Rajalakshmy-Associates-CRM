@@ -230,6 +230,19 @@ const customerController = {
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }
+  },
+
+  async updateService(req, res) {
+    try {
+      const service = await customerModel.updateService(req.params.id, req.params.serviceId, req.body);
+      if (!service) {
+        return res.status(404).json({ success: false, message: 'Service record not found' });
+      }
+      emitEvent('customer:service_updated', { customerId: req.params.id, service });
+      return res.json({ success: true, message: 'Service updated successfully', data: service });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
   }
 };
 
