@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -20,10 +22,11 @@ import {
   History,
   Download,
   Edit3,
-  Eye
+  Eye,
+  FileDown
 } from 'lucide-react';
 import { formatDate, getStatusBadgeClass, formatMobileNumber, sanitizeMobileInput } from '../../utils/formatters';
-import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../../utils/documentUtils';
+import { MAX_KYC_FILE_BYTES, openOrDownloadDocument, fetchAppLogoForPdf, fetchDocumentPagesForPdf } from '../../utils/documentUtils';
 import { NumberLifecycleModal } from '../common/NumberLifecycleModal';
 import { DocumentPreviewModal } from '../common/DocumentPreviewModal';
 
@@ -100,6 +103,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const [showLifecycleModal, setShowLifecycleModal] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   const handleClosePreview = () => {
     if (previewDoc?.objectUrl) URL.revokeObjectURL(previewDoc.objectUrl);
@@ -241,6 +245,253 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     (c.customerId && (c.customerId === customer.id || c.customerId === customer.customerId)) ||
     (custMob10 && custMob10.length === 10 && String(c.mobile || '').replace(/\D/g, '').slice(-10) === custMob10)
   );
+
+  const handleExportCustomerPdf = async () => {
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 14;
+      const contentWidth = pageWidth - margin * 2;
+
+      // Top Brand Header with Logo
+      const logoData = await fetchAppLogoForPdf();
+      pdf.setFillColor(95, 2, 22);
+      pdf.rect(0, 0, pageWidth, 28, 'F');
+      let headerTextX = margin;
+      if (logoData) {
+        const boxSize = 20;
+        const boxX = margin;
+        const boxY = 4;
+        pdf.setFillColor(255, 255, 255);
+        pdf.roundedRect(boxX, boxY, boxSize, boxSize, 2, 2, 'F');
+        const innerMax = boxSize - 4;
+        const scale = Math.min(innerMax / Math.max(logoData.width, 1), innerMax / Math.max(logoData.height, 1));
+        const drawW = logoData.width * scale;
+        const drawH = logoData.height * scale;
+        const drawX = boxX + (boxSize - drawW) / 2;
+        const drawY = boxY + (boxSize - drawH) / 2;
+        pdf.addImage(logoData.dataUrl, logoData.format, drawX, drawY, drawW, drawH);
+        headerTextX = boxX + boxSize + 5;
+      }
+      pdf.setTextColor(255, 255, 255);
+      pdf.setFontSize(15);
+      pdf.setFont('helvetica', 'bold');
+      pdf.text('RAJALAKSHMY ASSOCIATES', headerTextX, 12);
+      pdf.setFontSize(9.5);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text('Customer Complete Profile & Dossier', headerTextX, 19);
+      pdf.setFontSize(8.5);
+      pdf.text(`Exported: ${formatDate(new Date().toISOString())}`, pageWidth - margin, 19, { align: 'right' });
+
+      let cursorY = 36;
+
+      const addSectionTitle = (title) => {
+        if (cursorY > pageHeight - 28) {
+          pdf.addPage();
+          cursorY = 16;
+        }
+        pdf.setTextColor(95, 2, 22);
+        pdf.setFontSize(11);
+        pdf.setFont('helvetica', 'bold');
+        pdf.text(title, margin, cursorY);
+        cursorY += 3;
+      };
+
+      // 1. Customer Profile & Contact Information
+      addSectionTitle('1. Customer Profile & Contact Information');
+      const profileRows = [
+        ['Customer Name', customer.name || 'N/A', 'Customer ID', customer.customerId || customer.id || 'N/A'],
+        ['Database ID', customer.databaseId || 'N/A', 'Type / Partition', `${customer.databaseType || '—'} / ${customer.customerType || '—'}`],
+        ['Primary Mobile', formatMobileNumber(customer.mobile) || 'N/A', 'Date of Birth', resolvedDob ? formatDate(resolvedDob) : 'N/A'],
+        ['Business / Enterprise', resolvedBusiness || 'N/A', 'PAN Card Number', customer.panNumber || customer.pan || 'Not Verified'],
+        ['Location / City & State', [resolvedCity, customer.state].filter(Boolean).join(', ') || 'N/A', 'Assigned Executive', customer.assignedName || 'General Pool'],
+        ['Calling / Flow Status', customer.callingStatus || customer.status || 'Active', 'Registered Date', customer.createdAt ? formatDate(customer.createdAt) : 'N/A'],
+        ['Lead Source', customer.source || 'N/A', 'Reference From', customer.referenceFrom || 'N/A'],
+        ['Registered Address', resolvedAddress || 'N/A', 'Profile Remarks', customer.remarks || '—']
+      ];
+
+      autoTable(pdf, {
+        startY: cursorY,
+        body: profileRows,
+        theme: 'grid',
+        margin: { left: margin, right: margin },
+        styles: { fontSize: 8.5, cellPadding: 2.2, textColor: [30, 41, 59] },
+        columnStyles: {
+          0: { fontStyle: 'bold', fillColor: [248, 250, 252], cellWidth: 36 },
+          1: { cellWidth: 55 },
+          2: { fontStyle: 'bold', fillColor: [248, 250, 252], cellWidth: 36 },
+          3: { cellWidth: 55 }
+        }
+      });
+      cursorY = pdf.lastAutoTable.finalY + 8;
+
+      // 2. Bank Syndication & Loan Specifications
+      addSectionTitle(`2. Bank Syndication & Loan Specifications (${linkedBankLogins.length})`);
+      if (linkedBankLogins.length > 0) {
+        autoTable(pdf, {
+          startY: cursorY,
+          head: [['File #', 'Bank Name', 'Bank ID', 'Loan Type', 'Amount', 'Rate', 'Login Date', 'Status', 'RM / Remarks']],
+          body: linkedBankLogins.map((b, idx) => [
+            b.fileNumber ? `#${b.fileNumber}` : `#${idx + 1}`,
+            b.bankName || 'N/A',
+            b.bankId || '—',
+            b.loanType || '—',
+            b.loanAmount ? `Rs. ${Number(b.loanAmount).toLocaleString('en-IN')}` : '—',
+            b.interestRate ? `${b.interestRate}%` : '—',
+            b.loginDate ? formatDate(b.loginDate) : '—',
+            b.status || 'In Progress',
+            [b.assignedRMName, b.remarks].filter(Boolean).join(' • ') || '—'
+          ]),
+          theme: 'striped',
+          margin: { left: margin, right: margin },
+          headStyles: { fillColor: [95, 2, 22], textColor: 255, fontSize: 8 },
+          styles: { fontSize: 7.8, cellPadding: 2 }
+        });
+        cursorY = pdf.lastAutoTable.finalY + 8;
+      } else {
+        pdf.setTextColor(100, 116, 139);
+        pdf.setFontSize(8.5);
+        pdf.setFont('helvetica', 'italic');
+        pdf.text('No bank login records found.', margin, cursorY + 3);
+        cursorY += 10;
+      }
+
+      // 3. Service History
+      const services = customer.services || [];
+      addSectionTitle(`3. Service History (${services.length})`);
+      if (services.length > 0) {
+        autoTable(pdf, {
+          startY: cursorY,
+          head: [['Service Name / Type', 'Status', 'Requested Date', 'Details', 'Remarks']],
+          body: services.map(s => [
+            s.serviceName || '—',
+            s.status || 'In Review',
+            formatDate(s.requestDate || s.createdAt) || '—',
+            s.details || '—',
+            s.remarks || '—'
+          ]),
+          theme: 'striped',
+          margin: { left: margin, right: margin },
+          headStyles: { fillColor: [95, 2, 22], textColor: 255, fontSize: 8 },
+          styles: { fontSize: 8, cellPadding: 2 }
+        });
+        cursorY = pdf.lastAutoTable.finalY + 8;
+      } else {
+        pdf.setTextColor(100, 116, 139);
+        pdf.setFontSize(8.5);
+        pdf.setFont('helvetica', 'italic');
+        pdf.text('No service history recorded.', margin, cursorY + 3);
+        cursorY += 10;
+      }
+
+      // 4. Call & Telecalling History
+      addSectionTitle(`4. Call & Telecalling History (${customerCalls.length})`);
+      if (customerCalls.length > 0) {
+        autoTable(pdf, {
+          startY: cursorY,
+          head: [['Date', 'Time', 'Caller', 'Outcome', 'Reminder Date', 'Remarks']],
+          body: customerCalls.map(c => [
+            formatDate(c.callDate || c.calledAt) || '—',
+            c.callTime || '—',
+            c.callerName || c.employeeName || '—',
+            c.outcome || '—',
+            c.reminderDate ? formatDate(c.reminderDate) : '—',
+            c.remarks || '—'
+          ]),
+          theme: 'striped',
+          margin: { left: margin, right: margin },
+          headStyles: { fillColor: [95, 2, 22], textColor: 255, fontSize: 8 },
+          styles: { fontSize: 7.8, cellPadding: 2 }
+        });
+        cursorY = pdf.lastAutoTable.finalY + 8;
+      } else {
+        pdf.setTextColor(100, 116, 139);
+        pdf.setFontSize(8.5);
+        pdf.setFont('helvetica', 'italic');
+        pdf.text('No telecalling logs recorded.', margin, cursorY + 3);
+        cursorY += 10;
+      }
+
+      // 5. KYC & Verification Documents (+ Uploaded Images if any)
+      const docs = customer.documents || [];
+      addSectionTitle(`5. KYC & Verification Documents (${docs.length})`);
+      if (docs.length > 0) {
+        autoTable(pdf, {
+          startY: cursorY,
+          head: [['#', 'Category', 'Document Name / Label', 'Size', 'Upload Date']],
+          body: docs.map((d, idx) => [
+            idx + 1,
+            d.category || '—',
+            d.docTitle || d.name || '—',
+            d.size || '—',
+            formatDate(d.uploadDate) || '—'
+          ]),
+          theme: 'striped',
+          margin: { left: margin, right: margin },
+          headStyles: { fillColor: [95, 2, 22], textColor: 255, fontSize: 8 },
+          styles: { fontSize: 8, cellPadding: 2 }
+        });
+        cursorY = pdf.lastAutoTable.finalY + 8;
+
+        // Embed uploaded images and PDF pages when available
+        const resolvedVisuals = await Promise.all(
+          docs.map(async (d) => ({
+            doc: d,
+            pages: await fetchDocumentPagesForPdf({ customerId: customer.id, doc: d })
+          }))
+        );
+        const visualEntries = resolvedVisuals.filter((item) => item.pages.length > 0);
+
+        if (visualEntries.length > 0) {
+          addSectionTitle('Uploaded Documents & Attachments');
+          for (const { doc: d, pages } of visualEntries) {
+            for (const pg of pages) {
+              const maxImgW = contentWidth;
+              const maxImgH = pageHeight - margin * 2 - 20;
+              const ratio = Math.min(maxImgW / pg.width, maxImgH / pg.height, 1);
+              const drawW = pg.width * ratio;
+              const drawH = pg.height * ratio;
+
+              if (cursorY + drawH + 16 > pageHeight - margin) {
+                pdf.addPage();
+                cursorY = 16;
+              }
+
+              pdf.setTextColor(51, 65, 85);
+              pdf.setFontSize(8.5);
+              pdf.setFont('helvetica', 'bold');
+              const label = `${d.category || 'Document'} — ${d.docTitle || d.name}${pg.pageLabel ? ` (${pg.pageLabel})` : ''}`;
+              pdf.text(label, margin, cursorY);
+              cursorY += 3;
+
+              pdf.setDrawColor(203, 213, 225);
+              pdf.rect(margin, cursorY, drawW, drawH);
+              pdf.addImage(pg.dataUrl, pg.format, margin, cursorY, drawW, drawH);
+              cursorY += drawH + 8;
+            }
+          }
+        }
+      } else {
+        pdf.setTextColor(100, 116, 139);
+        pdf.setFontSize(8.5);
+        pdf.setFont('helvetica', 'italic');
+        pdf.text('No KYC documents uploaded.', margin, cursorY + 3);
+      }
+
+      const safeName = String(customer.name || 'Customer').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const idTag = customer.customerId || customer.id || 'PROFILE';
+      pdf.save(`${safeName}_${idTag}_Profile.pdf`);
+      showToast('Customer PDF exported successfully', 'success');
+    } catch (err) {
+      console.error('Customer PDF export failed:', err);
+      showToast('Failed to export customer PDF', 'error');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/65 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
@@ -1224,19 +1475,31 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between bg-slate-50 px-6 py-3 border-t border-slate-200">
-          <button
-            type="button"
-            onClick={() => setShowLifecycleModal(true)}
-            className="rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 px-4 py-2 text-xs font-bold text-amber-950 transition flex items-center gap-1.5"
-          >
-            <History className="w-3.5 h-3.5 text-amber-900" />
-            <span>Full Lifecycle & Audit Trail</span>
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-6 py-3 border-t border-slate-200">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLifecycleModal(true)}
+              className="rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 px-4 py-2 text-xs font-bold text-amber-950 transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <History className="w-3.5 h-3.5 text-amber-900" />
+              <span>Full Lifecycle & Audit Trail</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportCustomerPdf}
+              disabled={isExportingPdf}
+              className="rounded-xl bg-burgundy-900 hover:bg-burgundy-800 disabled:opacity-60 px-4 py-2 text-xs font-bold text-white shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileDown className="w-3.5 h-3.5 text-gold-400" />
+              <span>{isExportingPdf ? 'Exporting PDF...' : 'Export PDF'}</span>
+            </button>
+          </div>
 
           <button
             onClick={onClose}
-            className="rounded-xl bg-slate-200 hover:bg-slate-300 px-5 py-2 text-xs font-semibold text-slate-800 transition"
+            className="rounded-xl bg-slate-200 hover:bg-slate-300 px-5 py-2 text-xs font-semibold text-slate-800 transition cursor-pointer"
           >
             Close Window
           </button>
