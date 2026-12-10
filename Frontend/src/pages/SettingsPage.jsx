@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
 import { formatMobileNumber, sanitizeMobileInput } from '../utils/formatters';
 import {
   User,
@@ -173,6 +174,21 @@ export const SettingsPage = () => {
         showToast('Failed to save to database: ' + (err.message || 'Error'), 'error');
       } finally {
         setSaving(false);
+      }
+    }
+  };
+
+  const handleStartEdit = async () => {
+    setIsEditing(true);
+    setShowPassword(true);
+    if (currentUser?.id) {
+      try {
+        const res = await api.users.getById(currentUser.id);
+        if (res?.success && res?.data?.password !== undefined) {
+          setProfileForm(prev => ({ ...prev, password: res.data.password || '' }));
+        }
+      } catch {
+        // Keep current form password if fetch fails
       }
     }
   };
@@ -457,7 +473,7 @@ export const SettingsPage = () => {
           {!isEditing ? (
             <button
               type="button"
-              onClick={() => setIsEditing(true)}
+              onClick={handleStartEdit}
               className="inline-flex items-center gap-2 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 px-6 py-2.5 text-xs font-bold text-white shadow-md transition"
             >
               <Edit3 className="w-4 h-4 text-gold-300" />

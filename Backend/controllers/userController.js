@@ -44,7 +44,10 @@ const userController = {
     try {
       const user = await userModel.getById(req.params.id);
       if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-      const { password: _, ...userSafe } = user;
+      const { password, active_session_id: _, ...userSafe } = user;
+      if (req.user?.id && String(req.user.id).toLowerCase() === String(user.id).toLowerCase()) {
+        userSafe.password = password || '';
+      }
       return res.json({ success: true, data: userSafe });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
