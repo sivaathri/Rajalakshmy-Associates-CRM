@@ -166,6 +166,7 @@ export const BankLoginPage = () => {
   const [bankName, setBankName] = useState('');
   const [bankId, setBankId] = useState('');
   const [loanType, setLoanType] = useState('Personal Loan');
+  const [customLoanType, setCustomLoanType] = useState('');
   const [loanAmount, setLoanAmount] = useState('');
   const [interestRate, setInterestRate] = useState('');
   const [loginDate, setLoginDate] = useState(new Date().toISOString().split('T')[0]);
@@ -262,6 +263,7 @@ export const BankLoginPage = () => {
     setBankName('');
     setBankId('');
     setLoanType('Personal Loan');
+    setCustomLoanType('');
     setLoanAmount('');
     setInterestRate('');
     setInitialNotes('');
@@ -729,6 +731,12 @@ export const BankLoginPage = () => {
       }
     }
 
+    const finalLoanType = loanType === 'Other' ? customLoanType.trim() : loanType;
+    if (!finalLoanType) {
+      showToast('Please enter the Loan Type', 'error');
+      return;
+    }
+
     const digits = customerMobile.replace(/\D/g, '').slice(-10);
     const formattedMobile = `+91 ${digits}`;
 
@@ -745,7 +753,7 @@ export const BankLoginPage = () => {
       bankName: bankName.trim(),
       bankId: bankId.trim(),
       interestRate: interestRate.trim(),
-      loanType,
+      loanType: finalLoanType,
       loanAmount: loanAmount.trim(),
       loginDate,
       notes: initialNotes.trim() || `Submitted file to ${bankName}`,
@@ -774,6 +782,7 @@ export const BankLoginPage = () => {
     setBankName('');
     setBankId('');
     setLoanType('Personal Loan');
+    setCustomLoanType('');
     setLoanAmount('');
     setInterestRate('');
     setInitialNotes('');
@@ -1861,7 +1870,7 @@ export const BankLoginPage = () => {
                           disabled={profileLocks.name}
                           placeholder={profileLocks.name ? '' : 'e.g. S. Ramanathan'}
                           value={customerName}
-                          onChange={(e) => setCustomerName(e.target.value)}
+                          onChange={(e) => setCustomerName(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                           className={`w-full text-xs rounded-xl border py-2 px-3 transition focus:outline-none ${
                             profileLocks.name
                               ? 'bg-slate-100/90 text-slate-700 border-slate-200 cursor-not-allowed select-none font-medium'
@@ -1902,7 +1911,7 @@ export const BankLoginPage = () => {
                           disabled={profileLocks.business}
                           placeholder={profileLocks.business ? '' : 'e.g. Ramanathan Silks & Exports'}
                           value={customerBusiness}
-                          onChange={(e) => setCustomerBusiness(e.target.value)}
+                          onChange={(e) => setCustomerBusiness(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                           className={`w-full text-xs rounded-xl border py-2 px-3 transition focus:outline-none ${
                             profileLocks.business
                               ? 'bg-slate-100/90 text-slate-700 border-slate-200 cursor-not-allowed select-none font-medium'
@@ -1921,7 +1930,7 @@ export const BankLoginPage = () => {
                           disabled={profileLocks.city}
                           placeholder={profileLocks.city ? '' : 'Enter city'}
                           value={customerCity}
-                          onChange={(e) => setCustomerCity(e.target.value)}
+                          onChange={(e) => setCustomerCity(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                           className={`w-full text-xs rounded-xl border py-2 px-3 transition focus:outline-none ${
                             profileLocks.city
                               ? 'bg-slate-100/90 text-slate-700 border-slate-200 cursor-not-allowed select-none font-medium'
@@ -1969,7 +1978,7 @@ export const BankLoginPage = () => {
                           list="bank-suggestions"
                           placeholder="e.g. State Bank of India, HDFC..."
                           value={bankName}
-                          onChange={(e) => setBankName(e.target.value)}
+                          onChange={(e) => setBankName(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                           className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
                         />
                         <datalist id="bank-suggestions">
@@ -1995,9 +2004,9 @@ export const BankLoginPage = () => {
                         <input
                           type="text"
                           required
-                          placeholder="e.g. SBI-CH-88219 / Ref No."
+                          placeholder="e.g. SBICH88219"
                           value={bankId}
-                          onChange={(e) => setBankId(e.target.value)}
+                          onChange={(e) => setBankId(e.target.value.replace(/[^A-Za-z0-9\s]/g, ''))}
                           className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
                         />
                       </div>
@@ -2010,7 +2019,10 @@ export const BankLoginPage = () => {
                         </label>
                         <select
                           value={loanType}
-                          onChange={(e) => setLoanType(e.target.value)}
+                          onChange={(e) => {
+                            setLoanType(e.target.value);
+                            if (e.target.value !== 'Other') setCustomLoanType('');
+                          }}
                           className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 bg-white focus:outline-none focus:border-burgundy-800"
                         >
                           <option value="Personal Loan">Personal Loan</option>
@@ -2018,7 +2030,18 @@ export const BankLoginPage = () => {
                           <option value="Housing Loan">Housing Loan</option>
                           <option value="Mortgage Loan (LAP)">Mortgage Loan (LAP)</option>
                           <option value="Used Car Loans & Commercial Vehicle Refinance">Used Car Loans & Commercial Vehicle Refinance</option>
+                          <option value="Other">Other</option>
                         </select>
+                        {loanType === 'Other' && (
+                          <input
+                            type="text"
+                            required
+                            placeholder="Enter Loan Type manually"
+                            value={customLoanType}
+                            onChange={(e) => setCustomLoanType(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
+                            className="mt-2 w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 bg-white"
+                          />
+                        )}
                       </div>
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -2026,10 +2049,11 @@ export const BankLoginPage = () => {
                         </label>
                         <input
                           type="text"
+                          inputMode="numeric"
                           required
-                          placeholder="e.g. 25,00,000 or 25 Lakhs"
+                          placeholder="e.g. 2500000"
                           value={loanAmount}
-                          onChange={(e) => setLoanAmount(e.target.value)}
+                          onChange={(e) => setLoanAmount(e.target.value.replace(/\D/g, ''))}
                           className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
                         />
                       </div>
