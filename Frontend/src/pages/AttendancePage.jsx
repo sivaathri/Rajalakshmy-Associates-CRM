@@ -732,7 +732,7 @@ export const AttendancePage = ({ initialTab }) => {
       'Date (DD-MM-YYYY)': a.date,
       'Employee ID': a.employeeId,
       'Employee Name': a.employeeName,
-      'Role': a.role,
+      'Role': a.employeeRole || a.role || currentUser?.role || '-',
       'In Time': formatTimeNoSeconds(a.inTime),
       'Status': a.status,
       'Punch Mode': a.punchMode || 'Web In-Punch'
@@ -1284,7 +1284,7 @@ export const AttendancePage = ({ initialTab }) => {
                           </td>
                           <td className="px-4 py-3">
                             <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                              {item.role}
+                              {item.employeeRole || item.role || currentUser?.role || '-'}
                             </span>
                           </td>
                           <td className="px-4 py-3 font-mono font-bold text-emerald-800">

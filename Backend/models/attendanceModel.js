@@ -5,6 +5,7 @@ const normalizeAttendance = (row) => {
   const inTs = row.inTimestamp ? Number(row.inTimestamp) : null;
   return {
     ...row,
+    role: row.role || row.employeeRole || '',
     inTimestamp: inTs,
     punchedAt: inTs,
     punchedAtIso: inTs ? new Date(inTs).toISOString() : null
@@ -70,7 +71,7 @@ const attendanceModel = {
         [punchInTime, punchTimestamp, finalRemarks, existing[0].id]
       );
       const rows = await query(`SELECT * FROM attendance WHERE id = ?`, [existing[0].id]);
-      return rows[0];
+      return normalizeAttendance(rows[0]);
     } else {
       await query(
         `INSERT INTO attendance (id, employeeId, employeeName, employeeRole, date, inTime, inTimestamp, status, remarks, method)
@@ -78,7 +79,7 @@ const attendanceModel = {
         [id, employeeId, employeeName, employeeRole || null, date, punchInTime, punchTimestamp, finalRemarks]
       );
       const rows = await query(`SELECT * FROM attendance WHERE id = ?`, [id]);
-      return rows[0];
+      return normalizeAttendance(rows[0]);
     }
   },
 
