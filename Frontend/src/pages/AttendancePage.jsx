@@ -393,6 +393,21 @@ export const AttendancePage = ({ initialTab }) => {
     }
   }, [leaveStartDate, leaveEndDate, isHalfDay, holidays]);
 
+  const resetLeaveModalForm = () => {
+    setLeaveReason('');
+    setLeaveType('Casual Leave (CL)');
+    setIsHalfDay(false);
+    setHalfDaySession('First Half');
+    setLeaveStartDate(todayIso);
+    setLeaveEndDate(todayIso);
+    setLeaveDaysCount(1);
+  };
+
+  const closeLeaveModal = () => {
+    resetLeaveModalForm();
+    setShowRequestModal(false);
+  };
+
   // Submit Leave Requisition
   const handleSubmitLeaveRequest = (e) => {
     e.preventDefault();
@@ -413,14 +428,7 @@ export const AttendancePage = ({ initialTab }) => {
       reason: leaveReason
     });
 
-    setShowRequestModal(false);
-    setLeaveReason('');
-    setLeaveType('Casual Leave (CL)');
-    setIsHalfDay(false);
-    setHalfDaySession('First Half');
-    setLeaveStartDate(todayIso);
-    setLeaveEndDate(todayIso);
-    setLeaveDaysCount(1);
+    closeLeaveModal();
   };
 
   // Leave filters (Default to current month)
@@ -550,6 +558,19 @@ export const AttendancePage = ({ initialTab }) => {
     d.setDate(d.getDate() - 1);
     return d.toISOString().split('T')[0];
   }, []);
+
+  const resetRegularizeModalForm = () => {
+    setRegMissedDate(defaultMissedDate);
+    setRegExpectedInTime('09:30 AM');
+    setRegReason('Whole Day Field Visit');
+    setRegCustomReason('');
+    setRegRemarks('');
+  };
+
+  const closeRegularizeModal = () => {
+    resetRegularizeModalForm();
+    setShowRegularizeModal(false);
+  };
 
   const [regMissedDate, setRegMissedDate] = useState(defaultMissedDate);
   const [regExpectedInTime, setRegExpectedInTime] = useState('09:30 AM');
@@ -715,10 +736,7 @@ export const AttendancePage = ({ initialTab }) => {
     });
 
     if (created) {
-      setShowRegularizeModal(false);
-      setRegRemarks('');
-      setRegCustomReason('');
-      setRegReason('Whole Day Field Visit');
+      closeRegularizeModal();
       if (activeTab === 'leaves') {
         setActiveSubTab('regularizations');
       }
@@ -2338,7 +2356,7 @@ export const AttendancePage = ({ initialTab }) => {
                       className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition active:scale-98 cursor-pointer self-start sm:self-auto"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>+ Regularize Missed Day</span>
+                      <span>Regularize Missed Day</span>
                     </button>
                   </div>
 
@@ -2507,7 +2525,7 @@ export const AttendancePage = ({ initialTab }) => {
               </div>
               <button
                 type="button"
-                onClick={() => setShowRequestModal(false)}
+                onClick={closeLeaveModal}
                 className="p-1 rounded-lg text-white/80 hover:bg-white/10 transition"
               >
                 <X className="w-5 h-5" />
@@ -2676,7 +2694,7 @@ export const AttendancePage = ({ initialTab }) => {
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setShowRequestModal(false)}
+                  onClick={closeLeaveModal}
                   className="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold transition cursor-pointer"
                 >
                   Cancel
@@ -2848,7 +2866,7 @@ export const AttendancePage = ({ initialTab }) => {
               </div>
               <button
                 type="button"
-                onClick={() => setShowRegularizeModal(false)}
+                onClick={closeRegularizeModal}
                 className="p-1 rounded-lg text-white/80 hover:bg-white/10 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -2954,7 +2972,7 @@ export const AttendancePage = ({ initialTab }) => {
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setShowRegularizeModal(false)}
+                  onClick={closeRegularizeModal}
                   className="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold transition cursor-pointer text-xs"
                 >
                   Cancel
