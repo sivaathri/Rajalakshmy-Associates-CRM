@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
 import { CheckCircle2, MapPin, Search, Eye, Users, RotateCcw, RefreshCw, PhoneOff, XCircle, Clock } from 'lucide-react';
 import { Pagination } from '../components/common/Pagination';
 import { FadeArc } from '../components/common/FadeArc';
 import { NumberLifecycleModal } from '../components/common/NumberLifecycleModal';
-import { formatDate, formatMobileNumber, getStatusBadgeClass } from '../utils/formatters';
+import { formatDate, formatMobileNumber, getStatusBadgeClass, matchesMobileSearch } from '../utils/formatters';
 import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
@@ -16,8 +16,11 @@ export const OkFieldVisitsPage = () => {
   const { customers, bankLogins = [], leads = [], refreshMenuData } = useCRM();
 
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'OK' | 'Field Visit' | 'Not Attend' | 'No Need' | 'Reminder'
+  const [bankStatusFilter, setBankStatusFilter] = useState('All'); // 'All' | 'Pending Docs' | 'Documents Collected' | 'In Progress' | 'Disbursed' | 'Rejected'
+  const [bankPage, setBankPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [allContacts, setAllContacts] = useState([]);
   const [counts, setCounts] = useState({ ok: 0, fieldVisit: 0, notAttend: 0, noNeed: 0, reminder: 0, total: 0 });
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -27,10 +30,15 @@ export const OkFieldVisitsPage = () => {
     }
   }, [location.state]);
 
+  useEffect(() => {
+    setBankPage(1);
+  }, [statusFilter, bankStatusFilter, searchTerm]);
+
   const loadCounts = useCallback(async () => {
     try {
       const res = await api.customers.getAll({ callingStatus: 'ok_field_visit' });
       if (res?.success && Array.isArray(res.data)) {
+        setAllContacts(res.data);
         const ok = res.data.filter(c => c.callingStatus === 'OK').length;
         const fieldVisit = res.data.filter(c => c.callingStatus === 'Field Visit').length;
         const notAttend = res.data.filter(c => c.callingStatus === 'Not Attend').length;
@@ -43,11 +51,11 @@ export const OkFieldVisitsPage = () => {
 
   useEffect(() => {
     loadCounts();
-  }, [loadCounts, customers.length]);
+  }, [loadCounts, customers.length, bankLogins.length, leads.length]);
 
   useEffect(() => {
     let timer = null;
-    const unsub = subscribeLiveDomains(['customers'], () => {
+    const unsub = subscribeLiveDomains(['customers', 'bankLogins', 'leads'], () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => loadCounts(), 150);
     });
@@ -82,6 +90,59 @@ export const OkFieldVisitsPage = () => {
     syncKey: `${customers.length}:${bankLogins.length}`,
     domains: ['customers', 'bankLogins', 'leads']
   });
+
+  const getBankStatusKey = useCallback((item) => {
+    const label = resolveContactFlowStatus(item, bankLogins, leads).label || '';
+    if (label === 'Disbursed') return 'Disbursed';
+    if (label.startsWith('Bank Login')) return 'In Progress';
+    if (label === 'Rejected') return 'Rejected';
+    if (label === 'Documents Collected') return 'Documents Collected';
+    return 'Pending Docs';
+  }, [bankLogins, leads]);
+
+  const bankStatusCounts = useMemo(() => {
+    const base = statusFilter === 'All'
+      ? allContacts
+      : allContacts.filter(c => c.callingStatus === statusFilter);
+    const result = { total: base.length, pendingDocs: 0, docsCollected: 0, inProgress: 0, disbursed: 0, rejected: 0 };
+    base.forEach((item) => {
+      const key = getBankStatusKey(item);
+      if (key === 'Pending Docs') result.pendingDocs++;
+      else if (key === 'Documents Collected') result.docsCollected++;
+      else if (key === 'In Progress') result.inProgress++;
+      else if (key === 'Disbursed') result.disbursed++;
+      else if (key === 'Rejected') result.rejected++;
+    });
+    return result;
+  }, [allContacts, statusFilter, getBankStatusKey]);
+
+  const filteredByBankStatus = useMemo(() => {
+    if (bankStatusFilter === 'All') return [];
+    const q = searchTerm.trim().toLowerCase();
+    return allContacts.filter((item) => {
+      if (statusFilter !== 'All' && item.callingStatus !== statusFilter) return false;
+      if (getBankStatusKey(item) !== bankStatusFilter) return false;
+      if (q) {
+        const matchText =
+          (item.name || '').toLowerCase().includes(q) ||
+          (item.id || '').toLowerCase().includes(q) ||
+          (item.customerId || '').toLowerCase().includes(q) ||
+          (item.databaseId || '').toLowerCase().includes(q) ||
+          matchesMobileSearch(item.mobile, q) ||
+          matchesMobileSearch(item.altMobile, q);
+        if (!matchText) return false;
+      }
+      return true;
+    });
+  }, [allContacts, statusFilter, bankStatusFilter, searchTerm, getBankStatusKey]);
+
+  const isBankFilterActive = bankStatusFilter !== 'All';
+  const displayedContacts = isBankFilterActive
+    ? filteredByBankStatus.slice((bankPage - 1) * itemsPerPage, bankPage * itemsPerPage)
+    : paginatedContacts;
+  const displayedTotalContacts = isBankFilterActive ? filteredByBankStatus.length : serverTotalContacts;
+  const displayedCurrentPage = isBankFilterActive ? bankPage : currentPage;
+  const handleDisplayedPageChange = isBankFilterActive ? setBankPage : setCurrentPage;
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -233,19 +294,19 @@ export const OkFieldVisitsPage = () => {
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap">
           {[
-            { id: 'All', label: `All (${totalPositiveCount})` },
-            { id: 'OK', label: `OK (${okCount})` },
-            { id: 'Field Visit', label: `Field Visit (${fieldVisitCount})` },
-            { id: 'Not Attend', label: `Not Attend (${notAttendCount})` },
-            { id: 'No Need', label: `No Need (${noNeedCount})` },
-            { id: 'Reminder', label: `Reminder (${reminderCount})` }
+            { id: 'All', label: `All (${bankStatusCounts.total})` },
+            { id: 'Pending Docs', label: `Pending Docs (${bankStatusCounts.pendingDocs})` },
+            { id: 'Documents Collected', label: `Documents Collected (${bankStatusCounts.docsCollected})` },
+            { id: 'In Progress', label: `Bank Login (In Progress) (${bankStatusCounts.inProgress})` },
+            { id: 'Disbursed', label: `Disbursed (${bankStatusCounts.disbursed})` },
+            { id: 'Rejected', label: `Rejected (${bankStatusCounts.rejected})` }
           ].map(tab => (
             <button
               key={tab.id}
               type="button"
-              onClick={() => setStatusFilter(tab.id)}
+              onClick={() => setBankStatusFilter(tab.id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                statusFilter === tab.id
+                bankStatusFilter === tab.id
                   ? 'bg-burgundy-900 text-white border-burgundy-900 shadow-sm'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
               }`}
@@ -266,11 +327,12 @@ export const OkFieldVisitsPage = () => {
               className="w-full text-xs rounded-xl border border-slate-300 py-1.5 pl-8 pr-3 focus:outline-none focus:border-burgundy-800"
             />
           </div>
-          {(statusFilter !== 'All' || searchTerm) && (
+          {(statusFilter !== 'All' || bankStatusFilter !== 'All' || searchTerm) && (
             <button
               type="button"
               onClick={() => {
                 setStatusFilter('All');
+                setBankStatusFilter('All');
                 setSearchTerm('');
               }}
               className="flex items-center gap-1 rounded-xl border border-rose-700 bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition cursor-pointer"
@@ -301,15 +363,15 @@ export const OkFieldVisitsPage = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {paginatedContacts.length === 0 ? (
+              {displayedContacts.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="px-4 py-12 text-center text-xs text-slate-400 italic">
                     No OK or Field Visit contacts found matching your filters.
                   </td>
                 </tr>
               ) : (
-                paginatedContacts.map((item, idx) => {
-                  const slNo = (currentPage - 1) * itemsPerPage + idx + 1;
+                displayedContacts.map((item, idx) => {
+                  const slNo = (displayedCurrentPage - 1) * itemsPerPage + idx + 1;
                   const createdByLabel = item.submittedByName || item.createdByName || 'Database Import';
                   const createdDateLabel = item.submissionDate || item.createdAt;
                   const actionedByLabel = item.actionedByName || item.assignedName || item.lastActionedByName || '-';
@@ -402,10 +464,10 @@ export const OkFieldVisitsPage = () => {
         </div>
 
         <Pagination
-          currentPage={currentPage}
-          totalItems={serverTotalContacts}
+          currentPage={displayedCurrentPage}
+          totalItems={displayedTotalContacts}
           itemsPerPage={itemsPerPage}
-          onPageChange={setCurrentPage}
+          onPageChange={handleDisplayedPageChange}
           loading={loading}
           summaryLabel="contacts"
         />
