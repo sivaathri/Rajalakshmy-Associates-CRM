@@ -5,6 +5,8 @@ const mapResignation = (row) => {
   if (!row) return null;
   return {
     ...row,
+    role: row.role || row.employeeRole || '',
+    department: row.department || '',
     lastWorkingDate: row.lastWorkingDate || row.expectedLastWorkingDate || '',
     reviewedBy: row.reviewedBy || row.actionedBy || ''
   };
@@ -12,12 +14,35 @@ const mapResignation = (row) => {
 
 const resignationModel = {
   async getAll() {
-    const rows = await query(`SELECT * FROM resignations ORDER BY createdAt DESC`);
+    const rows = await query(
+      `SELECT r.*, u.department AS department
+       FROM resignations r
+       LEFT JOIN users u ON u.id = r.employeeId
+       ORDER BY r.createdAt DESC`
+    );
+    return rows.map(mapResignation);
+  },
+
+  async getByEmployee(employeeId) {
+    const rows = await query(
+      `SELECT r.*, u.department AS department
+       FROM resignations r
+       LEFT JOIN users u ON u.id = r.employeeId
+       WHERE r.employeeId = ?
+       ORDER BY r.createdAt DESC`,
+      [employeeId]
+    );
     return rows.map(mapResignation);
   },
 
   async getById(id) {
-    const rows = await query(`SELECT * FROM resignations WHERE id = ? LIMIT 1`, [id]);
+    const rows = await query(
+      `SELECT r.*, u.department AS department
+       FROM resignations r
+       LEFT JOIN users u ON u.id = r.employeeId
+       WHERE r.id = ? LIMIT 1`,
+      [id]
+    );
     return mapResignation(rows[0] || null);
   },
 

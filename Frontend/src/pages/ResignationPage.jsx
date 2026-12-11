@@ -123,8 +123,10 @@ export const ResignationPage = () => {
                       <span className="text-[10px] text-slate-400 font-mono block">{r.employeeId}</span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="font-semibold text-slate-800">{r.role}</span>
-                      <span className="text-[10px] text-slate-500 block">{r.department}</span>
+                      <span className="font-semibold text-slate-800">{r.employeeRole || r.role || currentUser?.role || '-'}</span>
+                      {(r.department || currentUser?.department) && (
+                        <span className="text-[10px] text-slate-500 block">{r.department || currentUser?.department}</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 font-medium">{formatDate(r.resignationDate)}</td>
                     <td className="px-4 py-3 font-medium">{formatDate(r.lastWorkingDate || r.expectedLastWorkingDate)}</td>
