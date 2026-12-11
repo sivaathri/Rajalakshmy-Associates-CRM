@@ -49,6 +49,18 @@ const getDefaultDocNameForIndex = (index) => {
   return defaults[index - 1] || 'Others';
 };
 
+const createInitialDocRows = () => ([
+  {
+    id: 'row-1',
+    category: 'KYC 1',
+    docName: 'Aadhaar Card',
+    customDocName: '',
+    file: null,
+    fileName: '',
+    fileSize: ''
+  }
+]);
+
 export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', defaultType = 'known' }) => {
   const { addCustomer, customers } = useCRM();
   const { currentUser, showToast } = useAuth();
@@ -93,33 +105,46 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
   }, [customers]);
 
   const [customerId, setCustomerId] = useState(nextCustomerId);
+  // Dynamic Document Rows state (Sl. No, Category, Doc Name dropdown, Custom Name if Others, File, Actions)
+  const [docRows, setDocRows] = useState(createInitialDocRows);
 
-  // Sync when modal opens or nextCustomerId updates
+  const resetForm = React.useCallback(() => {
+    setCustomerType(defaultType);
+    setDatabaseType(defaultDatabase);
+    setName('');
+    setMobile('');
+    setBusiness('');
+    setAddress('');
+    setState('Puducherry');
+    setCity('');
+    setFormErrors({});
+    setDocRows(createInitialDocRows());
+  }, [defaultType, defaultDatabase]);
+
+  // Reset form fields and document rows whenever the modal opens
+  React.useEffect(() => {
+    if (isOpen) {
+      resetForm();
+    }
+  }, [isOpen, resetForm]);
+
+  // Sync customerId when modal opens or nextCustomerId updates
   React.useEffect(() => {
     if (isOpen) {
       setCustomerId(nextCustomerId);
-      setFormErrors({});
     }
   }, [nextCustomerId, isOpen]);
+
+  const handleClose = () => {
+    resetForm();
+    onClose();
+  };
 
   // Check if current entered customerId is unique
   const isIdUnique = React.useMemo(() => {
     if (!customerId || !customerId.trim()) return false;
     return !customers.some(c => c.id?.toLowerCase() === customerId.trim().toLowerCase());
   }, [customerId, customers]);
-
-  // Dynamic Document Rows state (Sl. No, Category, Doc Name dropdown, Custom Name if Others, File, Actions)
-  const [docRows, setDocRows] = useState([
-    {
-      id: 'row-1',
-      category: 'KYC 1',
-      docName: 'Aadhaar Card',
-      customDocName: '',
-      file: null,
-      fileName: '',
-      fileSize: ''
-    }
-  ]);
 
   if (!isOpen) return null;
 
@@ -214,12 +239,16 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     }
     if (!business.trim()) {
       errors.business = 'Business / Occupation is required';
+    } else if (!/^[A-Za-z][A-Za-z\s.&,'/-]*$/.test(business.trim())) {
+      errors.business = 'Please enter a valid Business / Occupation (letters only, no numbers)';
     }
     if (!state) {
       errors.state = 'State is required';
     }
     if (!city.trim()) {
       errors.city = 'City / District is required';
+    } else if (!/^[A-Za-z][A-Za-z\s.-]*$/.test(city.trim())) {
+      errors.city = 'Please enter a valid City / District (letters only, no numbers)';
     }
     if (!address.trim()) {
       errors.address = 'Registered Street Address is required';
@@ -298,7 +327,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       services: []
     });
 
-    onClose();
+    handleClose();
   };
 
   return createPortal(
@@ -318,7 +347,8 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
             </div>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleClose}
             className="rounded-lg p-1.5 text-white/70 hover:bg-white/10 hover:text-white transition"
           >
             <X className="w-5 h-5" />
@@ -433,7 +463,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                 value={business}
                 onChange={(e) => {
                   clearFieldError('business');
-                  setBusiness(e.target.value);
+                  setBusiness(e.target.value.replace(/[^A-Za-z\s.&,'/-]/g, ''));
                 }}
                 className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none ${
                   formErrors.business
@@ -482,7 +512,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                 value={city}
                 onChange={(e) => {
                   clearFieldError('city');
-                  setCity(e.target.value);
+                  setCity(e.target.value.replace(/[^A-Za-z\s.-]/g, ''));
                 }}
                 className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none ${
                   formErrors.city
@@ -698,7 +728,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
           <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100 bg-white shrink-0">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800"
             >
               Cancel
