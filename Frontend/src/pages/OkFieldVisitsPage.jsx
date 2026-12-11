@@ -382,14 +382,13 @@ export const OkFieldVisitsPage = () => {
                       <td className="px-4 py-3 font-semibold text-slate-700">{slNo}</td>
                       <td className="px-4 py-3">
                         <div className="font-bold text-slate-900">{item.name || 'Unnamed Contact'}</div>
-                        <div className="flex items-center gap-1.5 text-[10px] font-mono mt-0.5">
-                          <span className="text-slate-400">{item.databaseId || item.id}</span>
-                          {item.customerId && (
+                        {item.customerId && (
+                          <div className="flex items-center gap-1.5 text-[10px] font-mono mt-0.5">
                             <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
                               {item.customerId}
                             </span>
-                          )}
-                        </div>
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-mono font-semibold text-slate-900">
                         {formatMobileNumber(item.mobile)}
