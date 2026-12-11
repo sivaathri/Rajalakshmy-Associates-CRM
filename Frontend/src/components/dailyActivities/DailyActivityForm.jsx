@@ -13,7 +13,8 @@ export const DailyActivityForm = () => {
   const { addDailyActivity, processBulkExcelImport, customers = [], activities = [], leads = [] } = useCRM();
   const { currentUser, showToast } = useAuth();
 
-  const [customerType, setCustomerType] = useState('known'); // 'known' | 'unknown'
+  const [customerType, setCustomerType] = useState('known'); // 'known' | 'unknown' | 'open_source'
+  const [openSourceType, setOpenSourceType] = useState(''); // '' | 'known' | 'unknown'
   const [customerName, setCustomerName] = useState('');
   const [mobile, setMobile] = useState('');
   const [business, setBusiness] = useState('');
@@ -79,10 +80,12 @@ export const DailyActivityForm = () => {
         const ws = wb.Sheets[wsname];
         const rawData = XLSX.utils.sheet_to_json(ws);
 
-        // Guarantee all imported records are tagged as Open Source
+        // Guarantee all imported records are tagged as Open Source and selected Known/Unknown classification
+        const resolvedType = openSourceType || (customerType === 'unknown' ? 'unknown' : 'known');
         const mappedData = rawData.map(r => ({
           ...r,
-          Source: 'Open Source'
+          Source: 'Open Source',
+          Type: resolvedType
         }));
 
         const result = processBulkExcelImport(mappedData);
@@ -254,11 +257,11 @@ export const DailyActivityForm = () => {
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
             Classification Type <span className="text-rose-500">*</span>
           </label>
-          <div className="grid grid-cols-2 gap-3 max-w-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl">
             <button
               type="button"
               onClick={() => setCustomerType('known')}
-              className={`flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold transition border ${
+              className={`flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold transition border cursor-pointer ${
                 customerType === 'known'
                   ? 'border-burgundy-800 bg-burgundy-50 text-burgundy-950 ring-2 ring-burgundy-800/10'
                   : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -271,7 +274,7 @@ export const DailyActivityForm = () => {
             <button
               type="button"
               onClick={() => setCustomerType('unknown')}
-              className={`flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold transition border ${
+              className={`flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold transition border cursor-pointer ${
                 customerType === 'unknown'
                   ? 'border-burgundy-800 bg-burgundy-50 text-burgundy-950 ring-2 ring-burgundy-800/10'
                   : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -280,10 +283,27 @@ export const DailyActivityForm = () => {
               <Tag className="w-4 h-4 text-amber-700" />
               <span>Unknown / Lead</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setCustomerType('open_source');
+                setOpenSourceType('');
+              }}
+              className={`flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold transition border cursor-pointer ${
+                customerType === 'open_source'
+                  ? 'border-blue-700 bg-blue-50 text-blue-950 ring-2 ring-blue-700/10'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <FileSpreadsheet className="w-4 h-4 text-blue-700" />
+              <span>Open Source</span>
+            </button>
           </div>
         </div>
 
         {/* Dynamic Fields */}
+        {customerType !== 'open_source' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Customer Name (Shown for Known) */}
           {customerType === 'known' ? (
@@ -432,9 +452,10 @@ export const DailyActivityForm = () => {
             </div>
           )}
         </div>
+        )}
 
         {/* Conditional Bulk Upload Option for Open Source (Requirement 1) */}
-        {source === 'Open Source' && (
+        {(customerType === 'open_source' || source === 'Open Source') && (
           <div className="rounded-xl border-2 border-dashed border-blue-300 bg-blue-50/60 p-4 space-y-3 animate-fade-in">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -461,7 +482,40 @@ export const DailyActivityForm = () => {
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="space-y-2 pt-1">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-blue-950">
+                Select Known or Unknown <span className="text-rose-600">*</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOpenSourceType('known')}
+                  className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold border transition cursor-pointer ${
+                    openSourceType === 'known'
+                      ? 'border-burgundy-800 bg-burgundy-50 text-burgundy-950 ring-2 ring-burgundy-800/15'
+                      : 'border-blue-200 bg-white text-slate-700 hover:bg-blue-50'
+                  }`}
+                >
+                  <User className="w-3.5 h-3.5 text-burgundy-800" />
+                  <span>Known</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpenSourceType('unknown')}
+                  className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold border transition cursor-pointer ${
+                    openSourceType === 'unknown'
+                      ? 'border-amber-700 bg-amber-50 text-amber-950 ring-2 ring-amber-600/15'
+                      : 'border-blue-200 bg-white text-slate-700 hover:bg-blue-50'
+                  }`}
+                >
+                  <Tag className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Unknown</span>
+                </button>
+              </div>
+            </div>
+
+            {openSourceType && (
+            <div className="flex flex-wrap items-center gap-3 pt-1 animate-fade-in">
               <input
                 type="file"
                 ref={fileInputRef}
@@ -472,11 +526,17 @@ export const DailyActivityForm = () => {
               <button
                 type="button"
                 disabled={isBulkParsing}
-                onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-2 text-xs font-bold text-white shadow-sm transition disabled:opacity-50"
+                onClick={() => {
+                  if (!openSourceType) {
+                    showToast('Please select Known or Unknown first.', 'error');
+                    return;
+                  }
+                  fileInputRef.current?.click();
+                }}
+                className="flex items-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-2 text-xs font-bold text-white shadow-sm transition disabled:opacity-50 cursor-pointer"
               >
                 <UploadCloud className="w-4 h-4" />
-                <span>{isBulkParsing ? 'Parsing Excel...' : 'Choose Excel File to Bulk Upload'}</span>
+                <span>{isBulkParsing ? 'Parsing Excel...' : `Choose Excel File to Bulk Upload (${openSourceType === 'known' ? 'Known' : 'Unknown'})`}</span>
               </button>
 
               {bulkFile && (
@@ -485,6 +545,7 @@ export const DailyActivityForm = () => {
                 </span>
               )}
             </div>
+            )}
 
             {bulkResult && (
               <div className="p-3 bg-white rounded-xl border border-blue-200 text-xs space-y-1.5 animate-fade-in">
@@ -504,6 +565,7 @@ export const DailyActivityForm = () => {
         )}
 
         {/* Submit Bar */}
+        {customerType !== 'open_source' && (
         <div className="flex items-center justify-end pt-3 border-t border-slate-100">
           <button
             type="submit"
@@ -514,6 +576,7 @@ export const DailyActivityForm = () => {
             <span>{isSubmitting ? 'Saving to Database...' : 'Submit Daily Field Activity'}</span>
           </button>
         </div>
+        )}
       </form>
     </div>
   );
