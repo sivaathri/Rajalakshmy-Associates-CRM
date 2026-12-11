@@ -105,10 +105,16 @@ const userModel = {
     const values = [];
 
     for (const key of Object.keys(fields)) {
-      if (allowed.includes(key)) {
-        updates.push(`${key} = ?`);
-        values.push(fields[key]);
+      if (!allowed.includes(key)) continue;
+      if (key === 'password') {
+        const cleanPwd = typeof fields.password === 'string' ? fields.password.trim() : '';
+        if (!cleanPwd) continue;
+        updates.push('password = ?');
+        values.push(cleanPwd);
+        continue;
       }
+      updates.push(`${key} = ?`);
+      values.push(fields[key]);
     }
 
     // Handle avatar image update into MySQL binary BLOB & data URL

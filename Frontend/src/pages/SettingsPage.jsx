@@ -134,12 +134,12 @@ export const SettingsPage = () => {
       errors.mobile = 'Please enter a valid 10-digit Mobile Number';
     }
     const trimmedPassword = String(profileForm.password || '').trim();
-    if (!trimmedPassword) {
-      errors.password = 'Password is required';
-    } else if (/\s/.test(profileForm.password)) {
-      errors.password = 'Password cannot contain spaces';
-    } else if (trimmedPassword.length < 6) {
-      errors.password = 'Password must be at least 6 characters long';
+    if (trimmedPassword) {
+      if (/\s/.test(profileForm.password)) {
+        errors.password = 'Password cannot contain spaces';
+      } else if (trimmedPassword.length < 6) {
+        errors.password = 'Password must be at least 6 characters long';
+      }
     }
 
     if (Object.keys(errors).length > 0) {
