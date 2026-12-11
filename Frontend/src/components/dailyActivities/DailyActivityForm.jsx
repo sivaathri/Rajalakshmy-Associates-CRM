@@ -30,37 +30,40 @@ export const DailyActivityForm = () => {
   const [bulkResult, setBulkResult] = useState(null);
 
   const handleDownloadSample = () => {
-    const sampleRows = [
-      {
-        "Customer Name": "Senthil Murugan Traders",
-        "Mobile Number": "9840199881",
-        "Business": "Spices Wholesale",
-        "State": "Tamil Nadu",
-        "Type": "known",
-        "Source": "Open Source"
-      },
-      {
-        "Customer Name": "Unknown / Retail",
-        "Mobile Number": "9841288771",
-        "Business": "Hardware Store",
-        "State": "Tamil Nadu",
-        "Type": "unknown",
-        "Source": "Open Source"
-      },
-      {
-        "Customer Name": "Sri Lakshmi Silks",
-        "Mobile Number": "9842511223",
-        "Business": "Textiles Retail",
-        "State": "Tamil Nadu",
-        "Type": "known",
-        "Source": "Open Source"
-      }
-    ];
+    const isUnknownSample = openSourceType === 'unknown';
+    const sampleRows = isUnknownSample
+      ? [
+          {
+            "Sl. No.": 1,
+            "Mobile Number": "9841288771",
+            "Business / Occupation": "Hardware Store"
+          },
+          {
+            "Sl. No.": 2,
+            "Mobile Number": "9842511223",
+            "Business / Occupation": "Textiles Retail"
+          }
+        ]
+      : [
+          {
+            "Sl. No.": 1,
+            "Customer / Proprietor Name": "Senthil Murugan Traders",
+            "Mobile Number": "9840199881",
+            "Business / Occupation": "Spices Wholesale"
+          },
+          {
+            "Sl. No.": 2,
+            "Customer / Proprietor Name": "Sri Lakshmi Silks",
+            "Mobile Number": "9842511223",
+            "Business / Occupation": "Textiles Retail"
+          }
+        ];
 
     const ws = XLSX.utils.json_to_sheet(sampleRows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "OpenSourceLeads");
-    XLSX.writeFile(wb, "Open_Source_Bulk_Upload_Sample.xlsx");
+    XLSX.writeFile(wb, isUnknownSample ? "Open_Source_Unknown_Sample.xlsx" : "Open_Source_Known_Sample.xlsx");
+    showToast('Sample Excel template downloaded', 'success');
   };
 
   const handleBulkUpload = (e) => {
@@ -90,7 +93,16 @@ export const DailyActivityForm = () => {
 
         const result = processBulkExcelImport(mappedData);
         setBulkResult(result);
-        showToast(`Bulk Excel imported: ${result.importedCount} new leads added to Open Source Database!`, 'success');
+        if (result?.importedCount > 0) {
+          result.commitImport?.();
+        } else {
+          showToast(
+            result?.duplicateCount > 0
+              ? `All ${result.duplicateCount} number(s) already exist in the database.`
+              : 'No valid 10-digit mobile numbers found in the uploaded file.',
+            'info'
+          );
+        }
       } catch (err) {
         showToast("Failed to parse Excel file. Please ensure it is a valid .xlsx or .xls file.", 'error');
         console.error(err);

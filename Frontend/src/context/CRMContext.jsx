@@ -1916,8 +1916,8 @@ export const CRMProvider = ({ children }) => {
       const isValidMobile = tenDigit.length === 10;
       const isDuplicate = isValidMobile && existingMobiles.has(tenDigit);
 
-      const name = row.Name || row.name || row['Customer Name'] || (row.Type === 'unknown' ? 'Unknown / Lead' : `Customer ${idx + 1}`);
-      const business = row.Business || row.business || row['Occupation'] || 'Commercial Trader';
+      const name = row['Customer / Proprietor Name'] || row['Customer Name'] || row['Proprietor Name'] || row.Name || row.name || (row.Type === 'unknown' ? 'Unknown / Lead' : `Customer ${idx + 1}`);
+      const business = row['Business / Occupation'] || row.Business || row.business || row['Occupation'] || 'Commercial Trader';
       const state = row.State || row.state || 'Tamil Nadu';
       const source = row.Source || row.source || 'Bills';
       const type = (row.Type || row.type || (name.toLowerCase().includes('unknown') ? 'unknown' : 'known')).toLowerCase();
@@ -1962,6 +1962,9 @@ export const CRMProvider = ({ children }) => {
 
     return {
       previewList,
+      importedCount,
+      duplicateCount,
+      invalidCount,
       summary: {
         total: rawRows.length,
         imported: importedCount,
