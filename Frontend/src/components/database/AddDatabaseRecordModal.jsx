@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
@@ -50,7 +50,7 @@ export const AddDatabaseRecordModal = ({
 
   const cleanEnteredMobile = mobile.replace(/\D/g, '').slice(-10);
 
-  const resetForm = React.useCallback(() => {
+  const resetForm = useCallback(() => {
     setCustomerType(defaultType || 'known');
     setName('');
     setMobile('');
