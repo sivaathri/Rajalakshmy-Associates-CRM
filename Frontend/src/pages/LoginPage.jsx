@@ -176,7 +176,7 @@ export const LoginPage = () => {
                   placeholder="Password"
                   value={password}
                   onChange={(e) => {
-                    setPassword(e.target.value);
+                    setPassword(e.target.value.replace(/\s+/g, ''));
                     if (error) setError('');
                     if (sessionAlert) dismissSessionAlert();
                   }}

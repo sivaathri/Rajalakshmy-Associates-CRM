@@ -127,6 +127,9 @@ const userController = {
       if (!password || String(password).trim().length < 6) {
         return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
       }
+      if (/\s/.test(String(password))) {
+        return res.status(400).json({ success: false, message: 'Password cannot contain spaces.' });
+      }
       const mob10 = clean10Mobile(mobile);
       if (mob10.length === 10) {
         const existingUsers = await userModel.getAll();
@@ -155,6 +158,9 @@ const userController = {
       }
       if (password !== undefined && String(password).trim() !== '' && String(password).trim().length < 6) {
         return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+      }
+      if (password !== undefined && String(password) !== '' && /\s/.test(String(password))) {
+        return res.status(400).json({ success: false, message: 'Password cannot contain spaces.' });
       }
       if (mobile !== undefined) {
         const mob10 = clean10Mobile(mobile);

@@ -1534,7 +1534,7 @@ export const UserManagementPage = () => {
                       value={formData.password}
                       onChange={(e) => {
                         clearFieldError('password');
-                        setFormData({ ...formData, password: e.target.value });
+                        setFormData({ ...formData, password: e.target.value.replace(/\s+/g, '') });
                       }}
                       className={`w-full pl-9 pr-3 py-2 rounded-xl border font-mono text-xs focus:outline-none focus:ring-2 ${
                         formErrors.password ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
