@@ -99,6 +99,7 @@ const regularizationController = {
     try {
       await regularizationModel.delete(req.params.id);
       emitEvent('regularization:deleted', { id: req.params.id });
+      await notificationModel.deleteByEntity('regularization', req.params.id);
       return res.json({ success: true, message: 'Regularization request removed' });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

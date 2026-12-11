@@ -80,6 +80,7 @@ const resignationController = {
     try {
       await resignationModel.delete(req.params.id);
       emitEvent('resignation:deleted', { id: req.params.id });
+      await notificationModel.deleteByEntity('resignation', req.params.id);
       return res.json({ success: true, message: 'Resignation record removed' });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

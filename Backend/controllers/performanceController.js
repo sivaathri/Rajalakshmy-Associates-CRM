@@ -80,6 +80,7 @@ const performanceController = {
     try {
       await performanceModel.delete(req.params.id);
       emitEvent('performance:deleted', { id: req.params.id });
+      await notificationModel.deleteByEntity('performance', req.params.id);
       return res.json({ success: true, message: 'Proposal record removed' });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

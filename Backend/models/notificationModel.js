@@ -204,9 +204,9 @@ const notificationModel = {
     }
   },
 
-  async getForUser(userId, limit = 150) {
+  async getForUser(userId, limit = 250) {
     if (!userId) return [];
-    const safeLimit = Math.max(1, Math.min(500, Number(limit) || 150));
+    const safeLimit = Math.max(1, Math.min(500, Number(limit) || 250));
     const rows = await query(
       `SELECT * FROM notifications WHERE userId = ? AND (isDismissed IS NULL OR isDismissed = 0) ORDER BY createdAt DESC LIMIT ${safeLimit}`,
       [userId]
@@ -506,6 +506,19 @@ const notificationModel = {
             createdAt: p.createdAt || p.caseDate || todayIso
           });
         }
+
+        // Remove stale pending-approval notifications whose underlying records were already resolved or deleted
+        await query(
+          `DELETE FROM notifications
+           WHERE userId = ? AND (
+             (entityType = 'leave' AND notifKey LIKE 'notif-leave-%' AND notifKey NOT LIKE 'notif-leave-status-%' AND entityId NOT IN (SELECT id FROM leaves WHERE status = 'Pending Approval'))
+             OR (entityType = 'regularization' AND notifKey LIKE 'notif-reg-%' AND notifKey NOT LIKE 'notif-reg-status-%' AND entityId NOT IN (SELECT id FROM attendance_regularizations WHERE status = 'Pending Approval'))
+             OR (entityType = 'advance' AND notifKey LIKE 'notif-adv-%' AND notifKey NOT LIKE 'notif-adv-stat-%' AND notifKey NOT LIKE 'notif-adv-paid%' AND notifKey NOT LIKE 'notif-adv-payout-%' AND entityId NOT IN (SELECT id FROM advance_amounts WHERE status = 'Pending Approval'))
+             OR (entityType = 'resignation' AND notifKey LIKE 'notif-res-%' AND notifKey NOT LIKE 'notif-res-stat-%' AND entityId NOT IN (SELECT id FROM resignations WHERE status = 'Pending Approval'))
+             OR (entityType = 'performance' AND notifKey LIKE 'notif-case-%' AND notifKey NOT LIKE 'notif-case-appr-%' AND notifKey NOT LIKE 'notif-case-rej-%' AND entityId NOT IN (SELECT id FROM performance_cases WHERE status = 'Pending Approval'))
+           )`,
+          [userId]
+        ).catch(() => {});
       }
 
       if (roleLower === 'ops' || roleLower === 'operations') {

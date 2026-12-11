@@ -185,6 +185,8 @@ const advanceController = {
     try {
       await advanceModel.delete(req.params.id);
       emitEvent('advance:deleted', { id: req.params.id });
+      await notificationModel.deleteByEntity('advance', req.params.id);
+      await notificationModel.deleteByEntity('advance_payout', req.params.id);
       return res.json({ success: true, message: 'Advance request removed' });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
