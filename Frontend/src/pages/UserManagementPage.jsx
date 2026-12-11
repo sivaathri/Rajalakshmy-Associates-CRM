@@ -78,7 +78,7 @@ export const UserManagementPage = () => {
   const monthStartIso = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-01`;
   const [startDateFilter, setStartDateFilter] = useState(monthStartIso);
   const [endDateFilter, setEndDateFilter] = useState(todayIso);
-  const [datePreset, setDatePreset] = useState('month'); // 'month' | 'custom'
+  const [datePreset, setDatePreset] = useState('month'); // '7days' | '30days' | 'month' | 'all' | 'custom'
   const [categoryFilter, setCategoryFilter] = useState('All'); // 'All' | 'Phone Call' | 'Field Activity' | 'Bank File Login' | 'Attendance Punch'
   const [actionSearch, setActionSearch] = useState('');
 
@@ -86,13 +86,33 @@ export const UserManagementPage = () => {
   const applyDatePreset = (preset) => {
     setDatePreset(preset);
     const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const toLocalIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const todayStr = toLocalIso(now);
 
-    if (preset === 'month') {
+    if (preset === '7days') {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 6);
+      setStartDateFilter(toLocalIso(start));
+      setEndDateFilter(todayStr);
+    } else if (preset === '30days') {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 29);
+      setStartDateFilter(toLocalIso(start));
+      setEndDateFilter(todayStr);
+    } else if (preset === 'month') {
       const startOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
       setStartDateFilter(startOfMonth);
       setEndDateFilter(todayStr);
+    } else if (preset === 'all') {
+      setStartDateFilter('');
+      setEndDateFilter('');
     }
+  };
+
+  const resetDossierFilters = () => {
+    applyDatePreset('month');
+    setCategoryFilter('All');
+    setActionSearch('');
   };
 
   // Filtered employees in Search Dossier view
@@ -508,7 +528,6 @@ export const UserManagementPage = () => {
       case 'RM':
         return 'bg-emerald-100 text-emerald-900 border-emerald-200';
       case 'Sales Manager':
-      case 'Sales Executive':
         return 'bg-amber-100 text-amber-900 border-amber-200';
       case 'Ops':
         return 'bg-indigo-100 text-indigo-900 border-indigo-200';
@@ -861,16 +880,19 @@ export const UserManagementPage = () => {
                     </p>
                   </div>
 
-                  {/* Preset Pills */}
+                  {/* Preset Pills & Reset */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     {[
-                      { id: 'month', label: 'This Month' }
+                      { id: '7days', label: 'Last 7 Days' },
+                      { id: '30days', label: 'Last 30 Days' },
+                      { id: 'month', label: 'This Month' },
+                      { id: 'all', label: 'All Time' }
                     ].map(p => (
                       <button
                         key={p.id}
                         type="button"
                         onClick={() => applyDatePreset(p.id)}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                        className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                           datePreset === p.id
                             ? 'bg-burgundy-900 text-white shadow-xs'
                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -879,6 +901,17 @@ export const UserManagementPage = () => {
                         {p.label}
                       </button>
                     ))}
+                    {(datePreset !== 'month' || categoryFilter !== 'All' || actionSearch.trim()) && (
+                      <button
+                        type="button"
+                        onClick={resetDossierFilters}
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 transition shadow-xs cursor-pointer"
+                        title="Reset filters to This Month"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Reset</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1122,7 +1155,6 @@ export const UserManagementPage = () => {
                   <option value="Manager">Manager</option>
                   <option value="RM">RM (Relationship Manager)</option>
                   <option value="Sales Manager">Sales Manager</option>
-                  <option value="Sales Executive">Sales Executive</option>
                   <option value="Ops">Ops</option>
                 </select>
               </div>
@@ -1357,9 +1389,6 @@ export const UserManagementPage = () => {
                         suggestedDept = 'Telecalling & Client Relations';
                       } else if (newRole === 'Sales Manager') {
                         suggestedTitle = 'Field Sales Manager';
-                        suggestedDept = 'Field Sales & Acquisitions';
-                      } else if (newRole === 'Sales Executive') {
-                        suggestedTitle = 'Field Sales Executive';
                         suggestedDept = 'Field Sales & Acquisitions';
                       } else if (newRole === 'Ops') {
                         suggestedTitle = 'CRM Database & Ops Executive';

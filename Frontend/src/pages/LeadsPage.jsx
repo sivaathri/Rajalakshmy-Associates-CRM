@@ -774,7 +774,7 @@ export const LeadsPage = () => {
                 paginatedLeads.map((lead, idx) => {
                   const slNo = (currentPage - 1) * itemsPerPage + idx + 1;
                   const isAssignedToMe = lead.assignedToId === currentUser?.id;
-                  const isSalesManager = lead.assignedToRole === 'Sales Manager' || lead.assignedToRole === 'Sales Executive';
+                  const isSalesManager = lead.assignedToRole === 'Sales Manager';
                   const isAssigned = Boolean(
                     (lead.assignedToId && String(lead.assignedToId).trim() !== '') ||
                     (lead.assignedToName && String(lead.assignedToName).trim() !== '' && lead.assignedToName !== 'Unassigned')
