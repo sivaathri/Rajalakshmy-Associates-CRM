@@ -1894,9 +1894,13 @@ export const CRMProvider = ({ children }) => {
 
   // Bulk Excel import processor with mobile validation and duplicate detection
   const processBulkExcelImport = (rawRows) => {
-    const existingMobiles = new Set(
-      customers.map(c => (c.mobile || '').replace(/\D/g, '').slice(-10))
-    );
+    const existingMobiles = new Set();
+    customers.forEach(c => {
+      const m1 = (c.mobile || '').replace(/\D/g, '').slice(-10);
+      const m2 = (c.altMobile || '').replace(/\D/g, '').slice(-10);
+      if (m1.length === 10) existingMobiles.add(m1);
+      if (m2.length === 10) existingMobiles.add(m2);
+    });
 
     let importedCount = 0;
     let duplicateCount = 0;

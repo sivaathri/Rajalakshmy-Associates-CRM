@@ -4,7 +4,7 @@ import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { formatMobileNumber } from '../../utils/formatters';
-import { PlusCircle, Building2, User, Phone, MapPin, Tag, Share2, UploadCloud, FileSpreadsheet, Download, CheckCircle, AlertTriangle } from 'lucide-react';
+import { PlusCircle, Building2, User, Phone, MapPin, Tag, Share2, UploadCloud, FileSpreadsheet, Download, CheckCircle, AlertTriangle, Trash2 } from 'lucide-react';
 
 const getClean10Digits = (num) => String(num || '').replace(/\D/g, '').slice(-10);
 const capitalizeWords = (str) => String(str || '').replace(/(^|\s)\S/g, (ch) => ch.toUpperCase());
@@ -28,42 +28,71 @@ export const DailyActivityForm = () => {
   const [bulkFile, setBulkFile] = useState(null);
   const [isBulkParsing, setIsBulkParsing] = useState(false);
   const [bulkResult, setBulkResult] = useState(null);
+  const [isBulkSaved, setIsBulkSaved] = useState(false);
 
   const handleDownloadSample = () => {
     const isUnknownSample = openSourceType === 'unknown';
-    const sampleRows = isUnknownSample
-      ? [
-          {
-            "Sl. No.": 1,
-            "Mobile Number": "9841288771",
-            "Business / Occupation": "Hardware Store"
-          },
-          {
-            "Sl. No.": 2,
-            "Mobile Number": "9842511223",
-            "Business / Occupation": "Textiles Retail"
-          }
-        ]
-      : [
-          {
-            "Sl. No.": 1,
-            "Customer / Proprietor Name": "Senthil Murugan Traders",
-            "Mobile Number": "9840199881",
-            "Business / Occupation": "Spices Wholesale"
-          },
-          {
-            "Sl. No.": 2,
-            "Customer / Proprietor Name": "Sri Lakshmi Silks",
-            "Mobile Number": "9842511223",
-            "Business / Occupation": "Textiles Retail"
-          }
-        ];
+    const hasUploadedRows = Array.isArray(bulkResult?.previewList) && bulkResult.previewList.length > 0;
+
+    const sampleRows = hasUploadedRows
+      ? bulkResult.previewList.map((row, idx) => (
+          isUnknownSample
+            ? {
+                "Sl. No.": idx + 1,
+                "Mobile Number": row.mobileFormatted || row.rawMobile || '',
+                "Business / Occupation": row.business || ''
+              }
+            : {
+                "Sl. No.": idx + 1,
+                "Customer / Proprietor Name": row.name || '',
+                "Mobile Number": row.mobileFormatted || row.rawMobile || '',
+                "Business / Occupation": row.business || ''
+              }
+        ))
+      : isUnknownSample
+        ? [
+            {
+              "Sl. No.": 1,
+              "Mobile Number": "9841288771",
+              "Business / Occupation": "Hardware Store"
+            },
+            {
+              "Sl. No.": 2,
+              "Mobile Number": "9842511223",
+              "Business / Occupation": "Textiles Retail"
+            }
+          ]
+        : [
+            {
+              "Sl. No.": 1,
+              "Customer / Proprietor Name": "Senthil Murugan Traders",
+              "Mobile Number": "9840199881",
+              "Business / Occupation": "Spices Wholesale"
+            },
+            {
+              "Sl. No.": 2,
+              "Customer / Proprietor Name": "Sri Lakshmi Silks",
+              "Mobile Number": "9842511223",
+              "Business / Occupation": "Textiles Retail"
+            }
+          ];
 
     const ws = XLSX.utils.json_to_sheet(sampleRows);
+    ws['!cols'] = isUnknownSample
+      ? [{ wch: 10 }, { wch: 18 }, { wch: 28 }]
+      : [{ wch: 10 }, { wch: 30 }, { wch: 18 }, { wch: 28 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "OpenSourceLeads");
-    XLSX.writeFile(wb, isUnknownSample ? "Open_Source_Unknown_Sample.xlsx" : "Open_Source_Known_Sample.xlsx");
-    showToast('Sample Excel template downloaded', 'success');
+    const outName = hasUploadedRows
+      ? (isUnknownSample ? "Open_Source_Unknown_Extracted.xlsx" : "Open_Source_Known_Extracted.xlsx")
+      : (isUnknownSample ? "Open_Source_Unknown_Sample.xlsx" : "Open_Source_Known_Sample.xlsx");
+    XLSX.writeFile(wb, outName);
+    showToast(
+      hasUploadedRows
+        ? 'Extracted Excel data downloaded in sample template format'
+        : 'Sample Excel template downloaded',
+      'success'
+    );
   };
 
   const handleBulkUpload = (e) => {
@@ -73,6 +102,7 @@ export const DailyActivityForm = () => {
     setBulkFile(file);
     setIsBulkParsing(true);
     setBulkResult(null);
+    setIsBulkSaved(false);
 
     const reader = new FileReader();
     reader.onload = (evt) => {
@@ -94,7 +124,7 @@ export const DailyActivityForm = () => {
         const result = processBulkExcelImport(mappedData);
         setBulkResult(result);
         if (result?.importedCount > 0) {
-          result.commitImport?.();
+          showToast(`Extracted ${result.importedCount} valid record(s). Click Save to save into database.`, 'info');
         } else {
           showToast(
             result?.duplicateCount > 0
@@ -111,6 +141,13 @@ export const DailyActivityForm = () => {
       }
     };
     reader.readAsBinaryString(file);
+    e.target.value = '';
+  };
+
+  const handleSaveBulkImport = () => {
+    if (!bulkResult || isBulkSaved || !(bulkResult.importedCount > 0)) return;
+    bulkResult.commitImport?.();
+    setIsBulkSaved(true);
   };
 
   const cleanEnteredMobile = getClean10Digits(mobile);
@@ -552,27 +589,167 @@ export const DailyActivityForm = () => {
               </button>
 
               {bulkFile && (
-                <span className="text-xs font-medium text-slate-700 bg-white px-2.5 py-1 rounded-md border border-slate-200">
-                  {bulkFile.name} ({(bulkFile.size / 1024).toFixed(1)} KB)
-                </span>
+                <div className="inline-flex items-center gap-2">
+                  <span className="text-xs font-medium text-slate-700 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+                    {bulkFile.name} ({(bulkFile.size / 1024).toFixed(1)} KB)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkFile(null);
+                      setBulkResult(null);
+                      setIsBulkSaved(false);
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                      showToast('Uploaded Excel file removed', 'info');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 text-xs font-bold text-rose-700 transition cursor-pointer"
+                    title="Remove uploaded Excel file"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Remove File</span>
+                  </button>
+                </div>
               )}
             </div>
             )}
 
-            {bulkResult && (
-              <div className="p-3 bg-white rounded-xl border border-blue-200 text-xs space-y-1.5 animate-fade-in">
-                <div className="flex items-center gap-2 font-bold text-emerald-800">
-                  <CheckCircle className="w-4 h-4 text-emerald-600" />
-                  <span>Successfully imported {bulkResult.importedCount} new lead(s) into Open Source!</span>
-                </div>
-                {bulkResult.duplicateCount > 0 && (
-                  <div className="flex items-center gap-2 text-amber-800 text-[11px]">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                    <span>{bulkResult.duplicateCount} existing telephone numbers skipped automatically.</span>
+            {bulkResult && (() => {
+              const allRows = Array.isArray(bulkResult.previewList) ? bulkResult.previewList : [];
+              const toSaveRows = allRows.filter(r => r.status === 'valid');
+              const skippedRows = allRows.filter(r => r.status !== 'valid');
+
+              return (
+                <div className="p-3.5 bg-white rounded-xl border border-blue-200 text-xs space-y-3 animate-fade-in">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className={`flex items-center gap-2 font-bold ${isBulkSaved ? 'text-emerald-800' : 'text-blue-900'}`}>
+                      <CheckCircle className={`w-4 h-4 ${isBulkSaved ? 'text-emerald-600' : 'text-blue-600'}`} />
+                      <span>
+                        {isBulkSaved
+                          ? `Saved ${toSaveRows.length} lead(s) to Database!`
+                          : `${toSaveRows.length} record(s) ready to save • ${skippedRows.length} skipped`}
+                      </span>
+                    </div>
                   </div>
-                )}
-              </div>
-            )}
+
+                  {/* 1. Data To Be Saved */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                        {isBulkSaved ? `Saved Records (${toSaveRows.length})` : `To Be Saved (${toSaveRows.length})`}
+                      </span>
+                    </div>
+                    {toSaveRows.length === 0 ? (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] text-slate-500 italic">
+                        No new records to save. All rows were skipped.
+                      </div>
+                    ) : (
+                      <div className="max-h-80 overflow-auto rounded-lg border border-emerald-200">
+                        <table className="w-full text-left text-[11px] text-slate-700">
+                          <thead className="bg-emerald-50 text-[10px] font-bold uppercase text-emerald-900 border-b border-emerald-200 sticky top-0">
+                            <tr>
+                              <th className="px-3 py-2">Sl. No.</th>
+                              {openSourceType !== 'unknown' && (
+                                <th className="px-3 py-2">Customer / Proprietor Name</th>
+                              )}
+                              <th className="px-3 py-2">Mobile Number</th>
+                              <th className="px-3 py-2">Business / Occupation</th>
+                              <th className="px-3 py-2">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-emerald-100/70">
+                            {toSaveRows.map((row, idx) => (
+                              <tr key={row.id || idx} className="hover:bg-emerald-50/40">
+                                <td className="px-3 py-1.5 font-mono text-slate-500">{idx + 1}</td>
+                                {openSourceType !== 'unknown' && (
+                                  <td className="px-3 py-1.5 font-semibold text-slate-800">{row.name}</td>
+                                )}
+                                <td className="px-3 py-1.5 font-mono">{row.mobileFormatted || row.rawMobile}</td>
+                                <td className="px-3 py-1.5">{row.business}</td>
+                                <td className="px-3 py-1.5">
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    {isBulkSaved ? 'Saved' : 'Ready to Save'}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 2. Skipped Data (Duplicates / Invalid) */}
+                  {skippedRows.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Skipped Data — Already in Database / Invalid ({skippedRows.length})</span>
+                      </div>
+                      <div className="max-h-72 overflow-auto rounded-lg border border-amber-200">
+                        <table className="w-full text-left text-[11px] text-slate-700">
+                          <thead className="bg-amber-50 text-[10px] font-bold uppercase text-amber-900 border-b border-amber-200 sticky top-0">
+                            <tr>
+                              <th className="px-3 py-2">Sl. No.</th>
+                              {openSourceType !== 'unknown' && (
+                                <th className="px-3 py-2">Customer / Proprietor Name</th>
+                              )}
+                              <th className="px-3 py-2">Mobile Number</th>
+                              <th className="px-3 py-2">Business / Occupation</th>
+                              <th className="px-3 py-2">Reason</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-amber-100/70">
+                            {skippedRows.map((row, idx) => (
+                              <tr key={row.id || idx} className="hover:bg-amber-50/40">
+                                <td className="px-3 py-1.5 font-mono text-slate-500">{idx + 1}</td>
+                                {openSourceType !== 'unknown' && (
+                                  <td className="px-3 py-1.5 font-semibold text-slate-800">{row.name}</td>
+                                )}
+                                <td className="px-3 py-1.5 font-mono">{row.mobileFormatted || row.rawMobile}</td>
+                                <td className="px-3 py-1.5">{row.business}</td>
+                                <td className="px-3 py-1.5">
+                                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                    row.status === 'duplicate'
+                                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                      : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                  }`}>
+                                    {row.status === 'duplicate' ? 'Duplicate in DB' : 'Invalid Mobile'}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                  {!isBulkSaved && toSaveRows.length > 0 && (
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBulkFile(null);
+                          setBulkResult(null);
+                          setIsBulkSaved(false);
+                        }}
+                        className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 transition cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveBulkImport}
+                        className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-1.5 text-xs font-bold text-white shadow-sm transition cursor-pointer"
+                      >
+                        <CheckCircle className="w-3.5 h-3.5" />
+                        <span>Save to Database ({toSaveRows.length})</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
 
