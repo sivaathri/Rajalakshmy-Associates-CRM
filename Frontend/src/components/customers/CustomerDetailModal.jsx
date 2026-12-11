@@ -166,6 +166,19 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
       ? `Other: ${docFileName.trim()}`
       : docCategory;
 
+    const existingDocs = customer.documents || [];
+    const isDuplicateDoc = existingDocs.some(d => {
+      if (!d) return false;
+      const sameFileName = String(d.name || '').trim().toLowerCase() === name.trim().toLowerCase();
+      const sameCat = String(d.category || '').trim().toLowerCase() === categoryLabel.trim().toLowerCase();
+      const sameTitle = String(d.docTitle || '').trim().toLowerCase() === docFileName.trim().toLowerCase();
+      return sameFileName || (sameCat && sameTitle);
+    });
+    if (isDuplicateDoc) {
+      showToast(`"${name}" (or a document with the same category & label) is already uploaded.`, 'error');
+      return;
+    }
+
     await addCustomerDocument(customer.id, {
       category: categoryLabel,
       name,
@@ -1197,15 +1210,15 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                     {customer.documents.map(doc => (
                       <div
                         key={doc.id}
-                        className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-sm hover:border-gold-300 transition"
+                        className="flex items-center justify-between gap-2 min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm hover:border-gold-300 transition"
                       >
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-burgundy-50 text-burgundy-800">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-burgundy-50 text-burgundy-800">
                             <FileText className="w-5 h-5" />
                           </div>
-                          <div>
-                            <div className="text-xs font-bold text-slate-800">{doc.name}</div>
-                            <div className="text-[10px] text-slate-500">
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold text-slate-800 truncate" title={doc.name}>{doc.name}</div>
+                            <div className="text-[10px] text-slate-500 truncate">
                               <span className="font-semibold text-burgundy-800 bg-burgundy-50 px-1.5 py-0.5 rounded border border-burgundy-100 mr-1.5">
                                 {doc.category}
                               </span>
@@ -1214,7 +1227,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => handlePreviewDoc(doc)}

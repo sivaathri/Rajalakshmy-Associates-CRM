@@ -1227,13 +1227,7 @@ export const CRMProvider = ({ children }) => {
           return c;
         }));
       }
-      const compressedNotice = savedDoc?.isCompressed || wasClientCompressed;
-      showToast(
-        compressedNotice
-          ? 'KYC document compressed & saved to MySQL binary storage'
-          : 'KYC document saved to MySQL binary storage',
-        'success'
-      );
+      showToast('KYC document uploaded successfully.', 'success');
       return savedDoc;
     } catch (err) {
       setCustomers(prev => prev.map(c =>
