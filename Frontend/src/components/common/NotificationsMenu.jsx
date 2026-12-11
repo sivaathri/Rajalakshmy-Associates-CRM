@@ -106,6 +106,11 @@ export const NotificationsMenu = () => {
     }
   };
 
+  // Reset active filter tab whenever the dropdown opens or closes
+  useEffect(() => {
+    setActiveFilter('all');
+  }, [isOpen]);
+
   // Close when clicking outside or pressing Escape
   useEffect(() => {
     const handleClickOutside = (e) => {
