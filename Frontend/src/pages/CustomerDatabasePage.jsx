@@ -945,14 +945,13 @@ export const CustomerDatabasePage = () => {
                         ) : (
                           <>
                             <div className="font-bold text-slate-900">{cust.name || 'Unnamed Prospect'}</div>
-                            <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-mono mt-0.5">
-                              <span className="text-slate-500">{cust.databaseId || cust.id}</span>
-                              {cust.customerId && (
+                            {cust.customerId && (
+                              <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-mono mt-0.5">
                                 <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
                                   {cust.customerId}
                                 </span>
-                              )}
-                            </div>
+                              </div>
+                            )}
                           </>
                         )}
                       </td>
