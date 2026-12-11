@@ -469,7 +469,18 @@ export const UserManagementPage = () => {
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
-      showToast(errors.id || errors.mobile || errors.name || errors.password || 'Please fill in all mandatory fields', 'error');
+      showToast(
+        errors.id ||
+        errors.role ||
+        errors.name ||
+        errors.title ||
+        errors.department ||
+        errors.mobile ||
+        errors.status ||
+        errors.password ||
+        'Please fill in all mandatory fields',
+        'error'
+      );
       return;
     }
 
