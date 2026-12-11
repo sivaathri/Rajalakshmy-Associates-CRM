@@ -362,14 +362,24 @@ export const ReportsPage = () => {
             <input
               type="date"
               value={customStart}
-              onChange={(e) => setCustomStart(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setCustomStart(val);
+                if (val && customEnd && customEnd < val) {
+                  setCustomEnd(val);
+                }
+              }}
               className="rounded-lg border border-slate-300 py-1 px-2"
             />
             <span className="text-slate-400">to</span>
             <input
               type="date"
+              min={customStart || undefined}
               value={customEnd}
-              onChange={(e) => setCustomEnd(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setCustomEnd(customStart && val && val < customStart ? customStart : val);
+              }}
               className="rounded-lg border border-slate-300 py-1 px-2"
             />
           </div>

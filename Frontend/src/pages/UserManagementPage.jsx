@@ -891,7 +891,11 @@ export const UserManagementPage = () => {
                       type="date"
                       value={startDateFilter}
                       onChange={(e) => {
-                        setStartDateFilter(e.target.value);
+                        const val = e.target.value;
+                        setStartDateFilter(val);
+                        if (val && endDateFilter && endDateFilter < val) {
+                          setEndDateFilter(val);
+                        }
                         setDatePreset('custom');
                       }}
                       className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
@@ -903,9 +907,11 @@ export const UserManagementPage = () => {
                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">To Date</label>
                     <input
                       type="date"
+                      min={startDateFilter || undefined}
                       value={endDateFilter}
                       onChange={(e) => {
-                        setEndDateFilter(e.target.value);
+                        const val = e.target.value;
+                        setEndDateFilter(startDateFilter && val && val < startDateFilter ? startDateFilter : val);
                         setDatePreset('custom');
                       }}
                       className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"

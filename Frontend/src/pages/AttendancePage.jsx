@@ -1205,14 +1205,26 @@ export const AttendancePage = ({ initialTab }) => {
                   <input
                     type="date"
                     value={dateRangeStart}
-                    onChange={(e) => { setDateRangeStart(e.target.value); setCurrentPage(1); }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDateRangeStart(val);
+                      if (val && dateRangeEnd && dateRangeEnd < val) {
+                        setDateRangeEnd(val);
+                      }
+                      setCurrentPage(1);
+                    }}
                     className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                   />
                   <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
                   <input
                     type="date"
+                    min={dateRangeStart || undefined}
                     value={dateRangeEnd}
-                    onChange={(e) => { setDateRangeEnd(e.target.value); setCurrentPage(1); }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDateRangeEnd(dateRangeStart && val && val < dateRangeStart ? dateRangeStart : val);
+                      setCurrentPage(1);
+                    }}
                     className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                   />
                 </div>
@@ -1581,14 +1593,24 @@ export const AttendancePage = ({ initialTab }) => {
                   <input
                     type="date"
                     value={leaveDateRangeStart}
-                    onChange={(e) => setLeaveDateRangeStart(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setLeaveDateRangeStart(val);
+                      if (val && leaveDateRangeEnd && leaveDateRangeEnd < val) {
+                        setLeaveDateRangeEnd(val);
+                      }
+                    }}
                     className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                   />
                   <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
                   <input
                     type="date"
+                    min={leaveDateRangeStart || undefined}
                     value={leaveDateRangeEnd}
-                    onChange={(e) => setLeaveDateRangeEnd(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setLeaveDateRangeEnd(leaveDateRangeStart && val && val < leaveDateRangeStart ? leaveDateRangeStart : val);
+                    }}
                     className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                   />
                 </div>
@@ -1820,14 +1842,24 @@ export const AttendancePage = ({ initialTab }) => {
                     <input
                       type="date"
                       value={leaveDateRangeStart}
-                      onChange={(e) => setLeaveDateRangeStart(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setLeaveDateRangeStart(val);
+                        if (val && leaveDateRangeEnd && leaveDateRangeEnd < val) {
+                          setLeaveDateRangeEnd(val);
+                        }
+                      }}
                       className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                     />
                     <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
                     <input
                       type="date"
+                      min={leaveDateRangeStart || undefined}
                       value={leaveDateRangeEnd}
-                      onChange={(e) => setLeaveDateRangeEnd(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setLeaveDateRangeEnd(leaveDateRangeStart && val && val < leaveDateRangeStart ? leaveDateRangeStart : val);
+                      }}
                       className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                     />
                   </div>
@@ -2134,14 +2166,24 @@ export const AttendancePage = ({ initialTab }) => {
                         <input
                           type="date"
                           value={regDateRangeStart}
-                          onChange={(e) => setRegDateRangeStart(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setRegDateRangeStart(val);
+                            if (val && regDateRangeEnd && regDateRangeEnd < val) {
+                              setRegDateRangeEnd(val);
+                            }
+                          }}
                           className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                         />
                         <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
                         <input
                           type="date"
+                          min={regDateRangeStart || undefined}
                           value={regDateRangeEnd}
-                          onChange={(e) => setRegDateRangeEnd(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setRegDateRangeEnd(regDateRangeStart && val && val < regDateRangeStart ? regDateRangeStart : val);
+                          }}
                           className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                         />
                       </div>
@@ -2330,14 +2372,24 @@ export const AttendancePage = ({ initialTab }) => {
                       <input
                         type="date"
                         value={regDateRangeStart}
-                        onChange={(e) => setRegDateRangeStart(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setRegDateRangeStart(val);
+                          if (val && regDateRangeEnd && regDateRangeEnd < val) {
+                            setRegDateRangeEnd(val);
+                          }
+                        }}
                         className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-amber-600 cursor-pointer"
                       />
                       <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
                       <input
                         type="date"
+                        min={regDateRangeStart || undefined}
                         value={regDateRangeEnd}
-                        onChange={(e) => setRegDateRangeEnd(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setRegDateRangeEnd(regDateRangeStart && val && val < regDateRangeStart ? regDateRangeStart : val);
+                        }}
                         className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-amber-600 cursor-pointer"
                       />
                     </div>

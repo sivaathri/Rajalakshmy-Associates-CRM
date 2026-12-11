@@ -751,7 +751,11 @@ export const CustomerDatabasePage = () => {
                     type="date"
                     value={startDate}
                     onChange={(e) => {
-                      setStartDate(e.target.value);
+                      const val = e.target.value;
+                      setStartDate(val);
+                      if (val && endDate && endDate < val) {
+                        setEndDate(val);
+                      }
                       setDatePreset('custom');
                     }}
                     className="w-full text-xs rounded-xl border border-slate-300 pl-8 pr-2 py-1.5 focus:outline-none focus:border-burgundy-800 bg-white"
@@ -764,9 +768,11 @@ export const CustomerDatabasePage = () => {
                   <Calendar className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
                   <input
                     type="date"
+                    min={startDate || undefined}
                     value={endDate}
                     onChange={(e) => {
-                      setEndDate(e.target.value);
+                      const val = e.target.value;
+                      setEndDate(startDate && val && val < startDate ? startDate : val);
                       setDatePreset('custom');
                     }}
                     className="w-full text-xs rounded-xl border border-slate-300 pl-8 pr-2 py-1.5 focus:outline-none focus:border-burgundy-800 bg-white"
