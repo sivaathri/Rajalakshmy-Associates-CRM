@@ -105,7 +105,7 @@ export const DailyActivityForm = () => {
     setIsBulkSaved(false);
 
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       try {
         const bstr = evt.target.result;
         const wb = XLSX.read(bstr, { type: 'binary' });
@@ -121,7 +121,24 @@ export const DailyActivityForm = () => {
           Type: resolvedType
         }));
 
-        const result = processBulkExcelImport(mappedData);
+        // Check live MySQL database (new_database, old_database, customers) for existing mobile numbers
+        const allMobiles10 = mappedData
+          .map(r => getClean10Digits(r.Mobile || r.mobile || r['Mobile Number'] || r['Phone'] || r['Contact'] || ''))
+          .filter(m => m.length === 10);
+
+        let dbDuplicateMobiles = [];
+        if (allMobiles10.length > 0) {
+          try {
+            const dupRes = await api.dailyActivities.checkBulkDuplicates(allMobiles10);
+            if (dupRes?.success && Array.isArray(dupRes.duplicateMobiles)) {
+              dbDuplicateMobiles = dupRes.duplicateMobiles;
+            }
+          } catch {
+            // Fall back to in-memory customers + activities check
+          }
+        }
+
+        const result = processBulkExcelImport(mappedData, dbDuplicateMobiles);
         setBulkResult(result);
         if (result?.importedCount > 0) {
           showToast(`Extracted ${result.importedCount} valid record(s). Click Save to save into database.`, 'info');
@@ -144,10 +161,15 @@ export const DailyActivityForm = () => {
     e.target.value = '';
   };
 
-  const handleSaveBulkImport = () => {
-    if (!bulkResult || isBulkSaved || !(bulkResult.importedCount > 0)) return;
-    bulkResult.commitImport?.();
-    setIsBulkSaved(true);
+  const handleSaveBulkImport = async () => {
+    if (!bulkResult || isBulkSaved || isBulkParsing || !(bulkResult.importedCount > 0)) return;
+    setIsBulkParsing(true);
+    try {
+      await bulkResult.commitImport?.();
+      setIsBulkSaved(true);
+    } finally {
+      setIsBulkParsing(false);
+    }
   };
 
   const cleanEnteredMobile = getClean10Digits(mobile);
@@ -574,15 +596,20 @@ export const DailyActivityForm = () => {
               />
               <button
                 type="button"
-                disabled={isBulkParsing}
+                disabled={isBulkParsing || Boolean(bulkFile)}
                 onClick={() => {
                   if (!openSourceType) {
                     showToast('Please select Known or Unknown first.', 'error');
                     return;
                   }
+                  if (bulkFile) {
+                    showToast('Only 1 file can be uploaded at a time. Remove the current file first.', 'info');
+                    return;
+                  }
                   fileInputRef.current?.click();
                 }}
-                className="flex items-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-2 text-xs font-bold text-white shadow-sm transition disabled:opacity-50 cursor-pointer"
+                title={bulkFile ? 'Only 1 file allowed. Remove the current file to upload another.' : 'Select 1 Excel/CSV file'}
+                className="flex items-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-2 text-xs font-bold text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <UploadCloud className="w-4 h-4" />
                 <span>{isBulkParsing ? 'Parsing Excel...' : `Choose Excel File to Bulk Upload (${openSourceType === 'known' ? 'Known' : 'Unknown'})`}</span>

@@ -67,6 +67,38 @@ const dailyActivityController = {
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }
+  },
+
+  async createBulk(req, res) {
+    try {
+      const items = Array.isArray(req.body?.items) ? req.body.items : (Array.isArray(req.body) ? req.body : []);
+      if (items.length === 0) {
+        return res.status(400).json({ success: false, message: 'No items provided for bulk import' });
+      }
+      const inserted = await dailyActivityModel.createBulk(items, {
+        submittedBy: req.user?.id || 'admin',
+        submittedByName: req.user?.name || 'Admin'
+      });
+      emitEvent('activity:created', { bulkCount: inserted.length });
+      return res.status(201).json({
+        success: true,
+        message: `Saved ${inserted.length} records to New Database`,
+        data: inserted,
+        insertedCount: inserted.length
+      });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async checkBulkDuplicates(req, res) {
+    try {
+      const mobiles = Array.isArray(req.body?.mobiles) ? req.body.mobiles : [];
+      const duplicateMobiles = await dailyActivityModel.findExistingMobiles(mobiles);
+      return res.json({ success: true, duplicateMobiles });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
   }
 };
 

@@ -1893,13 +1893,21 @@ export const CRMProvider = ({ children }) => {
   };
 
   // Bulk Excel import processor with mobile validation and duplicate detection
-  const processBulkExcelImport = (rawRows) => {
+  const processBulkExcelImport = (rawRows, extraExistingMobiles = []) => {
     const existingMobiles = new Set();
     customers.forEach(c => {
       const m1 = (c.mobile || '').replace(/\D/g, '').slice(-10);
       const m2 = (c.altMobile || '').replace(/\D/g, '').slice(-10);
       if (m1.length === 10) existingMobiles.add(m1);
       if (m2.length === 10) existingMobiles.add(m2);
+    });
+    (activities || []).forEach(a => {
+      const m = (a.mobile || '').replace(/\D/g, '').slice(-10);
+      if (m.length === 10) existingMobiles.add(m);
+    });
+    (extraExistingMobiles || []).forEach(m => {
+      const m10 = String(m || '').replace(/\D/g, '').slice(-10);
+      if (m10.length === 10) existingMobiles.add(m10);
     });
 
     let importedCount = 0;
@@ -1975,75 +1983,53 @@ export const CRMProvider = ({ children }) => {
         duplicates: duplicateCount,
         invalid: invalidCount
       },
-      commitImport: () => {
-        setCustomers(prev => {
-          let currentList = [...prev];
-          let maxNum = 0;
-          currentList.forEach(c => {
-            [c.id, c.databaseId].forEach(val => {
-              if (val && typeof val === 'string') {
-                const match = val.match(/^DB-(\d+)$/i);
-                if (match) {
-                  const num = parseInt(match[1], 10);
-                  if (!isNaN(num) && num > maxNum) maxNum = num;
-                }
-              }
-            });
-          });
+      commitImport: async () => {
+        if (newCustomersToAdd.length === 0) return;
 
-          const importedCustomers = newCustomersToAdd.map(cust => {
-            maxNum += 1;
-            const dbId = `DB-${maxNum}`;
-            return {
-              ...cust,
-              id: dbId,
-              databaseId: dbId,
-              customerId: null,
-              isCustomer: false,
-              submittedBy: currentUser?.id || 'admin',
-              submittedByName: currentUser?.name || 'Admin',
-              callingStatus: 'Pending',
-              lastCallDate: '',
-              reminderDate: '',
-              reminderRemark: '',
-              createdAt: new Date().toISOString().split('T')[0],
-              documents: cust.documents || [],
-              services: cust.services || []
-            };
-          });
-
-          // Persist imported records to MySQL new_database sequentially
-          importedCustomers.forEach(item => {
-            api.dailyActivities.create(item).catch(() => {});
-          });
-
-          return [...importedCustomers, ...currentList];
-        });
-
-        // Also record each imported record in activities so reports accurately show user's added contacts
         const nowStr = new Date().toISOString().split('T')[0];
         const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
-        const importedActivities = newCustomersToAdd.map((cust, idx) => ({
-          id: `ACT-EXCEL-${Date.now().toString().slice(-4)}-${idx + 1}`,
-          customerName: cust.name,
-          mobile: cust.mobile,
-          business: cust.business || 'Commercial Trader',
-          customerType: cust.customerType,
-          state: cust.state || 'Tamil Nadu',
-          source: cust.source || 'Open Source',
-          referenceFrom: cust.referenceFrom || '',
-          submittedBy: currentUser?.id || '',
-          submittedByName: currentUser?.name || 'Staff',
+        const payloadItems = newCustomersToAdd.map(cust => ({
+          ...cust,
+          submittedBy: currentUser?.id || 'admin',
+          submittedByName: currentUser?.name || 'Admin',
           submissionDate: nowStr,
           submissionTime: timeStr,
-          classifiedTo: cust.customerType === 'known' ? 'New Database - Known' : 'New Database - Unknown',
-          status: 'Imported (Excel)'
+          callingStatus: 'Pending',
+          lastCallDate: '',
+          reminderDate: '',
+          reminderRemark: '',
+          createdAt: nowStr,
+          documents: cust.documents || [],
+          services: cust.services || []
         }));
 
-        setActivities(prev => [...importedActivities, ...prev]);
+        try {
+          const res = await api.dailyActivities.createBulk(payloadItems);
+          const savedRows = Array.isArray(res?.data) ? res.data : [];
 
-        showToast(`Successfully imported ${newCustomersToAdd.length} records into New Database (Skipped ${duplicateCount} duplicates)`, 'success');
+          if (savedRows.length > 0) {
+            const normalizedSavedCustomers = savedRows.map(row => ({
+              ...row,
+              databaseId: row.databaseId || row.id,
+              customerId: null,
+              databaseType: 'new',
+              isCustomer: false,
+              documents: [],
+              services: []
+            }));
+            setCustomers(prev => [...normalizedSavedCustomers, ...prev]);
+            setActivities(prev => [...savedRows, ...prev]);
+          }
+
+          showToast(
+            `Successfully imported ${savedRows.length} records into New Database (Skipped ${duplicateCount} duplicates)`,
+            'success'
+          );
+        } catch (err) {
+          console.error('[Bulk Import Error]', err);
+          showToast(err?.message || 'Failed to save bulk Excel records to database.', 'error');
+        }
       }
     };
   };
