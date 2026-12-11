@@ -426,7 +426,14 @@ export const UserManagementPage = () => {
     const mobileDigits = sanitizeMobileInput(formData.mobile);
     const errors = {};
 
-    if (!formData.id?.trim()) errors.id = 'Employee ID is required';
+    const trimmedId = String(formData.id || '').trim().toUpperCase();
+    if (!trimmedId) {
+      errors.id = 'Employee ID is required';
+    } else if (!editingUserId && !/^[A-Z][A-Z0-9_-]{2,14}$/.test(trimmedId)) {
+      errors.id = 'Employee ID must be 3–15 characters, start with a letter, and use only letters, numbers, - or _';
+    } else if (!editingUserId && (employees || []).some(emp => String(emp.id || '').trim().toUpperCase() === trimmedId)) {
+      errors.id = `Employee ID "${trimmedId}" already exists`;
+    }
     if (!formData.role) errors.role = 'System Role is required';
     const trimmedName = String(formData.name || '').trim();
     if (!trimmedName) {
@@ -462,7 +469,7 @@ export const UserManagementPage = () => {
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
-      showToast(errors.mobile || errors.name || errors.password || 'Please fill in all mandatory fields', 'error');
+      showToast(errors.id || errors.mobile || errors.name || errors.password || 'Please fill in all mandatory fields', 'error');
       return;
     }
 
@@ -1353,11 +1360,13 @@ export const UserManagementPage = () => {
                   <input
                     type="text"
                     required
+                    maxLength={15}
                     disabled={Boolean(editingUserId)}
                     value={formData.id}
                     onChange={(e) => {
                       clearFieldError('id');
-                      setFormData({ ...formData, id: e.target.value });
+                      const sanitized = e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 15);
+                      setFormData({ ...formData, id: sanitized });
                     }}
                     className={`w-full px-3 py-2 rounded-xl border font-mono font-bold text-xs bg-slate-50 disabled:opacity-60 focus:outline-none focus:ring-2 ${
                       formErrors.id ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
