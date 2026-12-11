@@ -1110,28 +1110,19 @@ export const CustomerDatabasePage = () => {
                               </button>
                             </>
                           ) : (
-                            <>
+                            canEditOrDelete ? (
                               <button
                                 type="button"
-                                onClick={() => setSelectedCustomer(cust)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
-                                title="View Full Profile, Documents & Details"
+                                onClick={() => handleStartRowEdit(cust)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-burgundy-200 bg-burgundy-50 hover:bg-burgundy-100 px-2.5 py-1 text-[11px] font-semibold text-burgundy-900 transition cursor-pointer"
+                                title="Edit record inline"
                               >
-                                <Eye className="w-3 h-3 text-slate-500" />
-                                <span>View</span>
+                                <Edit3 className="w-3 h-3 text-burgundy-800" />
+                                <span>Edit</span>
                               </button>
-                              {canEditOrDelete && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleStartRowEdit(cust)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-burgundy-200 bg-burgundy-50 hover:bg-burgundy-100 px-2.5 py-1 text-[11px] font-semibold text-burgundy-900 transition cursor-pointer"
-                                  title="Edit record inline"
-                                >
-                                  <Edit3 className="w-3 h-3 text-burgundy-800" />
-                                  <span>Edit</span>
-                                </button>
-                              )}
-                            </>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">—</span>
+                            )
                           )}
                         </div>
                       </td>
