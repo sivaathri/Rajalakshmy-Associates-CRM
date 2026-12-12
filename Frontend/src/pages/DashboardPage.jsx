@@ -878,7 +878,13 @@ export const DashboardPage = () => {
                 <input
                   type="date"
                   value={customStartDate}
-                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCustomStartDate(val);
+                    if (val && customEndDate && customEndDate < val) {
+                      setCustomEndDate(val);
+                    }
+                  }}
                   className="bg-burgundy-950/90 border border-gold-400/40 text-white rounded-lg px-2.5 py-1 text-xs font-medium focus:ring-1 focus:ring-gold-400 focus:outline-hidden cursor-pointer"
                   style={{ colorScheme: 'dark' }}
                 />
@@ -888,8 +894,12 @@ export const DashboardPage = () => {
                 <span className="text-[11px] font-bold text-gold-300">To:</span>
                 <input
                   type="date"
+                  min={customStartDate || undefined}
                   value={customEndDate}
-                  onChange={(e) => setCustomEndDate(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCustomEndDate(customStartDate && val && val < customStartDate ? customStartDate : val);
+                  }}
                   className="bg-burgundy-950/90 border border-gold-400/40 text-white rounded-lg px-2.5 py-1 text-xs font-medium focus:ring-1 focus:ring-gold-400 focus:outline-hidden cursor-pointer"
                   style={{ colorScheme: 'dark' }}
                 />

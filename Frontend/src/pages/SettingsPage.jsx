@@ -134,10 +134,12 @@ export const SettingsPage = () => {
       errors.mobile = 'Please enter a valid 10-digit Mobile Number';
     }
     const trimmedPassword = String(profileForm.password || '').trim();
-    if (!trimmedPassword) {
-      errors.password = 'Password is required';
-    } else if (trimmedPassword.length < 6) {
-      errors.password = 'Password must be at least 6 characters long';
+    if (trimmedPassword) {
+      if (/\s/.test(profileForm.password)) {
+        errors.password = 'Password cannot contain spaces';
+      } else if (trimmedPassword.length < 6) {
+        errors.password = 'Password must be at least 6 characters long';
+      }
     }
 
     if (Object.keys(errors).length > 0) {
@@ -425,7 +427,7 @@ export const SettingsPage = () => {
                 value={profileForm.password}
                 onChange={(e) => {
                   clearFieldError('password');
-                  setProfileForm(prev => ({ ...prev, password: e.target.value }));
+                  setProfileForm(prev => ({ ...prev, password: e.target.value.replace(/\s+/g, '') }));
                 }}
                 className={`w-full text-xs rounded-xl border py-2.5 pl-3 pr-9 focus:outline-none font-mono text-slate-900 transition ${
                   isEditing

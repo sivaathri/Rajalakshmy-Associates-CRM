@@ -393,6 +393,21 @@ export const AttendancePage = ({ initialTab }) => {
     }
   }, [leaveStartDate, leaveEndDate, isHalfDay, holidays]);
 
+  const resetLeaveModalForm = () => {
+    setLeaveReason('');
+    setLeaveType('Casual Leave (CL)');
+    setIsHalfDay(false);
+    setHalfDaySession('First Half');
+    setLeaveStartDate(todayIso);
+    setLeaveEndDate(todayIso);
+    setLeaveDaysCount(1);
+  };
+
+  const closeLeaveModal = () => {
+    resetLeaveModalForm();
+    setShowRequestModal(false);
+  };
+
   // Submit Leave Requisition
   const handleSubmitLeaveRequest = (e) => {
     e.preventDefault();
@@ -413,14 +428,7 @@ export const AttendancePage = ({ initialTab }) => {
       reason: leaveReason
     });
 
-    setShowRequestModal(false);
-    setLeaveReason('');
-    setLeaveType('Casual Leave (CL)');
-    setIsHalfDay(false);
-    setHalfDaySession('First Half');
-    setLeaveStartDate(todayIso);
-    setLeaveEndDate(todayIso);
-    setLeaveDaysCount(1);
+    closeLeaveModal();
   };
 
   // Leave filters (Default to current month)
@@ -485,20 +493,28 @@ export const AttendancePage = ({ initialTab }) => {
       .reduce((acc, c) => acc + (Number(c.daysCount) || 1), 0);
   }, [myLeaves, todayIso, currentUser]);
 
-  // Admin view: all employee leaves across all roles (Defaults to current month)
-  const filteredAdminLeaves = useMemo(() => {
+  // Admin view: leaves matching active date scope (in default current-month view, always include Pending Approval requests regardless of month)
+  const adminDateScopedLeaves = useMemo(() => {
     return leaves.filter(l => {
-      if (adminStatusFilter !== 'All' && l.status !== adminStatusFilter) return false;
-      if (adminRoleFilter !== 'All' && l.employeeRole !== adminRoleFilter) return false;
-      if (adminLeaveTypeFilter !== 'All' && l.leaveType !== adminLeaveTypeFilter) return false;
-      
-      // Date range filter
       if (leaveDateRangeStart || leaveDateRangeEnd) {
+        if (isLeaveCurrentMonthActive && l.status === 'Pending Approval') {
+          return true;
+        }
         const start = l.startDate || l.requestedAt?.slice(0, 10);
         const end = l.endDate || start;
         if (leaveDateRangeStart && end && end < leaveDateRangeStart) return false;
         if (leaveDateRangeEnd && start && start > leaveDateRangeEnd) return false;
       }
+      return true;
+    });
+  }, [leaves, leaveDateRangeStart, leaveDateRangeEnd, isLeaveCurrentMonthActive]);
+
+  // Admin view: all employee leaves across all roles (Defaults to current month + all pending requests)
+  const filteredAdminLeaves = useMemo(() => {
+    return adminDateScopedLeaves.filter(l => {
+      if (adminStatusFilter !== 'All' && l.status !== adminStatusFilter) return false;
+      if (adminRoleFilter !== 'All' && l.employeeRole !== adminRoleFilter) return false;
+      if (adminLeaveTypeFilter !== 'All' && l.leaveType !== adminLeaveTypeFilter) return false;
 
       if (leaveSearch.trim()) {
         const q = leaveSearch.toLowerCase();
@@ -511,7 +527,7 @@ export const AttendancePage = ({ initialTab }) => {
       }
       return true;
     });
-  }, [leaves, adminStatusFilter, adminRoleFilter, adminLeaveTypeFilter, leaveDateRangeStart, leaveDateRangeEnd, leaveSearch]);
+  }, [adminDateScopedLeaves, adminStatusFilter, adminRoleFilter, adminLeaveTypeFilter, leaveSearch]);
 
   const hasActiveAdminLeaveFilters = 
     adminStatusFilter !== 'All' || 
@@ -550,6 +566,19 @@ export const AttendancePage = ({ initialTab }) => {
     d.setDate(d.getDate() - 1);
     return d.toISOString().split('T')[0];
   }, []);
+
+  const resetRegularizeModalForm = () => {
+    setRegMissedDate(defaultMissedDate);
+    setRegExpectedInTime('09:30 AM');
+    setRegReason('Whole Day Field Visit');
+    setRegCustomReason('');
+    setRegRemarks('');
+  };
+
+  const closeRegularizeModal = () => {
+    resetRegularizeModalForm();
+    setShowRegularizeModal(false);
+  };
 
   const [regMissedDate, setRegMissedDate] = useState(defaultMissedDate);
   const [regExpectedInTime, setRegExpectedInTime] = useState('09:30 AM');
@@ -646,15 +675,17 @@ export const AttendancePage = ({ initialTab }) => {
     });
   }, [myRegularizations, currentUser, regDateRangeStart, regDateRangeEnd, myRegStatusFilter, myRegSearch]);
 
-  // Admin view: all regularizations
+  // Admin view: all regularizations (in default current-month view, always include Pending Approval requests regardless of month)
   const filteredAdminRegularizations = useMemo(() => {
     return regularizations.filter(r => {
       if (regStatusFilter !== 'All' && r.status !== regStatusFilter) return false;
       if (regRoleFilter !== 'All' && r.employeeRole !== regRoleFilter) return false;
       if (regDateRangeStart || regDateRangeEnd) {
-        const d = r.missedDate || r.requestedAt?.slice(0, 10);
-        if (regDateRangeStart && d && d < regDateRangeStart) return false;
-        if (regDateRangeEnd && d && d > regDateRangeEnd) return false;
+        if (!(isRegCurrentMonthActive && r.status === 'Pending Approval')) {
+          const d = r.missedDate || r.requestedAt?.slice(0, 10);
+          if (regDateRangeStart && d && d < regDateRangeStart) return false;
+          if (regDateRangeEnd && d && d > regDateRangeEnd) return false;
+        }
       }
       if (regSearchQuery.trim()) {
         const q = regSearchQuery.toLowerCase();
@@ -715,10 +746,7 @@ export const AttendancePage = ({ initialTab }) => {
     });
 
     if (created) {
-      setShowRegularizeModal(false);
-      setRegRemarks('');
-      setRegCustomReason('');
-      setRegReason('Whole Day Field Visit');
+      closeRegularizeModal();
       if (activeTab === 'leaves') {
         setActiveSubTab('regularizations');
       }
@@ -732,7 +760,7 @@ export const AttendancePage = ({ initialTab }) => {
       'Date (DD-MM-YYYY)': a.date,
       'Employee ID': a.employeeId,
       'Employee Name': a.employeeName,
-      'Role': a.role,
+      'Role': a.employeeRole || a.role || currentUser?.role || '-',
       'In Time': formatTimeNoSeconds(a.inTime),
       'Status': a.status,
       'Punch Mode': a.punchMode || 'Web In-Punch'
@@ -1205,14 +1233,26 @@ export const AttendancePage = ({ initialTab }) => {
                   <input
                     type="date"
                     value={dateRangeStart}
-                    onChange={(e) => { setDateRangeStart(e.target.value); setCurrentPage(1); }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDateRangeStart(val);
+                      if (val && dateRangeEnd && dateRangeEnd < val) {
+                        setDateRangeEnd(val);
+                      }
+                      setCurrentPage(1);
+                    }}
                     className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                   />
                   <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
                   <input
                     type="date"
+                    min={dateRangeStart || undefined}
                     value={dateRangeEnd}
-                    onChange={(e) => { setDateRangeEnd(e.target.value); setCurrentPage(1); }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDateRangeEnd(dateRangeStart && val && val < dateRangeStart ? dateRangeStart : val);
+                      setCurrentPage(1);
+                    }}
                     className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                   />
                 </div>
@@ -1272,7 +1312,7 @@ export const AttendancePage = ({ initialTab }) => {
                           </td>
                           <td className="px-4 py-3">
                             <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                              {item.role}
+                              {item.employeeRole || item.role || currentUser?.role || '-'}
                             </span>
                           </td>
                           <td className="px-4 py-3 font-mono font-bold text-emerald-800">
@@ -1372,7 +1412,7 @@ export const AttendancePage = ({ initialTab }) => {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Requisitions</span>
-                <span className="text-2xl font-black text-slate-900">{leaves.length}</span>
+                <span className="text-2xl font-black text-slate-900">{adminDateScopedLeaves.length}</span>
                 <span className="text-[10px] text-slate-500 block mt-1 font-semibold">Across all employee roles</span>
               </div>
 
@@ -1380,14 +1420,16 @@ export const AttendancePage = ({ initialTab }) => {
                 <span className="text-[10px] uppercase font-bold text-amber-900 block flex items-center gap-1">
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> Pending Admin Approvals
                 </span>
-                <span className="text-2xl font-black text-amber-900">{pendingLeavesAdminCount}</span>
+                <span className="text-2xl font-black text-amber-900">
+                  {adminDateScopedLeaves.filter(l => l.status === 'Pending Approval').length}
+                </span>
                 <span className="text-[10px] text-amber-800 font-semibold block mt-1">Action required by Admin</span>
               </div>
 
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-sm">
                 <span className="text-[10px] uppercase font-bold text-emerald-800 block">Approved Leaves</span>
                 <span className="text-2xl font-black text-emerald-900">
-                  {leaves.filter(l => l.status === 'Approved').length}
+                  {adminDateScopedLeaves.filter(l => l.status === 'Approved').length}
                 </span>
                 <span className="text-[10px] text-emerald-700 block mt-1 font-semibold">Sanctioned employee requests</span>
               </div>
@@ -1395,7 +1437,7 @@ export const AttendancePage = ({ initialTab }) => {
               <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 shadow-sm">
                 <span className="text-[10px] uppercase font-bold text-rose-800 block">Rejected Leaves</span>
                 <span className="text-2xl font-black text-rose-900">
-                  {leaves.filter(l => l.status === 'Rejected').length}
+                  {adminDateScopedLeaves.filter(l => l.status === 'Rejected').length}
                 </span>
                 <span className="text-[10px] text-rose-700 block mt-1 font-semibold">Declined applications</span>
               </div>
@@ -1509,9 +1551,12 @@ export const AttendancePage = ({ initialTab }) => {
                   <Filter className="w-3.5 h-3.5 text-slate-400" /> Filter by Role:
                 </span>
                 {['All', 'RM', 'Sales Manager', 'Ops', 'Manager'].map(role => {
+                  const statusScoped = adminStatusFilter === 'All'
+                    ? adminDateScopedLeaves
+                    : adminDateScopedLeaves.filter(l => l.status === adminStatusFilter);
                   const roleCount = role === 'All'
-                    ? leaves.length
-                    : leaves.filter(l => l.employeeRole === role).length;
+                    ? statusScoped.length
+                    : statusScoped.filter(l => l.employeeRole === role).length;
                   return (
                     <button
                       key={role}
@@ -1581,14 +1626,24 @@ export const AttendancePage = ({ initialTab }) => {
                   <input
                     type="date"
                     value={leaveDateRangeStart}
-                    onChange={(e) => setLeaveDateRangeStart(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setLeaveDateRangeStart(val);
+                      if (val && leaveDateRangeEnd && leaveDateRangeEnd < val) {
+                        setLeaveDateRangeEnd(val);
+                      }
+                    }}
                     className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                   />
                   <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
                   <input
                     type="date"
+                    min={leaveDateRangeStart || undefined}
                     value={leaveDateRangeEnd}
-                    onChange={(e) => setLeaveDateRangeEnd(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setLeaveDateRangeEnd(leaveDateRangeStart && val && val < leaveDateRangeStart ? leaveDateRangeStart : val);
+                    }}
                     className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                   />
                 </div>
@@ -1820,14 +1875,24 @@ export const AttendancePage = ({ initialTab }) => {
                     <input
                       type="date"
                       value={leaveDateRangeStart}
-                      onChange={(e) => setLeaveDateRangeStart(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setLeaveDateRangeStart(val);
+                        if (val && leaveDateRangeEnd && leaveDateRangeEnd < val) {
+                          setLeaveDateRangeEnd(val);
+                        }
+                      }}
                       className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                     />
                     <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
                     <input
                       type="date"
+                      min={leaveDateRangeStart || undefined}
                       value={leaveDateRangeEnd}
-                      onChange={(e) => setLeaveDateRangeEnd(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setLeaveDateRangeEnd(leaveDateRangeStart && val && val < leaveDateRangeStart ? leaveDateRangeStart : val);
+                      }}
                       className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                     />
                   </div>
@@ -2134,14 +2199,24 @@ export const AttendancePage = ({ initialTab }) => {
                         <input
                           type="date"
                           value={regDateRangeStart}
-                          onChange={(e) => setRegDateRangeStart(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setRegDateRangeStart(val);
+                            if (val && regDateRangeEnd && regDateRangeEnd < val) {
+                              setRegDateRangeEnd(val);
+                            }
+                          }}
                           className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                         />
                         <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
                         <input
                           type="date"
+                          min={regDateRangeStart || undefined}
                           value={regDateRangeEnd}
-                          onChange={(e) => setRegDateRangeEnd(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setRegDateRangeEnd(regDateRangeStart && val && val < regDateRangeStart ? regDateRangeStart : val);
+                          }}
                           className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-burgundy-800 cursor-pointer"
                         />
                       </div>
@@ -2296,7 +2371,7 @@ export const AttendancePage = ({ initialTab }) => {
                       className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition active:scale-98 cursor-pointer self-start sm:self-auto"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>+ Regularize Missed Day</span>
+                      <span>Regularize Missed Day</span>
                     </button>
                   </div>
 
@@ -2330,14 +2405,24 @@ export const AttendancePage = ({ initialTab }) => {
                       <input
                         type="date"
                         value={regDateRangeStart}
-                        onChange={(e) => setRegDateRangeStart(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setRegDateRangeStart(val);
+                          if (val && regDateRangeEnd && regDateRangeEnd < val) {
+                            setRegDateRangeEnd(val);
+                          }
+                        }}
                         className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-amber-600 cursor-pointer"
                       />
                       <span className="text-[11px] font-bold text-slate-600 ml-1">To:</span>
                       <input
                         type="date"
+                        min={regDateRangeStart || undefined}
                         value={regDateRangeEnd}
-                        onChange={(e) => setRegDateRangeEnd(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setRegDateRangeEnd(regDateRangeStart && val && val < regDateRangeStart ? regDateRangeStart : val);
+                        }}
                         className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 font-mono focus:outline-none focus:border-amber-600 cursor-pointer"
                       />
                     </div>
@@ -2455,7 +2540,7 @@ export const AttendancePage = ({ initialTab }) => {
               </div>
               <button
                 type="button"
-                onClick={() => setShowRequestModal(false)}
+                onClick={closeLeaveModal}
                 className="p-1 rounded-lg text-white/80 hover:bg-white/10 transition"
               >
                 <X className="w-5 h-5" />
@@ -2624,7 +2709,7 @@ export const AttendancePage = ({ initialTab }) => {
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setShowRequestModal(false)}
+                  onClick={closeLeaveModal}
                   className="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold transition cursor-pointer"
                 >
                   Cancel
@@ -2796,7 +2881,7 @@ export const AttendancePage = ({ initialTab }) => {
               </div>
               <button
                 type="button"
-                onClick={() => setShowRegularizeModal(false)}
+                onClick={closeRegularizeModal}
                 className="p-1 rounded-lg text-white/80 hover:bg-white/10 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -2902,7 +2987,7 @@ export const AttendancePage = ({ initialTab }) => {
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setShowRegularizeModal(false)}
+                  onClick={closeRegularizeModal}
                   className="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold transition cursor-pointer text-xs"
                 >
                   Cancel

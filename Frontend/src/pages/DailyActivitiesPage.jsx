@@ -359,8 +359,11 @@ export const DailyActivitiesPage = () => {
                   type="date"
                   value={startDate}
                   onChange={(e) => {
-                    setStartDate(e.target.value);
-                    setDateFilterMode(e.target.value || endDate ? 'range' : 'all');
+                    const val = e.target.value;
+                    setStartDate(val);
+                    const nextEnd = val && endDate && endDate < val ? val : endDate;
+                    if (nextEnd !== endDate) setEndDate(nextEnd);
+                    setDateFilterMode(val || nextEnd ? 'range' : 'all');
                   }}
                   className="w-full h-9 text-xs rounded-xl border border-slate-300 px-3 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-burgundy-800"
                 />
@@ -371,10 +374,13 @@ export const DailyActivitiesPage = () => {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">To Date (Calendar)</label>
                 <input
                   type="date"
+                  min={startDate || undefined}
                   value={endDate}
                   onChange={(e) => {
-                    setEndDate(e.target.value);
-                    setDateFilterMode(startDate || e.target.value ? 'range' : 'all');
+                    const val = e.target.value;
+                    const clamped = startDate && val && val < startDate ? startDate : val;
+                    setEndDate(clamped);
+                    setDateFilterMode(startDate || clamped ? 'range' : 'all');
                   }}
                   className="w-full h-9 text-xs rounded-xl border border-slate-300 px-3 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-burgundy-800"
                 />

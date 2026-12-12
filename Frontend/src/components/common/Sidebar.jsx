@@ -25,146 +25,51 @@ import {
   X,
   CheckCircle2
 } from 'lucide-react';
-import { formatDateDDMMYYYY, getISTDateDDMMYYYY, getISTDateISO } from '../../utils/formatters';
+import { formatDateDDMMYYYY, getISTDateDDMMYYYY } from '../../utils/formatters';
 import { getSystemNotifications } from '../../utils/notifications';
 
-export const Sidebar = ({ isOpen, setIsOpen }) => {
-  const { currentUser, canAccessRoute, logout, confirmAndLogout } = useAuth();
-  const { customers, performanceCases, advanceAmounts, resignations, attendance = [], bankLogins = [], leads = [], leaves = [], employees = [], regularizations = [], holidays = [], dbNotifications = [], liveNotifications = [], isAttendanceLoaded, refreshData } = useCRM();
+const NavContent = ({
+  isExpanded = true,
+  isMobile = false,
+  setIsOpen,
+  currentUser,
+  canAccessRoute,
+  confirmAndLogout,
+  isSalesManager,
+  isAdmin,
+  isOpsOrAdmin,
+  unreadNotificationsCount,
+  pendingAssignedLeadsCount,
+  pendingLeavesAdminCount,
+  pendingRegAdminCount,
+  pendingAdvanceCount,
+  pendingResignationCount,
+  isAttendanceLoaded,
+  userTodayPunched
+}) => {
+  const handleNavClick = () => {
+    if (isMobile) setIsOpen(false);
+  };
 
-  const isSalesManager = currentUser?.role === 'Sales Manager';
-  const roleLower = String(currentUser?.role || '').toLowerCase();
-  const isAdmin = roleLower === 'admin' || roleLower.includes('admin') || String(currentUser?.id || '').toLowerCase() === 'admin';
-  const isOpsOrAdmin = isAdmin || roleLower === 'ops' || roleLower === 'operations';
-
-  // Compute pending counts (strictly scoped to logged-in user)
-  const pendingCasesCount = performanceCases.filter(c => {
-    return (c.submittedBy === currentUser?.id || c.submittedByName === currentUser?.name) && c.status === 'Pending Approval';
-  }).length;
-
-  const pendingAdvanceCount = advanceAmounts.filter(a => {
-    if (currentUser?.role === 'Admin' || currentUser?.role === 'Manager') {
-      return a.status === 'Pending Approval';
-    }
-    return a.employeeId === currentUser?.id && a.status === 'Pending Approval';
-  }).length;
-
-  const pendingResignationCount = resignations.filter(r => {
-    return r.employeeId === currentUser?.id && r.status === 'Pending Approval';
-  }).length;
-
-  const pendingLeavesAdminCount = (currentUser?.role === 'Admin' || currentUser?.role === 'Manager')
-    ? (leaves || []).filter(l => l.status === 'Pending Approval').length
-    : 0;
-
-  const pendingRegAdminCount = (currentUser?.role === 'Admin' || currentUser?.role === 'Manager')
-    ? (regularizations || []).filter(r => r.status === 'Pending Approval').length
-    : 0;
-
-  // Check if current user has punched in for today (IST DD-MM-YYYY)
-  const todayFormatted = getISTDateDDMMYYYY();
-  const userTodayPunched = (attendance || []).some(
-    a => a.employeeId === currentUser?.id && formatDateDDMMYYYY(a.date) === todayFormatted
+  const dailyActivitiesMenu = canAccessRoute('daily-activities') && currentUser?.role !== 'Admin' && (
+    <NavLink
+      to="/daily-activities"
+      onClick={handleNavClick}
+      className={({ isActive }) =>
+        `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
+          isActive
+            ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
+            : 'text-white/80 hover:bg-white/10 hover:text-white'
+        }`
+      }
+    >
+      <CalendarCheck className="w-4 h-4 shrink-0 text-cyan-300" />
+      {isExpanded && <span>Daily Activities</span>}
+    </NavLink>
   );
 
-  // Customer menu badge count (strictly verified/converted customers)
-  const customerOnlyList = customers.filter(
-    c => c.isCustomer || (c.services && c.services.length > 0)
-  );
-  const scopedCustomerMenuCount = isSalesManager
-    ? customerOnlyList.filter(c => c.submittedBy === currentUser?.id || c.referenceFrom?.includes(currentUser?.name) || c.assignedTo === currentUser?.id).length
-    : (currentUser?.role === 'RM'
-        ? customerOnlyList.filter(c => c.assignedTo === currentUser?.id).length
-        : customerOnlyList.length);
-
-  // Bank Logins 2-Day Updates Due count (IST)
-  const todayIso = getISTDateISO();
-  const loginUpdatesDueCount = bankLogins.filter(
-    b => b.status === 'In Progress' && (!b.nextFollowUpDate || b.nextFollowUpDate <= todayIso)
-  ).length;
-
-  // Pending Assigned Leads count for current user (Collect Docs + Case Assignments)
-  const pendingAssignedLeadsCount = React.useMemo(() => {
-    if (!currentUser?.id) return 0;
-    return (leads || []).filter(l => {
-      if (l.assignmentType === 'collect_docs') {
-        return (
-          (l.docCollectionAssigneeId === currentUser.id || l.assignedToId === currentUser.id) &&
-          l.docCollectionStatus !== 'Documents Collected'
-        );
-      }
-      if (l.assignmentType === 'transfer_case') {
-        const cleanMob = String(l.mobile || '').replace(/\D/g, '').slice(-10);
-        const alreadyLogged = (bankLogins || []).some(
-          b =>
-            ((cleanMob && String(b.mobile || '').replace(/\D/g, '').slice(-10) === cleanMob) ||
-              (l.customerId && b.customerId === l.customerId)) &&
-            (b.createdBy === currentUser.id || b.assignedRMId === currentUser.id)
-        );
-        return l.assignedToId === currentUser.id && l.assignedBy !== currentUser.id && l.status !== 'Converted to Login' && !alreadyLogged;
-      }
-      return false;
-    }).length;
-  }, [leads, bankLogins, currentUser?.id]);
-
-  const [notifSyncTick, setNotifSyncTick] = React.useState(0);
-  React.useEffect(() => {
-    const onUpdate = () => setNotifSyncTick(t => t + 1);
-    window.addEventListener('notifications-read-updated', onUpdate);
-    return () => window.removeEventListener('notifications-read-updated', onUpdate);
-  }, []);
-
-  // Unread System Notifications count
-  const unreadNotificationsCount = React.useMemo(() => {
-    try {
-      const all = getSystemNotifications({
-        currentUser,
-        customers,
-        bankLogins,
-        leads,
-        leaves,
-        advanceAmounts,
-        resignations,
-        performanceCases,
-        attendance,
-        holidays,
-        regularizations,
-        dbNotifications,
-        liveNotifications,
-        isAttendanceLoaded
-      });
-      const storageKey = `rajalakshmy_read_notifications_${currentUser?.id || 'guest'}`;
-      const read = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
-      return all.filter(n => !Boolean(n?.isRead) && !read.includes(n?.id)).length;
-    } catch {
-      return 0;
-    }
-  }, [currentUser, customers, bankLogins, leads, leaves, advanceAmounts, resignations, performanceCases, attendance, holidays, regularizations, dbNotifications, liveNotifications, isAttendanceLoaded, notifSyncTick]);
-
-  const NavContent = ({ isExpanded = true, isMobile = false }) => {
-    const handleNavClick = () => {
-      if (isMobile) setIsOpen(false);
-    };
-
-    const dailyActivitiesMenu = canAccessRoute('daily-activities') && currentUser?.role !== 'Admin' && (
-      <NavLink
-        to="/daily-activities"
-        onClick={handleNavClick}
-        className={({ isActive }) =>
-          `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
-            isActive
-              ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
-              : 'text-white/80 hover:bg-white/10 hover:text-white'
-          }`
-        }
-      >
-        <CalendarCheck className="w-4 h-4 shrink-0 text-cyan-300" />
-        {isExpanded && <span>Daily Activities</span>}
-      </NavLink>
-    );
-
-    return (
-    <>                  
+  return (
+    <>
       {/* Brand Header */}
       <div className={`flex h-16 shrink-0 items-center ${isExpanded ? 'justify-between px-3' : 'justify-center px-1'} border-b border-white/10 bg-[#4c0210]/40`}>
         {isExpanded ? (
@@ -261,7 +166,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
               {isExpanded && <span>Notifications</span>}
             </div>
             {isExpanded && unreadNotificationsCount > 0 && (
-              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-extrabold text-white shadow-sm animate-pulse">
+              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-extrabold text-white shadow-sm">
                 {unreadNotificationsCount}
               </span>
             )}
@@ -438,7 +343,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             {isExpanded && (
               <div className="flex items-center gap-1.5">
                 {pendingLeavesAdminCount > 0 && (
-                  <span className="text-[10px] bg-amber-400 text-amber-950 font-bold px-1.5 py-0.5 rounded-full animate-pulse" title="Pending Leave Requests">
+                  <span className="text-[10px] bg-amber-400 text-amber-950 font-bold px-1.5 py-0.5 rounded-full" title="Pending Leave Requests">
                     {pendingLeavesAdminCount} Leave{pendingLeavesAdminCount > 1 ? 's' : ''}
                   </span>
                 )}
@@ -550,7 +455,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             </div>
             {isExpanded && (pendingLeavesAdminCount + pendingRegAdminCount > 0) && (
               <span
-                className="text-[10px] bg-amber-400 text-amber-950 font-bold px-1.5 py-0.5 rounded-full animate-pulse"
+                className="text-[10px] bg-amber-400 text-amber-950 font-bold px-1.5 py-0.5 rounded-full"
                 title={`${pendingLeavesAdminCount} Pending Leaves, ${pendingRegAdminCount} Pending Regularizations`}
               >
                 {pendingLeavesAdminCount + pendingRegAdminCount}
@@ -629,7 +534,118 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
         )}
       </div>
     </>
-    );
+  );
+};
+
+export const Sidebar = ({ isOpen, setIsOpen }) => {
+  const { currentUser, canAccessRoute, confirmAndLogout } = useAuth();
+  const { customers, performanceCases, advanceAmounts, resignations, attendance = [], bankLogins = [], leads = [], leaves = [], regularizations = [], holidays = [], dbNotifications = [], liveNotifications = [], isAttendanceLoaded } = useCRM();
+
+  const isSalesManager = currentUser?.role === 'Sales Manager';
+  const roleLower = String(currentUser?.role || '').toLowerCase();
+  const isAdmin = roleLower === 'admin' || roleLower.includes('admin') || String(currentUser?.id || '').toLowerCase() === 'admin';
+  const isOpsOrAdmin = isAdmin || roleLower === 'ops' || roleLower === 'operations';
+
+  // Compute pending counts (strictly scoped to logged-in user)
+  const pendingAdvanceCount = advanceAmounts.filter(a => {
+    if (currentUser?.role === 'Admin' || currentUser?.role === 'Manager') {
+      return a.status === 'Pending Approval';
+    }
+    return a.employeeId === currentUser?.id && a.status === 'Pending Approval';
+  }).length;
+
+  const pendingResignationCount = resignations.filter(r => {
+    return r.employeeId === currentUser?.id && r.status === 'Pending Approval';
+  }).length;
+
+  const pendingLeavesAdminCount = (currentUser?.role === 'Admin' || currentUser?.role === 'Manager')
+    ? (leaves || []).filter(l => l.status === 'Pending Approval').length
+    : 0;
+
+  const pendingRegAdminCount = (currentUser?.role === 'Admin' || currentUser?.role === 'Manager')
+    ? (regularizations || []).filter(r => r.status === 'Pending Approval').length
+    : 0;
+
+  // Check if current user has punched in for today (IST DD-MM-YYYY)
+  const todayFormatted = getISTDateDDMMYYYY();
+  const userTodayPunched = (attendance || []).some(
+    a => a.employeeId === currentUser?.id && formatDateDDMMYYYY(a.date) === todayFormatted
+  );
+
+  // Pending Assigned Leads count for current user (Collect Docs + Case Assignments)
+  const pendingAssignedLeadsCount = React.useMemo(() => {
+    if (!currentUser?.id) return 0;
+    return (leads || []).filter(l => {
+      if (l.assignmentType === 'collect_docs') {
+        return (
+          (l.docCollectionAssigneeId === currentUser.id || l.assignedToId === currentUser.id) &&
+          l.docCollectionStatus !== 'Documents Collected'
+        );
+      }
+      if (l.assignmentType === 'transfer_case') {
+        const cleanMob = String(l.mobile || '').replace(/\D/g, '').slice(-10);
+        const alreadyLogged = (bankLogins || []).some(
+          b =>
+            ((cleanMob && String(b.mobile || '').replace(/\D/g, '').slice(-10) === cleanMob) ||
+              (l.customerId && b.customerId === l.customerId)) &&
+            (b.createdBy === currentUser.id || b.assignedRMId === currentUser.id)
+        );
+        return l.assignedToId === currentUser.id && l.assignedBy !== currentUser.id && l.status !== 'Converted to Login' && !alreadyLogged;
+      }
+      return false;
+    }).length;
+  }, [leads, bankLogins, currentUser?.id]);
+
+  const [notifSyncTick, setNotifSyncTick] = React.useState(0);
+  React.useEffect(() => {
+    const onUpdate = () => setNotifSyncTick(t => t + 1);
+    window.addEventListener('notifications-read-updated', onUpdate);
+    return () => window.removeEventListener('notifications-read-updated', onUpdate);
+  }, []);
+
+  // Unread System Notifications count
+  const unreadNotificationsCount = React.useMemo(() => {
+    try {
+      const all = getSystemNotifications({
+        currentUser,
+        customers,
+        bankLogins,
+        leads,
+        leaves,
+        advanceAmounts,
+        resignations,
+        performanceCases,
+        attendance,
+        holidays,
+        regularizations,
+        dbNotifications,
+        liveNotifications,
+        isAttendanceLoaded
+      });
+      const storageKey = `rajalakshmy_read_notifications_${currentUser?.id || 'guest'}`;
+      const read = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
+      return all.filter(n => !Boolean(n?.isRead) && !read.includes(n?.id)).length;
+    } catch {
+      return 0;
+    }
+  }, [currentUser, customers, bankLogins, leads, leaves, advanceAmounts, resignations, performanceCases, attendance, holidays, regularizations, dbNotifications, liveNotifications, isAttendanceLoaded, notifSyncTick]);
+
+  const navContentProps = {
+    setIsOpen,
+    currentUser,
+    canAccessRoute,
+    confirmAndLogout,
+    isSalesManager,
+    isAdmin,
+    isOpsOrAdmin,
+    unreadNotificationsCount,
+    pendingAssignedLeadsCount,
+    pendingLeavesAdminCount,
+    pendingRegAdminCount,
+    pendingAdvanceCount,
+    pendingResignationCount,
+    isAttendanceLoaded,
+    userTodayPunched
   };
 
   return (
@@ -640,7 +656,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
           isOpen ? 'w-64' : 'w-20'
         }`}
       >
-        <NavContent isExpanded={isOpen} isMobile={false} />
+        <NavContent {...navContentProps} isExpanded={isOpen} isMobile={false} />
       </aside>
 
       {/* 2. Mobile Off-Canvas Drawer (Only visible on small phones when hamburger is clicked) */}
@@ -654,7 +670,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
             isOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          <NavContent isExpanded={true} isMobile={true} />
+          <NavContent {...navContentProps} isExpanded={true} isMobile={true} />
         </aside>
       </div>
     </>

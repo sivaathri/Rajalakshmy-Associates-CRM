@@ -28,9 +28,11 @@ import {
   RotateCcw,
   X,
   Printer,
-  RefreshCw
+  RefreshCw,
+  Edit3,
+  Check
 } from 'lucide-react';
-import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY, getISTDateDDMMYYYY, formatISTTime } from '../utils/formatters';
+import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY, getISTDateDDMMYYYY, formatISTTime, sanitizeMobileInput } from '../utils/formatters';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { AddDatabaseRecordModal } from '../components/database/AddDatabaseRecordModal';
 import { Pagination } from '../components/common/Pagination';
@@ -40,9 +42,71 @@ import { useServerPagination } from '../hooks/useServerPagination';
 
 export const CustomerDatabasePage = () => {
   const { dbType: routeDb, custType: routeType } = useParams();
-  const { customers = [], refreshMenuData } = useCRM();
-  const { currentUser, showToast } = useAuth();
+  const { customers = [], updateCustomer, refreshMenuData } = useCRM();
+  const { currentUser, showToast, canEditOrDelete } = useAuth();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [editingRowId, setEditingRowId] = useState(null);
+  const [rowEditForm, setRowEditForm] = useState({
+    name: '',
+    mobile: '',
+    business: '',
+    source: '',
+    city: '',
+    state: '',
+    customerType: 'known',
+    callingStatus: 'Pending'
+  });
+  const [isSavingRow, setIsSavingRow] = useState(false);
+
+  const handleStartRowEdit = (cust) => {
+    setEditingRowId(cust.id);
+    setRowEditForm({
+      name: cust.name || '',
+      mobile: sanitizeMobileInput(cust.mobile || ''),
+      business: cust.business || '',
+      source: cust.source || '',
+      city: cust.location || cust.city || '',
+      state: cust.state || '',
+      customerType: cust.customerType || 'known',
+      callingStatus: cust.callingStatus || 'Pending'
+    });
+  };
+
+  const handleSaveRowEdit = async (cust) => {
+    const trimmedName = rowEditForm.name.trim();
+    if (!trimmedName) {
+      showToast('Customer name is required', 'error');
+      return;
+    }
+    const digits = sanitizeMobileInput(rowEditForm.mobile);
+    if (digits.length !== 10) {
+      showToast('Please enter a valid 10-digit mobile number', 'error');
+      return;
+    }
+    setIsSavingRow(true);
+    try {
+      const payload = {
+        name: trimmedName,
+        mobile: formatMobileNumber(digits),
+        business: rowEditForm.business.trim(),
+        source: rowEditForm.source.trim(),
+        city: rowEditForm.city.trim(),
+        location: rowEditForm.city.trim(),
+        state: rowEditForm.state.trim(),
+        customerType: rowEditForm.customerType
+      };
+      if (cust.databaseType !== 'new') {
+        payload.callingStatus = rowEditForm.callingStatus;
+      }
+      await updateCustomer(cust.id, payload);
+      setEditingRowId(null);
+      await reload();
+    } catch (err) {
+      showToast(err?.message || 'Failed to update record', 'error');
+    } finally {
+      setIsSavingRow(false);
+    }
+  };
 
   // 1. Step 1: Database selection (null | 'old' | 'new')
   const [selectedDb, setSelectedDb] = useState(() => {
@@ -687,7 +751,11 @@ export const CustomerDatabasePage = () => {
                     type="date"
                     value={startDate}
                     onChange={(e) => {
-                      setStartDate(e.target.value);
+                      const val = e.target.value;
+                      setStartDate(val);
+                      if (val && endDate && endDate < val) {
+                        setEndDate(val);
+                      }
                       setDatePreset('custom');
                     }}
                     className="w-full text-xs rounded-xl border border-slate-300 pl-8 pr-2 py-1.5 focus:outline-none focus:border-burgundy-800 bg-white"
@@ -700,9 +768,11 @@ export const CustomerDatabasePage = () => {
                   <Calendar className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
                   <input
                     type="date"
+                    min={startDate || undefined}
                     value={endDate}
                     onChange={(e) => {
-                      setEndDate(e.target.value);
+                      const val = e.target.value;
+                      setEndDate(startDate && val && val < startDate ? startDate : val);
                       setDatePreset('custom');
                     }}
                     className="w-full text-xs rounded-xl border border-slate-300 pl-8 pr-2 py-1.5 focus:outline-none focus:border-burgundy-800 bg-white"
@@ -862,36 +932,104 @@ export const CustomerDatabasePage = () => {
               ) : (
                 paginatedData.map((cust, idx) => {
                   const globalIdx = (currentPage - 1) * itemsPerPage + idx + 1;
+                  const isEditingThisRow = editingRowId === cust.id;
                   return (
-                    <tr key={cust.id} className="hover:bg-[#FAF6EF]/40 transition">
+                    <tr key={cust.id} className={`transition ${isEditingThisRow ? 'bg-amber-50/50' : 'hover:bg-[#FAF6EF]/40'}`}>
                       <td className="px-4 py-3 font-bold text-slate-400 text-[11px]">
                         {globalIdx}
                       </td>
 
                       <td className="px-4 py-3">
-                        <div className="font-bold text-slate-900">{cust.name || 'Unnamed Prospect'}</div>
-                        <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-mono mt-0.5">
-                          <span className="text-slate-500">{cust.databaseId || cust.id}</span>
-                          {cust.customerId && (
-                            <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
-                              {cust.customerId}
-                            </span>
-                          )}
-                        </div>
+                        {isEditingThisRow ? (
+                          <input
+                            type="text"
+                            value={rowEditForm.name}
+                            onChange={(e) => setRowEditForm(prev => ({ ...prev, name: e.target.value }))}
+                            placeholder="Contact Name *"
+                            className="w-full min-w-[130px] text-xs rounded-lg border border-burgundy-300 bg-white px-2 py-1 font-semibold text-slate-900 focus:outline-none focus:border-burgundy-800"
+                          />
+                        ) : (
+                          <>
+                            <div className="font-bold text-slate-900">{cust.name || 'Unnamed Prospect'}</div>
+                            {cust.customerId && (
+                              <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-mono mt-0.5">
+                                <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
+                                  {cust.customerId}
+                                </span>
+                              </div>
+                            )}
+                          </>
+                        )}
                       </td>
 
                       <td className="px-4 py-3 font-mono font-bold text-slate-800">
-                        {formatMobileNumber(cust.mobile)}
+                        {isEditingThisRow ? (
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            maxLength={10}
+                            value={rowEditForm.mobile}
+                            onChange={(e) => setRowEditForm(prev => ({ ...prev, mobile: sanitizeMobileInput(e.target.value) }))}
+                            placeholder="10-digit mobile"
+                            className="w-full min-w-[110px] text-xs rounded-lg border border-burgundy-300 bg-white px-2 py-1 font-mono text-slate-900 focus:outline-none focus:border-burgundy-800"
+                          />
+                        ) : (
+                          formatMobileNumber(cust.mobile)
+                        )}
                       </td>
 
                       <td className="px-4 py-3">
-                        <div className="font-medium text-slate-800">{cust.business || 'Individual Contact'}</div>
-                        <div className="text-[10px] text-slate-400">{cust.source || 'Direct Base'}</div>
+                        {isEditingThisRow ? (
+                          <div className="space-y-1 min-w-[130px]">
+                            <input
+                              type="text"
+                              value={rowEditForm.business}
+                              onChange={(e) => setRowEditForm(prev => ({ ...prev, business: e.target.value }))}
+                              placeholder="Business / Occupation"
+                              className="w-full text-xs rounded-lg border border-slate-300 bg-white px-2 py-1 text-slate-800 focus:outline-none focus:border-burgundy-800"
+                            />
+                            <input
+                              type="text"
+                              value={rowEditForm.source}
+                              onChange={(e) => setRowEditForm(prev => ({ ...prev, source: e.target.value }))}
+                              placeholder="Source"
+                              className="w-full text-[11px] rounded-lg border border-slate-300 bg-white px-2 py-1 text-slate-700 focus:outline-none focus:border-burgundy-800"
+                            />
+                          </div>
+                        ) : (
+                          <>
+                            <div className="font-medium text-slate-800">{cust.business || 'Individual Contact'}</div>
+                            <div className="text-[10px] text-slate-400">{cust.source || 'Direct Base'}</div>
+                          </>
+                        )}
                       </td>
 
                       <td className="px-4 py-3">
-                        <div className="text-slate-800 font-medium">{cust.location || cust.city || '-'}</div>
-                        {cust.state && <div className="text-[10px] text-slate-400">{cust.state}</div>}
+                        {isEditingThisRow ? (
+                          <div className="space-y-1 min-w-[110px]">
+                            <input
+                              type="text"
+                              value={rowEditForm.city}
+                              onChange={(e) => setRowEditForm(prev => ({ ...prev, city: e.target.value }))}
+                              placeholder="City / Location"
+                              className="w-full text-xs rounded-lg border border-slate-300 bg-white px-2 py-1 text-slate-800 focus:outline-none focus:border-burgundy-800"
+                            />
+                            {cust.databaseType !== 'new' && (
+                              <input
+                                type="text"
+                                value={rowEditForm.state}
+                                onChange={(e) => setRowEditForm(prev => ({ ...prev, state: e.target.value }))}
+                                placeholder="State"
+                                className="w-full text-[11px] rounded-lg border border-slate-300 bg-white px-2 py-1 text-slate-700 focus:outline-none focus:border-burgundy-800"
+                              />
+                            )}
+                          </div>
+                        ) : (
+                          <>
+                            <div className="text-slate-800 font-medium">{cust.location || cust.city || '-'}</div>
+                            {cust.state && <div className="text-[10px] text-slate-400">{cust.state}</div>}
+                          </>
+                        )}
                       </td>
 
                       <td className="px-4 py-3">
@@ -903,13 +1041,24 @@ export const CustomerDatabasePage = () => {
                           }`}>
                             {cust.databaseType === 'new' ? 'New DB' : 'Old DB'}
                           </span>
-                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                            cust.customerType === 'unknown'
-                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                              : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                          }`}>
-                            {cust.customerType === 'unknown' ? 'Unknown' : 'Known'}
-                          </span>
+                          {isEditingThisRow ? (
+                            <select
+                              value={rowEditForm.customerType}
+                              onChange={(e) => setRowEditForm(prev => ({ ...prev, customerType: e.target.value }))}
+                              className="text-[10px] font-bold rounded-md border border-slate-300 bg-white px-1.5 py-0.5"
+                            >
+                              <option value="known">Known</option>
+                              <option value="unknown">Unknown</option>
+                            </select>
+                          ) : (
+                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                              cust.customerType === 'unknown'
+                                ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            }`}>
+                              {cust.customerType === 'unknown' ? 'Unknown' : 'Known'}
+                            </span>
+                          )}
                         </div>
                       </td>
 
@@ -917,6 +1066,19 @@ export const CustomerDatabasePage = () => {
                         <td className="px-4 py-3">
                           {cust.databaseType === 'new' ? (
                             <span className="text-[10px] text-slate-400 font-mono italic">-</span>
+                          ) : isEditingThisRow ? (
+                            <select
+                              value={rowEditForm.callingStatus}
+                              onChange={(e) => setRowEditForm(prev => ({ ...prev, callingStatus: e.target.value }))}
+                              className="text-[11px] font-bold rounded-lg border border-slate-300 bg-white px-2 py-1"
+                            >
+                              <option value="Pending">Pending</option>
+                              <option value="OK">OK</option>
+                              <option value="Field Visit">Field Visit</option>
+                              <option value="Not Attend">Not Attend</option>
+                              <option value="No Need">No Need</option>
+                              <option value="Reminder">Reminder</option>
+                            </select>
                           ) : (
                             <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(cust.callingStatus)}`}>
                               {cust.callingStatus || 'Pending'}
@@ -930,15 +1092,44 @@ export const CustomerDatabasePage = () => {
                       </td>
 
                       <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCustomer(cust)}
-                          className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition cursor-pointer"
-                          title="View Full Profile, Documents & Details"
-                        >
-                          <Eye className="w-3 h-3 text-slate-500" />
-                          <span>View</span>
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {isEditingThisRow ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isSavingRow}
+                                onClick={() => handleSaveRowEdit(cust)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 px-2.5 py-1 text-[11px] font-bold text-white transition cursor-pointer"
+                                title="Save changes"
+                              >
+                                <Check className="w-3 h-3" />
+                                <span>{isSavingRow ? 'Saving...' : 'Save'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingRowId(null)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600 transition cursor-pointer"
+                                title="Cancel editing"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </>
+                          ) : (
+                            canEditOrDelete ? (
+                              <button
+                                type="button"
+                                onClick={() => handleStartRowEdit(cust)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-burgundy-200 bg-burgundy-50 hover:bg-burgundy-100 px-2.5 py-1 text-[11px] font-semibold text-burgundy-900 transition cursor-pointer"
+                                title="Edit record inline"
+                              >
+                                <Edit3 className="w-3 h-3 text-burgundy-800" />
+                                <span>Edit</span>
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">—</span>
+                            )
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

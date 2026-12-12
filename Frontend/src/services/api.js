@@ -151,7 +151,9 @@ export const api = {
   // Daily Activities
   dailyActivities: {
     getAll: (params) => request(withQuery('/daily-activities', params)),
-    create: (data) => request('/daily-activities', { method: 'POST', body: JSON.stringify(data) })
+    create: (data) => request('/daily-activities', { method: 'POST', body: JSON.stringify(data) }),
+    createBulk: (items) => request('/daily-activities/bulk', { method: 'POST', body: JSON.stringify({ items }) }),
+    checkBulkDuplicates: (mobiles) => request('/daily-activities/check-bulk-duplicates', { method: 'POST', body: JSON.stringify({ mobiles }) })
   },
 
   // Attendance

@@ -591,7 +591,13 @@ export const LeadsPage = () => {
                 <input
                   type="date"
                   value={customStartDate}
-                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCustomStartDate(val);
+                    if (val && customEndDate && customEndDate < val) {
+                      setCustomEndDate(val);
+                    }
+                  }}
                   className="text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white text-slate-800 focus:outline-none focus:border-burgundy-800"
                 />
               </div>
@@ -600,8 +606,12 @@ export const LeadsPage = () => {
                 <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">End Date:</span>
                 <input
                   type="date"
+                  min={customStartDate || undefined}
                   value={customEndDate}
-                  onChange={(e) => setCustomEndDate(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCustomEndDate(customStartDate && val && val < customStartDate ? customStartDate : val);
+                  }}
                   className="text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white text-slate-800 focus:outline-none focus:border-burgundy-800"
                 />
               </div>
@@ -764,7 +774,7 @@ export const LeadsPage = () => {
                 paginatedLeads.map((lead, idx) => {
                   const slNo = (currentPage - 1) * itemsPerPage + idx + 1;
                   const isAssignedToMe = lead.assignedToId === currentUser?.id;
-                  const isSalesManager = lead.assignedToRole === 'Sales Manager' || lead.assignedToRole === 'Sales Executive';
+                  const isSalesManager = lead.assignedToRole === 'Sales Manager';
                   const isAssigned = Boolean(
                     (lead.assignedToId && String(lead.assignedToId).trim() !== '') ||
                     (lead.assignedToName && String(lead.assignedToName).trim() !== '' && lead.assignedToName !== 'Unassigned')

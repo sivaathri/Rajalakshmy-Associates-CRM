@@ -101,6 +101,7 @@ const leaveController = {
     try {
       await leaveModel.delete(req.params.id);
       emitEvent('leave:deleted', { id: req.params.id });
+      await notificationModel.deleteByEntity('leave', req.params.id);
       return res.json({ success: true, message: 'Leave record removed' });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

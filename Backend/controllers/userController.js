@@ -120,12 +120,22 @@ const userController = {
 
   async create(req, res) {
     try {
-      const { name, mobile, password } = req.body || {};
+      const { id, name, mobile, password } = req.body || {};
+      const cleanId = String(id || '').trim().toUpperCase();
+      if (!/^[A-Z][A-Z0-9_-]{2,14}$/.test(cleanId)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Employee ID must be 3–15 characters, start with a letter, and contain only letters, numbers, hyphens, or underscores.'
+        });
+      }
       if (!isValidEmployeeName(name)) {
         return res.status(400).json({ success: false, message: 'Please enter a valid alphabetic employee name.' });
       }
       if (!password || String(password).trim().length < 6) {
         return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+      }
+      if (/\s/.test(String(password))) {
+        return res.status(400).json({ success: false, message: 'Password cannot contain spaces.' });
       }
       const mob10 = clean10Mobile(mobile);
       if (mob10.length === 10) {
@@ -155,6 +165,9 @@ const userController = {
       }
       if (password !== undefined && String(password).trim() !== '' && String(password).trim().length < 6) {
         return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
+      }
+      if (password !== undefined && String(password) !== '' && /\s/.test(String(password))) {
+        return res.status(400).json({ success: false, message: 'Password cannot contain spaces.' });
       }
       if (mobile !== undefined) {
         const mob10 = clean10Mobile(mobile);

@@ -177,6 +177,19 @@ export const CustomerManagementPage = () => {
       ? editDocFile.name
       : `${resolvedDocName.replace(/[^\w.-]/g, '_')}.pdf`;
 
+    const existingDocs = liveEditingCustomer.documents || [];
+    const isDuplicateDoc = existingDocs.some(d => {
+      if (!d) return false;
+      const sameFileName = String(d.name || '').trim().toLowerCase() === fileName.trim().toLowerCase();
+      const sameCat = String(d.category || '').trim().toLowerCase() === String(editDocCategory || '').trim().toLowerCase();
+      const sameTitle = String(d.docTitle || '').trim().toLowerCase() === resolvedDocName.toLowerCase();
+      return sameFileName || (sameCat && sameTitle);
+    });
+    if (isDuplicateDoc) {
+      showToast(`"${fileName}" (or a document with the same category & label) is already uploaded.`, 'error');
+      return;
+    }
+
     const sizeStr = editDocFile
       ? (editDocFile.size > 1024 * 1024
           ? `${(editDocFile.size / (1024 * 1024)).toFixed(1)} MB`

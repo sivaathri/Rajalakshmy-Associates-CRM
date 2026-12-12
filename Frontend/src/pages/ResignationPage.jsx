@@ -39,6 +39,12 @@ export const ResignationPage = () => {
     domains: ['resignations']
   });
 
+  const closeSubmitModal = () => {
+    setLastWorkingDate('');
+    setReason('');
+    setShowSubmitModal(false);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!lastWorkingDate || !reason) {
@@ -117,8 +123,10 @@ export const ResignationPage = () => {
                       <span className="text-[10px] text-slate-400 font-mono block">{r.employeeId}</span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="font-semibold text-slate-800">{r.role}</span>
-                      <span className="text-[10px] text-slate-500 block">{r.department}</span>
+                      <span className="font-semibold text-slate-800">{r.employeeRole || r.role || currentUser?.role || '-'}</span>
+                      {(r.department || currentUser?.department) && (
+                        <span className="text-[10px] text-slate-500 block">{r.department || currentUser?.department}</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 font-medium">{formatDate(r.resignationDate)}</td>
                     <td className="px-4 py-3 font-medium">{formatDate(r.lastWorkingDate || r.expectedLastWorkingDate)}</td>
@@ -169,7 +177,7 @@ export const ResignationPage = () => {
           <div className="relative my-auto w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-800 px-6 py-4 text-white flex items-center justify-between">
               <h3 className="text-base font-bold">Submit Resignation Notice</h3>
-              <button onClick={() => setShowSubmitModal(false)} className="text-white/70 hover:text-white">✕</button>
+              <button type="button" onClick={closeSubmitModal} className="text-white/70 hover:text-white">✕</button>
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
@@ -203,7 +211,7 @@ export const ResignationPage = () => {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowSubmitModal(false)}
+                  onClick={closeSubmitModal}
                   className="px-4 py-2 text-xs font-semibold text-slate-600"
                 >
                   Cancel

@@ -70,6 +70,119 @@ const dailyActivityModel = {
       WHERE id = ?
     `, [id]);
     return rows[0];
+  },
+
+  async createBulk(items = [], defaults = {}) {
+    if (!Array.isArray(items) || items.length === 0) return [];
+
+    // Fetch existing 10-digit mobiles across all tables so duplicates are skipped atomically
+    const [newMobs, oldMobs, custMobs] = await Promise.all([
+      query(`SELECT mobile10 FROM new_database WHERE mobile10 IS NOT NULL`).catch(() => []),
+      query(`SELECT mobile10 FROM old_database WHERE mobile10 IS NOT NULL`).catch(() => []),
+      query(`SELECT mobile10 FROM customers WHERE mobile10 IS NOT NULL`).catch(() => [])
+    ]);
+    const existingMobiles = new Set();
+    [...newMobs, ...oldMobs, ...custMobs].forEach((r) => {
+      if (r.mobile10) existingMobiles.add(String(r.mobile10));
+    });
+
+    const firstId = await getNextDatabaseId();
+    let nextNum = Number(String(firstId).split('-').pop()) || 1;
+
+    const now = new Date();
+    const defaultDate = now.toISOString().split('T')[0];
+    const defaultTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+    const rowsToInsert = [];
+    const insertedIds = [];
+
+    for (const act of items) {
+      const m10 = clean10Digits(act.mobile);
+      if (m10 && m10.length === 10) {
+        if (existingMobiles.has(m10)) continue;
+        existingMobiles.add(m10);
+      }
+
+      const id = `DB-${nextNum++}`;
+      insertedIds.push(id);
+
+      const custType = (act.customerType === 'unknown') ? 'unknown' : 'known';
+      const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
+      const customerName = act.customerName || act.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer');
+
+      rowsToInsert.push([
+        id,
+        customerName,
+        act.mobile || '',
+        m10 || null,
+        act.business || null,
+        custType,
+        contactTypeLabel,
+        act.source || 'Open Source',
+        act.referenceFrom || null,
+        act.location || act.city || null,
+        act.submittedBy || defaults.submittedBy || 'admin',
+        act.submittedByName || defaults.submittedByName || 'Admin',
+        act.submissionDate || act.date || defaultDate,
+        act.submissionTime || act.submittedAt || defaultTime
+      ]);
+    }
+
+    if (rowsToInsert.length === 0) return [];
+
+    const chunkSize = 250;
+    for (let i = 0; i < rowsToInsert.length; i += chunkSize) {
+      const chunk = rowsToInsert.slice(i, i + chunkSize);
+      const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+      const flatParams = chunk.flat();
+      await query(
+        `INSERT INTO new_database (
+          id, name, mobile, mobile10, business, customerType, contactType,
+          source, referenceFrom, location,
+          submittedBy, submittedByName, submissionDate, submissionTime
+        ) VALUES ${placeholders}`,
+        flatParams
+      );
+    }
+
+    const idPlaceholders = insertedIds.map(() => '?').join(', ');
+    return query(
+      `SELECT *, 
+        id AS databaseId,
+        NULL AS customerId,
+        name AS customerName, 
+        CONCAT('New Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo 
+      FROM new_database 
+      WHERE id IN (${idPlaceholders})
+      ORDER BY createdAt DESC`,
+      insertedIds
+    );
+  },
+
+  async findExistingMobiles(mobiles = []) {
+    const cleanSet = new Set(
+      (Array.isArray(mobiles) ? mobiles : [])
+        .map(m => clean10Digits(m))
+        .filter(m => m && m.length === 10)
+    );
+    if (cleanSet.size === 0) return [];
+
+    const [newMobs, oldMobs, custMobs] = await Promise.all([
+      query(`SELECT mobile10 FROM new_database WHERE mobile10 IS NOT NULL`).catch(() => []),
+      query(`SELECT mobile10 FROM old_database WHERE mobile10 IS NOT NULL`).catch(() => []),
+      query(`SELECT mobile10, altMobile FROM customers`).catch(() => [])
+    ]);
+
+    const dbMobiles = new Set();
+    newMobs.forEach(r => r.mobile10 && dbMobiles.add(String(r.mobile10)));
+    oldMobs.forEach(r => r.mobile10 && dbMobiles.add(String(r.mobile10)));
+    custMobs.forEach(r => {
+      if (r.mobile10) dbMobiles.add(String(r.mobile10));
+      const alt10 = clean10Digits(r.altMobile);
+      if (alt10 && alt10.length === 10) dbMobiles.add(alt10);
+    });
+
+    return Array.from(cleanSet).filter(m => dbMobiles.has(m));
   }
 };
 

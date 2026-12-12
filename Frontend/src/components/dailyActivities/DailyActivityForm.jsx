@@ -4,7 +4,7 @@ import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
 import { formatMobileNumber } from '../../utils/formatters';
-import { PlusCircle, Building2, User, Phone, MapPin, Tag, Share2, UploadCloud, FileSpreadsheet, Download, CheckCircle, AlertTriangle } from 'lucide-react';
+import { PlusCircle, Building2, User, Phone, MapPin, Tag, Share2, UploadCloud, FileSpreadsheet, Download, CheckCircle, AlertTriangle, Trash2 } from 'lucide-react';
 
 const getClean10Digits = (num) => String(num || '').replace(/\D/g, '').slice(-10);
 const capitalizeWords = (str) => String(str || '').replace(/(^|\s)\S/g, (ch) => ch.toUpperCase());
@@ -13,7 +13,8 @@ export const DailyActivityForm = () => {
   const { addDailyActivity, processBulkExcelImport, customers = [], activities = [], leads = [] } = useCRM();
   const { currentUser, showToast } = useAuth();
 
-  const [customerType, setCustomerType] = useState('known'); // 'known' | 'unknown'
+  const [customerType, setCustomerType] = useState('known'); // 'known' | 'unknown' | 'open_source'
+  const [openSourceType, setOpenSourceType] = useState(''); // '' | 'known' | 'unknown'
   const [customerName, setCustomerName] = useState('');
   const [mobile, setMobile] = useState('');
   const [business, setBusiness] = useState('');
@@ -27,39 +28,71 @@ export const DailyActivityForm = () => {
   const [bulkFile, setBulkFile] = useState(null);
   const [isBulkParsing, setIsBulkParsing] = useState(false);
   const [bulkResult, setBulkResult] = useState(null);
+  const [isBulkSaved, setIsBulkSaved] = useState(false);
 
   const handleDownloadSample = () => {
-    const sampleRows = [
-      {
-        "Customer Name": "Senthil Murugan Traders",
-        "Mobile Number": "9840199881",
-        "Business": "Spices Wholesale",
-        "State": "Tamil Nadu",
-        "Type": "known",
-        "Source": "Open Source"
-      },
-      {
-        "Customer Name": "Unknown / Retail",
-        "Mobile Number": "9841288771",
-        "Business": "Hardware Store",
-        "State": "Tamil Nadu",
-        "Type": "unknown",
-        "Source": "Open Source"
-      },
-      {
-        "Customer Name": "Sri Lakshmi Silks",
-        "Mobile Number": "9842511223",
-        "Business": "Textiles Retail",
-        "State": "Tamil Nadu",
-        "Type": "known",
-        "Source": "Open Source"
-      }
-    ];
+    const isUnknownSample = openSourceType === 'unknown';
+    const hasUploadedRows = Array.isArray(bulkResult?.previewList) && bulkResult.previewList.length > 0;
+
+    const sampleRows = hasUploadedRows
+      ? bulkResult.previewList.map((row, idx) => (
+          isUnknownSample
+            ? {
+                "Sl. No.": idx + 1,
+                "Mobile Number": row.mobileFormatted || row.rawMobile || '',
+                "Business / Occupation": row.business || ''
+              }
+            : {
+                "Sl. No.": idx + 1,
+                "Customer / Proprietor Name": row.name || '',
+                "Mobile Number": row.mobileFormatted || row.rawMobile || '',
+                "Business / Occupation": row.business || ''
+              }
+        ))
+      : isUnknownSample
+        ? [
+            {
+              "Sl. No.": 1,
+              "Mobile Number": "9841288771",
+              "Business / Occupation": "Hardware Store"
+            },
+            {
+              "Sl. No.": 2,
+              "Mobile Number": "9842511223",
+              "Business / Occupation": "Textiles Retail"
+            }
+          ]
+        : [
+            {
+              "Sl. No.": 1,
+              "Customer / Proprietor Name": "Senthil Murugan Traders",
+              "Mobile Number": "9840199881",
+              "Business / Occupation": "Spices Wholesale"
+            },
+            {
+              "Sl. No.": 2,
+              "Customer / Proprietor Name": "Sri Lakshmi Silks",
+              "Mobile Number": "9842511223",
+              "Business / Occupation": "Textiles Retail"
+            }
+          ];
 
     const ws = XLSX.utils.json_to_sheet(sampleRows);
+    ws['!cols'] = isUnknownSample
+      ? [{ wch: 10 }, { wch: 18 }, { wch: 28 }]
+      : [{ wch: 10 }, { wch: 30 }, { wch: 18 }, { wch: 28 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "OpenSourceLeads");
-    XLSX.writeFile(wb, "Open_Source_Bulk_Upload_Sample.xlsx");
+    const outName = hasUploadedRows
+      ? (isUnknownSample ? "Open_Source_Unknown_Extracted.xlsx" : "Open_Source_Known_Extracted.xlsx")
+      : (isUnknownSample ? "Open_Source_Unknown_Sample.xlsx" : "Open_Source_Known_Sample.xlsx");
+    XLSX.writeFile(wb, outName);
+    showToast(
+      hasUploadedRows
+        ? 'Extracted Excel data downloaded in sample template format'
+        : 'Sample Excel template downloaded',
+      'success'
+    );
   };
 
   const handleBulkUpload = (e) => {
@@ -69,9 +102,10 @@ export const DailyActivityForm = () => {
     setBulkFile(file);
     setIsBulkParsing(true);
     setBulkResult(null);
+    setIsBulkSaved(false);
 
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       try {
         const bstr = evt.target.result;
         const wb = XLSX.read(bstr, { type: 'binary' });
@@ -79,15 +113,43 @@ export const DailyActivityForm = () => {
         const ws = wb.Sheets[wsname];
         const rawData = XLSX.utils.sheet_to_json(ws);
 
-        // Guarantee all imported records are tagged as Open Source
+        // Guarantee all imported records are tagged as Open Source and selected Known/Unknown classification
+        const resolvedType = openSourceType || (customerType === 'unknown' ? 'unknown' : 'known');
         const mappedData = rawData.map(r => ({
           ...r,
-          Source: 'Open Source'
+          Source: 'Open Source',
+          Type: resolvedType
         }));
 
-        const result = processBulkExcelImport(mappedData);
+        // Check live MySQL database (new_database, old_database, customers) for existing mobile numbers
+        const allMobiles10 = mappedData
+          .map(r => getClean10Digits(r.Mobile || r.mobile || r['Mobile Number'] || r['Phone'] || r['Contact'] || ''))
+          .filter(m => m.length === 10);
+
+        let dbDuplicateMobiles = [];
+        if (allMobiles10.length > 0) {
+          try {
+            const dupRes = await api.dailyActivities.checkBulkDuplicates(allMobiles10);
+            if (dupRes?.success && Array.isArray(dupRes.duplicateMobiles)) {
+              dbDuplicateMobiles = dupRes.duplicateMobiles;
+            }
+          } catch {
+            // Fall back to in-memory customers + activities check
+          }
+        }
+
+        const result = processBulkExcelImport(mappedData, dbDuplicateMobiles);
         setBulkResult(result);
-        showToast(`Bulk Excel imported: ${result.importedCount} new leads added to Open Source Database!`, 'success');
+        if (result?.importedCount > 0) {
+          showToast(`Extracted ${result.importedCount} valid record(s). Click Save to save into database.`, 'info');
+        } else {
+          showToast(
+            result?.duplicateCount > 0
+              ? `All ${result.duplicateCount} number(s) already exist in the database.`
+              : 'No valid 10-digit mobile numbers found in the uploaded file.',
+            'info'
+          );
+        }
       } catch (err) {
         showToast("Failed to parse Excel file. Please ensure it is a valid .xlsx or .xls file.", 'error');
         console.error(err);
@@ -96,6 +158,18 @@ export const DailyActivityForm = () => {
       }
     };
     reader.readAsBinaryString(file);
+    e.target.value = '';
+  };
+
+  const handleSaveBulkImport = async () => {
+    if (!bulkResult || isBulkSaved || isBulkParsing || !(bulkResult.importedCount > 0)) return;
+    setIsBulkParsing(true);
+    try {
+      await bulkResult.commitImport?.();
+      setIsBulkSaved(true);
+    } finally {
+      setIsBulkParsing(false);
+    }
   };
 
   const cleanEnteredMobile = getClean10Digits(mobile);
@@ -254,11 +328,11 @@ export const DailyActivityForm = () => {
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
             Classification Type <span className="text-rose-500">*</span>
           </label>
-          <div className="grid grid-cols-2 gap-3 max-w-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl">
             <button
               type="button"
               onClick={() => setCustomerType('known')}
-              className={`flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold transition border ${
+              className={`flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold transition border cursor-pointer ${
                 customerType === 'known'
                   ? 'border-burgundy-800 bg-burgundy-50 text-burgundy-950 ring-2 ring-burgundy-800/10'
                   : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -271,7 +345,7 @@ export const DailyActivityForm = () => {
             <button
               type="button"
               onClick={() => setCustomerType('unknown')}
-              className={`flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold transition border ${
+              className={`flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold transition border cursor-pointer ${
                 customerType === 'unknown'
                   ? 'border-burgundy-800 bg-burgundy-50 text-burgundy-950 ring-2 ring-burgundy-800/10'
                   : 'border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -280,10 +354,27 @@ export const DailyActivityForm = () => {
               <Tag className="w-4 h-4 text-amber-700" />
               <span>Unknown / Lead</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setCustomerType('open_source');
+                setOpenSourceType('');
+              }}
+              className={`flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-bold transition border cursor-pointer ${
+                customerType === 'open_source'
+                  ? 'border-blue-700 bg-blue-50 text-blue-950 ring-2 ring-blue-700/10'
+                  : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <FileSpreadsheet className="w-4 h-4 text-blue-700" />
+              <span>Open Source</span>
+            </button>
           </div>
         </div>
 
         {/* Dynamic Fields */}
+        {customerType !== 'open_source' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {/* Customer Name (Shown for Known) */}
           {customerType === 'known' ? (
@@ -432,9 +523,10 @@ export const DailyActivityForm = () => {
             </div>
           )}
         </div>
+        )}
 
         {/* Conditional Bulk Upload Option for Open Source (Requirement 1) */}
-        {source === 'Open Source' && (
+        {(customerType === 'open_source' || source === 'Open Source') && (
           <div className="rounded-xl border-2 border-dashed border-blue-300 bg-blue-50/60 p-4 space-y-3 animate-fade-in">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -461,7 +553,40 @@ export const DailyActivityForm = () => {
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="space-y-2 pt-1">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-blue-950">
+                Select Known or Unknown <span className="text-rose-600">*</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOpenSourceType('known')}
+                  className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold border transition cursor-pointer ${
+                    openSourceType === 'known'
+                      ? 'border-burgundy-800 bg-burgundy-50 text-burgundy-950 ring-2 ring-burgundy-800/15'
+                      : 'border-blue-200 bg-white text-slate-700 hover:bg-blue-50'
+                  }`}
+                >
+                  <User className="w-3.5 h-3.5 text-burgundy-800" />
+                  <span>Known</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpenSourceType('unknown')}
+                  className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold border transition cursor-pointer ${
+                    openSourceType === 'unknown'
+                      ? 'border-amber-700 bg-amber-50 text-amber-950 ring-2 ring-amber-600/15'
+                      : 'border-blue-200 bg-white text-slate-700 hover:bg-blue-50'
+                  }`}
+                >
+                  <Tag className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Unknown</span>
+                </button>
+              </div>
+            </div>
+
+            {openSourceType && (
+            <div className="flex flex-wrap items-center gap-3 pt-1 animate-fade-in">
               <input
                 type="file"
                 ref={fileInputRef}
@@ -471,39 +596,192 @@ export const DailyActivityForm = () => {
               />
               <button
                 type="button"
-                disabled={isBulkParsing}
-                onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-2 text-xs font-bold text-white shadow-sm transition disabled:opacity-50"
+                disabled={isBulkParsing || Boolean(bulkFile)}
+                onClick={() => {
+                  if (!openSourceType) {
+                    showToast('Please select Known or Unknown first.', 'error');
+                    return;
+                  }
+                  if (bulkFile) {
+                    showToast('Only 1 file can be uploaded at a time. Remove the current file first.', 'info');
+                    return;
+                  }
+                  fileInputRef.current?.click();
+                }}
+                title={bulkFile ? 'Only 1 file allowed. Remove the current file to upload another.' : 'Select 1 Excel/CSV file'}
+                className="flex items-center gap-2 rounded-xl bg-blue-700 hover:bg-blue-800 px-4 py-2 text-xs font-bold text-white shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <UploadCloud className="w-4 h-4" />
-                <span>{isBulkParsing ? 'Parsing Excel...' : 'Choose Excel File to Bulk Upload'}</span>
+                <span>{isBulkParsing ? 'Parsing Excel...' : `Choose Excel File to Bulk Upload (${openSourceType === 'known' ? 'Known' : 'Unknown'})`}</span>
               </button>
 
               {bulkFile && (
-                <span className="text-xs font-medium text-slate-700 bg-white px-2.5 py-1 rounded-md border border-slate-200">
-                  {bulkFile.name} ({(bulkFile.size / 1024).toFixed(1)} KB)
-                </span>
+                <div className="inline-flex items-center gap-2">
+                  <span className="text-xs font-medium text-slate-700 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+                    {bulkFile.name} ({(bulkFile.size / 1024).toFixed(1)} KB)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkFile(null);
+                      setBulkResult(null);
+                      setIsBulkSaved(false);
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                      showToast('Uploaded Excel file removed', 'info');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 text-xs font-bold text-rose-700 transition cursor-pointer"
+                    title="Remove uploaded Excel file"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Remove File</span>
+                  </button>
+                </div>
               )}
             </div>
-
-            {bulkResult && (
-              <div className="p-3 bg-white rounded-xl border border-blue-200 text-xs space-y-1.5 animate-fade-in">
-                <div className="flex items-center gap-2 font-bold text-emerald-800">
-                  <CheckCircle className="w-4 h-4 text-emerald-600" />
-                  <span>Successfully imported {bulkResult.importedCount} new lead(s) into Open Source!</span>
-                </div>
-                {bulkResult.duplicateCount > 0 && (
-                  <div className="flex items-center gap-2 text-amber-800 text-[11px]">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                    <span>{bulkResult.duplicateCount} existing telephone numbers skipped automatically.</span>
-                  </div>
-                )}
-              </div>
             )}
+
+            {bulkResult && (() => {
+              const allRows = Array.isArray(bulkResult.previewList) ? bulkResult.previewList : [];
+              const toSaveRows = allRows.filter(r => r.status === 'valid');
+              const skippedRows = allRows.filter(r => r.status !== 'valid');
+
+              return (
+                <div className="p-3.5 bg-white rounded-xl border border-blue-200 text-xs space-y-3 animate-fade-in">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className={`flex items-center gap-2 font-bold ${isBulkSaved ? 'text-emerald-800' : 'text-blue-900'}`}>
+                      <CheckCircle className={`w-4 h-4 ${isBulkSaved ? 'text-emerald-600' : 'text-blue-600'}`} />
+                      <span>
+                        {isBulkSaved
+                          ? `Saved ${toSaveRows.length} lead(s) to Database!`
+                          : `${toSaveRows.length} record(s) ready to save • ${skippedRows.length} skipped`}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 1. Data To Be Saved */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                        {isBulkSaved ? `Saved Records (${toSaveRows.length})` : `To Be Saved (${toSaveRows.length})`}
+                      </span>
+                    </div>
+                    {toSaveRows.length === 0 ? (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-[11px] text-slate-500 italic">
+                        No new records to save. All rows were skipped.
+                      </div>
+                    ) : (
+                      <div className="max-h-80 overflow-auto rounded-lg border border-emerald-200">
+                        <table className="w-full text-left text-[11px] text-slate-700">
+                          <thead className="bg-emerald-50 text-[10px] font-bold uppercase text-emerald-900 border-b border-emerald-200 sticky top-0">
+                            <tr>
+                              <th className="px-3 py-2">Sl. No.</th>
+                              {openSourceType !== 'unknown' && (
+                                <th className="px-3 py-2">Customer / Proprietor Name</th>
+                              )}
+                              <th className="px-3 py-2">Mobile Number</th>
+                              <th className="px-3 py-2">Business / Occupation</th>
+                              <th className="px-3 py-2">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-emerald-100/70">
+                            {toSaveRows.map((row, idx) => (
+                              <tr key={row.id || idx} className="hover:bg-emerald-50/40">
+                                <td className="px-3 py-1.5 font-mono text-slate-500">{idx + 1}</td>
+                                {openSourceType !== 'unknown' && (
+                                  <td className="px-3 py-1.5 font-semibold text-slate-800">{row.name}</td>
+                                )}
+                                <td className="px-3 py-1.5 font-mono">{row.mobileFormatted || row.rawMobile}</td>
+                                <td className="px-3 py-1.5">{row.business}</td>
+                                <td className="px-3 py-1.5">
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    {isBulkSaved ? 'Saved' : 'Ready to Save'}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 2. Skipped Data (Duplicates / Invalid) */}
+                  {skippedRows.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Skipped Data — Already in Database / Invalid ({skippedRows.length})</span>
+                      </div>
+                      <div className="max-h-72 overflow-auto rounded-lg border border-amber-200">
+                        <table className="w-full text-left text-[11px] text-slate-700">
+                          <thead className="bg-amber-50 text-[10px] font-bold uppercase text-amber-900 border-b border-amber-200 sticky top-0">
+                            <tr>
+                              <th className="px-3 py-2">Sl. No.</th>
+                              {openSourceType !== 'unknown' && (
+                                <th className="px-3 py-2">Customer / Proprietor Name</th>
+                              )}
+                              <th className="px-3 py-2">Mobile Number</th>
+                              <th className="px-3 py-2">Business / Occupation</th>
+                              <th className="px-3 py-2">Reason</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-amber-100/70">
+                            {skippedRows.map((row, idx) => (
+                              <tr key={row.id || idx} className="hover:bg-amber-50/40">
+                                <td className="px-3 py-1.5 font-mono text-slate-500">{idx + 1}</td>
+                                {openSourceType !== 'unknown' && (
+                                  <td className="px-3 py-1.5 font-semibold text-slate-800">{row.name}</td>
+                                )}
+                                <td className="px-3 py-1.5 font-mono">{row.mobileFormatted || row.rawMobile}</td>
+                                <td className="px-3 py-1.5">{row.business}</td>
+                                <td className="px-3 py-1.5">
+                                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                    row.status === 'duplicate'
+                                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                      : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                  }`}>
+                                    {row.status === 'duplicate' ? 'Duplicate in DB' : 'Invalid Mobile'}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                  {!isBulkSaved && toSaveRows.length > 0 && (
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBulkFile(null);
+                          setBulkResult(null);
+                          setIsBulkSaved(false);
+                        }}
+                        className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 transition cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveBulkImport}
+                        className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-1.5 text-xs font-bold text-white shadow-sm transition cursor-pointer"
+                      >
+                        <CheckCircle className="w-3.5 h-3.5" />
+                        <span>Save to Database ({toSaveRows.length})</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
 
         {/* Submit Bar */}
+        {customerType !== 'open_source' && (
         <div className="flex items-center justify-end pt-3 border-t border-slate-100">
           <button
             type="submit"
@@ -514,6 +792,7 @@ export const DailyActivityForm = () => {
             <span>{isSubmitting ? 'Saving to Database...' : 'Submit Daily Field Activity'}</span>
           </button>
         </div>
+        )}
       </form>
     </div>
   );

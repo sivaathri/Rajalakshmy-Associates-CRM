@@ -790,7 +790,13 @@ export const StatementPage = () => {
                       <input
                         type="date"
                         value={fromDate}
-                        onChange={(e) => setFromDate(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setFromDate(val);
+                          if (val && toDate && toDate < val) {
+                            setToDate(val);
+                          }
+                        }}
                         className="w-full h-9 text-xs rounded-xl border border-slate-300 pl-9 pr-3 bg-white focus:outline-none focus:border-burgundy-800"
                       />
                     </div>
@@ -805,8 +811,12 @@ export const StatementPage = () => {
                         <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
                         <input
                           type="date"
+                          min={fromDate || undefined}
                           value={toDate}
-                          onChange={(e) => setToDate(e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setToDate(fromDate && val && val < fromDate ? fromDate : val);
+                          }}
                           className="w-full h-9 text-xs rounded-xl border border-slate-300 pl-9 pr-3 bg-white focus:outline-none focus:border-burgundy-800"
                         />
                       </div>

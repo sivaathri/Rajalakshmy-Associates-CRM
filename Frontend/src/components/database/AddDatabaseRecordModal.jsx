@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
@@ -50,13 +50,30 @@ export const AddDatabaseRecordModal = ({
 
   const cleanEnteredMobile = mobile.replace(/\D/g, '').slice(-10);
 
-  // Sync defaults when modal opens with new props
+  const resetForm = useCallback(() => {
+    setCustomerType(defaultType || 'known');
+    setName('');
+    setMobile('');
+    setBusiness('');
+    setSource('');
+    setReferenceFrom('');
+    setCity('');
+    setState('');
+    setRemoteMatch(null);
+    setFormErrors({});
+  }, [defaultType]);
+
+  // Sync defaults & clear stale inputs when modal opens
   useEffect(() => {
     if (isOpen) {
-      setCustomerType(defaultType || 'known');
-      setFormErrors({});
+      resetForm();
     }
-  }, [isOpen, defaultType]);
+  }, [isOpen, resetForm]);
+
+  const handleClose = () => {
+    resetForm();
+    onClose();
+  };
 
   // Check if mobile already exists in database (indexed MySQL API check for 10+ lakh records)
   useEffect(() => {
@@ -160,13 +177,7 @@ export const AddDatabaseRecordModal = ({
     showToast(`Record added to ${databaseType.toUpperCase()} Database (${customerType})!`, 'success');
 
     // Reset & close
-    setName('');
-    setMobile('');
-    setBusiness('');
-    setSource('');
-    setReferenceFrom('');
-    setCity('');
-    onClose();
+    handleClose();
   };
 
   return createPortal(
@@ -184,7 +195,8 @@ export const AddDatabaseRecordModal = ({
             </div>
           </div>
           <button
-            onClick={onClose}
+            type="button"
+            onClick={handleClose}
             className="rounded-lg p-1 text-white/70 hover:bg-white/10 hover:text-white"
           >
             <X className="w-5 h-5" />
@@ -429,7 +441,7 @@ export const AddDatabaseRecordModal = ({
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800"
             >
               Cancel

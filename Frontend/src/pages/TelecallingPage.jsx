@@ -2287,7 +2287,13 @@ export const TelecallingPage = () => {
                       <input
                         type="date"
                         value={customStartDate}
-                        onChange={(e) => setCustomStartDate(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setCustomStartDate(val);
+                          if (val && customEndDate && customEndDate < val) {
+                            setCustomEndDate(val);
+                          }
+                        }}
                         className="w-full h-9 text-xs rounded-xl border border-slate-300 px-3 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-burgundy-800"
                       />
                     </div>
@@ -2295,8 +2301,12 @@ export const TelecallingPage = () => {
                       <label className="block text-xs font-semibold text-slate-700 mb-1">End Date</label>
                       <input
                         type="date"
+                        min={customStartDate || undefined}
                         value={customEndDate}
-                        onChange={(e) => setCustomEndDate(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setCustomEndDate(customStartDate && val && val < customStartDate ? customStartDate : val);
+                        }}
                         className="w-full h-9 text-xs rounded-xl border border-slate-300 px-3 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-burgundy-800"
                       />
                     </div>

@@ -10,7 +10,7 @@ const resignationController = {
       const user = req.user;
       let records;
       if (user && user.role !== 'Admin' && user.role !== 'Ops') {
-        records = await query(`SELECT * FROM resignations WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]);
+        records = await resignationModel.getByEmployee(user.id);
       } else {
         records = await resignationModel.getAll();
       }
@@ -80,6 +80,7 @@ const resignationController = {
     try {
       await resignationModel.delete(req.params.id);
       emitEvent('resignation:deleted', { id: req.params.id });
+      await notificationModel.deleteByEntity('resignation', req.params.id);
       return res.json({ success: true, message: 'Resignation record removed' });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

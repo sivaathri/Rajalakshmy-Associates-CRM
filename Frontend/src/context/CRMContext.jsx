@@ -441,11 +441,6 @@ export const CRMProvider = ({ children }) => {
         if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
           setBankLogins(loginsRes.data);
         }
-      } else if (path.startsWith('/notifications')) {
-        const notifRes = await api.notifications.getAll().catch(() => null);
-        if (notifRes && notifRes.success && Array.isArray(notifRes.data)) {
-          setDbNotifications(notifRes.data);
-        }
       } else if (path.startsWith('/dashboard') || path === '/' || path === '') {
         // Lightweight dashboard fetch: attendance, holidays, active customers & bank logins (for 2-day reminders)
         const [attRes, custRes, holRes, loginsRes] = await Promise.all([
@@ -463,11 +458,6 @@ export const CRMProvider = ({ children }) => {
         }
         if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
           setBankLogins(loginsRes.data);
-        }
-      } else if (path.startsWith('/notifications')) {
-        const notifRes = await api.notifications.getAll().catch(() => null);
-        if (notifRes && notifRes.success && Array.isArray(notifRes.data)) {
-          setDbNotifications(notifRes.data);
         }
       }
     } catch (err) {
@@ -582,7 +572,7 @@ export const CRMProvider = ({ children }) => {
         setDbNotifications(prev => [
           liveItem,
           ...(prev || []).filter(n => n && n.id !== liveItem.id && (!liveItem.notifKey || n.notifKey !== liveItem.notifKey))
-        ].slice(0, 150));
+        ].slice(0, 250));
         setLiveNotifications(prev => [liveItem, ...(prev || []).filter(n => n && n.id !== liveItem.id)].slice(0, 50));
         showToast(liveItem.message ? `${liveItem.title} — ${liveItem.message}` : liveItem.title, 'info');
       });
@@ -596,10 +586,12 @@ export const CRMProvider = ({ children }) => {
       socket.on('notification:read', (data) => {
         if (!data || !data.id) return;
         setDbNotifications(prev => (prev || []).map(n => (n && (n.id === data.id || n.notifKey === data.id)) ? { ...n, isRead: true } : n));
+        setLiveNotifications(prev => (prev || []).map(n => (n && (n.id === data.id || n.notifKey === data.id)) ? { ...n, isRead: true } : n));
       });
 
       socket.on('notification:read_all', () => {
         setDbNotifications(prev => (prev || []).map(n => n ? { ...n, isRead: true } : n));
+        setLiveNotifications(prev => (prev || []).map(n => n ? { ...n, isRead: true } : n));
       });
 
       socket.on('notification:cleared_all', () => {
@@ -1235,13 +1227,7 @@ export const CRMProvider = ({ children }) => {
           return c;
         }));
       }
-      const compressedNotice = savedDoc?.isCompressed || wasClientCompressed;
-      showToast(
-        compressedNotice
-          ? 'KYC document compressed & saved to MySQL binary storage'
-          : 'KYC document saved to MySQL binary storage',
-        'success'
-      );
+      showToast('KYC document uploaded successfully.', 'success');
       return savedDoc;
     } catch (err) {
       setCustomers(prev => prev.map(c =>
@@ -1893,10 +1879,22 @@ export const CRMProvider = ({ children }) => {
   };
 
   // Bulk Excel import processor with mobile validation and duplicate detection
-  const processBulkExcelImport = (rawRows) => {
-    const existingMobiles = new Set(
-      customers.map(c => (c.mobile || '').replace(/\D/g, '').slice(-10))
-    );
+  const processBulkExcelImport = (rawRows, extraExistingMobiles = []) => {
+    const existingMobiles = new Set();
+    customers.forEach(c => {
+      const m1 = (c.mobile || '').replace(/\D/g, '').slice(-10);
+      const m2 = (c.altMobile || '').replace(/\D/g, '').slice(-10);
+      if (m1.length === 10) existingMobiles.add(m1);
+      if (m2.length === 10) existingMobiles.add(m2);
+    });
+    (activities || []).forEach(a => {
+      const m = (a.mobile || '').replace(/\D/g, '').slice(-10);
+      if (m.length === 10) existingMobiles.add(m);
+    });
+    (extraExistingMobiles || []).forEach(m => {
+      const m10 = String(m || '').replace(/\D/g, '').slice(-10);
+      if (m10.length === 10) existingMobiles.add(m10);
+    });
 
     let importedCount = 0;
     let duplicateCount = 0;
@@ -1916,8 +1914,8 @@ export const CRMProvider = ({ children }) => {
       const isValidMobile = tenDigit.length === 10;
       const isDuplicate = isValidMobile && existingMobiles.has(tenDigit);
 
-      const name = row.Name || row.name || row['Customer Name'] || (row.Type === 'unknown' ? 'Unknown / Lead' : `Customer ${idx + 1}`);
-      const business = row.Business || row.business || row['Occupation'] || 'Commercial Trader';
+      const name = row['Customer / Proprietor Name'] || row['Customer Name'] || row['Proprietor Name'] || row.Name || row.name || (row.Type === 'unknown' ? 'Unknown / Lead' : `Customer ${idx + 1}`);
+      const business = row['Business / Occupation'] || row.Business || row.business || row['Occupation'] || 'Commercial Trader';
       const state = row.State || row.state || 'Tamil Nadu';
       const source = row.Source || row.source || 'Bills';
       const type = (row.Type || row.type || (name.toLowerCase().includes('unknown') ? 'unknown' : 'known')).toLowerCase();
@@ -1962,81 +1960,62 @@ export const CRMProvider = ({ children }) => {
 
     return {
       previewList,
+      importedCount,
+      duplicateCount,
+      invalidCount,
       summary: {
         total: rawRows.length,
         imported: importedCount,
         duplicates: duplicateCount,
         invalid: invalidCount
       },
-      commitImport: () => {
-        setCustomers(prev => {
-          let currentList = [...prev];
-          let maxNum = 0;
-          currentList.forEach(c => {
-            [c.id, c.databaseId].forEach(val => {
-              if (val && typeof val === 'string') {
-                const match = val.match(/^DB-(\d+)$/i);
-                if (match) {
-                  const num = parseInt(match[1], 10);
-                  if (!isNaN(num) && num > maxNum) maxNum = num;
-                }
-              }
-            });
-          });
+      commitImport: async () => {
+        if (newCustomersToAdd.length === 0) return;
 
-          const importedCustomers = newCustomersToAdd.map(cust => {
-            maxNum += 1;
-            const dbId = `DB-${maxNum}`;
-            return {
-              ...cust,
-              id: dbId,
-              databaseId: dbId,
-              customerId: null,
-              isCustomer: false,
-              submittedBy: currentUser?.id || 'admin',
-              submittedByName: currentUser?.name || 'Admin',
-              callingStatus: 'Pending',
-              lastCallDate: '',
-              reminderDate: '',
-              reminderRemark: '',
-              createdAt: new Date().toISOString().split('T')[0],
-              documents: cust.documents || [],
-              services: cust.services || []
-            };
-          });
-
-          // Persist imported records to MySQL new_database sequentially
-          importedCustomers.forEach(item => {
-            api.dailyActivities.create(item).catch(() => {});
-          });
-
-          return [...importedCustomers, ...currentList];
-        });
-
-        // Also record each imported record in activities so reports accurately show user's added contacts
         const nowStr = new Date().toISOString().split('T')[0];
         const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
-        const importedActivities = newCustomersToAdd.map((cust, idx) => ({
-          id: `ACT-EXCEL-${Date.now().toString().slice(-4)}-${idx + 1}`,
-          customerName: cust.name,
-          mobile: cust.mobile,
-          business: cust.business || 'Commercial Trader',
-          customerType: cust.customerType,
-          state: cust.state || 'Tamil Nadu',
-          source: cust.source || 'Open Source',
-          referenceFrom: cust.referenceFrom || '',
-          submittedBy: currentUser?.id || '',
-          submittedByName: currentUser?.name || 'Staff',
+        const payloadItems = newCustomersToAdd.map(cust => ({
+          ...cust,
+          submittedBy: currentUser?.id || 'admin',
+          submittedByName: currentUser?.name || 'Admin',
           submissionDate: nowStr,
           submissionTime: timeStr,
-          classifiedTo: cust.customerType === 'known' ? 'New Database - Known' : 'New Database - Unknown',
-          status: 'Imported (Excel)'
+          callingStatus: 'Pending',
+          lastCallDate: '',
+          reminderDate: '',
+          reminderRemark: '',
+          createdAt: nowStr,
+          documents: cust.documents || [],
+          services: cust.services || []
         }));
 
-        setActivities(prev => [...importedActivities, ...prev]);
+        try {
+          const res = await api.dailyActivities.createBulk(payloadItems);
+          const savedRows = Array.isArray(res?.data) ? res.data : [];
 
-        showToast(`Successfully imported ${newCustomersToAdd.length} records into New Database (Skipped ${duplicateCount} duplicates)`, 'success');
+          if (savedRows.length > 0) {
+            const normalizedSavedCustomers = savedRows.map(row => ({
+              ...row,
+              databaseId: row.databaseId || row.id,
+              customerId: null,
+              databaseType: 'new',
+              isCustomer: false,
+              documents: [],
+              services: []
+            }));
+            setCustomers(prev => [...normalizedSavedCustomers, ...prev]);
+            setActivities(prev => [...savedRows, ...prev]);
+          }
+
+          showToast(
+            `Successfully imported ${savedRows.length} records into New Database (Skipped ${duplicateCount} duplicates)`,
+            'success'
+          );
+        } catch (err) {
+          console.error('[Bulk Import Error]', err);
+          showToast(err?.message || 'Failed to save bulk Excel records to database.', 'error');
+        }
       }
     };
   };
@@ -3729,14 +3708,17 @@ export const CRMProvider = ({ children }) => {
         markNotificationRead: async (id) => {
           if (!id) return;
           setDbNotifications(prev => (prev || []).map(n => (n && (n.id === id || n.notifKey === id)) ? { ...n, isRead: true } : n));
+          setLiveNotifications(prev => (prev || []).map(n => (n && (n.id === id || n.notifKey === id)) ? { ...n, isRead: true } : n));
           try { await api.notifications.markRead(id); } catch {}
         },
         markAllNotificationsRead: async () => {
           setDbNotifications(prev => (prev || []).map(n => n ? { ...n, isRead: true } : n));
+          setLiveNotifications(prev => (prev || []).map(n => n ? { ...n, isRead: true } : n));
           try { await api.notifications.markAllRead(); } catch {}
         },
         resetNotificationsRead: async () => {
           setDbNotifications(prev => (prev || []).map(n => n ? { ...n, isRead: false } : n));
+          setLiveNotifications(prev => (prev || []).map(n => n ? { ...n, isRead: false } : n));
           try { await api.notifications.resetRead(); } catch {}
         },
         clearAllNotifications: async (visibleIds = []) => {
