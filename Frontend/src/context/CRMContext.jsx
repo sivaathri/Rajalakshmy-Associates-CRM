@@ -1052,6 +1052,7 @@ export const CRMProvider = ({ children }) => {
       state: customerData.state || '',
       city: customerData.city || '',
       address: customerData.address || '',
+      panNumber: customerData.panNumber || '',
       databaseType: resolvedDatabaseType,
       customerType: customerData.customerType || 'known',
       source: customerData.source || 'Bills',
@@ -3024,7 +3025,7 @@ export const CRMProvider = ({ children }) => {
         city: loginData.city || c.city,
         address: loginData.address || c.address
       } : c));
-    } else {
+    } else if (!loginData._skipCustomerUpsert) {
       const optimisticCustomer = normalizeRecordContacts({
         id: custId,
         customerId: custId,
@@ -3096,7 +3097,8 @@ export const CRMProvider = ({ children }) => {
       loginDate: loginData.loginDate || todayStr,
       lastUpdateDate: todayStr,
       nextFollowUpDate: addTwoDays(loginData.loginDate || todayStr), // Every 2 days reminder (Req 4)
-      status: 'In Progress',
+      status: loginData.status || 'In Progress',
+      remarks: loginData.remarks || '',
       assignedRMId: loginData.assignedRMId || currentUser?.id || 'admin',
       assignedRMName: loginData.assignedRMName || currentUser?.name || 'Admin',
       assignedToRole: loginData.assignedToRole || currentUser?.role || 'Admin',

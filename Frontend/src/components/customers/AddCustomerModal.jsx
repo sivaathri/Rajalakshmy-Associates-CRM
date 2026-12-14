@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
-import { formatMobileNumber, sanitizeMobileInput } from '../../utils/formatters';
+import { formatMobileNumber, sanitizeMobileInput, sanitizePanInput, isValidPanNumber } from '../../utils/formatters';
 import { MAX_KYC_FILE_BYTES, readFileAsDataUrl } from '../../utils/documentUtils';
 import {
   X,
@@ -16,7 +16,8 @@ import {
   Trash2,
   CheckCircle,
   Plus,
-  Lock
+  Lock,
+  Briefcase
 } from 'lucide-react';
 
 export const DOCUMENT_NAME_OPTIONS = [
@@ -61,8 +62,17 @@ const createInitialDocRows = () => ([
   }
 ]);
 
+const BANK_LOAN_TYPE_OPTIONS = [
+  'Personal Loan',
+  'Business Loan',
+  'Housing Loan',
+  'Mortgage Loan (LAP)',
+  'Used Car Loans & Commercial Vehicle Refinance',
+  'Other'
+];
+
 export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', defaultType = 'known' }) => {
-  const { addCustomer, customers } = useCRM();
+  const { addCustomer, addBankLogin, customers } = useCRM();
   const { currentUser, showToast } = useAuth();
 
   const [customerType, setCustomerType] = useState(defaultType); // 'known' | 'unknown'
@@ -73,6 +83,8 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
   const [address, setAddress] = useState('');
   const [state, setState] = useState('Puducherry');
   const [city, setCity] = useState('');
+  const [panNumber, setPanNumber] = useState('');
+  const [bankEntries, setBankEntries] = useState([]);
   const [formErrors, setFormErrors] = useState({});
 
   const clearFieldError = (field) => {
@@ -117,6 +129,8 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     setAddress('');
     setState('Puducherry');
     setCity('');
+    setPanNumber('');
+    setBankEntries([]);
     setFormErrors({});
     setDocRows(createInitialDocRows());
   }, [defaultType, defaultDatabase]);
@@ -227,6 +241,37 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     return options;
   };
 
+  const handleAddBankEntry = () => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    setBankEntries(prev => [
+      ...prev,
+      {
+        id: `bank-${Date.now()}-${prev.length + 1}`,
+        bankName: '',
+        bankId: '',
+        loanType: 'Business Loan',
+        customLoanType: '',
+        loanAmount: '',
+        interestRate: '',
+        loginDate: todayStr,
+        status: 'In Progress',
+        remarks: ''
+      }
+    ]);
+  };
+
+  const handleBankEntryChange = (id, field, value) => {
+    setBankEntries(prev =>
+      prev.map(entry => (entry.id === id ? { ...entry, [field]: value } : entry))
+    );
+  };
+
+  const handleRemoveBankEntry = (id) => {
+    setBankEntries(prev => prev.filter(entry => entry.id !== id));
+    clearFieldError(`bankName_${id}`);
+    clearFieldError(`loanType_${id}`);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const errors = {};
@@ -255,6 +300,20 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     }
     if (!address.trim()) {
       errors.address = 'Registered Street Address is required';
+    }
+    const cleanedPan = panNumber.trim().toUpperCase();
+    if (cleanedPan && !isValidPanNumber(cleanedPan)) {
+      errors.panNumber = 'Invalid PAN format. Expected 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).';
+    }
+
+    for (let i = 0; i < bankEntries.length; i++) {
+      const b = bankEntries[i];
+      if (!b.bankName.trim()) {
+        errors[`bankName_${b.id}`] = 'Bank Name is required';
+      }
+      if (b.loanType === 'Other' && !b.customLoanType.trim()) {
+        errors[`loanType_${b.id}`] = 'Please enter Loan Type';
+      }
     }
 
     for (let i = 0; i < docRows.length; i++) {
@@ -315,7 +374,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       return;
     }
 
-    addCustomer({
+    const createdCust = await addCustomer({
       id: finalId,
       customerId: finalId,
       isCustomer: true,
@@ -325,6 +384,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       address,
       state,
       city,
+      panNumber: cleanedPan,
       databaseType,
       customerType,
       source: 'Direct',
@@ -332,6 +392,32 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       documents: processedDocuments,
       services: []
     });
+
+    for (const b of bankEntries) {
+      const resolvedLoanType = b.loanType === 'Other' ? b.customLoanType.trim() : b.loanType;
+      const parsedAmt = Number(String(b.loanAmount || '').replace(/[^\d.]/g, ''));
+      await addBankLogin?.({
+        customerId: createdCust?.customerId || finalId,
+        databaseId: createdCust?.databaseId,
+        sourceCustomerId: createdCust?.id || finalId,
+        customerName: customerType === 'known' ? name : 'Unknown / Lead',
+        mobile: formattedMobile,
+        business,
+        city,
+        state,
+        address,
+        bankName: b.bankName.trim(),
+        bankId: b.bankId.trim(),
+        loanType: resolvedLoanType,
+        loanAmount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : b.loanAmount,
+        interestRate: b.interestRate.trim(),
+        loginDate: b.loginDate || new Date().toISOString().split('T')[0],
+        status: b.status || 'In Progress',
+        notes: b.remarks.trim(),
+        remarks: b.remarks.trim(),
+        _skipCustomerUpsert: true
+      });
+    }
 
     handleClose();
   };
@@ -531,7 +617,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
               )}
             </div>
 
-            <div className="sm:col-span-2 lg:col-span-3">
+            <div className="sm:col-span-2 lg:col-span-2">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Registered Street Address <span className="text-rose-500">*</span>
               </label>
@@ -554,6 +640,219 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                 <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.address}</p>
               )}
             </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                PAN Card Number
+              </label>
+              <input
+                type="text"
+                maxLength={10}
+                placeholder="e.g. ABCDE1234F"
+                value={panNumber}
+                onChange={(e) => {
+                  clearFieldError('panNumber');
+                  setPanNumber(sanitizePanInput(e.target.value));
+                }}
+                className={`w-full text-xs font-mono font-bold uppercase rounded-xl border py-2 px-3 focus:outline-none ${
+                  formErrors.panNumber
+                    ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                    : 'border-slate-300 focus:border-burgundy-800'
+                }`}
+              />
+              {formErrors.panNumber && (
+                <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.panNumber}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Bank Syndication & Loan Specifications (Manual Entry) */}
+          <div className="pt-4 border-t border-slate-100 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-burgundy-900 flex items-center gap-1.5">
+                <Briefcase className="w-3.5 h-3.5 text-burgundy-800" />
+                <span>Bank Syndication &amp; Loan Specifications ({bankEntries.length})</span>
+              </span>
+              <button
+                type="button"
+                onClick={handleAddBankEntry}
+                className="inline-flex items-center gap-1 rounded-lg border border-burgundy-200 bg-burgundy-50 hover:bg-burgundy-100 px-3 py-1.5 text-[11px] font-bold text-burgundy-900 transition cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Bank Entry</span>
+              </button>
+            </div>
+
+            {bankEntries.length === 0 ? (
+              <p className="text-xs text-slate-400 italic rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-3.5 py-2.5">
+                No bank syndication or loan specifications added. Click &quot;+ Add Bank Entry&quot; to enter manually.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {bankEntries.map((entry, idx) => (
+                  <div key={entry.id} className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-slate-200/80">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                        Bank / Loan Entry #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveBankEntry(entry.id)}
+                        className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
+                        title="Remove Bank Entry"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                          Bank Name <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. State Bank of India"
+                          value={entry.bankName}
+                          onChange={(e) => {
+                            clearFieldError(`bankName_${entry.id}`);
+                            handleBankEntryChange(entry.id, 'bankName', e.target.value.replace(/[^A-Za-z\s]/g, ''));
+                          }}
+                          className={`w-full rounded-lg border py-1.5 px-2.5 text-xs bg-white focus:outline-none ${
+                            formErrors[`bankName_${entry.id}`]
+                              ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40'
+                              : 'border-slate-300 focus:border-burgundy-800'
+                          }`}
+                        />
+                        {formErrors[`bankName_${entry.id}`] && (
+                          <p className="text-[10px] font-medium text-rose-600 mt-0.5">{formErrors[`bankName_${entry.id}`]}</p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                          Bank Ref / App ID
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. SBI-2026-001"
+                          value={entry.bankId}
+                          onChange={(e) => handleBankEntryChange(entry.id, 'bankId', e.target.value.replace(/[^A-Za-z0-9-]/g, ''))}
+                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 font-mono text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                          Loan Type <span className="text-rose-500">*</span>
+                        </label>
+                        <select
+                          value={entry.loanType}
+                          onChange={(e) => {
+                            clearFieldError(`loanType_${entry.id}`);
+                            handleBankEntryChange(entry.id, 'loanType', e.target.value);
+                            if (e.target.value !== 'Other') {
+                              handleBankEntryChange(entry.id, 'customLoanType', '');
+                            }
+                          }}
+                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                        >
+                          {BANK_LOAN_TYPE_OPTIONS.map(opt => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                        </select>
+                        {entry.loanType === 'Other' && (
+                          <input
+                            type="text"
+                            placeholder="Enter Loan Type manually *"
+                            value={entry.customLoanType}
+                            onChange={(e) => {
+                              clearFieldError(`loanType_${entry.id}`);
+                              handleBankEntryChange(entry.id, 'customLoanType', e.target.value.replace(/[^A-Za-z\s]/g, ''));
+                            }}
+                            className={`mt-1.5 w-full rounded-lg border py-1.5 px-2.5 text-xs bg-white focus:outline-none ${
+                              formErrors[`loanType_${entry.id}`]
+                                ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40'
+                                : 'border-slate-300 focus:border-burgundy-800'
+                            }`}
+                          />
+                        )}
+                        {formErrors[`loanType_${entry.id}`] && (
+                          <p className="text-[10px] font-medium text-rose-600 mt-0.5">{formErrors[`loanType_${entry.id}`]}</p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                          Loan Amount (₹)
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="e.g. 1500000"
+                          value={entry.loanAmount}
+                          onChange={(e) => handleBankEntryChange(entry.id, 'loanAmount', e.target.value.replace(/\D/g, ''))}
+                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 font-mono text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                          Interest Rate (%)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 9.5%"
+                          value={entry.interestRate}
+                          onChange={(e) => handleBankEntryChange(entry.id, 'interestRate', e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                          Login Date
+                        </label>
+                        <input
+                          type="date"
+                          value={entry.loginDate}
+                          onChange={(e) => handleBankEntryChange(entry.id, 'loginDate', e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                          Status
+                        </label>
+                        <select
+                          value={entry.status}
+                          onChange={(e) => handleBankEntryChange(entry.id, 'status', e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                        >
+                          <option value="In Progress">In Progress</option>
+                          <option value="Disbursed">Disbursed</option>
+                          <option value="Rejected">Rejected</option>
+                        </select>
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                          Login Submission Notes
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Enter login submission notes..."
+                          value={entry.remarks}
+                          onChange={(e) => handleBankEntryChange(entry.id, 'remarks', e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Verification Documents Section (Dynamic Rows: Sl No, Category, Custom Name for Other, File Upload) */}
