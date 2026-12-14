@@ -86,7 +86,7 @@ export const UserManagementPage = () => {
   const monthStartIso = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-01`;
   const [startDateFilter, setStartDateFilter] = useState(monthStartIso);
   const [endDateFilter, setEndDateFilter] = useState(todayIso);
-  const [datePreset, setDatePreset] = useState('month'); // '7days' | '30days' | 'month' | 'all' | 'custom'
+  const [datePreset, setDatePreset] = useState('month'); // 'today' | 'month' | 'all' | 'custom'
   const [categoryFilter, setCategoryFilter] = useState('All'); // 'All' | 'Phone Call' | 'Field Activity' | 'Bank File Login' | 'Attendance Punch'
   const [actionSearch, setActionSearch] = useState('');
 
@@ -97,15 +97,8 @@ export const UserManagementPage = () => {
     const toLocalIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const todayStr = toLocalIso(now);
 
-    if (preset === '7days') {
-      const start = new Date(now);
-      start.setDate(start.getDate() - 6);
-      setStartDateFilter(toLocalIso(start));
-      setEndDateFilter(todayStr);
-    } else if (preset === '30days') {
-      const start = new Date(now);
-      start.setDate(start.getDate() - 29);
-      setStartDateFilter(toLocalIso(start));
+    if (preset === 'today') {
+      setStartDateFilter(todayStr);
       setEndDateFilter(todayStr);
     } else if (preset === 'month') {
       const startOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
@@ -1008,8 +1001,7 @@ export const UserManagementPage = () => {
                   {/* Preset Pills & Reset */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     {[
-                      { id: '7days', label: 'Last 7 Days' },
-                      { id: '30days', label: 'Last 30 Days' },
+                      { id: 'today', label: 'Today' },
                       { id: 'month', label: 'This Month' },
                       { id: 'all', label: 'All Time' }
                     ].map(p => (
