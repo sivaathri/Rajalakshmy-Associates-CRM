@@ -147,13 +147,25 @@ export const FollowUpReminderModal = () => {
       );
       if (!matchId && !matchName) return false;
 
-      if (!b.nextFollowUpDate) {
+      const toIso = (val) => {
+        if (!val) return '';
+        const s = String(val).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+        const dmy = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+        if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+        const parsed = new Date(s);
+        return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
+      };
+
+      const nextIso = toIso(b.nextFollowUpDate);
+      if (!nextIso) {
         const refDate = b.lastUpdateDate || b.loginDate || b.createdAt;
-        if (!refDate) return true;
-        const diffMs = new Date(todayIsoStr) - new Date(String(refDate).slice(0, 10));
+        const refIso = toIso(refDate);
+        if (!refIso) return true;
+        const diffMs = new Date(todayIsoStr) - new Date(refIso);
         return diffMs / (1000 * 60 * 60 * 24) >= 2;
       }
-      return b.nextFollowUpDate <= todayIsoStr;
+      return nextIso <= todayIsoStr;
     });
   }, [bankLogins, currentUser, isLoginFollowUpRole, respondedLoginIds, todayIsoStr]);
 

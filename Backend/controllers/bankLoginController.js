@@ -37,16 +37,28 @@ const bankLoginController = {
       const w = new Date(Date.now() + IST_OFFSET_MS);
       const todayStr = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
 
+      const toIsoDate = (val) => {
+        if (!val) return '';
+        const s = String(val).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+        const dmy = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+        if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+        const parsed = new Date(s);
+        return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
+      };
+
       if (routineTab === 'due') {
         logins = logins.filter(l => {
           if (l.status !== 'In Progress') return false;
-          if (!l.nextFollowUpDate) {
+          const nextIso = toIsoDate(l.nextFollowUpDate);
+          if (!nextIso) {
             const refDate = l.lastUpdateDate || l.loginDate || l.createdAt;
-            if (!refDate) return true;
-            const diffDays = (new Date(todayStr) - new Date(String(refDate).slice(0, 10))) / (1000 * 60 * 60 * 24);
+            const refIso = toIsoDate(refDate);
+            if (!refIso) return true;
+            const diffDays = (new Date(todayStr) - new Date(refIso)) / (1000 * 60 * 60 * 24);
             return diffDays >= 2;
           }
-          return l.nextFollowUpDate <= todayStr;
+          return nextIso <= todayStr;
         });
       } else if (routineTab === 'in_progress') {
         logins = logins.filter(l => l.status === 'In Progress');
