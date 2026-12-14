@@ -373,10 +373,7 @@ export const DashboardPage = () => {
       return k === mKey;
     }).length;
 
-    // For current month, guarantee alignment with top KPI card
-    const totalCallsInMonth = mKey === currentMonthKey
-      ? Math.max(callsInMonth, actionedInMonth, totalActionCalls)
-      : Math.max(callsInMonth, actionedInMonth);
+    const totalCallsInMonth = Math.max(callsInMonth, actionedInMonth);
 
     // Actual disbursed bank logins for this user in this month
     const disbursedInMonth = scopedBankLogins.filter(b => {
@@ -386,18 +383,14 @@ export const DashboardPage = () => {
       return dateFilter === 'all' || isDateInRange(b.disbursementDetails?.disbursementDate || b.lastUpdateDate || b.loginDate || b.createdAt);
     });
 
-    const disbursedCountInMonth = mKey === currentMonthKey
-      ? Math.max(disbursedInMonth.length, totalDisbursedCount)
-      : disbursedInMonth.length;
+    const disbursedCountInMonth = disbursedInMonth.length;
 
     const disbursedAmountInMonth = disbursedInMonth.reduce(
       (sum, b) => sum + (Number(b.disbursedAmount) || Number(b.loanAmount) || 0),
       0
     );
 
-    const amountLakhsInMonth = mKey === currentMonthKey && totalDisbursedAmount > 0
-      ? Math.round(Math.max(disbursedAmountInMonth, totalDisbursedAmount) / 100000)
-      : Math.round(disbursedAmountInMonth / 100000);
+    const amountLakhsInMonth = Math.round(disbursedAmountInMonth / 100000);
 
     return {
       month: monthLabel,
