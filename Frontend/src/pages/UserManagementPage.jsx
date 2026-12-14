@@ -20,7 +20,6 @@ import {
   Key,
   Mail,
   Phone,
-  MapPin,
   Building2,
   Plus,
   X,
@@ -195,6 +194,7 @@ export const UserManagementPage = () => {
           location: a.location || a.city || a.state,
           status: a.status || 'Saved',
           details: a.remarks || `Classified into ${a.classifiedTo || 'CRM Database'}.`,
+          customerType: a.customerType || (String(a.classifiedTo || '').toLowerCase().includes('unknown') ? 'unknown' : 'known'),
           loanAmount: a.loanAmount,
           icon: 'briefcase',
           badgeColor: 'indigo'
@@ -298,10 +298,11 @@ export const UserManagementPage = () => {
   }, [employeeActions, categoryFilter, startDateFilter, endDateFilter, actionSearch]);
 
   const isSelectedRM = ['rm', 'relationship manager'].includes(String(selectedEmployee?.role || '').toLowerCase().trim());
+  const isSelectedSalesManager = ['sales manager', 'field sales manager', 'sm'].includes(String(selectedEmployee?.role || '').toLowerCase().trim());
 
-  // RM-specific KPI summary counts (Telecalling outcome counts + Bank Logins + Attendance + Advances + Leaves + Resignations)
-  const rmPeriodSummary = useMemo(() => {
-    if (!selectedEmployee || !isSelectedRM) return null;
+  // Role-specific KPI summary counts (RM call outcomes / Sales Manager daily activities known & unknown + shared ops/HR counts)
+  const employeePeriodSummary = useMemo(() => {
+    if (!selectedEmployee || (!isSelectedRM && !isSelectedSalesManager)) return null;
     const empId = selectedEmployee.id;
     const empName = selectedEmployee.name?.toLowerCase().trim();
 
@@ -330,6 +331,10 @@ export const UserManagementPage = () => {
     const notAttendCalls = phoneCallActions.filter(a => a.status === 'Not Attend').length;
     const noNeedCalls = phoneCallActions.filter(a => a.status === 'No Need').length;
     const fieldVisitCalls = phoneCallActions.filter(a => a.status === 'Field Visit').length;
+
+    const fieldActivityActions = filteredEmployeeActions.filter(a => a.category === 'Field Activity');
+    const unknownActivitiesCount = fieldActivityActions.filter(a => a.customerType === 'unknown').length;
+    const knownActivitiesCount = fieldActivityActions.length - unknownActivitiesCount;
 
     const bankLoginsCount = filteredEmployeeActions.filter(a => a.category === 'Bank File Login').length;
     const attendancePunchesCount = filteredEmployeeActions.filter(a => a.category === 'Attendance Punch').length;
@@ -364,6 +369,9 @@ export const UserManagementPage = () => {
       notAttendCalls,
       noNeedCalls,
       fieldVisitCalls,
+      totalDailyActivities: fieldActivityActions.length,
+      knownActivitiesCount,
+      unknownActivitiesCount,
       bankLoginsCount,
       attendancePunchesCount,
       advancesCount,
@@ -372,7 +380,7 @@ export const UserManagementPage = () => {
       leavesTotalDays,
       resignationsCount
     };
-  }, [selectedEmployee, isSelectedRM, filteredEmployeeActions, advanceAmounts, leaves, resignations, startDateFilter, endDateFilter]);
+  }, [selectedEmployee, isSelectedRM, isSelectedSalesManager, filteredEmployeeActions, advanceAmounts, leaves, resignations, startDateFilter, endDateFilter]);
 
   // Group actions by Day
   const actionsGroupedByDay = useMemo(() => {
@@ -841,10 +849,15 @@ export const UserManagementPage = () => {
                   </div>
                 ) : (
                   matchingDossierEmployees.map(emp => {
-                    const isEmpRM = ['rm', 'relationship manager'].includes(String(emp.role || '').toLowerCase().trim());
+                    const empRoleLower = String(emp.role || '').toLowerCase().trim();
+                    const isEmpRM = ['rm', 'relationship manager'].includes(empRoleLower);
+                    const isEmpSM = ['sales manager', 'field sales manager', 'sm'].includes(empRoleLower);
                     const empCalls = calls.filter(c => c.employeeId === emp.id);
                     const empCallsCount = empCalls.length;
-                    const empActCount = activities.filter(a => a.submittedBy === emp.id || a.employeeId === emp.id).length;
+                    const empActivities = activities.filter(a => a.submittedBy === emp.id || a.employeeId === emp.id);
+                    const empActCount = empActivities.length;
+                    const empUnknownActCount = empActivities.filter(a => a.customerType === 'unknown' || String(a.classifiedTo || '').toLowerCase().includes('unknown')).length;
+                    const empKnownActCount = empActCount - empUnknownActCount;
                     const empLoginsCount = bankLogins.filter(b => b.submittedBy === emp.id || b.createdBy === emp.id || b.assignedRMId === emp.id).length;
                     const empPunchCount = attendance.filter(att => att.employeeId === emp.id).length;
                     const empAdvCount = advanceAmounts.filter(a => a.employeeId === emp.id).length;
@@ -893,10 +906,6 @@ export const UserManagementPage = () => {
                               <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                               <span className="truncate text-slate-500">{emp.email}</span>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                              <span className="truncate text-slate-500">{emp.location || '—'}</span>
-                            </div>
                           </div>
                         </div>
 
@@ -907,6 +916,8 @@ export const UserManagementPage = () => {
                             <span className="font-bold text-slate-800 text-right">
                               {isEmpRM
                                 ? `${empCallsCount} calls • ${empLoginsCount} logins • ${empPunchCount} punches • ${empAdvCount} adv • ${empLeaveCount} leaves • ${empResigCount} resig`
+                                : isEmpSM
+                                ? `${empActCount} activities (${empKnownActCount} known / ${empUnknownActCount} unknown) • ${empLoginsCount} logins • ${empPunchCount} punches • ${empAdvCount} adv • ${empLeaveCount} leaves • ${empResigCount} resig`
                                 : `${empCallsCount} calls • ${empActCount} activities • ${empLoginsCount} logins`}
                             </span>
                           </div>
@@ -959,7 +970,7 @@ export const UserManagementPage = () => {
                         Employee ID: {selectedEmployee.id} • {selectedEmployee.title}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {selectedEmployee.department} • {selectedEmployee.location}
+                        {selectedEmployee.department}
                       </p>
                     </div>
                   </div>
@@ -1100,80 +1111,103 @@ export const UserManagementPage = () => {
               </div>
 
               {/* KPI Summary for this Employee in Date Range */}
-              {isSelectedRM && rmPeriodSummary ? (
+              {(isSelectedRM || isSelectedSalesManager) && employeePeriodSummary ? (
                 <div className="space-y-3">
-                  {/* Call Outcomes & Total Calls Breakdown */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm text-center">
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Calls</span>
-                      <span className="text-xl font-black text-slate-900">{rmPeriodSummary.totalCalls}</span>
-                      <span className="text-[10px] text-slate-500 block">All telecalling</span>
-                    </div>
+                  {isSelectedRM ? (
+                    /* RM Call Outcomes & Total Calls Breakdown */
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                      <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm text-center">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Calls</span>
+                        <span className="text-xl font-black text-slate-900">{employeePeriodSummary.totalCalls}</span>
+                        <span className="text-[10px] text-slate-500 block">All telecalling</span>
+                      </div>
 
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 shadow-sm text-center">
-                      <span className="text-[10px] uppercase font-bold text-emerald-800 block">OK Calls</span>
-                      <span className="text-xl font-black text-emerald-900">{rmPeriodSummary.okCalls}</span>
-                      <span className="text-[10px] text-emerald-700 block font-semibold">Interested / OK</span>
-                    </div>
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 shadow-sm text-center">
+                        <span className="text-[10px] uppercase font-bold text-emerald-800 block">OK Calls</span>
+                        <span className="text-xl font-black text-emerald-900">{employeePeriodSummary.okCalls}</span>
+                        <span className="text-[10px] text-emerald-700 block font-semibold">Interested / OK</span>
+                      </div>
 
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 shadow-sm text-center">
-                      <span className="text-[10px] uppercase font-bold text-amber-800 block">Reminder</span>
-                      <span className="text-xl font-black text-amber-900">{rmPeriodSummary.reminderCalls}</span>
-                      <span className="text-[10px] text-amber-700 block font-semibold">Follow-ups scheduled</span>
-                    </div>
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 shadow-sm text-center">
+                        <span className="text-[10px] uppercase font-bold text-amber-800 block">Reminder</span>
+                        <span className="text-xl font-black text-amber-900">{employeePeriodSummary.reminderCalls}</span>
+                        <span className="text-[10px] text-amber-700 block font-semibold">Follow-ups scheduled</span>
+                      </div>
 
-                    <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 shadow-sm text-center">
-                      <span className="text-[10px] uppercase font-bold text-sky-800 block">Not Attend</span>
-                      <span className="text-xl font-black text-sky-900">{rmPeriodSummary.notAttendCalls}</span>
-                      <span className="text-[10px] text-sky-700 block font-semibold">Unanswered calls</span>
-                    </div>
+                      <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 shadow-sm text-center">
+                        <span className="text-[10px] uppercase font-bold text-sky-800 block">Not Attend</span>
+                        <span className="text-xl font-black text-sky-900">{employeePeriodSummary.notAttendCalls}</span>
+                        <span className="text-[10px] text-sky-700 block font-semibold">Unanswered calls</span>
+                      </div>
 
-                    <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 shadow-sm text-center">
-                      <span className="text-[10px] uppercase font-bold text-rose-800 block">No Need</span>
-                      <span className="text-xl font-black text-rose-900">{rmPeriodSummary.noNeedCalls}</span>
-                      <span className="text-[10px] text-rose-700 block font-semibold">Declined / closed</span>
-                    </div>
+                      <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 shadow-sm text-center">
+                        <span className="text-[10px] uppercase font-bold text-rose-800 block">No Need</span>
+                        <span className="text-xl font-black text-rose-900">{employeePeriodSummary.noNeedCalls}</span>
+                        <span className="text-[10px] text-rose-700 block font-semibold">Declined / closed</span>
+                      </div>
 
-                    <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3.5 shadow-sm text-center">
-                      <span className="text-[10px] uppercase font-bold text-purple-800 block">Field Visit</span>
-                      <span className="text-xl font-black text-purple-900">{rmPeriodSummary.fieldVisitCalls}</span>
-                      <span className="text-[10px] text-purple-700 block font-semibold">Client visits logged</span>
+                      <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3.5 shadow-sm text-center">
+                        <span className="text-[10px] uppercase font-bold text-purple-800 block">Field Visit</span>
+                        <span className="text-xl font-black text-purple-900">{employeePeriodSummary.fieldVisitCalls}</span>
+                        <span className="text-[10px] text-purple-700 block font-semibold">Client visits logged</span>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    /* Field Sales Manager Daily Activities (Total, Known & Unknown) */
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm text-center">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Daily Activities</span>
+                        <span className="text-xl font-black text-slate-900">{employeePeriodSummary.totalDailyActivities}</span>
+                        <span className="text-[10px] text-slate-500 block">Field visits &amp; entries</span>
+                      </div>
+
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 shadow-sm text-center">
+                        <span className="text-[10px] uppercase font-bold text-emerald-800 block">Known Contacts</span>
+                        <span className="text-xl font-black text-emerald-900">{employeePeriodSummary.knownActivitiesCount}</span>
+                        <span className="text-[10px] text-emerald-700 block font-semibold">New Database - Known</span>
+                      </div>
+
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 shadow-sm text-center">
+                        <span className="text-[10px] uppercase font-bold text-amber-800 block">Unknown Contacts</span>
+                        <span className="text-xl font-black text-amber-900">{employeePeriodSummary.unknownActivitiesCount}</span>
+                        <span className="text-[10px] text-amber-700 block font-semibold">New Database - Unknown</span>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Bank Logins, Attendance Punches, Advance Amt, Leaves & Resignation Counts */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                     <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3.5 shadow-sm text-center">
                       <span className="text-[10px] uppercase font-bold text-blue-800 block">Bank Logins</span>
-                      <span className="text-xl font-black text-blue-900">{rmPeriodSummary.bankLoginsCount}</span>
+                      <span className="text-xl font-black text-blue-900">{employeePeriodSummary.bankLoginsCount}</span>
                       <span className="text-[10px] text-blue-700 block font-semibold">Logged file submissions</span>
                     </div>
 
                     <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3.5 shadow-sm text-center">
                       <span className="text-[10px] uppercase font-bold text-teal-800 block">Attendance Punches</span>
-                      <span className="text-xl font-black text-teal-900">{rmPeriodSummary.attendancePunchesCount}</span>
+                      <span className="text-xl font-black text-teal-900">{employeePeriodSummary.attendancePunchesCount}</span>
                       <span className="text-[10px] text-teal-700 block font-semibold">Recorded in-times</span>
                     </div>
 
                     <div className="rounded-xl border border-orange-200 bg-orange-50/70 p-3.5 shadow-sm text-center">
                       <span className="text-[10px] uppercase font-bold text-orange-800 block">Advance Amount</span>
-                      <span className="text-xl font-black text-orange-900">{rmPeriodSummary.advancesCount}</span>
+                      <span className="text-xl font-black text-orange-900">{employeePeriodSummary.advancesCount}</span>
                       <span className="text-[10px] text-orange-700 block font-semibold">
-                        {formatCurrency(rmPeriodSummary.advancesTotalAmount)} total
+                        {formatCurrency(employeePeriodSummary.advancesTotalAmount)} total
                       </span>
                     </div>
 
                     <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 shadow-sm text-center">
                       <span className="text-[10px] uppercase font-bold text-indigo-800 block">Leaves</span>
-                      <span className="text-xl font-black text-indigo-900">{rmPeriodSummary.leavesCount}</span>
+                      <span className="text-xl font-black text-indigo-900">{employeePeriodSummary.leavesCount}</span>
                       <span className="text-[10px] text-indigo-700 block font-semibold">
-                        {rmPeriodSummary.leavesTotalDays} day(s) applied
+                        {employeePeriodSummary.leavesTotalDays} day(s) applied
                       </span>
                     </div>
 
                     <div className="rounded-xl border border-slate-300 bg-slate-100/80 p-3.5 shadow-sm text-center col-span-2 sm:col-span-1">
                       <span className="text-[10px] uppercase font-bold text-slate-600 block">Resignations</span>
-                      <span className="text-xl font-black text-slate-900">{rmPeriodSummary.resignationsCount}</span>
+                      <span className="text-xl font-black text-slate-900">{employeePeriodSummary.resignationsCount}</span>
                       <span className="text-[10px] text-slate-600 block font-semibold">Notices submitted</span>
                     </div>
                   </div>
@@ -1376,7 +1410,6 @@ export const UserManagementPage = () => {
                     <th className="px-4 py-3">Role & Designation</th>
                     <th className="px-4 py-3">Department</th>
                     <th className="px-4 py-3">Contact</th>
-                    <th className="px-4 py-3">Location</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
@@ -1384,7 +1417,7 @@ export const UserManagementPage = () => {
                 <tbody className="divide-y divide-slate-100">
                   {paginatedEmployees.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
+                      <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
                         <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                         <span className="text-xs">No employees found matching criteria</span>
                       </td>
@@ -1431,11 +1464,6 @@ export const UserManagementPage = () => {
                               <div className="text-slate-800 font-semibold">{formatMobileNumber(emp.mobile)}</div>
                               <div className="text-slate-400 text-[10px] truncate max-w-[170px]">{emp.email}</div>
                             </div>
-                          </td>
-
-                          {/* Location */}
-                          <td className="px-4 py-3 text-slate-600">
-                            {emp.location || '—'}
                           </td>
 
                           {/* Status */}
