@@ -32,7 +32,7 @@ import {
   Cell,
   Legend
 } from 'recharts';
-import { formatCurrency, formatDate, exportToCSV, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { formatCurrency, formatDate, exportToCSV, formatMobileNumber, matchesMobileSearch, getISTDateISO } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
@@ -47,37 +47,87 @@ export const ReportsPage = () => {
   const [trackingTarget, setTrackingTarget] = useState(null);
 
   // Filters
-  const [datePreset, setDatePreset] = useState('this-month'); // 'today' | 'this-week' | 'this-month' | 'custom'
+  const [datePreset, setDatePreset] = useState('this-month'); // 'today' | 'this-week' | 'this-month' | 'custom' | 'all'
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
 
-  // Scoped datasets for Sales Manager (only their own created/submitted records)
-  const scopedActivities = useMemo(() => {
-    if (isSalesManager) {
-      return activities.filter(a => a.submittedBy === currentUser?.id || a.submittedByName === currentUser?.name);
+  const activeDateRange = useMemo(() => {
+    const todayIso = getISTDateISO();
+    if (datePreset === 'today') {
+      return { start: todayIso, end: todayIso };
     }
-    return activities;
-  }, [activities, isSalesManager, currentUser]);
+    if (datePreset === 'this-week') {
+      const d = new Date(`${todayIso}T00:00:00`);
+      const day = d.getDay();
+      const diffToMonday = day === 0 ? 6 : day - 1;
+      d.setDate(d.getDate() - diffToMonday);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const dayNum = String(d.getDate()).padStart(2, '0');
+      return { start: `${y}-${m}-${dayNum}`, end: todayIso };
+    }
+    if (datePreset === 'this-month') {
+      const [y, m] = todayIso.split('-');
+      const lastDay = new Date(Number(y), Number(m), 0).getDate();
+      return { start: `${y}-${m}-01`, end: `${y}-${m}-${String(lastDay).padStart(2, '0')}` };
+    }
+    if (datePreset === 'custom') {
+      return { start: customStart || '', end: customEnd || '' };
+    }
+    return { start: '', end: '' };
+  }, [datePreset, customStart, customEnd]);
+
+  const matchesActiveDate = React.useCallback((rawDate) => {
+    const { start, end } = activeDateRange;
+    if (!start && !end) return true;
+    if (!rawDate) return false;
+    const s = String(rawDate).trim();
+    let iso = '';
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+      iso = s.slice(0, 10);
+    } else if (/^\d{2}-\d{2}-\d{4}$/.test(s)) {
+      const [dd, mm, yyyy] = s.split('-');
+      iso = `${yyyy}-${mm}-${dd}`;
+    } else {
+      const parsed = new Date(s);
+      if (!Number.isNaN(parsed.getTime())) {
+        iso = parsed.toISOString().slice(0, 10);
+      }
+    }
+    if (!iso) return false;
+    if (start && iso < start) return false;
+    if (end && iso > end) return false;
+    return true;
+  }, [activeDateRange]);
+
+  // Scoped datasets for Sales Manager + active Date Filter
+  const scopedActivities = useMemo(() => {
+    const base = isSalesManager
+      ? activities.filter(a => a.submittedBy === currentUser?.id || a.submittedByName === currentUser?.name)
+      : activities;
+    return base.filter(a => matchesActiveDate(a.submissionDate || a.createdAt || a.date));
+  }, [activities, isSalesManager, currentUser, matchesActiveDate]);
 
   const scopedCases = useMemo(() => {
-    if (isSalesManager) {
-      return performanceCases.filter(c => c.submittedBy === currentUser?.id || c.submittedByName === currentUser?.name);
-    }
-    return performanceCases;
-  }, [performanceCases, isSalesManager, currentUser]);
+    const base = isSalesManager
+      ? performanceCases.filter(c => c.submittedBy === currentUser?.id || c.submittedByName === currentUser?.name)
+      : performanceCases;
+    return base.filter(c => matchesActiveDate(c.caseDate || c.approvalDate || c.createdAt));
+  }, [performanceCases, isSalesManager, currentUser, matchesActiveDate]);
 
   const scopedCustomers = useMemo(() => {
-    if (isSalesManager) {
-      return customers.filter(c =>
-        c.submittedBy === currentUser?.id ||
-        c.referenceFrom?.includes(currentUser?.name) ||
-        c.assignedTo === currentUser?.id
-      );
-    }
-    return customers;
-  }, [customers, isSalesManager, currentUser]);
+    const base = isSalesManager
+      ? customers.filter(c =>
+          c.submittedBy === currentUser?.id ||
+          c.referenceFrom?.includes(currentUser?.name) ||
+          c.assignedTo === currentUser?.id
+        )
+      : customers;
+    return base.filter(c => matchesActiveDate(c.createdAt || c.lastCallDate));
+  }, [customers, isSalesManager, currentUser, matchesActiveDate]);
 
   const scopedCalls = useMemo(() => {
+    let base = calls;
     if (isSalesManager) {
       const custIds = new Set();
       scopedCustomers.forEach(c => {
@@ -85,10 +135,10 @@ export const ReportsPage = () => {
         if (c.databaseId) custIds.add(c.databaseId);
         if (c.customerId) custIds.add(c.customerId);
       });
-      return calls.filter(c => (c.callerId || c.employeeId) === currentUser?.id || custIds.has(c.customerId) || custIds.has(c.databaseId));
+      base = calls.filter(c => (c.callerId || c.employeeId) === currentUser?.id || custIds.has(c.customerId) || custIds.has(c.databaseId));
     }
-    return calls;
-  }, [calls, scopedCustomers, isSalesManager, currentUser]);
+    return base.filter(c => matchesActiveDate(c.callDate || c.createdAt));
+  }, [calls, scopedCustomers, isSalesManager, currentUser, matchesActiveDate]);
 
   const scopedEmployees = useMemo(() => {
     if (isSalesManager) {
@@ -103,16 +153,16 @@ export const ReportsPage = () => {
   const newKnown = scopedCustomers.filter(c => c.databaseType === 'new' && c.customerType === 'known').length;
   const newUnknown = scopedCustomers.filter(c => c.databaseType === 'new' && c.customerType === 'unknown').length;
 
-  // 2. Source-wise submissions (scoped)
+  // 2. Source-wise submissions (scoped & date-filtered)
   const billsCount = isSalesManager
     ? scopedActivities.filter(a => a.source === 'Bills').length
-    : customers.filter(c => c.source === 'Bills').length;
+    : scopedCustomers.filter(c => c.source === 'Bills').length;
   const openSourceCount = isSalesManager
     ? scopedActivities.filter(a => a.source === 'Open Source').length
-    : customers.filter(c => c.source === 'Open Source').length;
+    : scopedCustomers.filter(c => c.source === 'Open Source').length;
   const referenceCount = isSalesManager
     ? scopedActivities.filter(a => a.source === 'Reference').length
-    : customers.filter(c => c.source === 'Reference').length;
+    : scopedCustomers.filter(c => c.source === 'Reference').length;
 
   const sourceChartData = [
     { name: '1. Bills', count: billsCount, fill: '#79091D' },
@@ -341,7 +391,8 @@ export const ReportsPage = () => {
             { id: 'today', label: 'Today' },
             { id: 'this-week', label: 'This Week' },
             { id: 'this-month', label: 'This Month' },
-            { id: 'custom', label: 'Custom Date Range' }
+            { id: 'custom', label: 'Custom Date Range' },
+            { id: 'all', label: 'All Time' }
           ].map(p => (
             <button
               key={p.id}
@@ -425,7 +476,7 @@ export const ReportsPage = () => {
 
           <div className="flex items-center justify-between p-3 rounded-xl bg-[#FAF6EF] border border-[#E8E1D5] text-xs">
             <span className="font-bold text-slate-700">Total System Customers:</span>
-            <span className="font-black text-burgundy-900 text-base">{customers.length} Contacts</span>
+            <span className="font-black text-burgundy-900 text-base">{scopedCustomers.length} Contacts</span>
           </div>
         </div>
 
@@ -470,7 +521,7 @@ export const ReportsPage = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 sm:px-6 py-4 bg-[#FAF6EF] border-b border-slate-200">
           <div>
             <h4 className="text-sm font-bold text-burgundy-900 font-corporate">
-              Employee Performance & Case Approval Leaderboard (20 Personnel)
+              Employee Performance & Case Approval Leaderboard ({serverTotalEmployeeReport || employeePerformanceReport.length} Personnel)
             </h4>
             <p className="text-xs text-slate-500">
               Comprehensive report detailing telecalls made, field activities sourced, and sanctioned case portfolio.
