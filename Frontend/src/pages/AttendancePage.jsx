@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
@@ -106,6 +107,7 @@ export const AttendancePage = ({ initialTab }) => {
   const todayHoliday = useMemo(() => getHolidayForDate(todayIso, holidays), [todayIso, holidays]);
 
   // Upcoming / Active Holidays (today or future; passed dates excluded)
+  const [confirmDeleteHoliday, setConfirmDeleteHoliday] = useState(null);
   const upcomingHolidays = useMemo(() => {
     return (holidays || []).filter(h => h.date && h.date >= todayIso);
   }, [holidays, todayIso]);
@@ -3336,13 +3338,13 @@ export const AttendancePage = ({ initialTab }) => {
                         <th className="px-4 py-3">Type</th>
                         <th className="px-4 py-3">Status</th>
                         <th className="px-4 py-3">Declared By</th>
-                        {isAdmin && <th className="px-4 py-3 text-right">Action</th>}
+                        {canEditOrDelete && <th className="px-4 py-3 text-right">Action</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {upcomingHolidays.length === 0 ? (
                         <tr>
-                          <td colSpan={isAdmin ? 6 : 5} className="px-4 py-8 text-center text-slate-400 italic">
+                          <td colSpan={canEditOrDelete ? 6 : 5} className="px-4 py-8 text-center text-slate-400 italic">
                             No upcoming holidays declared.
                           </td>
                         </tr>
@@ -3392,9 +3394,9 @@ export const AttendancePage = ({ initialTab }) => {
                                   <td className="px-4 py-3 text-right">
                                     <button
                                       type="button"
-                                      onClick={() => deleteHoliday(h.id)}
+                                      onClick={() => setConfirmDeleteHoliday(h)}
                                       className="p-1 text-slate-400 hover:text-rose-600 transition rounded hover:bg-rose-50 cursor-pointer"
-                                      title="Remove Holiday (Admin & Ops)"
+                                      title="Remove Holiday"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>
@@ -3414,6 +3416,57 @@ export const AttendancePage = ({ initialTab }) => {
            
           </div>
         </div>
+      )}
+
+      {/* Confirm Holiday Delete Modal */}
+      {confirmDeleteHoliday && createPortal(
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in"
+          onClick={() => setConfirmDeleteHoliday(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-gradient-to-r from-rose-900 to-rose-800 px-5 py-3.5 text-white flex items-center justify-between">
+              <h3 className="text-sm font-bold">Confirm Holiday Delete</h3>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteHoliday(null)}
+                className="text-white/75 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-slate-700 leading-relaxed">
+                Are you sure you want to delete{' '}
+                <span className="font-bold text-slate-900">{confirmDeleteHoliday.name}</span>{' '}
+                ({formatDate(confirmDeleteHoliday.date)})?
+              </p>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteHoliday(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteHoliday(confirmDeleteHoliday.id);
+                    setConfirmDeleteHoliday(null);
+                  }}
+                  className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm cursor-pointer"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );
