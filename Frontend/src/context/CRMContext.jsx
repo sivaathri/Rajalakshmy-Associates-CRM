@@ -314,10 +314,17 @@ export const CRMProvider = ({ children }) => {
     return false;
   }, []);
 
+  const initialHydrationPromiseRef = React.useRef(null);
+
   // Modular Menu-Specific MySQL API Hydration (hits only the selected sidebar menu API)
   const refreshMenuData = React.useCallback(async (pathname = '') => {
     const rawPath = pathname || (typeof window !== 'undefined' ? (window.location.hash.replace('#', '') || window.location.pathname) : '');
     const path = rawPath.toLowerCase();
+
+    if (initialHydrationPromiseRef.current && (path.startsWith('/dashboard') || path === '/' || path === '')) {
+      await initialHydrationPromiseRef.current;
+      return;
+    }
 
     try {
       if (path.startsWith('/daily-activities')) {
@@ -552,31 +559,22 @@ export const CRMProvider = ({ children }) => {
 
     if (currentUser) {
       const fetchAttendanceWithRetry = (attempt = 0) => {
-        Promise.all([
-          api.attendance.getAll().catch(() => null),
-          api.holidays.getAll().catch(() => null),
-          attempt === 0 ? api.bankLogins.getAll().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.notifications.getAll().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.customers.getAll().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.telecalling.getAllCalls().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.dailyActivities.getAll().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.leaves.getAll().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.advances.getAll().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.regularizations.getAll().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.leads.getAll().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.performance.getAll().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.resignations.getAll().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.users.getAll().catch(() => null) : Promise.resolve(null)
-        ]).then(([attRes, holRes, loginsRes, notifRes, custRes, callsRes, actRes, levRes, advRes, regRes, leadsRes, perfRes, resigRes, usersRes]) => {
+        const hydrationPromise = (async () => {
+          const [attRes, holRes, loginsRes, custRes, callsRes, actRes, perfRes] = await Promise.all([
+            api.attendance.getAll().catch(() => null),
+            api.holidays.getAll().catch(() => null),
+            attempt === 0 ? api.bankLogins.getAll().catch(() => null) : Promise.resolve(null),
+            attempt === 0 ? api.customers.getAll().catch(() => null) : Promise.resolve(null),
+            attempt === 0 ? api.telecalling.getAllCalls().catch(() => null) : Promise.resolve(null),
+            attempt === 0 ? api.dailyActivities.getAll().catch(() => null) : Promise.resolve(null),
+            attempt === 0 ? api.performance.getAll().catch(() => null) : Promise.resolve(null)
+          ]);
           if (cancelled) return;
           if (holRes && holRes.success && Array.isArray(holRes.data)) {
             setHolidays(holRes.data);
           }
           if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
             setBankLogins(loginsRes.data);
-          }
-          if (notifRes && notifRes.success && Array.isArray(notifRes.data)) {
-            setDbNotifications(notifRes.data);
           }
           if (custRes && custRes.success && Array.isArray(custRes.data)) {
             setCustomers(ensureUniqueCustomerIds(custRes.data));
@@ -587,35 +585,58 @@ export const CRMProvider = ({ children }) => {
           if (actRes && actRes.success && Array.isArray(actRes.data)) {
             setActivities(actRes.data);
           }
-          if (levRes && levRes.success && Array.isArray(levRes.data)) {
-            setLeaves(levRes.data);
-          }
-          if (advRes && advRes.success && Array.isArray(advRes.data)) {
-            setAdvanceAmounts(advRes.data);
-          }
-          if (regRes && regRes.success && Array.isArray(regRes.data)) {
-            setRegularizations(regRes.data);
-          }
-          if (leadsRes && leadsRes.success && Array.isArray(leadsRes.data)) {
-            setLeads(leadsRes.data);
-          }
           if (perfRes && perfRes.success && Array.isArray(perfRes.data)) {
             setPerformanceCases(perfRes.data.map(normalizePerformanceCase));
           }
-          if (resigRes && resigRes.success && Array.isArray(resigRes.data)) {
-            setResignations(resigRes.data);
-          }
-          if (usersRes && usersRes.success && Array.isArray(usersRes.data)) {
-            setEmployees(usersRes.data.map(normalizeRecordContacts));
-          }
+
           if (attempt === 0) {
+            const [notifRes, levRes, advRes, regRes, leadsRes, resigRes, usersRes] = await Promise.all([
+              api.notifications.getAll().catch(() => null),
+              api.leaves.getAll().catch(() => null),
+              api.advances.getAll().catch(() => null),
+              api.regularizations.getAll().catch(() => null),
+              api.leads.getAll().catch(() => null),
+              api.resignations.getAll().catch(() => null),
+              api.users.getAll().catch(() => null)
+            ]);
+            if (cancelled) return;
+            if (notifRes && notifRes.success && Array.isArray(notifRes.data)) {
+              setDbNotifications(notifRes.data);
+            }
+            if (levRes && levRes.success && Array.isArray(levRes.data)) {
+              setLeaves(levRes.data);
+            }
+            if (advRes && advRes.success && Array.isArray(advRes.data)) {
+              setAdvanceAmounts(advRes.data);
+            }
+            if (regRes && regRes.success && Array.isArray(regRes.data)) {
+              setRegularizations(regRes.data);
+            }
+            if (leadsRes && leadsRes.success && Array.isArray(leadsRes.data)) {
+              setLeads(leadsRes.data);
+            }
+            if (resigRes && resigRes.success && Array.isArray(resigRes.data)) {
+              setResignations(resigRes.data);
+            }
+            if (usersRes && usersRes.success && Array.isArray(usersRes.data)) {
+              setEmployees(usersRes.data.map(normalizeRecordContacts));
+            }
             setIsInitialLoadDone(true);
           }
+
           const loaded = applyAttendanceResponse(attRes);
           if (!loaded && attempt < 2) {
             retryTimer = setTimeout(() => fetchAttendanceWithRetry(attempt + 1), 2000);
           }
+        })().finally(() => {
+          if (attempt === 0 && initialHydrationPromiseRef.current === hydrationPromise) {
+            initialHydrationPromiseRef.current = null;
+          }
         });
+
+        if (attempt === 0) {
+          initialHydrationPromiseRef.current = hydrationPromise;
+        }
       };
       fetchAttendanceWithRetry(0);
     } else {

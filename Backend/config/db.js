@@ -11,7 +11,7 @@ const dbConfig = {
   database: process.env.DB_NAME || 'rajalakshmy_crm',
   port: parseInt(process.env.DB_PORT || '3306', 10),
   waitForConnections: true,
-  connectionLimit: 15,
+  connectionLimit: 30,
   queueLimit: 0,
   enableKeepAlive: true,
   keepAliveInitialDelay: 10000,

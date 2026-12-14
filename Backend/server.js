@@ -192,6 +192,12 @@ const startServer = async () => {
 };
 
 if (require.main === module) {
+  process.on('unhandledRejection', (reason) => {
+    console.error('[Server] Unhandled Promise Rejection:', reason);
+  });
+  process.on('uncaughtException', (err) => {
+    console.error('[Server] Uncaught Exception:', err);
+  });
   startServer();
 }
 
