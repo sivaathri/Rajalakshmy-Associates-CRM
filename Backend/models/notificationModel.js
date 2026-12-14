@@ -683,7 +683,7 @@ const notificationModel = {
         } else if (
           l.assignmentType === 'transfer_case' &&
           l.assignedToId === userId &&
-          l.assignedBy !== userId &&
+          (l.assignedById || l.assignedBy) !== userId &&
           l.status !== 'Converted to Login'
         ) {
           await insertQuiet({

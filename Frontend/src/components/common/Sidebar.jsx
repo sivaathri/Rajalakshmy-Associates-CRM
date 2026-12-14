@@ -593,7 +593,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
               (l.customerId && b.customerId === l.customerId)) &&
             (b.createdBy === currentUser.id || b.assignedRMId === currentUser.id)
         );
-        return l.assignedToId === currentUser.id && l.assignedBy !== currentUser.id && l.status !== 'Converted to Login' && !alreadyLogged;
+        return l.assignedToId === currentUser.id && (l.assignedById || l.assignedBy) !== currentUser.id && l.status !== 'Converted to Login' && !alreadyLogged;
       }
       return false;
     }).length;

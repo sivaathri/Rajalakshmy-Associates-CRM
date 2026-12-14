@@ -170,8 +170,9 @@ export const getSystemNotifications = ({
     if (cleanMob) queryParams.set('mobile', cleanMob);
     const adminCustomerLink = `/customers${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
 
+    const cycleKey = String(b.nextFollowUpDate || b.lastUpdateDate || todayIso).slice(0, 10);
     notifications.push({
-      id: `notif-bank-${b.id}`,
+      id: `notif-bank-${b.id}-${cycleKey}`,
       type: 'bank_login',
       category: 'Bank File',
       title: `2-Day Update Due: ${b.customerName}`,
