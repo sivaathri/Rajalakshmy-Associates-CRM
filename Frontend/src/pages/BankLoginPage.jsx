@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
@@ -191,7 +192,7 @@ export const BankLoginPage = () => {
   const [disburseLoanAmount, setDisburseLoanAmount] = useState('');
   const [disburseLoanType, setDisburseLoanType] = useState('');
   const [disburseInterestRate, setDisburseInterestRate] = useState('');
-  const [disburseDate, setDisburseDate] = useState(new Date().toISOString().split('T')[0]);
+  const [disburseDate, setDisburseDate] = useState(() => getISTDateISO());
   const [disburseRemarks, setDisburseRemarks] = useState('');
 
   // Rejection Modal State (Req 5: if reject enter remarks)
@@ -811,7 +812,7 @@ export const BankLoginPage = () => {
     setDisburseLoanAmount(login.loanAmount || '');
     setDisburseLoanType(login.loanType || 'Personal Loan');
     setDisburseInterestRate(login.interestRate || '');
-    setDisburseDate(new Date().toISOString().split('T')[0]);
+    setDisburseDate(getISTDateISO());
     setDisburseRemarks('');
   };
 
@@ -819,15 +820,36 @@ export const BankLoginPage = () => {
   const handleConfirmDisbursement = (e) => {
     e.preventDefault();
     if (!disbursingLogin) return;
-    if (!disburseBankName.trim() || !String(disburseLoanAmount).trim() || !disburseLoanType.trim()) {
+    const cleanBank = disburseBankName.trim();
+    const cleanAmt = String(disburseLoanAmount || '').replace(/\D/g, '');
+    const cleanLoanType = disburseLoanType.trim();
+    const todayIso = getISTDateISO();
+
+    if (!cleanBank || !cleanAmt || !cleanLoanType) {
       showToast('Please enter Bank Name, Disbursed Loan Amount, and Type of Loan', 'error');
+      return;
+    }
+    if (!/^[A-Za-z\s]+$/.test(cleanBank)) {
+      showToast('Disbursing Bank Name must contain letters only (no numbers or special characters)', 'error');
+      return;
+    }
+    if (!Number.isFinite(Number(cleanAmt)) || Number(cleanAmt) <= 0) {
+      showToast('Disbursed Loan Amount must be a valid positive number', 'error');
+      return;
+    }
+    if (!/^[A-Za-z\s()/-]+$/.test(cleanLoanType)) {
+      showToast('Type of Loan must contain letters only (no numbers or special characters)', 'error');
+      return;
+    }
+    if (!disburseDate || disburseDate > todayIso) {
+      showToast('Disbursement Date cannot be in the future', 'error');
       return;
     }
 
     disburseLogin(disbursingLogin.id, {
-      bankName: disburseBankName.trim(),
-      loanAmount: String(disburseLoanAmount).trim(),
-      loanType: disburseLoanType.trim(),
+      bankName: cleanBank,
+      loanAmount: cleanAmt,
+      loanType: cleanLoanType,
       interestRate: disburseInterestRate.trim(),
       disbursementDate: disburseDate,
       remarks: disburseRemarks.trim()
@@ -1664,7 +1686,7 @@ export const BankLoginPage = () => {
       {/* ---------------------------------------------------- */}
       {/* MODAL 1: ADD BANK LOGIN (Req 4, 6)                   */}
       {/* ---------------------------------------------------- */}
-      {isAddModalOpen && (
+      {isAddModalOpen && createPortal(
         <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-3xl md:max-w-4xl xl:max-w-5xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-950 px-6 py-4 text-white flex items-center justify-between">
@@ -2125,13 +2147,14 @@ export const BankLoginPage = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ---------------------------------------------------- */}
       {/* MODAL 2: 2-DAY UPDATE & NEXT ACTION (Req 4)          */}
       {/* ---------------------------------------------------- */}
-      {updatingLogin && (
+      {updatingLogin && createPortal(
         <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-amber-600 to-amber-800 px-6 py-4 text-white flex items-center justify-between">
@@ -2152,7 +2175,7 @@ export const BankLoginPage = () => {
                 <div className="font-bold text-amber-950">{updatingLogin.customerName}</div>
                 <div className="text-amber-800 mt-0.5">{updatingLogin.bankName} • {updatingLogin.loanType} ({formatCurrency(updatingLogin.loanAmount)})</div>
                 <div className="text-[11px] text-amber-900/80 font-mono mt-1">
-                  Last Update: {updatingLogin.lastUpdateDate}
+                  Last Update: {updatingLogin.lastUpdateDate ? formatDate(updatingLogin.lastUpdateDate) : '—'}
                 </div>
               </div>
 
@@ -2191,13 +2214,14 @@ export const BankLoginPage = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ---------------------------------------------------- */}
       {/* MODAL 3: CONVERT TO DISBURSEMENT (Req 5)             */}
       {/* ---------------------------------------------------- */}
-      {disbursingLogin && (
+      {disbursingLogin && createPortal(
         <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-emerald-800 to-emerald-950 px-6 py-4 text-white flex items-center justify-between">
@@ -2228,7 +2252,7 @@ export const BankLoginPage = () => {
                   required
                   placeholder="e.g. State Bank of India"
                   value={disburseBankName}
-                  onChange={(e) => setDisburseBankName(e.target.value)}
+                  onChange={(e) => setDisburseBankName(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
                   className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-emerald-700"
                 />
               </div>
@@ -2240,10 +2264,11 @@ export const BankLoginPage = () => {
                   </label>
                   <input
                     type="text"
+                    inputMode="numeric"
                     required
-                    placeholder="Enter disbursed amount manually (e.g. 25,00,000 or 25 Lakhs)..."
+                    placeholder="Enter disbursed amount (e.g. 2500000)"
                     value={disburseLoanAmount}
-                    onChange={(e) => setDisburseLoanAmount(e.target.value)}
+                    onChange={(e) => setDisburseLoanAmount(e.target.value.replace(/\D/g, ''))}
                     className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-emerald-700 font-bold"
                   />
                 </div>
@@ -2257,7 +2282,7 @@ export const BankLoginPage = () => {
                     list="disburse-loan-types"
                     placeholder="e.g. Personal Loan, Business Loan"
                     value={disburseLoanType}
-                    onChange={(e) => setDisburseLoanType(e.target.value)}
+                    onChange={(e) => setDisburseLoanType(e.target.value.replace(/[^A-Za-z\s()/-]/g, ''))}
                     className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-emerald-700"
                   />
                   <datalist id="disburse-loan-types">
@@ -2290,6 +2315,7 @@ export const BankLoginPage = () => {
                   <input
                     type="date"
                     required
+                    max={getISTDateISO()}
                     value={disburseDate}
                     onChange={(e) => setDisburseDate(e.target.value)}
                     className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-emerald-700"
@@ -2328,13 +2354,14 @@ export const BankLoginPage = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ---------------------------------------------------- */}
       {/* MODAL 4: REJECT LOGIN WITH REMARKS (Req 5)          */}
       {/* ---------------------------------------------------- */}
-      {rejectingLogin && (
+      {rejectingLogin && createPortal(
         <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             <div className="bg-gradient-to-r from-rose-800 to-rose-950 px-6 py-4 text-white flex items-center justify-between">
@@ -2387,13 +2414,14 @@ export const BankLoginPage = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ---------------------------------------------------- */}
       {/* MODAL 5: COMPLETE CUSTOMER & BANK FILE DETAILS       */}
       {/* ---------------------------------------------------- */}
-      {viewHistoryLogin && (
+      {viewHistoryLogin && createPortal(
         <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
           <div className="relative w-full max-w-4xl xl:max-w-5xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
             {/* Modal Header */}
@@ -2716,7 +2744,8 @@ export const BankLoginPage = () => {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Full Number Lifecycle & Audit Trail Modal */}
