@@ -1227,7 +1227,9 @@ export const CRMProvider = ({ children }) => {
           return c;
         }));
       }
-      showToast('KYC document uploaded successfully.', 'success');
+      if (!doc?.silent) {
+        showToast('KYC document uploaded successfully.', 'success');
+      }
       return savedDoc;
     } catch (err) {
       setCustomers(prev => prev.map(c =>

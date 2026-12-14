@@ -37,6 +37,18 @@ const KYC_DEFAULT_LABELS = {
   Other: ''
 };
 
+const createDocUploadRow = (index = 0) => {
+  const categories = ['KYC 1', 'KYC 2', 'KYC 3', 'Other'];
+  const category = categories[index] || 'Other';
+  return {
+    id: `doc-row-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+    category,
+    label: KYC_DEFAULT_LABELS[category] ?? '',
+    file: null,
+    errors: {}
+  };
+};
+
 export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const {
     customers = [],
@@ -90,11 +102,9 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     setEditingServiceId(null);
   }, [customer?.id, customer?.panNumber, customer?.pan]);
 
-  // Document upload state
-  const [docCategory, setDocCategory] = useState('KYC 1');
-  const [docFileName, setDocFileName] = useState(KYC_DEFAULT_LABELS['KYC 1']);
-  const [docFileObj, setDocFileObj] = useState(null);
-  const [docErrors, setDocErrors] = useState({});
+  // Multi-row Document upload state
+  const [docUploadRows, setDocUploadRows] = useState(() => [createDocUploadRow(0)]);
+  const [isUploadingDocs, setIsUploadingDocs] = useState(false);
 
   // New Service request state
   const [showAddService, setShowAddService] = useState(false);
@@ -150,63 +160,111 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     updateCustomer(customer.id, { panNumber: cleanedPan });
   };
 
+  const handleAddUploadRow = () => {
+    setDocUploadRows(prev => [...prev, createDocUploadRow(prev.length)]);
+  };
+
+  const handleRemoveUploadRow = (rowId) => {
+    setDocUploadRows(prev => (prev.length > 1 ? prev.filter(r => r.id !== rowId) : prev));
+  };
+
+  const updateUploadRow = (rowId, patch) => {
+    setDocUploadRows(prev => prev.map(r => (r.id === rowId ? { ...r, ...patch } : r)));
+  };
+
   const handleDocUpload = async (e) => {
     e.preventDefault();
-    const nextErrors = {};
-    if (!docCategory) {
-      nextErrors.category = 'Please select a Document Category';
-    }
-    if (!docFileName.trim()) {
-      nextErrors.label = docCategory === 'Other' ? 'Please enter the document name' : 'Please enter a Document Label';
-    }
-    if (!docFileObj) {
-      nextErrors.file = 'Please choose a file to upload';
-    }
-    if (Object.keys(nextErrors).length > 0) {
-      setDocErrors(nextErrors);
+    if (isUploadingDocs) return;
+
+    let hasErrors = false;
+    const validatedRows = docUploadRows.map(row => {
+      const nextErrors = {};
+      if (!row.category) {
+        nextErrors.category = 'Please select a Document Category';
+      }
+      if (!String(row.label || '').trim()) {
+        nextErrors.label = row.category === 'Other' ? 'Please enter the document name' : 'Please enter a Document Label';
+      }
+      if (!row.file) {
+        nextErrors.file = 'Please choose a file to upload';
+      }
+      if (Object.keys(nextErrors).length > 0) hasErrors = true;
+      return { ...row, errors: nextErrors };
+    });
+
+    if (hasErrors) {
+      setDocUploadRows(validatedRows);
       showToast('Please fill all mandatory document fields.', 'error');
       return;
     }
 
-    if (docFileObj && docFileObj.size > MAX_KYC_FILE_BYTES) {
-      showToast(`"${docFileObj.name}" exceeds the 50 MB upload limit.`, 'error');
-      return;
+    for (const row of docUploadRows) {
+      if (row.file && row.file.size > MAX_KYC_FILE_BYTES) {
+        showToast(`"${row.file.name}" exceeds the 50 MB upload limit.`, 'error');
+        return;
+      }
     }
-
-    const name = docFileObj.name;
-    const size = docFileObj.size > 1024 * 1024
-      ? `${(docFileObj.size / (1024 * 1024)).toFixed(1)} MB`
-      : `${(docFileObj.size / 1024).toFixed(1)} KB`;
-
-    const categoryLabel = docCategory === 'Other' && docFileName.trim()
-      ? `Other: ${docFileName.trim()}`
-      : docCategory;
 
     const existingDocs = customer.documents || [];
-    const isDuplicateDoc = existingDocs.some(d => {
-      if (!d) return false;
-      const sameFileName = String(d.name || '').trim().toLowerCase() === name.trim().toLowerCase();
-      const sameCat = String(d.category || '').trim().toLowerCase() === categoryLabel.trim().toLowerCase();
-      const sameTitle = String(d.docTitle || '').trim().toLowerCase() === docFileName.trim().toLowerCase();
-      return sameFileName || (sameCat && sameTitle);
-    });
-    if (isDuplicateDoc) {
-      showToast(`"${name}" (or a document with the same category & label) is already uploaded.`, 'error');
-      return;
+    const seenBatchKeys = new Set();
+
+    const preparedPayloads = [];
+    for (const row of docUploadRows) {
+      const trimmedLabel = String(row.label || '').trim();
+      const categoryLabel = row.category === 'Other' && trimmedLabel
+        ? `Other: ${trimmedLabel}`
+        : row.category;
+
+      const origName = row.file.name || '';
+      const dotIdx = origName.lastIndexOf('.');
+      const ext = dotIdx > 0 ? origName.slice(dotIdx) : '';
+      const safeLabelBase = trimmedLabel.replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, '_');
+      const labeledFileName = `${safeLabelBase || 'document'}${ext}`;
+
+      const isDupExisting = existingDocs.some(d => {
+        if (!d) return false;
+        const sameName = String(d.name || '').trim().toLowerCase() === labeledFileName.toLowerCase();
+        const sameCat = String(d.category || '').trim().toLowerCase() === categoryLabel.toLowerCase();
+        const sameTitle = String(d.docTitle || '').trim().toLowerCase() === trimmedLabel.toLowerCase();
+        return sameName || (sameCat && sameTitle);
+      });
+
+      const batchKey = `${categoryLabel.toLowerCase()}::${trimmedLabel.toLowerCase()}`;
+      if (isDupExisting || seenBatchKeys.has(batchKey)) {
+        showToast(`"${trimmedLabel}" under ${row.category} is already uploaded or duplicated.`, 'error');
+        return;
+      }
+      seenBatchKeys.add(batchKey);
+
+      const size = row.file.size > 1024 * 1024
+        ? `${(row.file.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${(row.file.size / 1024).toFixed(1)} KB`;
+
+      preparedPayloads.push({
+        category: categoryLabel,
+        name: labeledFileName,
+        docTitle: trimmedLabel,
+        size,
+        file: row.file,
+        silent: docUploadRows.length > 1
+      });
     }
 
-    await addCustomerDocument(customer.id, {
-      category: categoryLabel,
-      name,
-      docTitle: docFileName.trim(),
-      size,
-      file: docFileObj
-    });
-
-    setDocFileName(KYC_DEFAULT_LABELS[docCategory] ?? '');
-    setDocFileObj(null);
-    setDocErrors({});
-    e.target.reset();
+    setIsUploadingDocs(true);
+    let uploadedCount = 0;
+    try {
+      for (const payload of preparedPayloads) {
+        const res = await addCustomerDocument(customer.id, payload);
+        if (res) uploadedCount += 1;
+      }
+      if (preparedPayloads.length > 1 && uploadedCount > 0) {
+        showToast(`${uploadedCount} KYC document${uploadedCount > 1 ? 's' : ''} uploaded successfully.`, 'success');
+      }
+      setDocUploadRows([createDocUploadRow(0)]);
+      e.target.reset();
+    } finally {
+      setIsUploadingDocs(false);
+    }
   };
 
   const handleServiceSubmit = (e) => {
@@ -1149,81 +1207,128 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
             <div className="space-y-6">
               {/* Upload Document Box */}
               <form onSubmit={handleDocUpload} className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Upload Customer Verification Document
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Upload Customer Verification Document
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddUploadRow}
+                    className="inline-flex items-center gap-1 rounded-lg border border-burgundy-300 bg-white hover:bg-burgundy-50 px-2.5 py-1 text-[11px] font-bold text-burgundy-900 transition cursor-pointer shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-burgundy-700" />
+                    <span>Add Next</span>
+                  </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      Document Category <span className="text-rose-600">*</span>
-                    </label>
-                    <select
-                      value={docCategory}
-                      onChange={(e) => {
-                        const nextCat = e.target.value;
-                        setDocCategory(nextCat);
-                        setDocFileName(KYC_DEFAULT_LABELS[nextCat] ?? '');
-                        setDocErrors(prev => ({ ...prev, category: undefined, label: undefined }));
-                      }}
-                      className={`w-full text-xs rounded-lg border py-1.5 px-2 bg-white ${
-                        docErrors.category ? 'border-rose-500 ring-1 ring-rose-500/20' : 'border-slate-300'
-                      }`}
+
+                <div className="space-y-3">
+                  {docUploadRows.map((row, rowIdx) => (
+                    <div
+                      key={row.id}
+                      className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start rounded-xl border border-slate-200/80 bg-white p-3"
                     >
-                      <option value="KYC 1">KYC 1</option>
-                      <option value="KYC 2">KYC 2</option>
-                      <option value="KYC 3">KYC 3</option>
-                      <option value="Other">Other</option>
-                    </select>
-                    {docErrors.category && <p className="mt-1 text-[10px] font-medium text-rose-600">{docErrors.category}</p>}
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      {docCategory === 'Other' ? 'Document Name' : 'Document Label'} <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      readOnly={docCategory !== 'Other'}
-                      placeholder={docCategory === 'Other' ? 'Enter document name (e.g. Bank Statement, ITR)' : 'Auto-filled from category'}
-                      value={docFileName}
-                      onChange={(e) => {
-                        if (docCategory !== 'Other') return;
-                        setDocFileName(e.target.value);
-                        setDocErrors(prev => ({ ...prev, label: undefined }));
-                      }}
-                      className={`w-full text-xs rounded-lg border py-1.5 px-2 ${
-                        docErrors.label
-                          ? 'border-rose-500 ring-1 ring-rose-500/20 bg-white'
-                          : docCategory === 'Other'
-                            ? 'border-amber-400 bg-amber-50/30'
-                            : 'border-slate-200 bg-slate-100 text-slate-700 font-medium cursor-not-allowed focus:outline-none'
-                      }`}
-                    />
-                    {docErrors.label && <p className="mt-1 text-[10px] font-medium text-rose-600">{docErrors.label}</p>}
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      Choose File (All types • Auto-compressed) <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      type="file"
-                      onChange={(e) => {
-                        setDocFileObj(e.target.files[0] || null);
-                        setDocErrors(prev => ({ ...prev, file: undefined }));
-                      }}
-                      className={`w-full text-xs text-slate-600 rounded-lg cursor-pointer file:cursor-pointer file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:bg-burgundy-900 file:text-white hover:file:bg-burgundy-800 ${
-                        docErrors.file ? 'border border-rose-500 p-0.5' : ''
-                      }`}
-                    />
-                    {docErrors.file && <p className="mt-1 text-[10px] font-medium text-rose-600">{docErrors.file}</p>}
-                  </div>
+                      <div className="sm:col-span-3">
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          Document Category {docUploadRows.length > 1 ? `#${rowIdx + 1}` : ''} <span className="text-rose-600">*</span>
+                        </label>
+                        <select
+                          value={row.category}
+                          onChange={(e) => {
+                            const nextCat = e.target.value;
+                            updateUploadRow(row.id, {
+                              category: nextCat,
+                              label: KYC_DEFAULT_LABELS[nextCat] ?? '',
+                              errors: { ...row.errors, category: undefined, label: undefined }
+                            });
+                          }}
+                          className={`w-full text-xs rounded-lg border py-1.5 px-2 bg-white ${
+                            row.errors?.category ? 'border-rose-500 ring-1 ring-rose-500/20' : 'border-slate-300'
+                          }`}
+                        >
+                          <option value="KYC 1">KYC 1</option>
+                          <option value="KYC 2">KYC 2</option>
+                          <option value="KYC 3">KYC 3</option>
+                          <option value="Other">Other</option>
+                        </select>
+                        {row.errors?.category && <p className="mt-1 text-[10px] font-medium text-rose-600">{row.errors.category}</p>}
+                      </div>
+
+                      <div className="sm:col-span-4">
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          {row.category === 'Other' ? 'Document Name' : 'Document Label'} <span className="text-rose-600">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          readOnly={row.category !== 'Other'}
+                          placeholder={row.category === 'Other' ? 'Enter document name (e.g. Bank Statement, ITR)' : 'Auto-filled from category'}
+                          value={row.label}
+                          onChange={(e) => {
+                            if (row.category !== 'Other') return;
+                            updateUploadRow(row.id, {
+                              label: e.target.value,
+                              errors: { ...row.errors, label: undefined }
+                            });
+                          }}
+                          className={`w-full text-xs rounded-lg border py-1.5 px-2 ${
+                            row.errors?.label
+                              ? 'border-rose-500 ring-1 ring-rose-500/20 bg-white'
+                              : row.category === 'Other'
+                                ? 'border-amber-400 bg-amber-50/30'
+                                : 'border-slate-200 bg-slate-100 text-slate-700 font-medium cursor-not-allowed focus:outline-none'
+                          }`}
+                        />
+                        {row.errors?.label && <p className="mt-1 text-[10px] font-medium text-rose-600">{row.errors.label}</p>}
+                      </div>
+
+                      <div className={docUploadRows.length > 1 ? 'sm:col-span-4' : 'sm:col-span-5'}>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                          Choose File (All types • Auto-compressed) <span className="text-rose-600">*</span>
+                        </label>
+                        <input
+                          type="file"
+                          onChange={(e) => {
+                            updateUploadRow(row.id, {
+                              file: e.target.files[0] || null,
+                              errors: { ...row.errors, file: undefined }
+                            });
+                          }}
+                          className={`w-full text-xs text-slate-600 rounded-lg cursor-pointer file:cursor-pointer file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[11px] file:bg-burgundy-900 file:text-white hover:file:bg-burgundy-800 ${
+                            row.errors?.file ? 'border border-rose-500 p-0.5' : ''
+                          }`}
+                        />
+                        {row.errors?.file && <p className="mt-1 text-[10px] font-medium text-rose-600">{row.errors.file}</p>}
+                      </div>
+
+                      {docUploadRows.length > 1 && (
+                        <div className="sm:col-span-1 flex sm:justify-end sm:pt-5">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveUploadRow(row.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                            title="Remove this document row"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
-                <div className="flex justify-end pt-1">
+
+                <div className="flex items-center justify-end gap-2 pt-1">
                   <button
                     type="submit"
-                    className="flex items-center gap-1.5 rounded-lg bg-burgundy-900 px-4 py-1.5 text-xs font-bold text-white hover:bg-burgundy-800 transition"
+                    disabled={isUploadingDocs}
+                    className="flex items-center gap-1.5 rounded-lg bg-burgundy-900 px-4 py-1.5 text-xs font-bold text-white hover:bg-burgundy-800 disabled:opacity-60 transition cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5 text-gold-400" />
-                    <span>Upload Document</span>
+                    <span>
+                      {isUploadingDocs
+                        ? 'Uploading...'
+                        : docUploadRows.length > 1
+                          ? `Upload Documents (${docUploadRows.length})`
+                          : 'Upload Document'}
+                    </span>
                   </button>
                 </div>
               </form>
@@ -1249,7 +1354,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                             <FileText className="w-5 h-5" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="text-xs font-bold text-slate-800 truncate" title={doc.name}>{doc.name}</div>
+                            <div className="text-xs font-bold text-slate-800 truncate" title={doc.docTitle || doc.name}>{doc.docTitle || doc.name}</div>
                             <div className="text-[10px] text-slate-500 truncate">
                               <span className="font-semibold text-burgundy-800 bg-burgundy-50 px-1.5 py-0.5 rounded border border-burgundy-100 mr-1.5">
                                 {doc.category}
