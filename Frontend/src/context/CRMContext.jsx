@@ -475,11 +475,15 @@ export const CRMProvider = ({ children }) => {
           setAdvanceAmounts(res.data);
         }
       } else if (path.startsWith('/users') || path.startsWith('/user-management')) {
-        const [usersRes, callsRes, actRes, loginsRes] = await Promise.all([
+        const [usersRes, callsRes, actRes, loginsRes, attRes, advRes, levRes, regRes] = await Promise.all([
           api.users.getAll().catch(() => null),
           api.telecalling.getAllCalls().catch(() => null),
           api.dailyActivities.getAll().catch(() => null),
-          api.bankLogins.getAll().catch(() => null)
+          api.bankLogins.getAll().catch(() => null),
+          api.attendance.getAll().catch(() => null),
+          api.advances.getAll().catch(() => null),
+          api.leaves.getAll().catch(() => null),
+          api.resignations.getAll().catch(() => null)
         ]);
         if (usersRes && usersRes.success && Array.isArray(usersRes.data)) {
           setEmployees(usersRes.data.map(normalizeRecordContacts));
@@ -492,6 +496,16 @@ export const CRMProvider = ({ children }) => {
         }
         if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
           setBankLogins(loginsRes.data);
+        }
+        applyAttendanceResponse(attRes);
+        if (advRes && advRes.success && Array.isArray(advRes.data)) {
+          setAdvanceAmounts(advRes.data);
+        }
+        if (levRes && levRes.success && Array.isArray(levRes.data)) {
+          setLeaves(levRes.data);
+        }
+        if (regRes && regRes.success && Array.isArray(regRes.data)) {
+          setResignations(regRes.data);
         }
       } else if (path.startsWith('/dashboard') || path === '/' || path === '') {
         // Dashboard & Sidebar hydration: attendance, customers, telecalls, activities, bank logins, performance, leaves, advances, regularizations & holidays
