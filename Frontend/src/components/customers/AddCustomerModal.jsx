@@ -292,16 +292,16 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     }
     if (!business.trim()) {
       errors.business = 'Business / Occupation is required';
-    } else if (!/^[A-Za-z][A-Za-z\s.&,'/-]*$/.test(business.trim())) {
-      errors.business = 'Please enter a valid Business / Occupation (letters only, no numbers)';
+    } else if (!/^[A-Za-z0-9][A-Za-z0-9\s.&,'/-]*$/.test(business.trim())) {
+      errors.business = 'Please enter a valid Business / Occupation';
     }
     if (!state) {
       errors.state = 'State is required';
     }
     if (!city.trim()) {
       errors.city = 'City / District is required';
-    } else if (!/^[A-Za-z][A-Za-z\s.-]*$/.test(city.trim())) {
-      errors.city = 'Please enter a valid City / District (letters only, no numbers)';
+    } else if (!/^[A-Za-z0-9][A-Za-z0-9\s.-]*$/.test(city.trim())) {
+      errors.city = 'Please enter a valid City / District';
     }
     if (!address.trim()) {
       errors.address = 'Registered Street Address is required';
@@ -427,6 +427,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       documents: processedDocuments,
       services: []
     });
+    if (!createdCust) return;
 
     for (const b of bankEntries) {
       const resolvedLoanType = b.loanType === 'Other' ? b.customLoanType.trim() : b.loanType;
@@ -590,7 +591,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                 value={business}
                 onChange={(e) => {
                   clearFieldError('business');
-                  setBusiness(e.target.value.replace(/[^A-Za-z\s.&,'/-]/g, ''));
+                  setBusiness(e.target.value.replace(/[^A-Za-z0-9\s.&,'/-]/g, ''));
                 }}
                 className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none ${
                   formErrors.business
@@ -639,7 +640,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                 value={city}
                 onChange={(e) => {
                   clearFieldError('city');
-                  setCity(e.target.value.replace(/[^A-Za-z\s.-]/g, ''));
+                  setCity(e.target.value.replace(/[^A-Za-z0-9\s.-]/g, ''));
                 }}
                 className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none ${
                   formErrors.city

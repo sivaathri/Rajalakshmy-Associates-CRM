@@ -342,13 +342,45 @@ const customerModel = {
       if (oMatch) return { databaseId: oMatch.id, databaseType: 'old', record: oMatch, createdNew: false };
     }
 
-    // Create a sequential DB-X record in new_database
+    // Create a sequential DB-X record in old_database or new_database
     const dbId = await getNextDatabaseId();
+    const targetDbType = data.databaseType === 'old' ? 'old' : 'new';
     const custType = data.customerType === 'unknown' ? 'unknown' : 'known';
     const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
     const now = new Date();
     const dateStr = data.submissionDate || now.toISOString().split('T')[0];
     const timeStr = data.submissionTime || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+    if (targetDbType === 'old') {
+      await query(
+        `INSERT INTO old_database (
+          id, customerId, isCustomer, name, mobile, mobile10, business,
+          city, state, address, customerType, contactType, databaseType, source, referenceFrom,
+          location, submittedBy, submittedByName, submissionDate, submissionTime
+        ) VALUES (?, NULL, FALSE, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'old', ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          dbId,
+          data.name || data.customerName || 'Customer',
+          data.mobile || '',
+          clean10Digits(data.mobile) || null,
+          data.business || null,
+          data.city || data.location || null,
+          data.state || 'Tamil Nadu',
+          data.address || null,
+          custType,
+          contactTypeLabel,
+          data.source || 'Bank Login',
+          data.referenceFrom || null,
+          data.location || data.city || null,
+          data.submittedBy || data.createdBy || 'admin',
+          data.submittedByName || data.createdByName || 'Admin',
+          dateStr,
+          timeStr
+        ]
+      );
+      const created = await query(`SELECT * FROM old_database WHERE id = ? LIMIT 1`, [dbId]);
+      return { databaseId: dbId, databaseType: 'old', record: created[0], createdNew: true };
+    }
 
     await query(
       `INSERT INTO new_database (

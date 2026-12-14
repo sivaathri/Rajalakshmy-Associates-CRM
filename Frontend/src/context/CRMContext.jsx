@@ -1196,9 +1196,16 @@ export const CRMProvider = ({ children }) => {
       if (res && res.success && res.data) {
         newCustomer = { ...newCustomer, ...res.data };
         setCustomers(prev => [newCustomer, ...prev.filter(c => c.id !== res.data.id && c.id !== tempId)]);
+      } else {
+        setCustomers(prev => prev.filter(c => c.id !== tempId));
+        showToast(res?.message || 'Failed to save customer record', 'error');
+        return null;
       }
     } catch (err) {
       console.warn('[CRM Context] Failed to persist customer to MySQL:', err.message);
+      setCustomers(prev => prev.filter(c => c.id !== tempId));
+      showToast(err?.message || 'Failed to save customer record', 'error');
+      return null;
     }
 
     if (!customerData._skipAudit) {
