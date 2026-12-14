@@ -132,6 +132,13 @@ export const SettingsPage = () => {
       errors.mobile = 'Mobile Number is required';
     } else if (digits.length !== 10) {
       errors.mobile = 'Please enter a valid 10-digit Mobile Number';
+    } else {
+      const dupEmp = (employees || []).find(
+        emp => emp && emp.id !== currentUser?.id && sanitizeMobileInput(emp.mobile || '') === digits
+      );
+      if (dupEmp) {
+        errors.mobile = `Mobile number is already registered to ${dupEmp.name || 'another user'} (${dupEmp.id})`;
+      }
     }
     const trimmedPassword = String(profileForm.password || '').trim();
     if (trimmedPassword) {
