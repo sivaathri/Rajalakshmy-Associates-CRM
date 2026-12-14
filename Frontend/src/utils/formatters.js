@@ -247,3 +247,21 @@ export const exportToCSV = (data, filename = 'export.csv') => {
   link.click();
   document.body.removeChild(link);
 };
+
+// Indian PAN Card Helpers (Format: AAAAA9999A — 5 letters, 4 digits, 1 letter)
+export const sanitizePanInput = (val = '') => {
+  const raw = String(val).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let out = '';
+  for (const ch of raw) {
+    if (out.length < 5) {
+      if (/[A-Z]/.test(ch)) out += ch;
+    } else if (out.length < 9) {
+      if (/[0-9]/.test(ch)) out += ch;
+    } else if (out.length === 9) {
+      if (/[A-Z]/.test(ch)) out += ch;
+    }
+  }
+  return out;
+};
+
+export const isValidPanNumber = (val = '') => /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(String(val).trim().toUpperCase());

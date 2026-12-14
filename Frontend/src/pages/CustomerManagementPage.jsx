@@ -27,7 +27,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { formatDate, exportToCSV, getStatusBadgeClass, formatMobileNumber, matchesMobileSearch, sanitizeMobileInput } from '../utils/formatters';
+import { formatDate, exportToCSV, getStatusBadgeClass, formatMobileNumber, matchesMobileSearch, sanitizeMobileInput, sanitizePanInput, isValidPanNumber } from '../utils/formatters';
 import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
 import { AddCustomerModal, DOCUMENT_NAME_OPTIONS } from '../components/customers/AddCustomerModal';
@@ -235,13 +235,18 @@ export const CustomerManagementPage = () => {
       showToast('Please enter a valid 10-digit mobile number', 'error');
       return;
     }
+    const cleanedPan = editForm.panNumber.trim().toUpperCase();
+    if (cleanedPan && !isValidPanNumber(cleanedPan)) {
+      showToast('Invalid PAN format. Expected 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).', 'error');
+      return;
+    }
     const formattedMobile = `+91 ${digits}`;
 
     updateCustomer(editingCustomer.id, {
       name: editForm.name.trim() || editingCustomer.name,
       mobile: formattedMobile,
       dob: editForm.dob || '',
-      panNumber: editForm.panNumber.trim().toUpperCase(),
+      panNumber: cleanedPan,
       business: editForm.business.trim(),
       city: editForm.city.trim(),
       state: editForm.state.trim(),
@@ -695,7 +700,7 @@ export const CustomerManagementPage = () => {
                       onChange={(e) =>
                         setEditForm(prev => ({
                           ...prev,
-                          panNumber: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10)
+                          panNumber: sanitizePanInput(e.target.value)
                         }))
                       }
                       className="w-full text-xs font-mono font-bold uppercase rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"

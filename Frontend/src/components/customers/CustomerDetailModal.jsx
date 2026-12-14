@@ -25,7 +25,7 @@ import {
   Eye,
   FileDown
 } from 'lucide-react';
-import { formatDate, getStatusBadgeClass, formatMobileNumber, sanitizeMobileInput } from '../../utils/formatters';
+import { formatDate, getStatusBadgeClass, formatMobileNumber, sanitizeMobileInput, sanitizePanInput, isValidPanNumber } from '../../utils/formatters';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument, fetchAppLogoForPdf, fetchDocumentPagesForPdf } from '../../utils/documentUtils';
 import { NumberLifecycleModal } from '../common/NumberLifecycleModal';
 import { DocumentPreviewModal } from '../common/DocumentPreviewModal';
@@ -49,6 +49,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
 
   const [activeTab, setActiveTab] = useState('details'); // 'details' | 'documents' | 'services' | 'calls'
   const [panInput, setPanInput] = useState(() => customer?.panNumber || customer?.pan || '');
+  const [panError, setPanError] = useState('');
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [profileEditForm, setProfileEditForm] = useState({
     name: '',
@@ -76,6 +77,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
 
   useEffect(() => {
     setPanInput(customer?.panNumber || customer?.pan || '');
+    setPanError('');
     setIsEditingProfile(false);
     setEditingBankLoginId(null);
     setEditingServiceId(null);
@@ -131,6 +133,13 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
       return;
     }
     const cleanedPan = panInput.trim().toUpperCase();
+    if (cleanedPan && !isValidPanNumber(cleanedPan)) {
+      const msg = 'Invalid PAN format. Expected 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).';
+      setPanError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+    setPanError('');
     updateCustomer(customer.id, { panNumber: cleanedPan });
   };
 
@@ -633,6 +642,11 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           showToast('Please enter a valid 10-digit mobile number', 'error');
                           return;
                         }
+                        const cleanedProfilePan = profileEditForm.panNumber.trim().toUpperCase();
+                        if (cleanedProfilePan && !isValidPanNumber(cleanedProfilePan)) {
+                          showToast('Invalid PAN format. Expected 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).', 'error');
+                          return;
+                        }
                         await updateCustomer(customer.id, {
                           name: profileEditForm.name.trim() || customer.name,
                           dob: profileEditForm.dob || '',
@@ -641,7 +655,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           city: profileEditForm.city.trim(),
                           state: profileEditForm.state.trim(),
                           address: profileEditForm.address.trim(),
-                          panNumber: profileEditForm.panNumber.trim().toUpperCase(),
+                          panNumber: cleanedProfilePan,
                           source: profileEditForm.source.trim(),
                           referenceFrom: profileEditForm.referenceFrom.trim()
                         });
@@ -696,7 +710,8 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                             type="text"
                             maxLength={10}
                             value={profileEditForm.panNumber}
-                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, panNumber: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) }))}
+                            placeholder="e.g. ABCDE1234F"
+                            onChange={(e) => setProfileEditForm(prev => ({ ...prev, panNumber: sanitizePanInput(e.target.value) }))}
                             className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 font-mono font-bold uppercase text-xs focus:outline-none focus:border-burgundy-800"
                           />
                         </div>
@@ -797,28 +812,36 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                       <span className="font-medium text-slate-800 text-right max-w-xs">{resolvedAddress || 'Standard Registered Zone'}</span>
                     </div>
                     {canEditOrDelete ? (
-                      <form onSubmit={handleSavePan} className="pt-2 border-t border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <label htmlFor="customer-pan-input" className="text-slate-500 font-medium shrink-0">
-                          PAN Card Number:
-                        </label>
-                        <div className="flex items-center gap-1.5 flex-1 sm:max-w-[230px] justify-end">
-                          <input
-                            id="customer-pan-input"
-                            type="text"
-                            maxLength={10}
-                            placeholder="e.g. ABCDE1234F"
-                            value={panInput}
-                            onChange={(e) => setPanInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
-                            className="w-full text-xs font-mono font-bold uppercase rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 focus:outline-none focus:border-burgundy-800"
-                          />
-                          <button
-                            type="submit"
-                            disabled={panInput.trim().toUpperCase() === String(customer.panNumber || customer.pan || '').trim().toUpperCase()}
-                            className="px-3 py-1.5 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 disabled:bg-slate-200 disabled:text-slate-500 text-white text-[11px] font-bold transition shrink-0"
-                          >
-                            {customer.panNumber ? 'Update' : 'Save'}
-                          </button>
+                      <form onSubmit={handleSavePan} className="pt-2 border-t border-slate-200/70 space-y-1">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <label htmlFor="customer-pan-input" className="text-slate-500 font-medium shrink-0">
+                            PAN Card Number:
+                          </label>
+                          <div className="flex items-center gap-1.5 flex-1 sm:max-w-[230px] justify-end">
+                            <input
+                              id="customer-pan-input"
+                              type="text"
+                              maxLength={10}
+                              placeholder="e.g. ABCDE1234F"
+                              value={panInput}
+                              onChange={(e) => {
+                                setPanError('');
+                                setPanInput(sanitizePanInput(e.target.value));
+                              }}
+                              className={`w-full text-xs font-mono font-bold uppercase rounded-lg border bg-white px-2.5 py-1.5 text-slate-900 focus:outline-none ${
+                                panError ? 'border-rose-500 ring-1 ring-rose-500/30' : 'border-slate-300 focus:border-burgundy-800'
+                              }`}
+                            />
+                            <button
+                              type="submit"
+                              disabled={panInput.trim().toUpperCase() === String(customer.panNumber || customer.pan || '').trim().toUpperCase()}
+                              className="px-3 py-1.5 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 disabled:bg-slate-200 disabled:text-slate-500 text-white text-[11px] font-bold transition shrink-0"
+                            >
+                              {customer.panNumber ? 'Update' : 'Save'}
+                            </button>
+                          </div>
                         </div>
+                        {panError && <p className="text-[10px] font-medium text-rose-600 text-right">{panError}</p>}
                       </form>
                     ) : (
                       <div className="flex justify-between pt-2 border-t border-slate-200/70">

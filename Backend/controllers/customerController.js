@@ -149,6 +149,10 @@ const customerController = {
 
   async create(req, res) {
     try {
+      const pan = req.body?.panNumber ? String(req.body.panNumber).trim().toUpperCase() : '';
+      if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
+        return res.status(400).json({ success: false, message: 'Invalid PAN Card Number format (expected e.g. ABCDE1234F).' });
+      }
       const customer = await customerModel.create(req.body);
       emitEvent('customer:created', customer);
       return res.status(201).json({ success: true, message: 'Customer created successfully', data: customer });
@@ -160,6 +164,10 @@ const customerController = {
 
   async update(req, res) {
     try {
+      const pan = req.body?.panNumber !== undefined ? String(req.body.panNumber).trim().toUpperCase() : '';
+      if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
+        return res.status(400).json({ success: false, message: 'Invalid PAN Card Number format (expected e.g. ABCDE1234F).' });
+      }
       const customer = await customerModel.update(req.params.id, req.body);
       if (customer && customer.id) {
         emitEvent('customer:updated', customer);
