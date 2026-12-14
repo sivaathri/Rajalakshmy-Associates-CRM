@@ -279,17 +279,29 @@ export const StatementPage = () => {
       let totalDebit = 0;
       let totalCredit = 0;
       let txnCount = 0;
-      let filteredClosingBalance = null;
+      let explicitClosingBalance = null;
+      let firstFilteredBalance = null;
+      let lastFilteredBalance = null;
 
       const parseFilteredBalance = (raw = '') => {
         const val = parseNumericAmount(raw);
         return /\b\d[\d,]*(?:\.\d+)?\s*dr\.?$/i.test(String(raw || '').trim()) && val > 0 ? -val : val;
       };
 
+      const datedTxnRows = (extracted.tableRows || []).filter(r => !r.isBalanceBanner && !r.isFullWidthRow && r.date);
+      let isDescending = false;
+      if (datedTxnRows.length >= 2) {
+        const firstDate = String(datedTxnRows[0].date).slice(0, 10);
+        const lastDate = String(datedTxnRows[datedTxnRows.length - 1].date).slice(0, 10);
+        if (firstDate > lastDate) {
+          isDescending = true;
+        }
+      }
+
       filteredTableRows.forEach(r => {
         const joinedLower = (r.joined || '').toLowerCase();
         if (/\bclosing\s*balance\b/i.test(joinedLower) && balanceIdx >= 0 && isMoneyLikeCell(r.cells[balanceIdx] || '')) {
-          filteredClosingBalance = parseFilteredBalance(r.cells[balanceIdx]);
+          explicitClosingBalance = parseFilteredBalance(r.cells[balanceIdx]);
           return;
         }
         if (r.isBalanceBanner || r.isFullWidthRow) return;
@@ -310,9 +322,13 @@ export const StatementPage = () => {
           }
         }
         if (balanceIdx >= 0 && isMoneyLikeCell(r.cells[balanceIdx] || '')) {
-          filteredClosingBalance = parseFilteredBalance(r.cells[balanceIdx]);
+          const balVal = parseFilteredBalance(r.cells[balanceIdx]);
+          if (firstFilteredBalance === null) firstFilteredBalance = balVal;
+          lastFilteredBalance = balVal;
         }
       });
+
+      const filteredClosingBalance = explicitClosingBalance ?? (isDescending ? firstFilteredBalance : lastFilteredBalance);
 
       const resolvedDebit = !isFiltered && extracted.debitTotal !== null && extracted.debitTotal !== undefined
         ? extracted.debitTotal
