@@ -16,8 +16,9 @@ const bankLoginController = {
   async getAll(req, res) {
     try {
       const user = req.user;
+      const roleLower = String(user?.role || '').toLowerCase().trim();
       let logins;
-      if (user && user.role !== 'Admin' && user.role !== 'Ops') {
+      if (user && !['admin', 'ops', 'operations', 'manager', 'managing director'].includes(roleLower)) {
         const rows = await query(
           `SELECT * FROM bank_logins WHERE assignedRMId = ? OR createdBy = ? OR submittedBy = ? ORDER BY createdAt DESC`,
           [user.id, user.id, user.id]

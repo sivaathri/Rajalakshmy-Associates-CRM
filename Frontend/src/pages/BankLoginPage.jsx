@@ -202,7 +202,9 @@ export const BankLoginPage = () => {
   const enteredDigits = String(customerMobile || '').replace(/\D/g, '');
   const entered10 = enteredDigits.length >= 10 ? enteredDigits.slice(-10) : '';
 
-  const isAdminOrManager = currentUser?.role === 'Admin' || currentUser?.role === 'Manager' || currentUser?.role === 'Managing Director';
+  const isAdminOrManager = ['admin', 'manager', 'managing director', 'ops', 'operations'].includes(
+    String(currentUser?.role || '').toLowerCase().trim()
+  );
 
   // Base accessible bank logins strictly scoped by user & role
   // Non-admin roles (RM, Sales Manager, Ops, etc.) ONLY see files assigned to or created/submitted by them.
