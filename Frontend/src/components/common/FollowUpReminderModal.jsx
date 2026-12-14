@@ -248,7 +248,7 @@ export const FollowUpReminderModal = () => {
     });
   };
 
-  const handleSaveDisposition = (customerId) => {
+  const handleSaveDisposition = async (customerId) => {
     const outcome = selectedOutcomes[customerId];
     if (!outcome) return;
 
@@ -269,20 +269,13 @@ export const FollowUpReminderModal = () => {
       }
       const remNote = remarksMap[customerId]?.trim() || customer.reminderRemark || 'Rescheduled follow-up call';
 
-      logCall({
+      await logCall({
         customerId,
         outcome: 'Reminder',
         duration: 'Manual Call',
         remarks: remNote,
         reminderDate: remDate,
         silent: true
-      });
-
-      updateCustomer(customerId, {
-        callingStatus: 'Reminder',
-        reminderDate: remDate,
-        reminderRemark: remNote,
-        lastCalledDate: new Date().toISOString().split('T')[0]
       });
 
       showToast(`Follow-up rescheduled for ${cName} to ${formatDate(remDate)}`, 'info');
@@ -300,18 +293,13 @@ export const FollowUpReminderModal = () => {
       };
       const note = remarksMap[customerId]?.trim() || defaultNotes[outcome] || `Outcome: ${outcome}`;
 
-      logCall({
+      await logCall({
         customerId,
         outcome,
         duration: 'Manual Call',
         remarks: note,
         reminderDate: plannedVisitDate,
         silent: true
-      });
-
-      updateCustomer(customerId, {
-        callingStatus: outcome,
-        lastCalledDate: new Date().toISOString().split('T')[0]
       });
 
       showToast(`Follow-up saved: ${cName} marked as ${outcome}`, 'success');
