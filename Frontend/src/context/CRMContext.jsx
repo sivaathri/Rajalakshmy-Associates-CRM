@@ -1490,6 +1490,8 @@ export const CRMProvider = ({ children }) => {
     const isOwnProfile = currentUser?.id === id;
     if (!isOwnProfile && !checkCanEditOrDelete('edit staff profiles')) return false;
     const normalizedFields = normalizeRecordContacts(updatedFields);
+    const previousEmployee = (employees || []).find(e => e.id === id);
+
     setEmployees(prev => prev.map(e => {
       if (e.id === id) {
         return { ...e, ...normalizedFields };
@@ -1499,15 +1501,21 @@ export const CRMProvider = ({ children }) => {
 
     try {
       const res = await api.users.update(id, updatedFields);
+      if (res && res.success === false) {
+        throw new Error(res.message || 'Failed to update user profile');
+      }
       if (res && res.data) {
         setEmployees(prev => prev.map(e => e.id === id ? { ...e, ...normalizeRecordContacts(res.data) } : e));
       }
+      showToast(`User ${id} profile updated`, 'success');
+      return true;
     } catch (err) {
-      console.warn('[CRM Context] Failed to persist user update to database:', err.message);
+      if (previousEmployee) {
+        setEmployees(prev => prev.map(e => e.id === id ? previousEmployee : e));
+      }
+      showToast(err?.message || 'Failed to persist user update to database', 'error');
+      return false;
     }
-
-    showToast(`User ${id} profile updated`, 'success');
-    return true;
   };
 
   const deleteEmployee = async (id) => {
