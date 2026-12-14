@@ -369,11 +369,12 @@ export const CRMProvider = ({ children }) => {
           setCalls(callsRes.data);
         }
       } else if (path.startsWith('/telecalling')) {
-        const [custRes, callsRes, leadsRes, loginsRes] = await Promise.all([
+        const [custRes, callsRes, leadsRes, loginsRes, usersRes] = await Promise.all([
           api.customers.getAll().catch(() => null),
           api.telecalling.getAllCalls().catch(() => null),
           api.leads.getAll().catch(() => null),
-          api.bankLogins.getAll().catch(() => null)
+          api.bankLogins.getAll().catch(() => null),
+          api.users.getAll().catch(() => null)
         ]);
         if (custRes && custRes.success && Array.isArray(custRes.data)) {
           setCustomers(ensureUniqueCustomerIds(custRes.data));
@@ -386,6 +387,9 @@ export const CRMProvider = ({ children }) => {
         }
         if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
           setBankLogins(loginsRes.data);
+        }
+        if (usersRes && usersRes.success && Array.isArray(usersRes.data)) {
+          setEmployees(usersRes.data.map(normalizeRecordContacts));
         }
       } else if (path.startsWith('/notifications')) {
         const notifRes = await api.notifications.getAll().catch(() => null);
@@ -520,8 +524,9 @@ export const CRMProvider = ({ children }) => {
           attempt === 0 ? api.regularizations.getAll().catch(() => null) : Promise.resolve(null),
           attempt === 0 ? api.leads.getAll().catch(() => null) : Promise.resolve(null),
           attempt === 0 ? api.performance.getAll().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.resignations.getAll().catch(() => null) : Promise.resolve(null)
-        ]).then(([attRes, holRes, loginsRes, notifRes, custRes, callsRes, actRes, levRes, advRes, regRes, leadsRes, perfRes, resigRes]) => {
+          attempt === 0 ? api.resignations.getAll().catch(() => null) : Promise.resolve(null),
+          attempt === 0 ? api.users.getAll().catch(() => null) : Promise.resolve(null)
+        ]).then(([attRes, holRes, loginsRes, notifRes, custRes, callsRes, actRes, levRes, advRes, regRes, leadsRes, perfRes, resigRes, usersRes]) => {
           if (cancelled) return;
           if (holRes && holRes.success && Array.isArray(holRes.data)) {
             setHolidays(holRes.data);
@@ -558,6 +563,9 @@ export const CRMProvider = ({ children }) => {
           }
           if (resigRes && resigRes.success && Array.isArray(resigRes.data)) {
             setResignations(resigRes.data);
+          }
+          if (usersRes && usersRes.success && Array.isArray(usersRes.data)) {
+            setEmployees(usersRes.data.map(normalizeRecordContacts));
           }
           if (attempt === 0) {
             setIsInitialLoadDone(true);
