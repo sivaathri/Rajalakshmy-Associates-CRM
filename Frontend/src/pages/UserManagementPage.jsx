@@ -438,8 +438,8 @@ export const UserManagementPage = () => {
     const trimmedName = String(formData.name || '').trim();
     if (!trimmedName) {
       errors.name = 'Employee Full Name is required';
-    } else if (!/^[A-Za-z][A-Za-z\s._-]*$/.test(trimmedName)) {
-      errors.name = 'Please enter a valid alphabetic name (letters, spaces, or . _ - only)';
+    } else if (!/^[A-Za-z][A-Za-z\s]*$/.test(trimmedName)) {
+      errors.name = 'Please enter a valid alphabetic name (letters and spaces only, no special characters)';
     }
     if (!formData.title?.trim()) errors.title = 'Designation / Title is required';
     if (!formData.department?.trim()) errors.department = 'Department is required';
@@ -1453,7 +1453,7 @@ export const UserManagementPage = () => {
                   required
                   value={formData.name}
                   onChange={(e) => {
-                    const nextName = e.target.value.replace(/[^A-Za-z\s.]/g, '');
+                    const nextName = e.target.value.replace(/[^A-Za-z\s]/g, '');
                     clearFieldError('name');
                     if (!editingUserId && !isEmailManuallyEdited) {
                       clearFieldError('email');

@@ -125,7 +125,7 @@ export const SettingsPage = () => {
     const trimmedName = profileForm.name.trim();
     if (!trimmedName) {
       errors.name = 'Name is required';
-    } else if (!/^[A-Za-z][A-Za-z\s._-]*$/.test(trimmedName)) {
+    } else if (!/^[A-Za-z][A-Za-z\s]*$/.test(trimmedName)) {
       errors.name = 'Please enter a valid alphabetic name (no special characters)';
     }
     if (!digits) {
@@ -295,7 +295,7 @@ export const SettingsPage = () => {
               value={profileForm.name}
               onChange={(e) => {
                 clearFieldError('name');
-                const sanitized = e.target.value.replace(/[^A-Za-z\s._-]/g, '');
+                const sanitized = e.target.value.replace(/[^A-Za-z\s]/g, '');
                 setProfileForm(prev => ({ ...prev, name: sanitized }));
               }}
               className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-semibold text-slate-900 transition ${
