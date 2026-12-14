@@ -230,7 +230,6 @@ export const AuthProvider = ({ children }) => {
         'bank-logins',
         'daily-activities',
         'attendance',
-        'resignation',
         'advance'
       ];
       if (blockedForAdmin.includes(route)) return false;

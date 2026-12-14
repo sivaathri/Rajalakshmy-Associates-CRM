@@ -387,7 +387,7 @@ const NavContent = ({
         )}
 
         {/* 2. Resignation */}
-        {canAccessRoute('resignation') && currentUser?.role !== 'Admin' && (
+        {canAccessRoute('resignation') && (
           <NavLink
             to="/resignation"
             onClick={handleNavClick}
@@ -555,6 +555,9 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
   }).length;
 
   const pendingResignationCount = resignations.filter(r => {
+    if (['Admin', 'Manager', 'Ops'].includes(currentUser?.role)) {
+      return r.status === 'Pending Approval';
+    }
     return r.employeeId === currentUser?.id && r.status === 'Pending Approval';
   }).length;
 

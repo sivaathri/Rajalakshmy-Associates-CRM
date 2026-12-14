@@ -9,7 +9,7 @@ const resignationController = {
     try {
       const user = req.user;
       let records;
-      if (user && user.role !== 'Admin' && user.role !== 'Ops') {
+      if (user && !['Admin', 'Ops', 'Manager'].includes(user.role)) {
         records = await resignationModel.getByEmployee(user.id);
       } else {
         records = await resignationModel.getAll();

@@ -19,11 +19,16 @@ export const ResignationPage = () => {
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [lastWorkingDate, setLastWorkingDate] = useState('');
   const [reason, setReason] = useState('');
+  const [rejectingItem, setRejectingItem] = useState(null);
+  const [rejectRemarks, setRejectRemarks] = useState('');
+  const [actionLoadingId, setActionLoadingId] = useState(null);
 
-  const canReview = currentUser?.role === 'Admin' || currentUser?.role === 'Manager';
+  const canReview = ['Admin', 'Manager', 'Ops'].includes(currentUser?.role);
 
-  // Strictly show only the logged-in user's personal resignation details
-  const displayedResignations = resignations.filter(r => r.employeeId === currentUser?.id);
+  // Approvers (Admin, Manager, Ops) see all employee resignation notices; staff see only their own
+  const displayedResignations = canReview
+    ? resignations
+    : resignations.filter(r => r.employeeId === currentUser?.id);
 
   // Server-side Pagination (15 items per page, calls API on page change)
   const {
@@ -31,7 +36,8 @@ export const ResignationPage = () => {
     totalItems: serverTotalResignations,
     currentPage,
     setCurrentPage,
-    itemsPerPage
+    itemsPerPage,
+    reload
   } = useServerPagination(api.resignations.getAll, {
     pageSize: 15,
     params: {},
@@ -59,6 +65,31 @@ export const ResignationPage = () => {
       setLastWorkingDate('');
       setReason('');
       setShowSubmitModal(false);
+      await reload();
+    }
+  };
+
+  const handleApprove = async (item) => {
+    setActionLoadingId(item.id);
+    try {
+      await updateResignationStatus(item.id, 'Approved', '');
+      await reload();
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleConfirmReject = async (e) => {
+    e.preventDefault();
+    if (!rejectingItem) return;
+    setActionLoadingId(rejectingItem.id);
+    try {
+      await updateResignationStatus(rejectingItem.id, 'Rejected', rejectRemarks.trim());
+      setRejectingItem(null);
+      setRejectRemarks('');
+      await reload();
+    } finally {
+      setActionLoadingId(null);
     }
   };
 
@@ -74,19 +105,25 @@ export const ResignationPage = () => {
          
         </div>
 
-        <button
-          onClick={() => setShowSubmitModal(true)}
-          className="flex items-center gap-1.5 rounded-xl bg-gold-500 hover:bg-gold-600 px-4 py-2.5 text-xs font-bold text-amber-950 shadow-md transition self-start sm:self-center"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Submit Resignation</span>
-        </button>
+        {currentUser?.role !== 'Admin' && (
+          <button
+            onClick={() => setShowSubmitModal(true)}
+            className="flex items-center gap-1.5 rounded-xl bg-gold-500 hover:bg-gold-600 px-4 py-2.5 text-xs font-bold text-amber-950 shadow-md transition self-start sm:self-center"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Submit Resignation</span>
+          </button>
+        )}
       </div>
 
       {/* Resignation Table */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="px-6 py-3.5 bg-[#FAF6EF] border-b border-slate-200 text-xs font-bold text-slate-800 flex flex-wrap items-center justify-between gap-2">
-          <span>Personal Resignation Records ({displayedResignations.length})</span>
+          <span>
+            {canReview
+              ? `Employee Resignation Notices (${displayedResignations.length})`
+              : `Personal Resignation Records (${displayedResignations.length})`}
+          </span>
         
         </div>
         <div className="overflow-x-auto">
@@ -100,7 +137,7 @@ export const ResignationPage = () => {
                 <th className="px-4 py-3">Last Working Date</th>
                 <th className="px-4 py-3">Reason</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Review Status</th>
+                <th className="px-4 py-3 text-right">{canReview ? 'Actions' : 'Review Status'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -108,9 +145,13 @@ export const ResignationPage = () => {
                 <tr>
                   <td colSpan={8} className="px-4 py-12 text-center text-slate-500">
                     <AlertCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                    <div className="text-sm font-semibold text-slate-700">No Personal Resignation Records Found</div>
+                    <div className="text-sm font-semibold text-slate-700">
+                      {canReview ? 'No Resignation Records Found' : 'No Personal Resignation Records Found'}
+                    </div>
                     <div className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                      Only your personal resignation details are displayed here. You currently have no separation requests submitted.
+                      {canReview
+                        ? 'No employee resignation notices have been submitted yet.'
+                        : 'Only your personal resignation details are displayed here. You currently have no separation requests submitted.'}
                     </div>
                   </td>
                 </tr>
@@ -141,9 +182,35 @@ export const ResignationPage = () => {
                     </td>
                     <td className="px-4 py-3 text-right">
                       {r.status === 'Pending Approval' ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                          <Clock className="w-3 h-3 text-amber-600" /> Pending HR Review
-                        </span>
+                        canReview ? (
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              disabled={actionLoadingId === r.id}
+                              onClick={() => handleApprove(r)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 px-2.5 py-1 text-[11px] font-bold text-white transition cursor-pointer"
+                            >
+                              <CheckCircle className="w-3 h-3" />
+                              <span>Approve</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={actionLoadingId === r.id}
+                              onClick={() => {
+                                setRejectingItem(r);
+                                setRejectRemarks('');
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 px-2.5 py-1 text-[11px] font-bold text-white transition cursor-pointer"
+                            >
+                              <XCircle className="w-3 h-3" />
+                              <span>Reject</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                            <Clock className="w-3 h-3 text-amber-600" /> Pending HR Review
+                          </span>
+                        )
                       ) : r.status === 'Approved' ? (
                         <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                           <CheckCircle className="w-3 h-3 text-emerald-600" /> Approved
@@ -221,6 +288,56 @@ export const ResignationPage = () => {
                   className="rounded-xl bg-burgundy-900 px-5 py-2 text-xs font-bold text-white hover:bg-burgundy-800"
                 >
                   Submit Notice
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Reject Resignation Remarks Modal */}
+      {rejectingItem && createPortal(
+        <div
+          className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/65 backdrop-blur-sm p-3 sm:p-4 animate-fade-in"
+          onClick={() => setRejectingItem(null)}
+        >
+          <div
+            className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-gradient-to-r from-rose-900 to-rose-800 px-5 py-3.5 text-white flex items-center justify-between">
+              <h3 className="text-sm font-bold">Decline Resignation Notice</h3>
+              <button type="button" onClick={() => setRejectingItem(null)} className="text-white/75 hover:text-white cursor-pointer">✕</button>
+            </div>
+            <form onSubmit={handleConfirmReject} className="p-5 space-y-4">
+              <div className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg border">
+                Employee: <span className="font-bold text-slate-900">{rejectingItem.employeeName}</span> ({rejectingItem.employeeId})
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Rejection / Decline Remarks</label>
+                <textarea
+                  rows={3}
+                  placeholder="Enter reason or remarks (optional)..."
+                  value={rejectRemarks}
+                  onChange={(e) => setRejectRemarks(e.target.value)}
+                  className="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-rose-700"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setRejectingItem(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionLoadingId === rejectingItem.id}
+                  className="rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 px-5 py-2 text-xs font-bold text-white cursor-pointer"
+                >
+                  Confirm Reject
                 </button>
               </div>
             </form>
