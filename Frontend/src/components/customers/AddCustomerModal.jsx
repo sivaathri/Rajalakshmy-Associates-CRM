@@ -590,25 +590,16 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                           </span>
                         </td>
 
-                        {/* Doc Category Dropdown */}
+                        {/* Doc Category (Auto-incremented) */}
                         <td className="py-3 px-3 align-top">
-                          <select
-                            value={row.category}
-                            onChange={(e) => handleRowCategoryChange(row.id, e.target.value)}
-                            className="w-full text-xs font-semibold rounded-lg border border-slate-300 py-1.5 px-2 bg-white text-slate-800 focus:outline-none focus:border-burgundy-800 shadow-sm"
-                          >
-                            {getCategoryOptions().map(opt => (
-                              <option key={opt} value={opt}>
-                                {opt}
-                              </option>
-                            ))}
-                          </select>
+                          <div className="w-full text-xs font-bold rounded-lg border border-slate-200 py-1.5 px-2.5 bg-slate-100 text-burgundy-900 select-none">
+                            {row.category}
+                          </div>
                           <span className="block text-[10px] text-slate-400 mt-0.5">
                             {row.category === 'KYC 1' && 'Aadhaar / ID'}
                             {row.category === 'KYC 2' && 'PAN Card'}
                             {row.category === 'KYC 3' && 'GST / Business'}
                             {row.category.startsWith('KYC') && !['KYC 1', 'KYC 2', 'KYC 3'].includes(row.category) && 'Identity / Proof'}
-                            {row.category === 'Other' && 'Custom Doc'}
                           </span>
                         </td>
 
