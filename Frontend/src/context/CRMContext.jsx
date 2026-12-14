@@ -410,7 +410,7 @@ export const CRMProvider = ({ children }) => {
       } else if (path.startsWith('/performance')) {
         const res = await api.performance.getAll();
         if (res && res.success && Array.isArray(res.data)) {
-          setPerformanceCases(res.data);
+          setPerformanceCases(res.data.map(normalizePerformanceCase));
         }
       } else if (path.startsWith('/resignation')) {
         const res = await api.resignations.getAll();
@@ -472,7 +472,7 @@ export const CRMProvider = ({ children }) => {
           setActivities(actRes.data);
         }
         if (perfRes && perfRes.success && Array.isArray(perfRes.data)) {
-          setPerformanceCases(perfRes.data);
+          setPerformanceCases(perfRes.data.map(normalizePerformanceCase));
         }
         if (levRes && levRes.success && Array.isArray(levRes.data)) {
           setLeaves(levRes.data);
@@ -554,7 +554,7 @@ export const CRMProvider = ({ children }) => {
             setLeads(leadsRes.data);
           }
           if (perfRes && perfRes.success && Array.isArray(perfRes.data)) {
-            setPerformanceCases(perfRes.data);
+            setPerformanceCases(perfRes.data.map(normalizePerformanceCase));
           }
           if (resigRes && resigRes.success && Array.isArray(resigRes.data)) {
             setResignations(resigRes.data);
@@ -853,11 +853,13 @@ export const CRMProvider = ({ children }) => {
       });
       socket.on('performance:created', (item) => {
         if (!item || !item.id) return;
-        setPerformanceCases(prev => [item, ...(prev || []).filter(p => p && p.id !== item.id)]);
+        const normalized = normalizePerformanceCase(item);
+        setPerformanceCases(prev => [normalized, ...(prev || []).filter(p => p && p.id !== normalized.id)]);
       });
       socket.on('performance:status_updated', (item) => {
         if (!item || !item.id) return;
-        setPerformanceCases(prev => (prev || []).map(p => (p && p.id === item.id) ? item : p));
+        const normalized = normalizePerformanceCase(item);
+        setPerformanceCases(prev => (prev || []).map(p => (p && p.id === normalized.id) ? normalized : p));
       });
       socket.on('performance:deleted', (data) => {
         if (!data || !data.id) return;
@@ -2105,61 +2107,141 @@ export const CRMProvider = ({ children }) => {
   // ----------------------------------------------------
   // PERFORMANCE - CASE DISPOSITION
   // ----------------------------------------------------
-  const submitPerformanceCase = (data) => {
-    const newCase = normalizeRecordContacts({
-      id: `CASE-${Date.now().toString().slice(-4)}`,
+  const normalizePerformanceCase = (c) => {
+    if (!c) return c;
+    return normalizeRecordContacts({
+      ...c,
+      submittedBy: c.submittedBy || c.employeeId || '',
+      submittedByName: c.submittedByName || c.employeeName || 'Staff',
+      employeeId: c.employeeId || c.submittedBy || '',
+      employeeName: c.employeeName || c.submittedByName || 'Staff',
+      mobile: c.mobile || c.customerMobile || '',
+      customerMobile: c.customerMobile || c.mobile || '',
+      details: c.details || c.remarks || '',
+      approvedBy: c.approvedBy || c.actionedBy || '',
+      rejectionRemarks: c.rejectionRemarks || (c.status === 'Rejected' ? (c.remarks || '') : '')
+    });
+  };
+
+  const submitPerformanceCase = async (data) => {
+    const tempId = `CASE-${Date.now().toString().slice(-4)}`;
+    const todayStr = new Date().toISOString().split('T')[0];
+    const empId = data.submittedBy || data.employeeId || currentUser?.id || '';
+    const empName = data.submittedByName || data.employeeName || currentUser?.name || 'Staff';
+    const newCase = normalizePerformanceCase({
+      id: tempId,
+      employeeId: empId,
+      employeeName: empName,
+      employeeRole: currentUser?.role || '',
       customerName: data.customerName,
-      mobile: data.mobile,
+      customerMobile: data.mobile || data.customerMobile || '',
+      mobile: data.mobile || data.customerMobile || '',
+      caseType: data.caseType || 'Loan / Advisory Case',
       caseAmount: Number(data.caseAmount) || 0,
-      caseDate: data.caseDate || new Date().toISOString().split('T')[0],
+      bankName: data.bankName || '',
+      caseDate: data.caseDate || todayStr,
       details: data.details || '',
-      submittedBy: currentUser?.id || '',
-      submittedByName: currentUser?.name || 'Staff',
+      remarks: data.details || '',
+      submittedBy: empId,
+      submittedByName: empName,
       status: 'Pending Approval',
       approvedBy: '',
       approvalDate: '',
       rejectionRemarks: ''
     });
 
-    setPerformanceCases(prev => [newCase, ...prev]);
-    showToast('Case submitted for Admin/Manager approval', 'success');
+    setPerformanceCases(prev => [newCase, ...(prev || [])]);
+    try {
+      const res = await api.performance.create({
+        employeeId: empId,
+        employeeName: empName,
+        employeeRole: currentUser?.role || '',
+        customerName: data.customerName,
+        customerMobile: data.mobile || data.customerMobile || '',
+        caseType: data.caseType || 'Loan / Advisory Case',
+        caseAmount: Number(data.caseAmount) || 0,
+        bankName: data.bankName || '',
+        caseDate: data.caseDate || todayStr,
+        remarks: data.details || ''
+      });
+      if (res && res.success && res.data) {
+        const saved = normalizePerformanceCase(res.data);
+        setPerformanceCases(prev => [saved, ...(prev || []).filter(c => c.id !== tempId && c.id !== saved.id)]);
+      }
+      showToast('Case submitted for Admin/Manager approval', 'success');
+    } catch (err) {
+      showToast(err?.message || 'Failed to save performance case to database', 'error');
+    }
   };
 
-  const approvePerformanceCase = (caseId) => {
+  const approvePerformanceCase = async (caseId) => {
     const now = new Date().toISOString().split('T')[0];
     const approverName = currentUser?.name ? `${currentUser.name} (${currentUser.role})` : 'Admin';
 
-    setPerformanceCases(prev => prev.map(c => {
+    setPerformanceCases(prev => (prev || []).map(c => {
       if (c.id === caseId) {
         return {
           ...c,
           status: 'Approved',
           approvedBy: approverName,
+          actionedBy: approverName,
           approvalDate: now,
           rejectionRemarks: ''
         };
       }
       return c;
     }));
-    showToast('Case Approved successfully! Performance totals updated.', 'success');
+    try {
+      const res = await api.performance.updateStatus(caseId, {
+        status: 'Approved',
+        actionedBy: approverName,
+        approvalDate: now,
+        remarks: null
+      });
+      if (res && res.success && res.data) {
+        const saved = normalizePerformanceCase(res.data);
+        setPerformanceCases(prev => (prev || []).map(c => (c.id === caseId ? saved : c)));
+      }
+      showToast('Case Approved successfully! Performance totals updated.', 'success');
+    } catch (err) {
+      showToast(err?.message || 'Failed to approve performance case', 'error');
+    }
   };
 
-  const rejectPerformanceCase = (caseId, remarks) => {
+  const rejectPerformanceCase = async (caseId, remarks) => {
+    const now = new Date().toISOString().split('T')[0];
     const approverName = currentUser?.name ? `${currentUser.name} (${currentUser.role})` : 'Admin';
+    const finalRemarks = remarks || 'Does not meet credit norms';
 
-    setPerformanceCases(prev => prev.map(c => {
+    setPerformanceCases(prev => (prev || []).map(c => {
       if (c.id === caseId) {
         return {
           ...c,
           status: 'Rejected',
           approvedBy: approverName,
-          approvalDate: new Date().toISOString().split('T')[0],
-          rejectionRemarks: remarks || 'Does not meet credit norms'
+          actionedBy: approverName,
+          approvalDate: now,
+          rejectionRemarks: finalRemarks,
+          remarks: finalRemarks
         };
       }
       return c;
     }));
-    showToast('Case marked as Rejected', 'info');
+    try {
+      const res = await api.performance.updateStatus(caseId, {
+        status: 'Rejected',
+        actionedBy: approverName,
+        approvalDate: now,
+        remarks: finalRemarks
+      });
+      if (res && res.success && res.data) {
+        const saved = normalizePerformanceCase(res.data);
+        setPerformanceCases(prev => (prev || []).map(c => (c.id === caseId ? saved : c)));
+      }
+      showToast('Case marked as Rejected', 'info');
+    } catch (err) {
+      showToast(err?.message || 'Failed to reject performance case', 'error');
+    }
   };
 
   // ----------------------------------------------------
