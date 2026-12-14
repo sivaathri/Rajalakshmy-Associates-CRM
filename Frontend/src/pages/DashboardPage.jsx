@@ -609,7 +609,7 @@ export const DashboardPage = () => {
           sub: `${totalActivities} field activities logged`,
           icon: <Activity className="w-5 h-5 text-burgundy-900" />,
           color: 'bg-burgundy-50/70 border-burgundy-200',
-          link: '/activities',
+          link: '/daily-activities',
           state: {
             activeTab: 'reports',
             dateFilterMode: dateFilter === 'custom' ? 'range' : (dateFilter === 'today' ? 'today' : (dateFilter === 'month' ? 'month' : 'all')),
