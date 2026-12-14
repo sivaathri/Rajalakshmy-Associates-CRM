@@ -142,7 +142,7 @@ export const AdvanceAmountPage = () => {
   const totalAdvanceApproved = useMemo(() => {
     return displayedAdvances
       .filter(a => a.status?.toLowerCase().includes('approved'))
-      .reduce((sum, a) => sum + (Number(a.requestedAmount) || 0), 0);
+      .reduce((sum, a) => sum + (Number(a.approvedAmount ?? a.requestedAmount) || 0), 0);
   }, [displayedAdvances]);
 
   const pendingCount = useMemo(() => {
