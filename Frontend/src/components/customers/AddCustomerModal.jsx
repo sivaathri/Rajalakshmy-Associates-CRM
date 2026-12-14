@@ -254,7 +254,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
         loanAmount: '',
         interestRate: '',
         loginDate: todayStr,
-        status: 'In Progress',
+        status: 'Disbursed',
         remarks: ''
       }
     ]);
@@ -412,7 +412,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
         loanAmount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : b.loanAmount,
         interestRate: b.interestRate.trim(),
         loginDate: b.loginDate || new Date().toISOString().split('T')[0],
-        status: b.status || 'In Progress',
+        status: b.status || 'Disbursed',
         notes: b.remarks.trim(),
         remarks: b.remarks.trim(),
         _skipCustomerUpsert: true
@@ -830,7 +830,6 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                           onChange={(e) => handleBankEntryChange(entry.id, 'status', e.target.value)}
                           className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs bg-white focus:outline-none focus:border-burgundy-800"
                         >
-                          <option value="In Progress">In Progress</option>
                           <option value="Disbursed">Disbursed</option>
                           <option value="Rejected">Rejected</option>
                         </select>
