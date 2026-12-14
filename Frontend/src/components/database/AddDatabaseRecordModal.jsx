@@ -122,27 +122,40 @@ export const AddDatabaseRecordModal = ({
     e.preventDefault();
     const errors = {};
 
-    if (customerType === 'known' && !name.trim()) {
-      errors.name = 'Contact / Proprietor Name is required';
+    if (customerType === 'known') {
+      if (!name.trim()) {
+        errors.name = 'Contact / Proprietor Name is required';
+      } else if (!/^[A-Za-z][A-Za-z\s.]*$/.test(name.trim())) {
+        errors.name = 'Please enter a valid alphabetic name';
+      }
     }
     if (!mobile.trim()) {
       errors.mobile = 'Mobile Number is required';
     } else if (cleanEnteredMobile.length < 10) {
       errors.mobile = 'Please enter a valid 10-digit mobile number';
     }
+    if (business.trim() && !/^[A-Za-z0-9][A-Za-z0-9\s.&,'/-]*$/.test(business.trim())) {
+      errors.business = 'Please enter a valid Business / Sector';
+    }
     if (!source) {
       errors.source = 'Please select a Database Source';
     }
     if (source === 'Reference' && !referenceFrom.trim()) {
       errors.referenceFrom = 'Please specify who provided this reference';
+    } else if ((source === 'Reference' || source === 'Bills') && referenceFrom.trim() && !/^[A-Za-z0-9][A-Za-z0-9\s.&,'/-]*$/.test(referenceFrom.trim())) {
+      errors.referenceFrom = 'Please enter a valid reference name';
     }
-    if (source === 'Activities' && !city.trim()) {
-      errors.city = 'Please enter location for Activities source';
+    if (source === 'Activities') {
+      if (!city.trim()) {
+        errors.city = 'Please enter location for Activities source';
+      } else if (!/^[A-Za-z0-9][A-Za-z0-9\s.,/-]*$/.test(city.trim())) {
+        errors.city = 'Please enter a valid location';
+      }
     }
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
-      showToast('Please fill in all mandatory fields', 'error');
+      showToast('Please check the highlighted fields', 'error');
       return;
     }
 
@@ -254,7 +267,7 @@ export const AddDatabaseRecordModal = ({
                     value={name}
                     onChange={(e) => {
                       clearFieldError('name');
-                      setName(e.target.value);
+                      setName(e.target.value.replace(/[^A-Za-z\s.]/g, ''));
                     }}
                     className={`w-full text-xs rounded-xl border py-2 pl-9 pr-3 focus:outline-none ${
                       formErrors.name
@@ -331,10 +344,20 @@ export const AddDatabaseRecordModal = ({
                     type="text"
                     placeholder="e.g. Textiles, Rice Mill, Pharmacy"
                     value={business}
-                    onChange={(e) => setBusiness(e.target.value)}
-                    className="w-full text-xs rounded-xl border border-slate-300 py-2 pl-9 pr-3 focus:outline-none focus:border-burgundy-800"
+                    onChange={(e) => {
+                      clearFieldError('business');
+                      setBusiness(e.target.value.replace(/[^A-Za-z0-9\s.&,'/-]/g, ''));
+                    }}
+                    className={`w-full text-xs rounded-xl border py-2 pl-9 pr-3 focus:outline-none ${
+                      formErrors.business
+                        ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                        : 'border-slate-300 focus:border-burgundy-800'
+                    }`}
                   />
                 </div>
+                {formErrors.business && (
+                  <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.business}</p>
+                )}
               </div>
 
               <div>
@@ -388,7 +411,7 @@ export const AddDatabaseRecordModal = ({
                     value={referenceFrom}
                     onChange={(e) => {
                       clearFieldError('referenceFrom');
-                      setReferenceFrom(e.target.value);
+                      setReferenceFrom(e.target.value.replace(/[^A-Za-z0-9\s.&,'/-]/g, ''));
                     }}
                     className={`w-full text-xs rounded-xl border py-2 pl-9 pr-3 focus:outline-none ${
                       formErrors.referenceFrom
@@ -417,7 +440,7 @@ export const AddDatabaseRecordModal = ({
                     value={city}
                     onChange={(e) => {
                       clearFieldError('city');
-                      setCity(e.target.value);
+                      setCity(e.target.value.replace(/[^A-Za-z0-9\s.,/-]/g, ''));
                     }}
                     className={`w-full text-xs rounded-xl border py-2 pl-9 pr-3 focus:outline-none ${
                       formErrors.city
