@@ -29,11 +29,17 @@ import { formatDate, getStatusBadgeClass, formatMobileNumber, sanitizeMobileInpu
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument, fetchAppLogoForPdf, fetchDocumentPagesForPdf } from '../../utils/documentUtils';
 import { NumberLifecycleModal } from '../common/NumberLifecycleModal';
 import { DocumentPreviewModal } from '../common/DocumentPreviewModal';
+import { DOCUMENT_NAME_OPTIONS } from './AddCustomerModal';
 
-const KYC_DEFAULT_LABELS = {
-  'KYC 1': 'Aadhaar / ID',
-  'KYC 2': 'PAN Card Proof',
-  'KYC 3': 'GST / Business License'
+const getDefaultDocLabelForKycNumber = (kycNumber = 1) => {
+  const defaults = [
+    'Aadhaar Card',
+    'PAN Card',
+    'GST Registration Certificate',
+    'Bank Statement (Last 6 Months)',
+    'ITR / Form 16 (Last 2 Years)'
+  ];
+  return defaults[kycNumber - 1] || 'Others';
 };
 
 const getNextKycNumber = (existingDocs = [], currentRows = []) => {
@@ -54,7 +60,8 @@ const createDocUploadRow = (kycNumber = 1) => {
   return {
     id: `doc-row-${Date.now()}-${kycNumber}-${Math.random().toString(36).slice(2, 6)}`,
     category,
-    label: KYC_DEFAULT_LABELS[category] || '',
+    label: getDefaultDocLabelForKycNumber(kycNumber),
+    customLabel: '',
     file: null,
     errors: {}
   };
@@ -189,8 +196,9 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
       return remaining.map(row => {
         const nextNum = getNextKycNumber(customer?.documents, assigned);
         const nextCat = `KYC ${nextNum}`;
-        const prevDefault = KYC_DEFAULT_LABELS[row.category] || '';
-        const nextDefault = KYC_DEFAULT_LABELS[nextCat] || '';
+        const prevNumMatch = String(row.category || '').match(/^KYC\s*(\d+)$/i);
+        const prevDefault = prevNumMatch ? getDefaultDocLabelForKycNumber(parseInt(prevNumMatch[1], 10)) : '';
+        const nextDefault = getDefaultDocLabelForKycNumber(nextNum);
         const shouldUpdateLabel = !row.label || row.label === prevDefault;
         const updated = {
           ...row,
@@ -217,8 +225,9 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
       if (!row.category) {
         nextErrors.category = 'Please select a Document Category';
       }
-      if (!String(row.label || '').trim()) {
-        nextErrors.label = row.category === 'Other' ? 'Please enter the document name' : 'Please enter a Document Label';
+      const resolvedLabel = row.label === 'Others' ? String(row.customLabel || '').trim() : String(row.label || '').trim();
+      if (!resolvedLabel) {
+        nextErrors.label = row.label === 'Others' ? 'Please enter custom document name' : 'Please select a Document Label';
       }
       if (!row.file) {
         nextErrors.file = 'Please choose a file to upload';
@@ -245,10 +254,10 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
 
     const preparedPayloads = [];
     for (const row of docUploadRows) {
-      const trimmedLabel = String(row.label || '').trim();
-      const categoryLabel = row.category === 'Other' && trimmedLabel
-        ? `Other: ${trimmedLabel}`
-        : row.category;
+      const trimmedLabel = row.label === 'Others'
+        ? String(row.customLabel || '').trim()
+        : String(row.label || '').trim();
+      const categoryLabel = row.category;
 
       const origName = row.file.name || '';
       const dotIdx = origName.lastIndexOf('.');
@@ -1261,9 +1270,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                 </div>
 
                 <div className="space-y-3">
-                  {docUploadRows.map((row, rowIdx) => {
-                    const isPresetKyc = Boolean(KYC_DEFAULT_LABELS[row.category]);
-                    return (
+                  {docUploadRows.map((row, rowIdx) => (
                     <div
                       key={row.id}
                       className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start rounded-xl border border-slate-200/80 bg-white p-3"
@@ -1279,28 +1286,52 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
 
                       <div className="sm:col-span-4">
                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          {isPresetKyc ? 'Document Label' : 'Document Name'} <span className="text-rose-600">*</span>
+                          Document Label <span className="text-rose-600">*</span>
                         </label>
-                        <input
-                          type="text"
-                          readOnly={isPresetKyc}
-                          placeholder={isPresetKyc ? 'Auto-filled from category' : 'Enter document name (e.g. Bank Statement, ITR)'}
-                          value={row.label}
-                          onChange={(e) => {
-                            if (isPresetKyc) return;
-                            updateUploadRow(row.id, {
-                              label: e.target.value,
-                              errors: { ...row.errors, label: undefined }
-                            });
-                          }}
-                          className={`w-full text-xs rounded-lg border py-1.5 px-2 ${
-                            row.errors?.label
-                              ? 'border-rose-500 ring-1 ring-rose-500/20 bg-white'
-                              : isPresetKyc
-                                ? 'border-slate-200 bg-slate-100 text-slate-700 font-medium cursor-not-allowed focus:outline-none'
-                                : 'border-amber-400 bg-amber-50/30'
-                          }`}
-                        />
+                        <div className="space-y-1.5">
+                          <select
+                            value={row.label}
+                            onChange={(e) => {
+                              const nextLabel = e.target.value;
+                              updateUploadRow(row.id, {
+                                label: nextLabel,
+                                customLabel: nextLabel === 'Others' ? row.customLabel : '',
+                                errors: { ...row.errors, label: undefined }
+                              });
+                            }}
+                            className={`w-full text-xs font-semibold rounded-lg border py-1.5 px-2 bg-white text-slate-800 focus:outline-none ${
+                              row.errors?.label
+                                ? 'border-rose-500 ring-1 ring-rose-500/20'
+                                : row.label === 'Others'
+                                  ? 'border-amber-400 bg-amber-50/30 focus:border-amber-600'
+                                  : 'border-slate-300 focus:border-burgundy-800'
+                            }`}
+                          >
+                            {DOCUMENT_NAME_OPTIONS.map(opt => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                          {row.label === 'Others' && (
+                            <input
+                              type="text"
+                              placeholder="Enter document name *"
+                              value={row.customLabel || ''}
+                              onChange={(e) => {
+                                updateUploadRow(row.id, {
+                                  customLabel: e.target.value,
+                                  errors: { ...row.errors, label: undefined }
+                                });
+                              }}
+                              className={`w-full text-xs rounded-lg border py-1.5 px-2 bg-amber-50/40 focus:outline-none ${
+                                row.errors?.label
+                                  ? 'border-rose-500 ring-1 ring-rose-500/20'
+                                  : 'border-amber-400 focus:border-amber-600'
+                              }`}
+                            />
+                          )}
+                        </div>
                         {row.errors?.label && <p className="mt-1 text-[10px] font-medium text-rose-600">{row.errors.label}</p>}
                       </div>
 
@@ -1336,8 +1367,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                         </div>
                       )}
                     </div>
-                    );
-                  })}
+                  ))}
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-1">
