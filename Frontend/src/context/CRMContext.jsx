@@ -1330,6 +1330,22 @@ export const CRMProvider = ({ children }) => {
     showToast('Service history updated', 'success');
   };
 
+  const deleteCustomerService = async (customerId, serviceId) => {
+    if (!checkCanEditOrDelete('delete service history')) return;
+    setCustomers(prev => prev.map(c => {
+      if (c && (c.id === customerId || c.customerId === customerId || c.databaseId === customerId)) {
+        return { ...c, services: (c.services || []).filter(s => s && s.id !== serviceId) };
+      }
+      return c;
+    }));
+    try {
+      await api.customers.deleteService(customerId, serviceId);
+    } catch (err) {
+      console.warn('[CRM Context] Failed to delete service in MySQL:', err.message);
+    }
+    showToast('Service history entry deleted', 'info');
+  };
+
   // Ops feature: distribute customer contacts to RM
   const assignCustomersToRM = (customerIds, rmEmployeeId) => {
     const rm = employees.find(e => e.id === rmEmployeeId);
@@ -3656,6 +3672,7 @@ export const CRMProvider = ({ children }) => {
         deleteCustomerDocument,
         addCustomerService,
         updateCustomerService,
+        deleteCustomerService,
         assignCustomersToRM,
         logCall,
         addDailyActivity,

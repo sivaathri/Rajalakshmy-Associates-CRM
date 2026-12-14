@@ -251,6 +251,16 @@ const customerController = {
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }
+  },
+
+  async deleteService(req, res) {
+    try {
+      await customerModel.deleteService(req.params.id, req.params.serviceId);
+      emitEvent('customer:service_deleted', { customerId: req.params.id, serviceId: req.params.serviceId });
+      return res.json({ success: true, message: 'Service deleted successfully' });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
   }
 };
 

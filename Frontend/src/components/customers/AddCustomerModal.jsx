@@ -207,10 +207,13 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
           : row
       )
     );
+    clearFieldError(`file_${id}`);
   };
 
   const handleRemoveRow = (id) => {
     setDocRows(prev => prev.filter(row => row.id !== id));
+    clearFieldError(`file_${id}`);
+    clearFieldError(`doc_${id}`);
   };
 
   // Generate category dropdown options dynamically up to current row count, plus Other
@@ -258,6 +261,9 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       const r = docRows[i];
       if (r.docName === 'Others' && !r.customDocName.trim()) {
         errors[`doc_${r.id}`] = `Please enter the document name for Sl No ${i + 1}`;
+      }
+      if (!r.file) {
+        errors[`file_${r.id}`] = 'Please select a file';
       }
     }
 
@@ -569,7 +575,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                     <th className="py-2.5 px-3 text-center w-16">Sl No</th>
                     <th className="py-2.5 px-3 w-40">Doc Category</th>
                     <th className="py-2.5 px-3 min-w-[200px]">Document Name</th>
-                    <th className="py-2.5 px-3 min-w-[220px]">Upload File</th>
+                    <th className="py-2.5 px-3 min-w-[220px]">Upload File <span className="text-rose-500">*</span></th>
                     <th className="py-2.5 px-2 text-center w-14">Action</th>
                   </tr>
                 </thead>
@@ -652,8 +658,18 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                         {/* Choose / Upload File */}
                         <td className="py-3 px-3 align-top">
                           <div className="space-y-1">
-                            <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition">
-                              <Upload className="w-3.5 h-3.5 text-burgundy-800 shrink-0" />
+                            <label
+                              className={`cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold shadow-sm transition ${
+                                formErrors[`file_${row.id}`]
+                                  ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 text-rose-700 hover:bg-rose-50'
+                                  : 'border-slate-300 bg-white hover:bg-slate-50 text-slate-700'
+                              }`}
+                            >
+                              <Upload
+                                className={`w-3.5 h-3.5 shrink-0 ${
+                                  formErrors[`file_${row.id}`] ? 'text-rose-600' : 'text-burgundy-800'
+                                }`}
+                              />
                               <span className="truncate max-w-[120px]">
                                 {row.fileName ? 'Change File' : 'Choose File'}
                               </span>
@@ -671,6 +687,10 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                               <div className="text-[11px] font-semibold text-emerald-700 truncate max-w-[210px] leading-4" title={row.fileName}>
                                 ✓ {row.fileName} <span className="text-slate-400 font-normal">({row.fileSize})</span>
                               </div>
+                            ) : formErrors[`file_${row.id}`] ? (
+                              <p className="text-[11px] font-medium text-rose-600 leading-4">
+                                {formErrors[`file_${row.id}`]}
+                              </p>
                             ) : (
                               <div className="text-[10px] text-slate-400 truncate max-w-[210px] leading-4">
                                 All file types supported (Max 50MB)

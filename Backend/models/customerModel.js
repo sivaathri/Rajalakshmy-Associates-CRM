@@ -859,6 +859,14 @@ const customerModel = {
     return rows[0] || null;
   },
 
+  async deleteService(customerId, serviceId) {
+    await query(
+      `DELETE FROM customer_services WHERE id = ? AND (customerId = ? OR databaseId = ?)`,
+      [serviceId, customerId, customerId]
+    );
+    return true;
+  },
+
   async checkMobile(mobile) {
     const m10 = clean10Digits(mobile);
     if (!m10 || m10.length !== 10) {
