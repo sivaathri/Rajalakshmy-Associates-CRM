@@ -33,17 +33,28 @@ import { DocumentPreviewModal } from '../common/DocumentPreviewModal';
 const KYC_DEFAULT_LABELS = {
   'KYC 1': 'Aadhaar / ID',
   'KYC 2': 'PAN Card Proof',
-  'KYC 3': 'GST / Business License',
-  Other: ''
+  'KYC 3': 'GST / Business License'
 };
 
-const createDocUploadRow = (index = 0) => {
-  const categories = ['KYC 1', 'KYC 2', 'KYC 3', 'Other'];
-  const category = categories[index] || 'Other';
+const getNextKycNumber = (existingDocs = [], currentRows = []) => {
+  const used = new Set();
+  const collect = (cat) => {
+    const m = String(cat || '').trim().match(/^KYC\s*(\d+)$/i);
+    if (m) used.add(parseInt(m[1], 10));
+  };
+  (existingDocs || []).forEach(d => collect(d?.category));
+  (currentRows || []).forEach(r => collect(r?.category));
+  let n = 1;
+  while (used.has(n)) n += 1;
+  return n;
+};
+
+const createDocUploadRow = (kycNumber = 1) => {
+  const category = `KYC ${kycNumber}`;
   return {
-    id: `doc-row-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `doc-row-${Date.now()}-${kycNumber}-${Math.random().toString(36).slice(2, 6)}`,
     category,
-    label: KYC_DEFAULT_LABELS[category] ?? '',
+    label: KYC_DEFAULT_LABELS[category] || '',
     file: null,
     errors: {}
   };
@@ -103,7 +114,9 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   }, [customer?.id, customer?.panNumber, customer?.pan]);
 
   // Multi-row Document upload state
-  const [docUploadRows, setDocUploadRows] = useState(() => [createDocUploadRow(0)]);
+  const [docUploadRows, setDocUploadRows] = useState(() => [
+    createDocUploadRow(getNextKycNumber(initialCustomer?.documents, []))
+  ]);
   const [isUploadingDocs, setIsUploadingDocs] = useState(false);
   const [confirmDeleteDoc, setConfirmDeleteDoc] = useState(null);
 
@@ -162,11 +175,32 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   };
 
   const handleAddUploadRow = () => {
-    setDocUploadRows(prev => [...prev, createDocUploadRow(prev.length)]);
+    setDocUploadRows(prev => {
+      const nextNum = getNextKycNumber(customer?.documents, prev);
+      return [...prev, createDocUploadRow(nextNum)];
+    });
   };
 
   const handleRemoveUploadRow = (rowId) => {
-    setDocUploadRows(prev => (prev.length > 1 ? prev.filter(r => r.id !== rowId) : prev));
+    setDocUploadRows(prev => {
+      if (prev.length <= 1) return prev;
+      const remaining = prev.filter(r => r.id !== rowId);
+      const assigned = [];
+      return remaining.map(row => {
+        const nextNum = getNextKycNumber(customer?.documents, assigned);
+        const nextCat = `KYC ${nextNum}`;
+        const prevDefault = KYC_DEFAULT_LABELS[row.category] || '';
+        const nextDefault = KYC_DEFAULT_LABELS[nextCat] || '';
+        const shouldUpdateLabel = !row.label || row.label === prevDefault;
+        const updated = {
+          ...row,
+          category: nextCat,
+          label: shouldUpdateLabel ? nextDefault : row.label
+        };
+        assigned.push(updated);
+        return updated;
+      });
+    });
   };
 
   const updateUploadRow = (rowId, patch) => {
@@ -261,7 +295,11 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
       if (preparedPayloads.length > 1 && uploadedCount > 0) {
         showToast(`${uploadedCount} KYC document${uploadedCount > 1 ? 's' : ''} uploaded successfully.`, 'success');
       }
-      setDocUploadRows([createDocUploadRow(0)]);
+      const nextAfterUpload = getNextKycNumber(
+        [...(customer?.documents || []), ...preparedPayloads],
+        []
+      );
+      setDocUploadRows([createDocUploadRow(nextAfterUpload)]);
       e.target.reset();
     } finally {
       setIsUploadingDocs(false);
@@ -1223,7 +1261,9 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                 </div>
 
                 <div className="space-y-3">
-                  {docUploadRows.map((row, rowIdx) => (
+                  {docUploadRows.map((row, rowIdx) => {
+                    const isPresetKyc = Boolean(KYC_DEFAULT_LABELS[row.category]);
+                    return (
                     <div
                       key={row.id}
                       className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start rounded-xl border border-slate-200/80 bg-white p-3"
@@ -1232,39 +1272,22 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                           Document Category {docUploadRows.length > 1 ? `#${rowIdx + 1}` : ''} <span className="text-rose-600">*</span>
                         </label>
-                        <select
-                          value={row.category}
-                          onChange={(e) => {
-                            const nextCat = e.target.value;
-                            updateUploadRow(row.id, {
-                              category: nextCat,
-                              label: KYC_DEFAULT_LABELS[nextCat] ?? '',
-                              errors: { ...row.errors, category: undefined, label: undefined }
-                            });
-                          }}
-                          className={`w-full text-xs rounded-lg border py-1.5 px-2 bg-white ${
-                            row.errors?.category ? 'border-rose-500 ring-1 ring-rose-500/20' : 'border-slate-300'
-                          }`}
-                        >
-                          <option value="KYC 1">KYC 1</option>
-                          <option value="KYC 2">KYC 2</option>
-                          <option value="KYC 3">KYC 3</option>
-                          <option value="Other">Other</option>
-                        </select>
-                        {row.errors?.category && <p className="mt-1 text-[10px] font-medium text-rose-600">{row.errors.category}</p>}
+                        <div className="w-full text-xs font-bold rounded-lg border border-slate-200 py-1.5 px-2.5 bg-slate-100 text-burgundy-900 select-none">
+                          {row.category}
+                        </div>
                       </div>
 
                       <div className="sm:col-span-4">
                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          {row.category === 'Other' ? 'Document Name' : 'Document Label'} <span className="text-rose-600">*</span>
+                          {isPresetKyc ? 'Document Label' : 'Document Name'} <span className="text-rose-600">*</span>
                         </label>
                         <input
                           type="text"
-                          readOnly={row.category !== 'Other'}
-                          placeholder={row.category === 'Other' ? 'Enter document name (e.g. Bank Statement, ITR)' : 'Auto-filled from category'}
+                          readOnly={isPresetKyc}
+                          placeholder={isPresetKyc ? 'Auto-filled from category' : 'Enter document name (e.g. Bank Statement, ITR)'}
                           value={row.label}
                           onChange={(e) => {
-                            if (row.category !== 'Other') return;
+                            if (isPresetKyc) return;
                             updateUploadRow(row.id, {
                               label: e.target.value,
                               errors: { ...row.errors, label: undefined }
@@ -1273,9 +1296,9 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           className={`w-full text-xs rounded-lg border py-1.5 px-2 ${
                             row.errors?.label
                               ? 'border-rose-500 ring-1 ring-rose-500/20 bg-white'
-                              : row.category === 'Other'
-                                ? 'border-amber-400 bg-amber-50/30'
-                                : 'border-slate-200 bg-slate-100 text-slate-700 font-medium cursor-not-allowed focus:outline-none'
+                              : isPresetKyc
+                                ? 'border-slate-200 bg-slate-100 text-slate-700 font-medium cursor-not-allowed focus:outline-none'
+                                : 'border-amber-400 bg-amber-50/30'
                           }`}
                         />
                         {row.errors?.label && <p className="mt-1 text-[10px] font-medium text-rose-600">{row.errors.label}</p>}
@@ -1313,7 +1336,8 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                         </div>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-1">
