@@ -427,6 +427,21 @@ export const CRMProvider = ({ children }) => {
         if (res && res.success && Array.isArray(res.data)) {
           setCustomers(ensureUniqueCustomerIds(res.data));
         }
+      } else if (path.startsWith('/ok-field-visits')) {
+        const [custRes, leadsRes, loginsRes] = await Promise.all([
+          api.customers.getAll().catch(() => null),
+          api.leads.getAll().catch(() => null),
+          api.bankLogins.getAll().catch(() => null)
+        ]);
+        if (custRes && custRes.success && Array.isArray(custRes.data)) {
+          setCustomers(ensureUniqueCustomerIds(custRes.data));
+        }
+        if (leadsRes && leadsRes.success && Array.isArray(leadsRes.data)) {
+          setLeads(leadsRes.data);
+        }
+        if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
+          setBankLogins(loginsRes.data);
+        }
       } else if (path.startsWith('/bank-logins') || path.startsWith('/logins')) {
         const res = await api.bankLogins.getAll();
         if (res && res.success && Array.isArray(res.data)) {

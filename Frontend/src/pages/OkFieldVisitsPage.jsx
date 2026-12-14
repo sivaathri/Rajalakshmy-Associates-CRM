@@ -65,11 +65,11 @@ export const OkFieldVisitsPage = () => {
     };
   }, [loadCounts]);
 
-  const okCount = counts.ok || customers.filter(c => c.callingStatus === 'OK').length;
-  const fieldVisitCount = counts.fieldVisit || customers.filter(c => c.callingStatus === 'Field Visit').length;
-  const notAttendCount = counts.notAttend || customers.filter(c => c.callingStatus === 'Not Attend').length;
-  const noNeedCount = counts.noNeed || customers.filter(c => c.callingStatus === 'No Need').length;
-  const reminderCount = counts.reminder || customers.filter(c => c.callingStatus === 'Reminder').length;
+  const okCount = counts.ok ?? customers.filter(c => c.callingStatus === 'OK').length;
+  const fieldVisitCount = counts.fieldVisit ?? customers.filter(c => c.callingStatus === 'Field Visit').length;
+  const notAttendCount = counts.notAttend ?? customers.filter(c => c.callingStatus === 'Not Attend').length;
+  const noNeedCount = counts.noNeed ?? customers.filter(c => c.callingStatus === 'No Need').length;
+  const reminderCount = counts.reminder ?? customers.filter(c => c.callingStatus === 'Reminder').length;
   const totalPositiveCount = okCount + fieldVisitCount + notAttendCount + noNeedCount + reminderCount;
 
   const {
@@ -150,7 +150,7 @@ export const OkFieldVisitsPage = () => {
       await Promise.all([
         reload(),
         loadCounts(),
-        refreshMenuData?.('/bank-logins')
+        refreshMenuData?.('/ok-field-visits')
       ]);
     } finally {
       setIsRefreshing(false);
