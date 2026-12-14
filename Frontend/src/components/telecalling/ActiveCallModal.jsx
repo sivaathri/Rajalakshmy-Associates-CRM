@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
-import { formatMobileNumber } from '../../utils/formatters';
+import { formatMobileNumber, getISTDateISO } from '../../utils/formatters';
 import {
   FileText,
   User,
@@ -75,8 +75,17 @@ export const ActiveCallModal = () => {
       return;
     }
 
+    const todayIsoStr = getISTDateISO();
     if (selectedOutcome === 'Reminder' && !reminderDate) {
       showToast('Please pick a Follow-up Date for Reminder', 'error');
+      return;
+    }
+    if (selectedOutcome === 'Reminder' && reminderDate < todayIsoStr) {
+      showToast('Past dates are not allowed for Follow-up Date.', 'error');
+      return;
+    }
+    if (selectedOutcome === 'Field Visit' && reminderDate && reminderDate < todayIsoStr) {
+      showToast('Past dates are not allowed for Planned Visit Date.', 'error');
       return;
     }
 
@@ -261,6 +270,7 @@ export const ActiveCallModal = () => {
                   <input
                     type="date"
                     required
+                    min={getISTDateISO()}
                     value={reminderDate}
                     onChange={(e) => setReminderDate(e.target.value)}
                     className="w-full text-xs rounded-lg border border-slate-300 px-3 py-2 bg-white focus:outline-none focus:border-burgundy-800"
@@ -296,6 +306,7 @@ export const ActiveCallModal = () => {
                   </label>
                   <input
                     type="date"
+                    min={getISTDateISO()}
                     value={reminderDate}
                     onChange={(e) => setReminderDate(e.target.value)}
                     className="w-full text-xs rounded-lg border border-slate-300 px-3 py-2 bg-white focus:outline-none focus:border-burgundy-800"

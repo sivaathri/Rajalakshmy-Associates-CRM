@@ -48,7 +48,7 @@ import {
   YAxis,
   CartesianGrid
 } from 'recharts';
-import { formatDate, formatDateTime, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { formatDate, formatDateTime, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, getISTDateISO } from '../utils/formatters';
 import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { Pagination } from '../components/common/Pagination';
 import { api } from '../services/api';
@@ -536,8 +536,17 @@ export const TelecallingPage = () => {
       return;
     }
 
+    const todayIsoStr = getISTDateISO();
     if (outcome === 'Reminder' && !reminderDate) {
       showToast('Please select a Follow-up Date for Reminder', 'error');
+      return;
+    }
+    if (outcome === 'Reminder' && reminderDate < todayIsoStr) {
+      showToast('Past dates are not allowed for Follow-up Date.', 'error');
+      return;
+    }
+    if (outcome === 'Field Visit' && reminderDate && reminderDate < todayIsoStr) {
+      showToast('Past dates are not allowed for Planned Visit Date.', 'error');
       return;
     }
 
@@ -1264,6 +1273,7 @@ export const TelecallingPage = () => {
                           </label>
                           <input
                             type="date"
+                            min={getISTDateISO()}
                             value={reminderDate}
                             onChange={(e) => setReminderDate(e.target.value)}
                             className="w-full text-xs rounded-lg border border-slate-300 px-3 py-2 bg-white focus:outline-none focus:border-burgundy-800"
@@ -1299,6 +1309,7 @@ export const TelecallingPage = () => {
                           </label>
                           <input
                             type="date"
+                            min={getISTDateISO()}
                             value={reminderDate}
                             onChange={(e) => setReminderDate(e.target.value)}
                             className="w-full text-xs rounded-lg border border-slate-300 px-3 py-2 bg-white focus:outline-none focus:border-burgundy-800"
