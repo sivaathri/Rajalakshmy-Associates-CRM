@@ -16,7 +16,7 @@ const normalizeUserAvatar = (row) => {
 const userModel = {
   async getAll() {
     const rows = await query(`
-      SELECT id, name, role, title, department, email, mobile, location, status, avatar, avatar_mimetype,
+      SELECT id, name, role, title, department, email, mobile, location, dob, address, status, avatar, avatar_mimetype,
              IF(avatar_data IS NOT NULL, 1, 0) as has_binary_avatar,
              createdAt, updatedAt
       FROM users
@@ -27,7 +27,7 @@ const userModel = {
 
   async getById(id) {
     const rows = await query(`
-      SELECT id, name, role, title, department, email, mobile, location, status, avatar, avatar_mimetype,
+      SELECT id, name, role, title, department, email, mobile, location, dob, address, status, avatar, avatar_mimetype,
              IF(avatar_data IS NOT NULL, 1, 0) as has_binary_avatar,
              createdAt, updatedAt
       FROM users
@@ -100,7 +100,7 @@ const userModel = {
   },
 
   async update(id, fields) {
-    const allowed = ['name', 'role', 'title', 'department', 'email', 'mobile', 'location', 'status', 'password'];
+    const allowed = ['name', 'role', 'title', 'department', 'email', 'mobile', 'location', 'dob', 'address', 'status', 'password'];
     const updates = [];
     const values = [];
 

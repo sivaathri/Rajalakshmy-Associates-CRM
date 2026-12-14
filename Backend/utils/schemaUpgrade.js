@@ -117,6 +117,10 @@ async function ensureSchemaUpgrades() {
     await ensureColumn(dbName, 'assign_leads', 'actionedBy', 'VARCHAR(50) NULL');
     await ensureColumn(dbName, 'assign_leads', 'actionedByName', 'VARCHAR(150) NULL');
 
+    // 3b. Ensure users table has dob and address columns for Settings profile persistence
+    await ensureColumn(dbName, 'users', 'dob', 'VARCHAR(50) NULL');
+    await ensureColumn(dbName, 'users', 'address', 'TEXT NULL');
+
     // 4. Add normalized & indexed mobile10 column for sub-millisecond duplicate checks across 10+ lakh rows
     await ensureColumn(dbName, 'new_database', 'mobile10', 'VARCHAR(10) NULL AFTER mobile');
     await ensureColumn(dbName, 'old_database', 'mobile10', 'VARCHAR(10) NULL AFTER mobile');

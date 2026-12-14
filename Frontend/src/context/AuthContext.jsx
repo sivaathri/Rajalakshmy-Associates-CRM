@@ -180,7 +180,7 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const updateCurrentUser = async (updatedFields) => {
+  const updateCurrentUser = async (updatedFields, { skipApiSync = false } = {}) => {
     if (!updatedFields || typeof updatedFields !== 'object') return;
     const normalized = normalizeUserContact(updatedFields);
     setCurrentUser(prev => {
@@ -194,12 +194,8 @@ export const AuthProvider = ({ children }) => {
       return updated;
     });
 
-    if (currentUser?.id) {
-      try {
-        await api.users.update(currentUser.id, updatedFields);
-      } catch (err) {
-        console.warn('[AuthContext] Sync user to backend:', err.message);
-      }
+    if (!skipApiSync && currentUser?.id) {
+      await api.users.update(currentUser.id, updatedFields);
     }
   };
 

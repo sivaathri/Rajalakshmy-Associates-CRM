@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS `users` (
   `avatar_data` longblob DEFAULT NULL,
   `avatar_mimetype` varchar(100) DEFAULT 'image/jpeg',
   `active_session_id` varchar(100) DEFAULT NULL,
+  `dob` varchar(50) DEFAULT NULL,
+  `address` text DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

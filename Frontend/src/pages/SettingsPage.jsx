@@ -167,8 +167,9 @@ export const SettingsPage = () => {
     if (currentUser?.id) {
       setSaving(true);
       try {
-        await updateEmployee(currentUser.id, updatedPayload);
-        await updateCurrentUser(updatedPayload);
+        const saved = await updateEmployee(currentUser.id, updatedPayload);
+        if (!saved) return;
+        await updateCurrentUser(updatedPayload, { skipApiSync: true });
         setIsEditing(false);
         setShowPassword(false);
         showToast('Profile image & settings saved to database successfully', 'success');
