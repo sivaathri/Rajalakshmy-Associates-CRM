@@ -168,17 +168,24 @@ const customerModel = {
 
     for (const c of customers) {
       const isOff = Boolean(c.isCustomer) && String(c.customerId || c.id || '').startsWith('RA-CUST-');
+      const mob10 = clean10Digits(c.mobile);
+      const dbId = c.databaseId || (!String(c.id || '').startsWith('RA-CUST-') ? c.id : null);
+      const lastCall = latestCallByKey.get(c.id) || (dbId ? latestCallByKey.get(dbId) : null) || (mob10 ? latestCallByKey.get(`MOB:${mob10}`) : null);
+      const isOpenShared = c.callingStatus === 'Not Attend' || c.callingStatus === 'No Need';
       const normalized = {
         ...c,
-        databaseId: c.databaseId || (!String(c.id || '').startsWith('RA-CUST-') ? c.id : null),
+        databaseId: dbId,
         customerId: isOff ? (c.customerId || c.id) : null,
         isCustomer: isOff,
+        lastActionedBy: c.lastActionedBy || lastCall?.callerId || '',
+        lastActionedByName: c.lastActionedByName || lastCall?.callerName || '',
+        actionedBy: c.actionedBy || (isOpenShared ? '' : (lastCall?.callerId || '')),
+        actionedByName: c.actionedByName || (isOpenShared ? '' : (lastCall?.callerName || '')),
         documents: docMap[c.id] || (c.databaseId ? docMap[c.databaseId] : []) || [],
         services: srvMap[c.id] || (c.databaseId ? srvMap[c.databaseId] : []) || []
       };
       recordMap.set(c.id, normalized);
       if (normalized.databaseId) customerByDbId.set(normalized.databaseId, normalized);
-      const mob10 = clean10Digits(c.mobile);
       if (mob10) customerByMob.set(mob10, normalized);
     }
 
@@ -254,6 +261,7 @@ const customerModel = {
           }
         }
 
+        const lastCall = latestCallByKey.get(o.id) || (o.customerId ? latestCallByKey.get(o.customerId) : null) || (mob10 ? latestCallByKey.get(`MOB:${mob10}`) : null);
         const isOff = Boolean(o.isCustomer) && String(o.customerId || '').startsWith('RA-CUST-');
         recordMap.set(o.id, {
           ...o,
@@ -261,6 +269,10 @@ const customerModel = {
           customerId: isOff ? o.customerId : null,
           databaseType: 'old',
           isCustomer: isOff,
+          lastActionedBy: o.lastActionedBy || lastCall?.callerId || '',
+          lastActionedByName: o.lastActionedByName || lastCall?.callerName || '',
+          actionedBy: o.actionedBy || (isOpenShared ? '' : (lastCall?.callerId || '')),
+          actionedByName: o.actionedByName || (isOpenShared ? '' : (lastCall?.callerName || '')),
           documents: docMap[o.id] || (o.customerId ? docMap[o.customerId] : []) || [],
           services: srvMap[o.id] || (o.customerId ? srvMap[o.customerId] : []) || []
         });
@@ -676,6 +688,7 @@ const customerModel = {
     const allowed = [
       'name', 'mobile', 'altMobile', 'dob', 'panNumber', 'business', 'city', 'state',
       'address', 'customerType', 'databaseType', 'source', 'assignedTo', 'assignedName',
+      'actionedBy', 'actionedByName', 'lastActionedBy', 'lastActionedByName',
       'callingStatus', 'lastCallDate', 'nextCallDate', 'remarks', 'reminderRemark',
       'reminderDate', 'reminderTime', 'isCustomer', 'customerId', 'databaseId',
       'submittedBy', 'submittedByName', 'referenceFrom', 'docCollectionStatus'
