@@ -166,7 +166,11 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
   const handleAddRow = () => {
     const nextIndex = docRows.length + 1;
     const nextCategory = `KYC ${nextIndex}`;
-    const nextDocName = getDefaultDocNameForIndex(nextIndex);
+    const usedNames = new Set(docRows.map(r => r.docName));
+    const defaultCandidate = getDefaultDocNameForIndex(nextIndex);
+    const nextDocName = (defaultCandidate !== 'Others' && !usedNames.has(defaultCandidate))
+      ? defaultCandidate
+      : (DOCUMENT_NAME_OPTIONS.find(opt => opt !== 'Others' && !usedNames.has(opt)) || 'Others');
     setDocRows(prev => [
       ...prev,
       {
@@ -337,10 +341,20 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       }
     }
 
+    const seenDocNames = new Set();
     for (let i = 0; i < docRows.length; i++) {
       const r = docRows[i];
       if (r.docName === 'Others' && !r.customDocName.trim()) {
         errors[`doc_${r.id}`] = `Please enter the document name for Sl No ${i + 1}`;
+      } else {
+        const resolvedTitle = (r.docName === 'Others' ? r.customDocName.trim() : r.docName).toLowerCase();
+        if (resolvedTitle) {
+          if (seenDocNames.has(resolvedTitle)) {
+            errors[`doc_${r.id}`] = `Duplicate document name "${r.docName === 'Others' ? r.customDocName.trim() : r.docName}" is not allowed`;
+          } else {
+            seenDocNames.add(resolvedTitle);
+          }
+        }
       }
       if (!r.file) {
         errors[`file_${r.id}`] = 'Please select a file';
@@ -1000,19 +1014,30 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                           <div className="space-y-1.5">
                             <select
                               value={row.docName}
-                              onChange={(e) => handleRowDocNameChange(row.id, e.target.value)}
+                              onChange={(e) => {
+                                clearFieldError(`doc_${row.id}`);
+                                handleRowDocNameChange(row.id, e.target.value);
+                              }}
                               className={`w-full text-xs font-semibold rounded-lg border py-1.5 px-2 bg-white text-slate-800 focus:outline-none shadow-sm ${
-                                row.docName === 'Others'
+                                formErrors[`doc_${row.id}`]
+                                  ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40'
+                                  : row.docName === 'Others'
                                   ? 'border-amber-400 bg-amber-50/30 focus:border-amber-600'
                                   : 'border-slate-300 focus:border-burgundy-800'
                               }`}
                             >
-                              {DOCUMENT_NAME_OPTIONS.map(opt => (
-                                <option key={opt} value={opt}>
-                                  {opt}
-                                </option>
-                              ))}
+                              {DOCUMENT_NAME_OPTIONS.map(opt => {
+                                const isUsedInOtherRow = opt !== 'Others' && docRows.some(other => other.id !== row.id && other.docName === opt);
+                                return (
+                                  <option key={opt} value={opt} disabled={isUsedInOtherRow}>
+                                    {opt}{isUsedInOtherRow ? ' (Already selected)' : ''}
+                                  </option>
+                                );
+                              })}
                             </select>
+                            {row.docName !== 'Others' && formErrors[`doc_${row.id}`] && (
+                              <p className="text-[10px] font-medium text-rose-600">{formErrors[`doc_${row.id}`]}</p>
+                            )}
 
                             {/* Only show input to enter document name if 'Others' is selected in this dropdown */}
                             {row.docName === 'Others' && (
