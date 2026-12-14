@@ -380,9 +380,9 @@ export const AttendancePage = ({ initialTab }) => {
         let workingDaysCount = 0;
         const cur = new Date(s);
         while (cur <= e) {
-          const curIso = cur.toISOString().split('T')[0];
+          const curIso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
           const isSun = cur.getDay() === 0;
-          const isCompanyHoliday = (holidays || []).some(h => h.date === curIso);
+          const isCompanyHoliday = isHolidayDate(curIso, holidays);
           if (!isSun && !isCompanyHoliday) { // Sunday & Company Holiday are excluded
             workingDaysCount++;
           }
