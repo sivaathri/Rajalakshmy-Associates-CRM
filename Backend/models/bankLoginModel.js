@@ -137,7 +137,8 @@ const bankLoginModel = {
       'customerName', 'dob', 'mobile', 'business', 'city', 'loanType', 'loanAmount',
       'bankName', 'bankId', 'interestRate', 'branch', 'status', 'remarks',
       'nextFollowUpDate', 'lastUpdateDate', 'loginDate', 'assignedRMId', 'assignedRMName',
-      'assignedToRole', 'rejectionRemarks'
+      'assignedToRole', 'rejectionRemarks', 'rejectedById', 'rejectedByName', 'rejectedByRole',
+      'rejectedDate', 'rejectedTime'
     ];
     const updates = [];
     const values = [];

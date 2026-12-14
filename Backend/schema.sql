@@ -224,6 +224,11 @@ CREATE TABLE IF NOT EXISTS `bank_logins` (
   `disbursementDetails` longtext DEFAULT NULL,
   `rejectionRemarks` text DEFAULT NULL,
   `address` text DEFAULT NULL,
+  `rejectedById` varchar(50) DEFAULT NULL,
+  `rejectedByName` varchar(150) DEFAULT NULL,
+  `rejectedByRole` varchar(50) DEFAULT NULL,
+  `rejectedDate` varchar(50) DEFAULT NULL,
+  `rejectedTime` varchar(50) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_bank_mob` (`mobile`),
   KEY `idx_bank_logins_mobile10` (`mobile10`)

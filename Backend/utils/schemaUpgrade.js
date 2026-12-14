@@ -98,6 +98,11 @@ async function ensureSchemaUpgrades() {
     await ensureColumn(dbName, 'bank_logins', 'updates', 'LONGTEXT NULL');
     await ensureColumn(dbName, 'bank_logins', 'disbursementDetails', 'LONGTEXT NULL');
     await ensureColumn(dbName, 'bank_logins', 'rejectionRemarks', 'TEXT NULL');
+    await ensureColumn(dbName, 'bank_logins', 'rejectedById', 'VARCHAR(50) NULL');
+    await ensureColumn(dbName, 'bank_logins', 'rejectedByName', 'VARCHAR(150) NULL');
+    await ensureColumn(dbName, 'bank_logins', 'rejectedByRole', 'VARCHAR(50) NULL');
+    await ensureColumn(dbName, 'bank_logins', 'rejectedDate', 'VARCHAR(50) NULL');
+    await ensureColumn(dbName, 'bank_logins', 'rejectedTime', 'VARCHAR(50) NULL');
 
     // 3. Ensure assign_leads extra columns for user-assigned lead tracking
     await ensureColumn(dbName, 'assign_leads', 'databaseType', 'VARCHAR(30) NULL');

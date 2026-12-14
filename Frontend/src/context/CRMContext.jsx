@@ -3749,6 +3749,11 @@ export const CRMProvider = ({ children }) => {
       status: 'Rejected',
       lastUpdateDate: todayStr,
       rejectionRemarks: remarks,
+      rejectedById: currentUser?.id || 'admin',
+      rejectedByName: currentUser?.name || 'RM',
+      rejectedByRole: currentUser?.role || 'RM',
+      rejectedDate: todayStr,
+      rejectedTime: timeStr,
       updates: nextUpdates
     }).catch(() => {});
 
