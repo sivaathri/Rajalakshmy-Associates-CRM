@@ -315,7 +315,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
         errors[`bankName_${b.id}`] = 'Bank Name is required';
       }
       if (!b.bankId.trim()) {
-        errors[`bankId_${b.id}`] = 'Bank Ref / App ID is required';
+        errors[`bankId_${b.id}`] = 'Bank ID is required';
       }
       if (b.loanType === 'Other' && !b.customLoanType.trim()) {
         errors[`loanType_${b.id}`] = 'Please enter Loan Type';
@@ -753,7 +753,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
 
                       <div>
                         <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                          Bank Ref / App ID <span className="text-rose-500">*</span>
+                          Bank ID <span className="text-rose-500">*</span>
                         </label>
                         <input
                           type="text"

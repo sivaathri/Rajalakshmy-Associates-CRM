@@ -1114,7 +1114,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Bank Ref / App ID</label>
+                                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Bank ID</label>
                                   <input
                                     type="text"
                                     value={bankEditForm.bankId}
