@@ -105,6 +105,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   // Multi-row Document upload state
   const [docUploadRows, setDocUploadRows] = useState(() => [createDocUploadRow(0)]);
   const [isUploadingDocs, setIsUploadingDocs] = useState(false);
+  const [confirmDeleteDoc, setConfirmDeleteDoc] = useState(null);
 
   // New Service request state
   const [showAddService, setShowAddService] = useState(false);
@@ -1383,8 +1384,9 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           </button>
                           {canEditOrDelete && (
                             <button
-                              onClick={() => deleteCustomerDocument(customer.id, doc.id)}
-                              className="p-1 text-slate-400 hover:text-rose-600 transition"
+                              type="button"
+                              onClick={() => setConfirmDeleteDoc(doc)}
+                              className="p-1 text-slate-400 hover:text-rose-600 transition cursor-pointer"
                               title="Remove Document (Admin & Ops)"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -1667,6 +1669,61 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
         onClose={handleClosePreview}
         onDownload={() => previewDoc && openOrDownloadDocument({ customerId: customer.id, doc: previewDoc.doc, download: true, showToast })}
       />
+
+      {confirmDeleteDoc && (
+        <div className="fixed inset-0 z-[10010] flex items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-gradient-to-r from-rose-700 to-rose-800 px-5 py-3.5 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Trash2 className="w-4 h-4 text-rose-100" />
+                <h4 className="text-sm font-bold">Confirm Document Delete</h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteDoc(null)}
+                className="p-1 rounded-lg text-white/80 hover:bg-white/10 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-xs text-slate-700">
+              <p className="font-semibold text-slate-900">
+                Are you sure you want to delete this document?
+              </p>
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                <div className="font-bold text-slate-900 truncate">
+                  {confirmDeleteDoc.docTitle || confirmDeleteDoc.name}
+                </div>
+                {confirmDeleteDoc.category && (
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    Category: <span className="font-semibold text-burgundy-800">{confirmDeleteDoc.category}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteDoc(null)}
+                className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const targetDoc = confirmDeleteDoc;
+                  setConfirmDeleteDoc(null);
+                  deleteCustomerDocument(customer.id, targetDoc.id);
+                }}
+                className="px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white shadow-sm transition cursor-pointer"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>,
     document.body
   );
