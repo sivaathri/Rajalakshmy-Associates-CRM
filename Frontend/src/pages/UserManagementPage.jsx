@@ -729,7 +729,7 @@ export const UserManagementPage = () => {
                   <span className="text-xs font-bold text-slate-500 mr-1 flex items-center gap-1">
                     <Filter className="w-3.5 h-3.5 text-slate-400" /> Role:
                   </span>
-                  {['ALL', 'Admin', 'RM', 'Sales Manager', 'Ops', 'Manager'].map(role => (
+                  {['ALL', 'RM', 'Sales Manager', 'Ops'].map(role => (
                     <button
                       key={role}
                       type="button"
