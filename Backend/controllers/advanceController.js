@@ -23,7 +23,12 @@ const advanceController = {
       }
       const { status, search, date } = req.query || {};
       if (status && status !== 'All') {
-        records = records.filter(a => a.status === status);
+        const stLower = String(status).toLowerCase();
+        if (stLower === 'pending') {
+          records = records.filter(a => String(a.status || '').toLowerCase().includes('pending'));
+        } else {
+          records = records.filter(a => a.status === status);
+        }
       }
       if (date) {
         const targetDate = String(date).slice(0, 10);
