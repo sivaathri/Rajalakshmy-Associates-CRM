@@ -30,6 +30,13 @@ import { MAX_KYC_FILE_BYTES, openOrDownloadDocument, fetchAppLogoForPdf, fetchDo
 import { NumberLifecycleModal } from '../common/NumberLifecycleModal';
 import { DocumentPreviewModal } from '../common/DocumentPreviewModal';
 
+const KYC_DEFAULT_LABELS = {
+  'KYC 1': 'Aadhaar / ID',
+  'KYC 2': 'PAN Card Proof',
+  'KYC 3': 'GST / Business License',
+  Other: ''
+};
+
 export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const {
     customers = [],
@@ -85,7 +92,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
 
   // Document upload state
   const [docCategory, setDocCategory] = useState('KYC 1');
-  const [docFileName, setDocFileName] = useState('');
+  const [docFileName, setDocFileName] = useState(KYC_DEFAULT_LABELS['KYC 1']);
   const [docFileObj, setDocFileObj] = useState(null);
   const [docErrors, setDocErrors] = useState({});
 
@@ -196,7 +203,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
       file: docFileObj
     });
 
-    setDocFileName('');
+    setDocFileName(KYC_DEFAULT_LABELS[docCategory] ?? '');
     setDocFileObj(null);
     setDocErrors({});
     e.target.reset();
@@ -532,9 +539,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                 </span>
               </div>
               <div className="text-xs text-white/70">
-                {customer.databaseId && (
-                  <>Database ID: <span className="font-mono text-white/95 font-semibold">{customer.databaseId}</span> • </>
-                )}
+               
                 {(customer.isCustomer && (customer.customerId || String(customer.id || '').startsWith('RA-CUST-'))) ? (
                   <>Customer ID: <span className="font-mono text-gold-300 font-semibold">{customer.customerId || customer.id}</span> • </>
                 ) : null}
@@ -1155,16 +1160,18 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                     <select
                       value={docCategory}
                       onChange={(e) => {
-                        setDocCategory(e.target.value);
-                        setDocErrors(prev => ({ ...prev, category: undefined }));
+                        const nextCat = e.target.value;
+                        setDocCategory(nextCat);
+                        setDocFileName(KYC_DEFAULT_LABELS[nextCat] ?? '');
+                        setDocErrors(prev => ({ ...prev, category: undefined, label: undefined }));
                       }}
                       className={`w-full text-xs rounded-lg border py-1.5 px-2 bg-white ${
                         docErrors.category ? 'border-rose-500 ring-1 ring-rose-500/20' : 'border-slate-300'
                       }`}
                     >
-                      <option value="KYC 1">KYC 1 (Aadhaar / ID)</option>
-                      <option value="KYC 2">KYC 2 (PAN Card Proof)</option>
-                      <option value="KYC 3">KYC 3 (GST / Business License)</option>
+                      <option value="KYC 1">KYC 1</option>
+                      <option value="KYC 2">KYC 2</option>
+                      <option value="KYC 3">KYC 3</option>
                       <option value="Other">Other</option>
                     </select>
                     {docErrors.category && <p className="mt-1 text-[10px] font-medium text-rose-600">{docErrors.category}</p>}
@@ -1175,18 +1182,20 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                     </label>
                     <input
                       type="text"
-                      placeholder={docCategory === 'Other' ? 'Enter document name (e.g. Bank Statement, ITR)' : 'Enter document label'}
+                      readOnly={docCategory !== 'Other'}
+                      placeholder={docCategory === 'Other' ? 'Enter document name (e.g. Bank Statement, ITR)' : 'Auto-filled from category'}
                       value={docFileName}
                       onChange={(e) => {
+                        if (docCategory !== 'Other') return;
                         setDocFileName(e.target.value);
                         setDocErrors(prev => ({ ...prev, label: undefined }));
                       }}
-                      className={`w-full text-xs rounded-lg border py-1.5 px-2 bg-white ${
+                      className={`w-full text-xs rounded-lg border py-1.5 px-2 ${
                         docErrors.label
-                          ? 'border-rose-500 ring-1 ring-rose-500/20'
+                          ? 'border-rose-500 ring-1 ring-rose-500/20 bg-white'
                           : docCategory === 'Other'
                             ? 'border-amber-400 bg-amber-50/30'
-                            : 'border-slate-300'
+                            : 'border-slate-200 bg-slate-100 text-slate-700 font-medium cursor-not-allowed focus:outline-none'
                       }`}
                     />
                     {docErrors.label && <p className="mt-1 text-[10px] font-medium text-rose-600">{docErrors.label}</p>}
