@@ -738,6 +738,13 @@ export const BankLoginPage = () => {
       return;
     }
 
+    const cleanLoanAmt = String(loanAmount || '').replace(/\D/g, '').replace(/^0+/, '');
+    const parsedLoanAmt = Number(cleanLoanAmt);
+    if (!cleanLoanAmt || !Number.isFinite(parsedLoanAmt) || parsedLoanAmt <= 0 || cleanLoanAmt.length > 12) {
+      showToast('Please enter a valid positive Loan Amount (max 12 digits)', 'error');
+      return;
+    }
+
     const digits = customerMobile.replace(/\D/g, '').slice(-10);
     const formattedMobile = `+91 ${digits}`;
 
@@ -755,7 +762,7 @@ export const BankLoginPage = () => {
       bankId: bankId.trim(),
       interestRate: interestRate.trim(),
       loanType: finalLoanType,
-      loanAmount: loanAmount.trim(),
+      loanAmount: String(parsedLoanAmt),
       loginDate,
       notes: initialNotes.trim() || `Submitted file to ${bankName}`,
       assignedRMId: currentUser?.id || '',
@@ -821,7 +828,7 @@ export const BankLoginPage = () => {
     e.preventDefault();
     if (!disbursingLogin) return;
     const cleanBank = disburseBankName.trim();
-    const cleanAmt = String(disburseLoanAmount || '').replace(/\D/g, '');
+    const cleanAmt = String(disburseLoanAmount || '').replace(/\D/g, '').replace(/^0+/, '');
     const cleanLoanType = disburseLoanType.trim();
     const todayIso = getISTDateISO();
 
@@ -833,8 +840,8 @@ export const BankLoginPage = () => {
       showToast('Disbursing Bank Name must contain letters only (no numbers or special characters)', 'error');
       return;
     }
-    if (!Number.isFinite(Number(cleanAmt)) || Number(cleanAmt) <= 0) {
-      showToast('Disbursed Loan Amount must be a valid positive number', 'error');
+    if (!Number.isFinite(Number(cleanAmt)) || Number(cleanAmt) <= 0 || cleanAmt.length > 12) {
+      showToast('Disbursed Loan Amount must be a valid positive number (max 12 digits)', 'error');
       return;
     }
     if (!/^[A-Za-z\s()/-]+$/.test(cleanLoanType)) {
@@ -2082,10 +2089,11 @@ export const BankLoginPage = () => {
                         <input
                           type="text"
                           inputMode="numeric"
+                          maxLength={12}
                           required
                           placeholder="e.g. 2500000"
                           value={loanAmount}
-                          onChange={(e) => setLoanAmount(e.target.value.replace(/\D/g, ''))}
+                          onChange={(e) => setLoanAmount(e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 12))}
                           className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"
                         />
                       </div>
@@ -2265,10 +2273,11 @@ export const BankLoginPage = () => {
                   <input
                     type="text"
                     inputMode="numeric"
+                    maxLength={12}
                     required
                     placeholder="Enter disbursed amount (e.g. 2500000)"
                     value={disburseLoanAmount}
-                    onChange={(e) => setDisburseLoanAmount(e.target.value.replace(/\D/g, ''))}
+                    onChange={(e) => setDisburseLoanAmount(e.target.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 12))}
                     className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-emerald-700 font-bold"
                   />
                 </div>
