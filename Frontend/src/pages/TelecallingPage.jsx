@@ -2258,7 +2258,9 @@ export const TelecallingPage = () => {
                       className="w-full h-9 text-xs rounded-xl border border-slate-300 px-3 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-burgundy-800"
                     >
                       <option value="today">Today's Telecalls</option>
-                      <option value="this-month">This Month (November 2026)</option>
+                      <option value="this-month">
+                        This Month ({new Date(`${getISTDateISO()}T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })})
+                      </option>
                       <option value="range">Custom Date Range</option>
                     </select>
                   </div>
