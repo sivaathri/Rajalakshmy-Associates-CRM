@@ -3062,7 +3062,7 @@ export const CRMProvider = ({ children }) => {
     showToast(`Lead assigned to ${assigneeName} (${assigneeRole})`, 'success');
   };
 
-  const updateLead = (leadId, updates) => {
+  const updateLead = async (leadId, updates) => {
     if (!checkCanEditOrDelete('edit leads')) return;
     const normalizedUpdates = normalizeRecordContacts(updates);
     const existingLead = leads.find(l => l.id === leadId);
@@ -3087,8 +3087,17 @@ export const CRMProvider = ({ children }) => {
       });
     }
 
-    const linkedCustId = existingLead?.databaseId || existingLead?.sourceCustomerId || existingLead?.customerId;
+    const linkedCustId = existingLead?.customerId || existingLead?.databaseId || existingLead?.sourceCustomerId;
     if (linkedCustId) {
+      if (Array.isArray(normalizedUpdates.documents)) {
+        const nextDocIds = new Set(normalizedUpdates.documents.map(d => d?.id).filter(Boolean));
+        const prevLeadDocs = Array.isArray(existingLead?.documents) ? existingLead.documents : [];
+        const removedDocs = prevLeadDocs.filter(d => d?.id && !nextDocIds.has(d.id));
+        for (const rem of removedDocs) {
+          api.customers.deleteDocument(linkedCustId, rem.id).catch(() => {});
+        }
+      }
+
       const custUpdates = {};
       if (normalizedUpdates.customerName !== undefined) custUpdates.name = normalizedUpdates.customerName;
       if (normalizedUpdates.mobile !== undefined) custUpdates.mobile = normalizedUpdates.mobile;
@@ -3099,7 +3108,14 @@ export const CRMProvider = ({ children }) => {
       if (normalizedUpdates.address !== undefined) custUpdates.address = normalizedUpdates.address;
       if (normalizedUpdates.requiredService !== undefined) custUpdates.requiredService = normalizedUpdates.requiredService;
       if (normalizedUpdates.estimatedAmount !== undefined) custUpdates.loanRequirement = normalizedUpdates.estimatedAmount;
-      if (normalizedUpdates.documents !== undefined) custUpdates.documents = normalizedUpdates.documents;
+
+      if (Object.keys(custUpdates).length > 0) {
+        api.customers.update(linkedCustId, custUpdates).catch(() => {});
+      }
+
+      if (normalizedUpdates.documents !== undefined) {
+        custUpdates.documents = normalizedUpdates.documents;
+      }
 
       if (Object.keys(custUpdates).length > 0) {
         setCustomers(prev => prev.map(c => (c.id === linkedCustId || c.databaseId === linkedCustId || c.customerId === linkedCustId) ? { ...c, ...custUpdates } : c));
