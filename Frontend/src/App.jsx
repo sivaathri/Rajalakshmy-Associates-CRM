@@ -46,12 +46,19 @@ const ProtectedLayout = ({ children, requiredRoute }) => {
     }
   }, [location.pathname, currentUser?.id]);
 
+  const isUnauthorized = Boolean(currentUser && requiredRoute && !canAccessRoute(requiredRoute));
+
+  React.useEffect(() => {
+    if (isUnauthorized) {
+      showToast(`Access Restricted: "${requiredRoute}" is not available for role ${currentUser.role}`, 'error');
+    }
+  }, [isUnauthorized, requiredRoute, currentUser?.role, showToast]);
+
   if (!currentUser) {
     return <Navigate to="/login" replace />;
   }
 
-  if (requiredRoute && !canAccessRoute(requiredRoute)) {
-    showToast(`Access Restricted: "${requiredRoute}" is not available for role ${currentUser.role}`, 'error');
+  if (isUnauthorized) {
     return <Navigate to="/dashboard" replace />;
   }
 
