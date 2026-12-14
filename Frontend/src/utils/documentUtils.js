@@ -1,6 +1,10 @@
 import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { api } from '../services/api';
+
+const pdfWorkerUrl =
+  typeof window !== 'undefined' && window.location?.protocol !== 'file:'
+    ? `${window.location.origin}/pdf.worker.min.mjs`
+    : './pdf.worker.min.mjs';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 

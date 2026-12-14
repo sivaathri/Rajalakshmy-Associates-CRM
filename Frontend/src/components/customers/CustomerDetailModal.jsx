@@ -559,17 +559,30 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
         autoTable(pdf, {
           startY: cursorY,
           head: [['#', 'Category', 'Document Name / Label', 'Size', 'Upload Date']],
-          body: docs.map((d, idx) => [
-            idx + 1,
-            d.category || '—',
-            d.docTitle || d.name || '—',
-            d.size || '—',
-            formatDate(d.uploadDate) || '—'
-          ]),
+          body: docs.map((d, idx) => {
+            const rawSize = String(d.size || '').trim();
+            const cleanSize = rawSize.includes('→')
+              ? rawSize.split('→').pop().trim()
+              : (rawSize || '—');
+            return [
+              idx + 1,
+              d.category || '—',
+              d.docTitle || d.name || '—',
+              cleanSize,
+              formatDate(d.uploadDate) || '—'
+            ];
+          }),
           theme: 'striped',
           margin: { left: margin, right: margin },
           headStyles: { fillColor: [95, 2, 22], textColor: 255, fontSize: 8 },
-          styles: { fontSize: 8, cellPadding: 2 }
+          styles: { fontSize: 8, cellPadding: 2.5, overflow: 'linebreak' },
+          columnStyles: {
+            0: { cellWidth: 10, halign: 'center' },
+            1: { cellWidth: 38 },
+            2: { cellWidth: 'auto' },
+            3: { cellWidth: 24, halign: 'right' },
+            4: { cellWidth: 26, halign: 'center' }
+          }
         });
         cursorY = pdf.lastAutoTable.finalY + 8;
 

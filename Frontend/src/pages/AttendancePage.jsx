@@ -435,8 +435,8 @@ export const AttendancePage = ({ initialTab }) => {
   const [adminStatusFilter, setAdminStatusFilter] = useState('All');
   const [adminRoleFilter, setAdminRoleFilter] = useState('All');
   const [adminLeaveTypeFilter, setAdminLeaveTypeFilter] = useState('All');
-  const [leaveDateRangeStart, setLeaveDateRangeStart] = useState(defaultMonthStart);
-  const [leaveDateRangeEnd, setLeaveDateRangeEnd] = useState(defaultMonthEnd);
+  const [leaveDateRangeStart, setLeaveDateRangeStart] = useState('');
+  const [leaveDateRangeEnd, setLeaveDateRangeEnd] = useState('');
   const [leaveSearch, setLeaveSearch] = useState('');
 
   const isLeaveCurrentMonthActive = leaveDateRangeStart === defaultMonthStart && leaveDateRangeEnd === defaultMonthEnd;
@@ -533,15 +533,15 @@ export const AttendancePage = ({ initialTab }) => {
     adminStatusFilter !== 'All' || 
     adminRoleFilter !== 'All' || 
     adminLeaveTypeFilter !== 'All' || 
-    !isLeaveCurrentMonthActive || 
+    Boolean(leaveDateRangeStart || leaveDateRangeEnd) || 
     Boolean(leaveSearch.trim());
 
   const resetAdminLeaveFilters = () => {
     setAdminStatusFilter('All');
     setAdminRoleFilter('All');
     setAdminLeaveTypeFilter('All');
-    setLeaveDateRangeStart(defaultMonthStart);
-    setLeaveDateRangeEnd(defaultMonthEnd);
+    setLeaveDateRangeStart('');
+    setLeaveDateRangeEnd('');
     setLeaveSearch('');
   };
 
@@ -1897,12 +1897,12 @@ export const AttendancePage = ({ initialTab }) => {
                     />
                   </div>
 
-                  {(!isLeaveCurrentMonthActive || myLeaveStatusFilter !== 'All' || myLeaveTypeFilter !== 'All' || myLeaveSearch) && (
+                  {(leaveDateRangeStart || leaveDateRangeEnd || myLeaveStatusFilter !== 'All' || myLeaveTypeFilter !== 'All' || myLeaveSearch) && (
                     <button
                       type="button"
                       onClick={() => {
-                        setLeaveDateRangeStart(defaultMonthStart);
-                        setLeaveDateRangeEnd(defaultMonthEnd);
+                        setLeaveDateRangeStart('');
+                        setLeaveDateRangeEnd('');
                         setMyLeaveStatusFilter('All');
                         setMyLeaveTypeFilter('All');
                         setMyLeaveSearch('');
