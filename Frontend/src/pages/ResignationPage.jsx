@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
 import { UserX, Plus, CheckCircle, XCircle, Clock, Calendar, AlertCircle } from 'lucide-react';
-import { formatDate, getStatusBadgeClass } from '../utils/formatters';
+import { formatDate, getStatusBadgeClass, getISTDateISO } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
@@ -53,8 +53,12 @@ export const ResignationPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!lastWorkingDate || !reason) {
+    if (!lastWorkingDate || !reason.trim()) {
       showToast('Please fill all fields', 'error');
+      return;
+    }
+    if (lastWorkingDate < getISTDateISO()) {
+      showToast('Proposed Last Working Date cannot be in the past.', 'error');
       return;
     }
     const saved = await submitResignation({
@@ -257,6 +261,7 @@ export const ResignationPage = () => {
                 <input
                   type="date"
                   required
+                  min={getISTDateISO()}
                   value={lastWorkingDate}
                   onChange={(e) => setLastWorkingDate(e.target.value)}
                   className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"

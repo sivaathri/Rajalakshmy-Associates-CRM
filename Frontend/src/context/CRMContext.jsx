@@ -2529,10 +2529,35 @@ export const CRMProvider = ({ children }) => {
       showToast('Admin accounts do not submit leave applications.', 'info');
       return null;
     }
-    const todayStr = new Date().toISOString().split('T')[0];
-    const tempId = `LV-TMP-${Date.now().toString().slice(-4)}`;
-    const daysCount = Number(leaveData.daysCount) || 1;
+    const todayStr = getISTDateISO();
+    const startIso = String(leaveData.startDate || '').slice(0, 10);
+    const endIso = String(leaveData.endDate || leaveData.startDate || '').slice(0, 10);
+    if (!startIso || startIso < todayStr || endIso < todayStr) {
+      showToast('Past dates are not allowed for leave requests.', 'error');
+      return null;
+    }
+
     const isHalfDay = !!leaveData.isHalfDay;
+    const rawDays = Number(leaveData.daysCount);
+    const daysCount = isHalfDay ? 0.5 : rawDays;
+    if (!Number.isFinite(daysCount) || daysCount <= 0) {
+      showToast('Leave request must have at least 0.5 working days.', 'error');
+      return null;
+    }
+
+    const hasOverlap = (leaves || []).some(l => {
+      if (!l || l.employeeId !== currentUser.id) return false;
+      if (!['Pending Approval', 'Approved'].includes(l.status)) return false;
+      const exStart = String(l.startDate || '').slice(0, 10);
+      const exEnd = String(l.endDate || l.startDate || '').slice(0, 10);
+      return exStart && exEnd && startIso <= exEnd && endIso >= exStart;
+    });
+    if (hasOverlap) {
+      showToast('You already have a Pending or Approved leave overlapping these dates.', 'error');
+      return null;
+    }
+
+    const tempId = `LV-TMP-${Date.now().toString().slice(-4)}`;
     const halfDaySession = leaveData.halfDaySession || '';
     const duration = isHalfDay
       ? `0.5 Day (${halfDaySession || 'Half Day'})`

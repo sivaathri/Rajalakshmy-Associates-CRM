@@ -21,9 +21,13 @@ const advanceController = {
       } else {
         records = await advanceModel.getAll();
       }
-      const { status, search } = req.query || {};
+      const { status, search, date } = req.query || {};
       if (status && status !== 'All') {
         records = records.filter(a => a.status === status);
+      }
+      if (date) {
+        const targetDate = String(date).slice(0, 10);
+        records = records.filter(a => String(a.requestDate || '').slice(0, 10) === targetDate);
       }
       if (search) {
         records = records.filter(a => matchesTextQuery(a, search, ['id', 'employeeId', 'employeeName', 'reason', 'status', 'requestDate']));

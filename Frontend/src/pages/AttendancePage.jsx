@@ -411,17 +411,42 @@ export const AttendancePage = ({ initialTab }) => {
   // Submit Leave Requisition
   const handleSubmitLeaveRequest = (e) => {
     e.preventDefault();
+    if (!leaveStartDate) {
+      showToast('Please select a leave start date.', 'error');
+      return;
+    }
+    const effectiveEndDate = isHalfDay ? leaveStartDate : (leaveEndDate || leaveStartDate);
+    if (leaveStartDate < todayIso || effectiveEndDate < todayIso) {
+      showToast('Past dates are not allowed for leave requests.', 'error');
+      return;
+    }
     if (!leaveReason.trim()) {
       showToast('Please specify the reason for your leave request.', 'error');
       return;
     }
 
     const calculatedDays = isHalfDay ? 0.5 : leaveDaysCount;
+    if (calculatedDays <= 0) {
+      showToast('Selected dates fall only on Sundays or Company Holidays (0 working days).', 'error');
+      return;
+    }
+
+    const hasOverlap = (myLeaves || []).some(l => {
+      if (!l || !['Pending Approval', 'Approved'].includes(l.status)) return false;
+      const exStart = String(l.startDate || '').slice(0, 10);
+      const exEnd = String(l.endDate || l.startDate || '').slice(0, 10);
+      if (!exStart || !exEnd) return false;
+      return leaveStartDate <= exEnd && effectiveEndDate >= exStart;
+    });
+    if (hasOverlap) {
+      showToast('You already have a Pending or Approved leave overlapping these dates.', 'error');
+      return;
+    }
 
     requestLeave({
       leaveType,
       startDate: leaveStartDate,
-      endDate: isHalfDay ? leaveStartDate : leaveEndDate,
+      endDate: effectiveEndDate,
       daysCount: calculatedDays,
       isHalfDay,
       halfDaySession: isHalfDay ? halfDaySession : undefined,
@@ -2614,6 +2639,7 @@ export const AttendancePage = ({ initialTab }) => {
                     <input
                       type="date"
                       required
+                      min={todayIso}
                       value={leaveStartDate}
                       onChange={(e) => setLeaveStartDate(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer font-mono text-xs"
@@ -2644,6 +2670,7 @@ export const AttendancePage = ({ initialTab }) => {
                     <input
                       type="date"
                       required
+                      min={todayIso}
                       value={leaveStartDate}
                       onChange={(e) => {
                         setLeaveStartDate(e.target.value);

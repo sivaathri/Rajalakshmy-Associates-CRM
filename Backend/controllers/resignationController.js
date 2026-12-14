@@ -29,6 +29,13 @@ const resignationController = {
 
   async submit(req, res) {
     try {
+      const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+      const w = new Date(Date.now() + IST_OFFSET_MS);
+      const todayStr = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+      const lwd = String(req.body?.lastWorkingDate || req.body?.expectedLastWorkingDate || '').slice(0, 10);
+      if (lwd && lwd < todayStr) {
+        return res.status(400).json({ success: false, message: 'Proposed Last Working Date cannot be in the past.' });
+      }
       const item = await resignationModel.create(req.body);
       emitEvent('resignation:submitted', item);
       await notificationModel.createForRoles(['admin'], {

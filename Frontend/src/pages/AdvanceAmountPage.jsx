@@ -69,8 +69,13 @@ export const AdvanceAmountPage = () => {
       showToast?.('Please fill all fields', 'error');
       return;
     }
+    const parsedAmt = Number(requestedAmount);
+    if (!Number.isFinite(parsedAmt) || parsedAmt <= 0) {
+      showToast?.('Advance amount must be greater than ₹0', 'error');
+      return;
+    }
     const saved = await submitAdvance({
-      requestedAmount,
+      requestedAmount: parsedAmt,
       reason
     });
     if (saved) {
@@ -133,7 +138,8 @@ export const AdvanceAmountPage = () => {
     pageSize: 15,
     params: {
       status: statusFilter !== 'All' ? statusFilter : undefined,
-      search: searchQuery.trim() || dateFilter || undefined
+      search: searchQuery.trim() || undefined,
+      date: dateFilter || undefined
     },
     syncKey: advanceAmounts.length,
     domains: ['advances']
@@ -563,10 +569,16 @@ export const AdvanceAmountPage = () => {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Required Advance Amount (₹) *</label>
                 <input
                   type="number"
+                  min="1"
                   required
                   placeholder="e.g. 25000"
                   value={requestedAmount}
-                  onChange={(e) => setRequestedAmount(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '' || /^\d*(\.\d{0,2})?$/.test(val)) {
+                      setRequestedAmount(val);
+                    }
+                  }}
                   className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 font-semibold"
                 />
               </div>

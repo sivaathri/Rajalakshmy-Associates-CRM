@@ -29,6 +29,40 @@ const leaveController = {
 
   async apply(req, res) {
     try {
+      const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+      const w = new Date(Date.now() + IST_OFFSET_MS);
+      const todayStr = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+      const startIso = String(req.body?.startDate || '').slice(0, 10);
+      const endIso = String(req.body?.endDate || req.body?.startDate || '').slice(0, 10);
+      const isHalfDay = Boolean(req.body?.isHalfDay);
+      const daysCount = isHalfDay ? 0.5 : Number(req.body?.daysCount);
+
+      if (!startIso || startIso < todayStr || endIso < todayStr) {
+        return res.status(400).json({ success: false, message: 'Past dates are not allowed for leave requests.' });
+      }
+      if (endIso < startIso) {
+        return res.status(400).json({ success: false, message: 'End date cannot be earlier than start date.' });
+      }
+      if (!Number.isFinite(daysCount) || daysCount <= 0) {
+        return res.status(400).json({ success: false, message: 'Leave request must have at least 0.5 working days.' });
+      }
+
+      const empId = req.body?.employeeId || req.user?.id;
+      if (empId) {
+        const existing = await query(
+          `SELECT id, startDate, endDate FROM leaves WHERE employeeId = ? AND status IN ('Pending Approval', 'Approved')`,
+          [empId]
+        );
+        const overlaps = (existing || []).some(l => {
+          const exStart = String(l.startDate || '').slice(0, 10);
+          const exEnd = String(l.endDate || l.startDate || '').slice(0, 10);
+          return exStart && exEnd && startIso <= exEnd && endIso >= exStart;
+        });
+        if (overlaps) {
+          return res.status(400).json({ success: false, message: 'Leave dates overlap with an existing Pending or Approved leave.' });
+        }
+      }
+
       const leave = await leaveModel.create(req.body);
       emitEvent('leave:applied', leave);
       const leavePeriodText = leave.startDate
