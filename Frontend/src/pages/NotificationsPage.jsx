@@ -207,10 +207,18 @@ export const NotificationsPage = () => {
             { id: 'all', label: `All (${allNotifications.length})` },
             { id: 'unread', label: `Unread (${unreadCount})` },
             ...(['admin', 'ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase())
-              ? [{ id: 'New Login', label: 'New Logins' }]
+              ? [
+                  { id: 'New Login', label: 'New Logins' },
+                  { id: 'Missing Documents', label: 'Missing Documents' }
+                ]
+              : []),
+            ...(['admin', 'ops', 'operations', 'manager'].includes(String(currentUser?.role || '').toLowerCase())
+              ? [{ id: 'Advance Request', label: 'Advance Requests' }]
               : []),
             { id: 'Telecalling', label: 'Call Reminders' },
-            { id: 'Assign Lead', label: 'Assign Leads' },
+            ...(!['admin', 'ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase())
+              ? [{ id: 'Assign Lead', label: 'Assign Leads' }]
+              : []),
             { id: 'Bank File', label: 'Bank 2-Day Due' },
             ...(!(
               String(currentUser?.role || '').toLowerCase().includes('admin') ||

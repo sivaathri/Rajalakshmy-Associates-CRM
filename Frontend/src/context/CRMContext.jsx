@@ -392,9 +392,35 @@ export const CRMProvider = ({ children }) => {
           setEmployees(usersRes.data.map(normalizeRecordContacts));
         }
       } else if (path.startsWith('/notifications')) {
-        const notifRes = await api.notifications.getAll().catch(() => null);
+        const [notifRes, custRes, loginsRes, advRes, levRes, regRes, holRes] = await Promise.all([
+          api.notifications.getAll().catch(() => null),
+          api.customers.getAll().catch(() => null),
+          api.bankLogins.getAll().catch(() => null),
+          api.advances.getAll().catch(() => null),
+          api.leaves.getAll().catch(() => null),
+          api.regularizations.getAll().catch(() => null),
+          api.holidays.getAll().catch(() => null)
+        ]);
         if (notifRes && notifRes.success && Array.isArray(notifRes.data)) {
           setDbNotifications(notifRes.data);
+        }
+        if (custRes && custRes.success && Array.isArray(custRes.data)) {
+          setCustomers(ensureUniqueCustomerIds(custRes.data));
+        }
+        if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
+          setBankLogins(loginsRes.data);
+        }
+        if (advRes && advRes.success && Array.isArray(advRes.data)) {
+          setAdvanceAmounts(advRes.data);
+        }
+        if (levRes && levRes.success && Array.isArray(levRes.data)) {
+          setLeaves(levRes.data);
+        }
+        if (regRes && regRes.success && Array.isArray(regRes.data)) {
+          setRegularizations(regRes.data);
+        }
+        if (holRes && holRes.success && Array.isArray(holRes.data)) {
+          setHolidays(holRes.data);
         }
       } else if (path.startsWith('/database') || path.startsWith('/customer-database')) {
         const res = await api.customers.getAll().catch(() => null);
