@@ -149,7 +149,7 @@ export const AssignLeadsPage = () => {
   const handleOpenDocModal = (lead) => {
     setCollectingLead(lead);
     setResponseStatus(lead.docCollectionStatus === 'Not Collected' ? 'Not Collected' : 'Documents Collected');
-    setCompletionNote(lead.docCollectionCompletionNote || '');
+    setCompletionNote(lead.docCollectionCompletionNote || lead.docCollectionNote || '');
   };
 
   const handleSaveDocResponse = (e) => {
@@ -328,9 +328,9 @@ export const AssignLeadsPage = () => {
                         <div className="text-[11px] text-slate-700 line-clamp-2" title={item.remarks || ''}>
                           {item.remarks || '—'}
                         </div>
-                        {item.docCollectionCompletionNote && (
-                          <div className="text-[10px] text-emerald-800 font-semibold mt-0.5 line-clamp-2" title={item.docCollectionCompletionNote}>
-                            Response: {item.docCollectionCompletionNote}
+                        {(item.docCollectionCompletionNote || item.docCollectionNote) && (
+                          <div className="text-[10px] text-emerald-800 font-semibold mt-0.5 line-clamp-2" title={item.docCollectionCompletionNote || item.docCollectionNote}>
+                            Response: {item.docCollectionCompletionNote || item.docCollectionNote}
                           </div>
                         )}
                       </td>

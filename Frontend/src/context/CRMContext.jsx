@@ -3486,16 +3486,25 @@ export const CRMProvider = ({ children }) => {
       details: `${newDocItem.name} (${newDocItem.size})`
     });
 
+    try {
+      await api.leads.update(leadId, {
+        docCollectionStatus: 'Documents Collected'
+      });
+    } catch (err) {
+      console.warn('[CRM Context] Failed to persist lead doc collection status:', err?.message);
+    }
+
     showToast(`Document "${newDocItem.name}" uploaded & synced to Lead`, 'success');
   };
 
-  const markAssignedDocsCompleted = (leadId, note = '', nextStatus = 'Documents Collected') => {
+  const markAssignedDocsCompleted = async (leadId, note = '', nextStatus = 'Documents Collected') => {
     const existingLead = leads.find(l => l.id === leadId);
     if (!existingLead) return;
 
     const todayStr = new Date().toISOString().split('T')[0];
     const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     const resolvedStatus = nextStatus || 'Documents Collected';
+    const resolvedNote = note || existingLead.docCollectionCompletionNote || existingLead.docCollectionNote || '';
 
     setLeads(prev => prev.map(l => l.id === leadId ? {
       ...l,
@@ -3503,7 +3512,8 @@ export const CRMProvider = ({ children }) => {
       docCollectedBy: currentUser?.name || 'Staff',
       docCollectedById: currentUser?.id || '',
       docCollectedAt: todayStr,
-      docCollectionCompletionNote: note || l.docCollectionCompletionNote || ''
+      docCollectionNote: resolvedNote,
+      docCollectionCompletionNote: resolvedNote
     } : l));
 
     const cleanMob = getClean10Digits(existingLead.mobile);
@@ -3517,7 +3527,7 @@ export const CRMProvider = ({ children }) => {
         docCollectionStatus: resolvedStatus,
         docCollectedBy: currentUser?.name || 'Staff',
         docCollectedAt: todayStr,
-        docCollectionCompletionNote: note || c.docCollectionCompletionNote || ''
+        docCollectionCompletionNote: resolvedNote
       } : c;
     }));
 
@@ -3538,7 +3548,22 @@ export const CRMProvider = ({ children }) => {
       details: note || `Marked as ${resolvedStatus}`
     });
 
-    showToast(`Document collection response saved (${resolvedStatus})!`, 'success');
+    try {
+      const res = await api.leads.update(leadId, {
+        docCollectionStatus: resolvedStatus,
+        docCollectionNote: resolvedNote
+      });
+      if (res && res.success && res.data) {
+        setLeads(prev => prev.map(l => l.id === leadId ? {
+          ...l,
+          ...res.data,
+          docCollectionCompletionNote: res.data.docCollectionNote || resolvedNote
+        } : l));
+      }
+      showToast(`Document collection response saved (${resolvedStatus})!`, 'success');
+    } catch (err) {
+      showToast(err?.message || 'Failed to save document collection response to database', 'error');
+    }
   };
 
   // Add 2-Day Update / Note (Req 4: remind every 2 days for do next or wt today update)
