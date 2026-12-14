@@ -55,7 +55,16 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // JWT Authentication & User Session Middleware
 const authMiddleware = require('./middleware/authMiddleware');
+const { requireAuth } = authMiddleware;
 app.use(authMiddleware);
+
+const PUBLIC_API_EXACT = new Set(['/api/health', '/api/auth/login', '/api/auth/logout']);
+app.use('/api', (req, res, next) => {
+  const pathOnly = (req.originalUrl || req.url || '').split('?')[0];
+  if (PUBLIC_API_EXACT.has(pathOnly)) return next();
+  if (req.method === 'GET' && /^\/api\/users\/[^/]+\/avatar$/.test(pathOnly)) return next();
+  return requireAuth(req, res, next);
+});
 
 // Detailed API Request & Response Logger Middleware
 app.use((req, res, next) => {

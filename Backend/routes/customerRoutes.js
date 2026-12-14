@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const router = express.Router();
 const customerController = require('../controllers/customerController');
+const { requireRole } = require('../middleware/authMiddleware');
 
 const uploadDoc = multer({
   storage: multer.memoryStorage(),
@@ -16,15 +17,15 @@ router.get('/:id/documents/:docId/file', customerController.getDocumentFile);
 router.get('/:id', customerController.getById);
 router.post('/', customerController.create);
 router.put('/:id', customerController.update);
-router.delete('/:id', customerController.delete);
+router.delete('/:id', requireRole('Admin', 'Manager', 'Ops'), customerController.delete);
 
 // Customer Documents (supports multipart binary file upload or JSON base64)
 router.post('/:id/documents', uploadDoc.single('file'), customerController.addDocument);
-router.delete('/:id/documents/:docId', customerController.deleteDocument);
+router.delete('/:id/documents/:docId', requireRole('Admin', 'Manager', 'Ops'), customerController.deleteDocument);
 
 // Customer Services
 router.post('/:id/services', customerController.addService);
 router.put('/:id/services/:serviceId', customerController.updateService);
-router.delete('/:id/services/:serviceId', customerController.deleteService);
+router.delete('/:id/services/:serviceId', requireRole('Admin', 'Manager', 'Ops'), customerController.deleteService);
 
 module.exports = router;

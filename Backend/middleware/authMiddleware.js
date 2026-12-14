@@ -48,17 +48,60 @@ const authMiddleware = async (req, res, next) => {
     }
   }
 
-  // 2. Support fallback user headers for initial compatibility
-  const fallbackId = req.headers['x-user-id'] || req.query.userId;
-  const fallbackRole = req.headers['x-user-role'] || req.query.userRole;
-  const fallbackName = req.headers['x-user-name'] || req.query.userName;
-  if (fallbackId) {
-    req.user = { id: fallbackId, role: fallbackRole || 'RM', name: fallbackName || '' };
-    return next();
-  }
-
   req.user = null;
   return next();
 };
+
+const requireAuth = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({
+      success: false,
+      message: 'Authentication required. Please log in.'
+    });
+  }
+  return next();
+};
+
+const hasAllowedRole = (userRole, allowedRoles) => {
+  const normalizedUserRole = String(userRole || '').trim().toLowerCase();
+  return allowedRoles.some(r => String(r || '').trim().toLowerCase() === normalizedUserRole);
+};
+
+const requireRole = (...allowedRoles) => (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({
+      success: false,
+      message: 'Authentication required. Please log in.'
+    });
+  }
+  if (!hasAllowedRole(req.user.role, allowedRoles)) {
+    return res.status(403).json({
+      success: false,
+      message: 'Forbidden: insufficient permissions for this action.'
+    });
+  }
+  return next();
+};
+
+const requireSelfOrRole = (...allowedRoles) => (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({
+      success: false,
+      message: 'Authentication required. Please log in.'
+    });
+  }
+  const isSelf = req.params?.id && String(req.user.id) === String(req.params.id);
+  if (!isSelf && !hasAllowedRole(req.user.role, allowedRoles)) {
+    return res.status(403).json({
+      success: false,
+      message: 'Forbidden: insufficient permissions for this action.'
+    });
+  }
+  return next();
+};
+
+authMiddleware.requireAuth = requireAuth;
+authMiddleware.requireRole = requireRole;
+authMiddleware.requireSelfOrRole = requireSelfOrRole;
 
 module.exports = authMiddleware;
