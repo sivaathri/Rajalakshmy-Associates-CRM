@@ -23,9 +23,9 @@ export const ResignationPage = () => {
   const [rejectRemarks, setRejectRemarks] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState(null);
 
-  const canReview = ['Admin', 'Manager', 'Ops'].includes(currentUser?.role);
+  const canReview = ['Admin', 'Manager'].includes(currentUser?.role);
 
-  // Approvers (Admin, Manager, Ops) see all employee resignation notices; staff see only their own
+  // Approvers (Admin, Manager) see all employee resignation notices; staff & Ops see only their own
   const displayedResignations = canReview
     ? resignations
     : resignations.filter(r => r.employeeId === currentUser?.id);
@@ -40,8 +40,8 @@ export const ResignationPage = () => {
     reload
   } = useServerPagination(api.resignations.getAll, {
     pageSize: 15,
-    params: {},
-    syncKey: resignations.length,
+    params: canReview ? {} : { employeeId: currentUser?.id },
+    syncKey: `${resignations.length}:${canReview}:${currentUser?.id || ''}`,
     domains: ['resignations']
   });
 

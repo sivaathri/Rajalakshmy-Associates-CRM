@@ -555,7 +555,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
   }).length;
 
   const pendingResignationCount = resignations.filter(r => {
-    if (['Admin', 'Manager', 'Ops'].includes(currentUser?.role)) {
+    if (['Admin', 'Manager'].includes(currentUser?.role)) {
       return r.status === 'Pending Approval';
     }
     return r.employeeId === currentUser?.id && r.status === 'Pending Approval';
