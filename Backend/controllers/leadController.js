@@ -18,7 +18,7 @@ const leadController = {
         leads = await leadModel.getAll();
       }
 
-      const { search, status, role, onlyMyLeads, assignmentType, tab, startDate, endDate } = req.query || {};
+      const { search, status, role, onlyMyLeads, assignedByMe, assignmentType, tab, startDate, endDate } = req.query || {};
       if (tab === 'collect_docs') {
         leads = leads.filter(l => l.assignmentType === 'collect_docs');
       } else if (tab === 'transfer_case') {
@@ -32,7 +32,13 @@ const leadController = {
       if (role && role !== 'All') {
         leads = leads.filter(l => l.assignedToRole === role);
       }
-      if ((onlyMyLeads === '1' || onlyMyLeads === 'true') && user?.id) {
+      if ((assignedByMe === '1' || assignedByMe === 'true') && user?.id) {
+        leads = leads.filter(l =>
+          l.assignedById === user.id ||
+          l.docCollectionAssignedById === user.id ||
+          l.originalRmId === user.id
+        );
+      } else if ((onlyMyLeads === '1' || onlyMyLeads === 'true') && user?.id) {
         leads = leads.filter(l => l.assignedToId === user.id || l.docCollectionAssigneeId === user.id);
       }
       if (startDate || endDate) {

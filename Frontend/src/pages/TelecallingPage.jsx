@@ -271,15 +271,88 @@ export const TelecallingPage = () => {
   }, [assignedCustomers, currentUser, isAdminOrOps]);
 
   // Customers / Leads that current logged-in RM sent out via Option 1 (Collect Docs) or Option 2 (Transfer Case)
+  const enrichAssignedFlowRow = React.useCallback((l) => {
+    const clean10 = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+    const mob10 = clean10(l.mobile);
+    const linkedCustomer = customers.find(
+      c =>
+        (l.sourceCustomerId && c.id === l.sourceCustomerId) ||
+        (l.customerId && (c.id === l.customerId || c.customerId === l.customerId)) ||
+        (mob10 && clean10(c.mobile) === mob10)
+    );
+    const linkedLogins = bankLogins.filter(
+      b =>
+        (mob10 && clean10(b.mobile) === mob10) ||
+        (l.customerId && b.customerId === l.customerId)
+    );
+    const docs = (l.documents && l.documents.length > 0) ? l.documents : (linkedCustomer?.documents || []);
+    const disbursedLogin = linkedLogins.find(b => b.status === 'Disbursed');
+    const rejectedLogin = !disbursedLogin && linkedLogins.length > 0 && linkedLogins.every(b => b.status === 'Rejected')
+      ? linkedLogins[0]
+      : null;
+    const activeLogin = !disbursedLogin && !rejectedLogin ? linkedLogins[0] : null;
+
+    let flowLabel = 'Assigned';
+    let flowTone = 'bg-slate-100 text-slate-700 border-slate-200';
+    let flowDetail = '';
+
+    if (disbursedLogin) {
+      flowLabel = `Disbursed (${disbursedLogin.disbursementDetails?.bankName || disbursedLogin.bankName})`;
+      flowTone = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+      flowDetail = `By ${disbursedLogin.disbursementDetails?.disbursedByName || disbursedLogin.assignedRMName || 'RM'} • ${formatDate(disbursedLogin.disbursementDetails?.disbursementDate || disbursedLogin.lastUpdateDate)}`;
+    } else if (rejectedLogin) {
+      flowLabel = `Rejected (${rejectedLogin.bankName})`;
+      flowTone = 'bg-rose-50 text-rose-800 border-rose-200';
+      flowDetail = rejectedLogin.rejectionRemarks || 'Rejected by Bank';
+    } else if (activeLogin) {
+      flowLabel = `Bank Login (${activeLogin.bankName})`;
+      flowTone = 'bg-blue-50 text-blue-800 border-blue-200';
+      flowDetail = `${activeLogin.status} • Cust ID: ${activeLogin.customerId || l.customerId || '—'}`;
+    } else if (l.assignmentType === 'collect_docs') {
+      const noteText = l.docCollectionCompletionNote || l.docCollectionNote;
+      if (l.docCollectionStatus === 'Documents Collected') {
+        flowLabel = 'Documents Collected';
+        flowTone = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        flowDetail = noteText
+          ? `"${noteText}" — By ${l.docCollectedBy || l.docCollectionAssigneeName || 'Staff'}`
+          : `By ${l.docCollectedBy || l.docCollectionAssigneeName || 'Staff'}${l.docCollectedAt ? ` • ${formatDate(l.docCollectedAt)}` : ''}`;
+      } else if (l.docCollectionStatus === 'Not Collected') {
+        flowLabel = 'Docs Not Collected';
+        flowTone = 'bg-rose-50 text-rose-800 border-rose-200';
+        flowDetail = noteText || `Response by ${l.docCollectedBy || l.docCollectionAssigneeName || 'Staff'}`;
+      } else {
+        flowLabel = 'Pending Document Collection';
+        flowTone = 'bg-amber-50 text-amber-900 border-amber-200';
+        flowDetail = noteText
+          ? `"${noteText}" — ${l.docCollectionAssigneeName || l.assignedToName || 'Assignee'}`
+          : `Waiting on ${l.docCollectionAssigneeName || l.assignedToName || 'Assignee'}`;
+      }
+    } else {
+      flowLabel = 'Case Assigned — Pending Bank Login';
+      flowTone = 'bg-indigo-50 text-indigo-800 border-indigo-200';
+      flowDetail = `With ${l.assignedToName || 'Assignee'} (${l.assignedToRole || 'User'})`;
+    }
+
+    return {
+      ...l,
+      linkedCustomer,
+      linkedLogins,
+      docsCount: docs.length,
+      flowLabel,
+      flowTone,
+      flowDetail
+    };
+  }, [customers, bankLogins]);
+
   const myAssignedFlowList = useMemo(() => {
     if (!currentUser?.id) return [];
-    const clean10 = (v) => String(v || '').replace(/\D/g, '').slice(-10);
 
     return (leads || [])
       .filter(l => {
         if (l.assignmentType !== 'collect_docs' && l.assignmentType !== 'transfer_case') return false;
         const sentByMe =
           l.assignedBy === currentUser.id ||
+          l.assignedById === currentUser.id ||
           l.originalRmId === currentUser.id ||
           l.docCollectionAssignedById === currentUser.id;
         if (!sentByMe) return false;
@@ -296,77 +369,8 @@ export const TelecallingPage = () => {
         }
         return true;
       })
-      .map(l => {
-        const mob10 = clean10(l.mobile);
-        const linkedCustomer = customers.find(
-          c =>
-            (l.sourceCustomerId && c.id === l.sourceCustomerId) ||
-            (l.customerId && (c.id === l.customerId || c.customerId === l.customerId)) ||
-            (mob10 && clean10(c.mobile) === mob10)
-        );
-        const linkedLogins = bankLogins.filter(
-          b =>
-            (mob10 && clean10(b.mobile) === mob10) ||
-            (l.customerId && b.customerId === l.customerId)
-        );
-        const docs = (l.documents && l.documents.length > 0) ? l.documents : (linkedCustomer?.documents || []);
-        const disbursedLogin = linkedLogins.find(b => b.status === 'Disbursed');
-        const rejectedLogin = !disbursedLogin && linkedLogins.length > 0 && linkedLogins.every(b => b.status === 'Rejected')
-          ? linkedLogins[0]
-          : null;
-        const activeLogin = !disbursedLogin && !rejectedLogin ? linkedLogins[0] : null;
-
-        let flowLabel = 'Assigned';
-        let flowTone = 'bg-slate-100 text-slate-700 border-slate-200';
-        let flowDetail = '';
-
-        if (disbursedLogin) {
-          flowLabel = `Disbursed (${disbursedLogin.disbursementDetails?.bankName || disbursedLogin.bankName})`;
-          flowTone = 'bg-emerald-50 text-emerald-800 border-emerald-200';
-          flowDetail = `By ${disbursedLogin.disbursementDetails?.disbursedByName || disbursedLogin.assignedRMName || 'RM'} • ${formatDate(disbursedLogin.disbursementDetails?.disbursementDate || disbursedLogin.lastUpdateDate)}`;
-        } else if (rejectedLogin) {
-          flowLabel = `Rejected (${rejectedLogin.bankName})`;
-          flowTone = 'bg-rose-50 text-rose-800 border-rose-200';
-          flowDetail = rejectedLogin.rejectionRemarks || 'Rejected by Bank';
-        } else if (activeLogin) {
-          flowLabel = `Bank Login (${activeLogin.bankName})`;
-          flowTone = 'bg-blue-50 text-blue-800 border-blue-200';
-          flowDetail = `${activeLogin.status} • Cust ID: ${activeLogin.customerId || l.customerId || '—'}`;
-        } else if (l.assignmentType === 'collect_docs') {
-          if (l.docCollectionStatus === 'Documents Collected') {
-            flowLabel = 'Documents Collected';
-            flowTone = 'bg-emerald-50 text-emerald-800 border-emerald-200';
-            flowDetail = l.docCollectionCompletionNote
-              ? `"${l.docCollectionCompletionNote}" — By ${l.docCollectedBy || l.docCollectionAssigneeName || 'Staff'}`
-              : `By ${l.docCollectedBy || l.docCollectionAssigneeName || 'Staff'}${l.docCollectedAt ? ` • ${formatDate(l.docCollectedAt)}` : ''}`;
-          } else if (l.docCollectionStatus === 'Not Collected') {
-            flowLabel = 'Docs Not Collected';
-            flowTone = 'bg-rose-50 text-rose-800 border-rose-200';
-            flowDetail = l.docCollectionCompletionNote || `Response by ${l.docCollectedBy || l.docCollectionAssigneeName || 'Staff'}`;
-          } else {
-            flowLabel = 'Pending Document Collection';
-            flowTone = 'bg-amber-50 text-amber-900 border-amber-200';
-            flowDetail = l.docCollectionCompletionNote
-              ? `"${l.docCollectionCompletionNote}" — ${l.docCollectionAssigneeName || l.assignedToName || 'Assignee'}`
-              : `Waiting on ${l.docCollectionAssigneeName || l.assignedToName || 'Assignee'}`;
-          }
-        } else {
-          flowLabel = 'Case Assigned — Pending Bank Login';
-          flowTone = 'bg-indigo-50 text-indigo-800 border-indigo-200';
-          flowDetail = `With ${l.assignedToName || 'Assignee'} (${l.assignedToRole || 'User'})`;
-        }
-
-        return {
-          ...l,
-          linkedCustomer,
-          linkedLogins,
-          docsCount: docs.length,
-          flowLabel,
-          flowTone,
-          flowDetail
-        };
-      });
-  }, [leads, customers, bankLogins, currentUser?.id, selectedDb, selectedType, searchQueue]);
+      .map(enrichAssignedFlowRow);
+  }, [leads, currentUser?.id, selectedDb, selectedType, searchQueue, enrichAssignedFlowRow]);
 
   // Per-user deterministic hash so each RM sees Queue Leads in a distinct mingled order
   // and concurrent RMs don't dial the same contacts in the same sequence
@@ -642,7 +646,7 @@ export const TelecallingPage = () => {
     enabled: activeTab === 'queue',
     params: queueFilter === 'assigned-flow'
       ? {
-          onlyMyLeads: '1',
+          assignedByMe: '1',
           search: searchQueue.trim() || undefined
         }
       : {
@@ -658,6 +662,7 @@ export const TelecallingPage = () => {
           customerType: selectedType || 'all',
           search: searchQueue.trim() || undefined
         },
+    transform: (rows) => (queueFilter === 'assigned-flow' ? rows.map(enrichAssignedFlowRow) : rows),
     syncKey: `${queueFilter}:${customers.length}:${leads.length}:${bankLogins.length}:${docUpdateCounter}`,
     domains: queueFilter === 'assigned-flow' ? ['leads', 'customers', 'bankLogins'] : ['customers', 'calls', 'bankLogins']
   });
