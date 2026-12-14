@@ -442,12 +442,18 @@ export const CRMProvider = ({ children }) => {
           setBankLogins(loginsRes.data);
         }
       } else if (path.startsWith('/dashboard') || path === '/' || path === '') {
-        // Lightweight dashboard fetch: attendance, holidays, active customers & bank logins (for 2-day reminders)
-        const [attRes, custRes, holRes, loginsRes] = await Promise.all([
+        // Dashboard & Sidebar hydration: attendance, customers, telecalls, activities, bank logins, performance, leaves, advances, regularizations & holidays
+        const [attRes, custRes, holRes, loginsRes, callsRes, actRes, perfRes, levRes, advRes, regRes] = await Promise.all([
           api.attendance.getAll().catch(() => null),
           api.customers.getAll().catch(() => null),
           api.holidays.getAll().catch(() => null),
-          api.bankLogins.getAll().catch(() => null)
+          api.bankLogins.getAll().catch(() => null),
+          api.telecalling.getAllCalls().catch(() => null),
+          api.dailyActivities.getAll().catch(() => null),
+          api.performance.getAll().catch(() => null),
+          api.leaves.getAll().catch(() => null),
+          api.advances.getAll().catch(() => null),
+          api.regularizations.getAll().catch(() => null)
         ]);
         applyAttendanceResponse(attRes);
         if (custRes && custRes.success && Array.isArray(custRes.data)) {
@@ -458,6 +464,24 @@ export const CRMProvider = ({ children }) => {
         }
         if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
           setBankLogins(loginsRes.data);
+        }
+        if (callsRes && callsRes.success && Array.isArray(callsRes.data)) {
+          setCalls(callsRes.data);
+        }
+        if (actRes && actRes.success && Array.isArray(actRes.data)) {
+          setActivities(actRes.data);
+        }
+        if (perfRes && perfRes.success && Array.isArray(perfRes.data)) {
+          setPerformanceCases(perfRes.data);
+        }
+        if (levRes && levRes.success && Array.isArray(levRes.data)) {
+          setLeaves(levRes.data);
+        }
+        if (advRes && advRes.success && Array.isArray(advRes.data)) {
+          setAdvanceAmounts(advRes.data);
+        }
+        if (regRes && regRes.success && Array.isArray(regRes.data)) {
+          setRegularizations(regRes.data);
         }
       }
     } catch (err) {
@@ -487,8 +511,17 @@ export const CRMProvider = ({ children }) => {
           api.attendance.getAll().catch(() => null),
           api.holidays.getAll().catch(() => null),
           attempt === 0 ? api.bankLogins.getAll().catch(() => null) : Promise.resolve(null),
-          attempt === 0 ? api.notifications.getAll().catch(() => null) : Promise.resolve(null)
-        ]).then(([attRes, holRes, loginsRes, notifRes]) => {
+          attempt === 0 ? api.notifications.getAll().catch(() => null) : Promise.resolve(null),
+          attempt === 0 ? api.customers.getAll().catch(() => null) : Promise.resolve(null),
+          attempt === 0 ? api.telecalling.getAllCalls().catch(() => null) : Promise.resolve(null),
+          attempt === 0 ? api.dailyActivities.getAll().catch(() => null) : Promise.resolve(null),
+          attempt === 0 ? api.leaves.getAll().catch(() => null) : Promise.resolve(null),
+          attempt === 0 ? api.advances.getAll().catch(() => null) : Promise.resolve(null),
+          attempt === 0 ? api.regularizations.getAll().catch(() => null) : Promise.resolve(null),
+          attempt === 0 ? api.leads.getAll().catch(() => null) : Promise.resolve(null),
+          attempt === 0 ? api.performance.getAll().catch(() => null) : Promise.resolve(null),
+          attempt === 0 ? api.resignations.getAll().catch(() => null) : Promise.resolve(null)
+        ]).then(([attRes, holRes, loginsRes, notifRes, custRes, callsRes, actRes, levRes, advRes, regRes, leadsRes, perfRes, resigRes]) => {
           if (cancelled) return;
           if (holRes && holRes.success && Array.isArray(holRes.data)) {
             setHolidays(holRes.data);
@@ -498,6 +531,36 @@ export const CRMProvider = ({ children }) => {
           }
           if (notifRes && notifRes.success && Array.isArray(notifRes.data)) {
             setDbNotifications(notifRes.data);
+          }
+          if (custRes && custRes.success && Array.isArray(custRes.data)) {
+            setCustomers(ensureUniqueCustomerIds(custRes.data));
+          }
+          if (callsRes && callsRes.success && Array.isArray(callsRes.data)) {
+            setCalls(callsRes.data);
+          }
+          if (actRes && actRes.success && Array.isArray(actRes.data)) {
+            setActivities(actRes.data);
+          }
+          if (levRes && levRes.success && Array.isArray(levRes.data)) {
+            setLeaves(levRes.data);
+          }
+          if (advRes && advRes.success && Array.isArray(advRes.data)) {
+            setAdvanceAmounts(advRes.data);
+          }
+          if (regRes && regRes.success && Array.isArray(regRes.data)) {
+            setRegularizations(regRes.data);
+          }
+          if (leadsRes && leadsRes.success && Array.isArray(leadsRes.data)) {
+            setLeads(leadsRes.data);
+          }
+          if (perfRes && perfRes.success && Array.isArray(perfRes.data)) {
+            setPerformanceCases(perfRes.data);
+          }
+          if (resigRes && resigRes.success && Array.isArray(resigRes.data)) {
+            setResignations(resigRes.data);
+          }
+          if (attempt === 0) {
+            setIsInitialLoadDone(true);
           }
           const loaded = applyAttendanceResponse(attRes);
           if (!loaded && attempt < 2) {

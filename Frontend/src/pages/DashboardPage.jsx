@@ -49,6 +49,10 @@ export const DashboardPage = () => {
   const navigate = useNavigate();
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  React.useEffect(() => {
+    refreshMenuData?.('/dashboard');
+  }, [refreshMenuData]);
+
   const isRM = currentUser?.role === 'RM';
   const isSalesManager = currentUser?.role === 'Sales Manager';
   const isOps = ['ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase());
