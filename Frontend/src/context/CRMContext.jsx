@@ -1191,9 +1191,9 @@ export const CRMProvider = ({ children }) => {
       category: docMeta.category || 'Other Documents',
       name: wasClientCompressed ? uploadFile.name : (docMeta.name || uploadFile?.name || 'document_upload.pdf'),
       docTitle: docMeta.docTitle || docMeta.name || rawFile?.name || 'Document',
-      size: wasClientCompressed
-        ? `${formatDocBytes(rawFile.size)} → ${formatDocBytes(uploadFile.size)}`
-        : (docMeta.size || (uploadFile?.size ? formatDocBytes(uploadFile.size) : '—')),
+      size: uploadFile?.size
+        ? formatDocBytes(uploadFile.size)
+        : (docMeta.size || '—'),
       mimeType: uploadFile?.type || docMeta.mimeType || '',
       hasFile: Boolean(uploadFile || fileData),
       uploadDate: docMeta.uploadDate || new Date().toISOString().split('T')[0],

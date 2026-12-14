@@ -757,10 +757,10 @@ const customerModel = {
 
     const fileName = doc.name || originalName || 'document.pdf';
     const docTitle = doc.docTitle || doc.name || originalName || 'Document';
-    let sizeLabel = doc.size || '—';
-    if (sizeBytes && !(doc.size && String(doc.size).includes('→'))) {
+    let sizeLabel = doc.size ? String(doc.size).split('→').pop().trim() : '—';
+    if (sizeBytes) {
       sizeLabel = compression === 'gzip'
-        ? `${formatFileSizeLabel(sizeBytes)} → ${formatFileSizeLabel(storedBuffer.length)}`
+        ? formatFileSizeLabel(storedBuffer.length)
         : formatFileSizeLabel(sizeBytes);
     }
     const storedUrl = storedBuffer

@@ -78,9 +78,7 @@ export const readFileAsDataUrl = async (rawFile) => {
       resolve({
         fileData: String(reader.result || ''),
         mimeType: file.type || 'application/octet-stream',
-        size: file.size < rawFile.size
-          ? `${formatDocBytes(rawFile.size)} → ${formatDocBytes(file.size)}`
-          : formatDocBytes(file.size),
+        size: formatDocBytes(file.size),
         name: file.name,
         wasClientCompressed: file.size < rawFile.size
       });

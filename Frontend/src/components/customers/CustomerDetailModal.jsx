@@ -1414,7 +1414,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                               <span className="font-semibold text-burgundy-800 bg-burgundy-50 px-1.5 py-0.5 rounded border border-burgundy-100 mr-1.5">
                                 {doc.category}
                               </span>
-                              {doc.size} • Uploaded {formatDate(doc.uploadDate)}
+                              {String(doc.size || '—').split('→').pop().trim()} • Uploaded {formatDate(doc.uploadDate)}
                             </div>
                           </div>
                         </div>
