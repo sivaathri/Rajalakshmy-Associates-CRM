@@ -144,6 +144,13 @@ const advanceController = {
       if (!String(paymentMode || '').trim()) {
         return res.status(400).json({ success: false, message: 'Payment mode is required' });
       }
+      const existing = await advanceModel.getById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Advance request not found' });
+      }
+      if (req.user?.id && String(existing.employeeId) === String(req.user.id)) {
+        return res.status(403).json({ success: false, message: 'You cannot record a payout on your own advance request.' });
+      }
       const paidBy = req.user ? `${req.user.name || 'Ops'} (${req.user.role || 'Ops'})` : (req.body.paidBy || 'Ops');
       const item = await advanceModel.recordPayout(req.params.id, {
         paymentMode: String(paymentMode).trim(),

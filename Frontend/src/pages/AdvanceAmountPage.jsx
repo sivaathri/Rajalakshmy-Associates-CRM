@@ -313,7 +313,7 @@ export const AdvanceAmountPage = () => {
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         {/* Header Bar */}
         <div className="px-6 py-3.5 bg-[#FAF6EF] border-b border-slate-200 text-xs font-bold text-slate-800 flex flex-wrap items-center justify-between gap-2">
-          <span>{canReview ? 'Employee Advance Requisitions' : 'Personal Advance Requests'} ({filteredAdvances.length})</span>
+          <span>{canReview ? 'Employee Advance Requisitions' : isOps ? 'Approved Payouts & Personal Requests' : 'Personal Advance Requests'} ({filteredAdvances.length})</span>
         </div>
 
         {/* Filter Toolbar */}
@@ -513,7 +513,7 @@ export const AdvanceAmountPage = () => {
                                 </span>
                               )}
                             </div>
-                          ) : isOps ? (
+                          ) : isOps && a.employeeId !== currentUser?.id ? (
                             <button
                               type="button"
                               onClick={() => openPayoutModal(a)}
