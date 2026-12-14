@@ -2332,15 +2332,6 @@ export const TelecallingPage = () => {
                 )}
               </div>
 
-              <div className="flex justify-end pt-4 border-t border-slate-100 mt-4">
-                <button
-                  onClick={handleExportCalls}
-                  className="flex items-center gap-2 rounded-xl bg-burgundy-900 px-5 py-2 text-xs font-bold text-white hover:bg-burgundy-800 transition shadow-sm"
-                >
-                  <Download className="w-4 h-4 text-gold-300" />
-                  <span>Export Calling Report CSV</span>
-                </button>
-              </div>
             </div>
           </div>
 
