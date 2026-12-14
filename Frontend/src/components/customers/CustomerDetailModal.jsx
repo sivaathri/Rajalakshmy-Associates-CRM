@@ -1589,9 +1589,11 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                             <div className="flex items-center justify-between gap-2 mb-1">
                               <h5 className="text-xs font-bold text-slate-900">{srv.serviceName}</h5>
                               <div className="flex items-center gap-2 shrink-0">
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(srv.status)}`}>
-                                  {srv.status}
-                                </span>
+                                {srv.status && srv.status !== 'In Review' && (
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(srv.status)}`}>
+                                    {srv.status}
+                                  </span>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => handleStartEditService(srv)}
