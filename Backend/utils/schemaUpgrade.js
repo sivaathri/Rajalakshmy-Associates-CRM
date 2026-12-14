@@ -129,6 +129,12 @@ async function ensureSchemaUpgrades() {
       await ensureColumn(dbName, tbl, 'lastActionedByName', 'VARCHAR(150) NULL');
     }
 
+    // 3d. Ensure leaves table persists daysCount, isHalfDay, halfDaySession, and requestedAt
+    await ensureColumn(dbName, 'leaves', 'daysCount', 'DECIMAL(5,2) NULL');
+    await ensureColumn(dbName, 'leaves', 'isHalfDay', 'TINYINT(1) DEFAULT 0');
+    await ensureColumn(dbName, 'leaves', 'halfDaySession', 'VARCHAR(40) NULL');
+    await ensureColumn(dbName, 'leaves', 'requestedAt', 'VARCHAR(60) NULL');
+
     // 4. Add normalized & indexed mobile10 column for sub-millisecond duplicate checks across 10+ lakh rows
     await ensureColumn(dbName, 'new_database', 'mobile10', 'VARCHAR(10) NULL AFTER mobile');
     await ensureColumn(dbName, 'old_database', 'mobile10', 'VARCHAR(10) NULL AFTER mobile');
