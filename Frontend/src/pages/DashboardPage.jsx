@@ -1161,13 +1161,15 @@ export const DashboardPage = () => {
                   ? 'Monthly Disbursements & Telecalling Trend'
                   : isSalesManager
                   ? 'Monthly Disbursements & Activity Trend'
+                  : isOps
+                  ? 'Monthly Disbursements & Bank Login Trend'
                   : 'Monthly Performance & Sanction Growth'}
               </h4>
              
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                {(isRM || isSalesManager)
+                {(isRM || isSalesManager || isOps)
                   ? `Total Disbursed: ₹${Math.round(totalDisbursedAmount / 100000)} Lakhs (${totalDisbursedCount} Cases)`
                   : `Portfolio: ${formatCurrency(approvedVolume)}`}
               </span>
@@ -1198,7 +1200,7 @@ export const DashboardPage = () => {
                   formatter={(val, name) => [name.includes('Lakhs') ? `₹${val} Lakhs` : val, name]}
                   contentStyle={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #E2E8F0', fontSize: '12px' }}
                 />
-                <Area type="monotone" dataKey="amountLakhs" name={(isRM || isSalesManager) ? 'Disbursed Amount (₹ Lakhs)' : 'Amount (₹ Lakhs)'} stroke="#D9A52E" strokeWidth={2.5} fillOpacity={1} fill="url(#colorAmount)" />
+                <Area type="monotone" dataKey="amountLakhs" name={(isRM || isSalesManager || isOps) ? 'Disbursed Amount (₹ Lakhs)' : 'Amount (₹ Lakhs)'} stroke="#D9A52E" strokeWidth={2.5} fillOpacity={1} fill="url(#colorAmount)" />
                 {isRM ? (
                   <>
                     <Area type="monotone" dataKey="calls" name="Total Calls" stroke="#79091D" strokeWidth={2} fillOpacity={1} fill="url(#colorApproved)" />
