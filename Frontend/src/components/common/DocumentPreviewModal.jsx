@@ -1,8 +1,44 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import * as XLSX from 'xlsx';
+import mammoth from 'mammoth';
 import { X, Download, FileText, Loader2 } from 'lucide-react';
 
+const buildDocxSrcDoc = (bodyHtml) => `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      color: #1e293b;
+      line-height: 1.6;
+      padding: 28px 34px;
+      margin: 0;
+      background: #ffffff;
+      font-size: 14px;
+      word-break: break-word;
+    }
+    h1, h2, h3, h4 { color: #0f172a; margin-top: 1.2em; margin-bottom: 0.45em; }
+    p { margin: 0 0 0.75em; }
+    img { max-width: 100%; height: auto; border-radius: 6px; margin: 8px 0; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; vertical-align: top; }
+    th { background: #f8fafc; font-weight: 600; }
+    ul, ol { padding-left: 22px; margin: 0 0 0.8em; }
+  </style>
+</head>
+<body>${bodyHtml || '<p style="color:#64748b;font-style:italic;">Document is empty.</p>'}</body>
+</html>`;
+
 export const DocumentPreviewModal = ({ previewDoc, loading = false, onClose, onDownload }) => {
+  const [parsing, setParsing] = useState(false);
+  const [parseError, setParseError] = useState('');
+  const [docxHtml, setDocxHtml] = useState('');
+  const [sheets, setSheets] = useState([]);
+  const [activeSheet, setActiveSheet] = useState(0);
+  const [textContent, setTextContent] = useState('');
+
   useEffect(() => {
     if (!previewDoc && !loading) return;
     const onKeyDown = (e) => {
@@ -12,15 +48,76 @@ export const DocumentPreviewModal = ({ previewDoc, loading = false, onClose, onD
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [previewDoc, loading, onClose]);
 
-  if (!previewDoc && !loading) return null;
-
   const mime = String(previewDoc?.mimeType || '').toLowerCase();
   const fileName = previewDoc?.name || 'Document Preview';
-  const ext = fileName.split('.').pop()?.toLowerCase() || '';
+  const ext = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() || '' : '';
 
-  const isImage = mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'].includes(ext);
+  const isImage = mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'ico', 'avif', 'jfif'].includes(ext);
   const isPdf = mime.includes('pdf') || ext === 'pdf';
-  const isText = mime.startsWith('text/') || ['txt', 'csv', 'json', 'log'].includes(ext);
+  const isDocx = ext === 'docx' || mime.includes('wordprocessingml.document');
+  const isSpreadsheet =
+    ['xlsx', 'xls', 'xlsm', 'ods', 'csv'].includes(ext) ||
+    mime.includes('spreadsheetml') ||
+    mime.includes('ms-excel');
+  const isAudio = mime.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'].includes(ext);
+  const isVideo = mime.startsWith('video/') || ['mp4', 'webm', 'mov', 'mkv'].includes(ext);
+  const isText =
+    !isSpreadsheet &&
+    (mime.startsWith('text/') || ['txt', 'json', 'log', 'xml', 'md', 'html', 'htm', 'ini', 'yaml', 'yml'].includes(ext));
+
+  useEffect(() => {
+    let cancelled = false;
+    setParseError('');
+    setDocxHtml('');
+    setSheets([]);
+    setActiveSheet(0);
+    setTextContent('');
+
+    if (!previewDoc?.objectUrl || (!isDocx && !isSpreadsheet && !isText)) {
+      setParsing(false);
+      return undefined;
+    }
+
+    const loadRichPreview = async () => {
+      setParsing(true);
+      try {
+        const res = await fetch(previewDoc.objectUrl);
+        if (!res.ok) throw new Error('Unable to read file contents.');
+
+        if (isDocx) {
+          const arrayBuffer = await res.arrayBuffer();
+          const result = await mammoth.convertToHtml({ arrayBuffer });
+          if (!cancelled) setDocxHtml(buildDocxSrcDoc(result.value));
+        } else if (isSpreadsheet) {
+          const arrayBuffer = await res.arrayBuffer();
+          const wb = XLSX.read(arrayBuffer, { type: 'array' });
+          const parsedSheets = (wb.SheetNames || []).map((name) => ({
+            name,
+            rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' })
+          }));
+          if (!cancelled) setSheets(parsedSheets);
+        } else if (isText) {
+          const txt = await res.text();
+          if (!cancelled) setTextContent(txt);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setParseError(err?.message || 'Unable to render inline preview for this file.');
+        }
+      } finally {
+        if (!cancelled) setParsing(false);
+      }
+    };
+
+    loadRichPreview();
+    return () => {
+      cancelled = true;
+    };
+  }, [previewDoc?.objectUrl, isDocx, isSpreadsheet, isText]);
+
+  if (!previewDoc && !loading) return null;
+
+  const currentSheet = sheets[activeSheet] || { name: '', rows: [] };
 
   return createPortal(
     <div
@@ -70,7 +167,7 @@ export const DocumentPreviewModal = ({ previewDoc, loading = false, onClose, onD
 
         {/* Body */}
         <div className="flex-1 overflow-auto bg-slate-100 p-3 sm:p-4 flex items-center justify-center min-h-[320px]">
-          {loading ? (
+          {loading || parsing ? (
             <div className="flex flex-col items-center gap-2 text-slate-500 py-16">
               <Loader2 className="w-7 h-7 animate-spin text-burgundy-800" />
               <span className="text-xs font-medium">Loading document preview...</span>
@@ -87,11 +184,73 @@ export const DocumentPreviewModal = ({ previewDoc, loading = false, onClose, onD
               title={fileName}
               className="w-full h-[75vh] rounded-lg border border-slate-200 bg-white"
             />
-          ) : isText ? (
+          ) : isDocx && !parseError ? (
             <iframe
-              src={previewDoc.objectUrl}
+              sandbox=""
+              srcDoc={docxHtml}
               title={fileName}
-              className="w-full h-[70vh] rounded-lg border border-slate-200 bg-white"
+              className="w-full h-[75vh] rounded-lg border border-slate-200 bg-white shadow-sm"
+            />
+          ) : isSpreadsheet && !parseError ? (
+            <div className="w-full h-[75vh] flex flex-col rounded-lg border border-slate-200 bg-white overflow-hidden shadow-sm">
+              {sheets.length > 1 && (
+                <div className="flex items-center gap-1.5 px-3 py-2 border-b border-slate-200 bg-slate-50 overflow-x-auto shrink-0">
+                  {sheets.map((s, idx) => (
+                    <button
+                      key={s.name || idx}
+                      type="button"
+                      onClick={() => setActiveSheet(idx)}
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                        activeSheet === idx
+                          ? 'bg-burgundy-900 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {s.name || `Sheet ${idx + 1}`}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex-1 overflow-auto">
+                {currentSheet.rows.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic text-center py-12">This sheet is empty.</p>
+                ) : (
+                  <table className="w-full text-left text-xs border-collapse">
+                    <tbody>
+                      {currentSheet.rows.map((row, rIdx) => (
+                        <tr
+                          key={rIdx}
+                          className={rIdx === 0 ? 'bg-slate-100 font-bold text-slate-800 sticky top-0' : 'border-t border-slate-100 hover:bg-slate-50'}
+                        >
+                          <td className="px-2.5 py-1.5 text-[10px] text-slate-400 border-r border-slate-200 bg-slate-50 w-10 text-center">
+                            {rIdx + 1}
+                          </td>
+                          {(Array.isArray(row) ? row : []).map((cell, cIdx) => (
+                            <td key={cIdx} className="px-3 py-1.5 border-r border-slate-100 whitespace-nowrap max-w-[260px] truncate" title={String(cell ?? '')}>
+                              {String(cell ?? '')}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          ) : isText && !parseError ? (
+            <pre className="w-full h-[75vh] overflow-auto rounded-lg border border-slate-200 bg-white p-4 text-xs text-slate-800 font-mono whitespace-pre-wrap break-words shadow-sm">
+              {textContent || '(Empty file)'}
+            </pre>
+          ) : isAudio ? (
+            <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm w-full max-w-md flex flex-col items-center gap-3">
+              <p className="text-xs font-bold text-slate-700 truncate max-w-full">{fileName}</p>
+              <audio controls src={previewDoc.objectUrl} className="w-full" />
+            </div>
+          ) : isVideo ? (
+            <video
+              controls
+              src={previewDoc.objectUrl}
+              className="max-w-full max-h-[75vh] rounded-lg shadow-md bg-black"
             />
           ) : (
             <div className="flex flex-col items-center text-center gap-3 bg-white rounded-xl border border-slate-200 p-8 max-w-md shadow-sm">
@@ -101,7 +260,7 @@ export const DocumentPreviewModal = ({ previewDoc, loading = false, onClose, onD
               <div>
                 <p className="text-sm font-bold text-slate-800 break-all">{fileName}</p>
                 <p className="text-xs text-slate-500 mt-1">
-                  Inline preview is not supported for this file format ({mime || ext || 'binary'}).
+                  {parseError || `Inline preview is not supported for this file format (${mime || ext || 'binary'}).`}
                 </p>
               </div>
               {onDownload && (
