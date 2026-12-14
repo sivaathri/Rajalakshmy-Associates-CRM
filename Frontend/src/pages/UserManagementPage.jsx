@@ -59,7 +59,9 @@ export const UserManagementPage = () => {
     refreshMenuData
   } = useCRM();
 
-  const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
+  const roleLower = String(currentUser?.role || '').toLowerCase().trim();
+  const isAdmin = roleLower === 'admin';
+  const canInspectDossier = isAdmin || ['ops', 'operations', 'manager'].includes(roleLower);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Sub-tabs for Admin: 'accounts' (Directory & Create Users) vs 'activities' (Employee Work Dossier)
@@ -627,57 +629,58 @@ export const UserManagementPage = () => {
             <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
 
-          {/* Actions & Tab Switcher for Admin */}
+          {/* Actions for Admin */}
           {isAdmin && (
-            <>
+            <button
+              type="button"
+              onClick={handleOpenAddModal}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-md transition"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Create User</span>
+            </button>
+          )}
+
+          {/* Tab Switcher for Admin, Ops & Manager */}
+          {canInspectDossier && (
+            <div className="flex items-center gap-2 bg-black/30 p-1.5 rounded-2xl border border-white/10">
               <button
                 type="button"
-                onClick={handleOpenAddModal}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-md transition"
+                onClick={() => {
+                  setActiveAdminTab('accounts');
+                }}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                  activeAdminTab === 'accounts'
+                    ? 'bg-gold-500 text-amber-950 shadow-md'
+                    : 'text-white/80 hover:bg-white/10'
+                }`}
               >
-                <UserPlus className="w-4 h-4" />
-                <span>Create User</span>
+                <UserCog className="w-4 h-4" />
+                <span>User Accounts Directory</span>
               </button>
-
-              <div className="flex items-center gap-2 bg-black/30 p-1.5 rounded-2xl border border-white/10">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveAdminTab('accounts');
-                  }}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
-                    activeAdminTab === 'accounts'
-                      ? 'bg-gold-500 text-amber-950 shadow-md'
-                      : 'text-white/80 hover:bg-white/10'
-                  }`}
-                >
-                  <UserCog className="w-4 h-4" />
-                  <span>User Accounts Directory</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveAdminTab('activities');
-                  }}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
-                    activeAdminTab === 'activities'
-                      ? 'bg-gold-500 text-amber-950 shadow-md'
-                      : 'text-white/80 hover:bg-white/10'
-                  }`}
-                >
-                  <Activity className="w-4 h-4" />
-                  <span>Employee Work Dossier</span>
-                </button>
-              </div>
-            </>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveAdminTab('activities');
+                }}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 ${
+                  activeAdminTab === 'activities'
+                    ? 'bg-gold-500 text-amber-950 shadow-md'
+                    : 'text-white/80 hover:bg-white/10'
+                }`}
+              >
+                <Activity className="w-4 h-4" />
+                <span>Employee Work Dossier</span>
+              </button>
+            </div>
           )}
         </div>
       </div>
 
       {/* ======================================================== */}
-      {/* VIEW 1: ADMIN EMPLOYEE WORK DOSSIER (DEFAULT FOR ADMIN)  */}
+      {/* VIEW 1: EMPLOYEE WORK DOSSIER                            */}
       {/* ======================================================== */}
-      {isAdmin && activeAdminTab === 'activities' && (
+      {canInspectDossier && activeAdminTab === 'activities' && (
         <div className="space-y-6">
           {!selectedEmployee ? (
             /* SUB-VIEW 1A: SEARCH & SELECT EMPLOYEE */
@@ -1143,7 +1146,7 @@ export const UserManagementPage = () => {
       {/* ======================================================== */}
       {/* VIEW 2: DIRECTORY & USER ACCOUNTS (ORIGINAL CONSOLE)     */}
       {/* ======================================================== */}
-      {(!isAdmin || activeAdminTab === 'accounts') && (
+      {(!canInspectDossier || activeAdminTab === 'accounts') && (
         <div className="space-y-6">
           {/* Controls Bar */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
