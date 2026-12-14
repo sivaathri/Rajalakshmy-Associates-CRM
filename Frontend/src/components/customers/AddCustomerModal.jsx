@@ -268,8 +268,9 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
 
   const handleRemoveBankEntry = (id) => {
     setBankEntries(prev => prev.filter(entry => entry.id !== id));
-    clearFieldError(`bankName_${id}`);
-    clearFieldError(`loanType_${id}`);
+    ['bankName', 'bankId', 'loanType', 'loanAmount', 'interestRate', 'loginDate', 'status', 'remarks'].forEach(f => {
+      clearFieldError(`${f}_${id}`);
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -302,7 +303,9 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       errors.address = 'Registered Street Address is required';
     }
     const cleanedPan = panNumber.trim().toUpperCase();
-    if (cleanedPan && !isValidPanNumber(cleanedPan)) {
+    if (!cleanedPan) {
+      errors.panNumber = 'PAN Card Number is required';
+    } else if (!isValidPanNumber(cleanedPan)) {
       errors.panNumber = 'Invalid PAN format. Expected 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).';
     }
 
@@ -311,8 +314,26 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       if (!b.bankName.trim()) {
         errors[`bankName_${b.id}`] = 'Bank Name is required';
       }
+      if (!b.bankId.trim()) {
+        errors[`bankId_${b.id}`] = 'Bank Ref / App ID is required';
+      }
       if (b.loanType === 'Other' && !b.customLoanType.trim()) {
         errors[`loanType_${b.id}`] = 'Please enter Loan Type';
+      }
+      if (!String(b.loanAmount || '').trim()) {
+        errors[`loanAmount_${b.id}`] = 'Loan Amount is required';
+      }
+      if (!b.interestRate.trim()) {
+        errors[`interestRate_${b.id}`] = 'Interest Rate is required';
+      }
+      if (!b.loginDate) {
+        errors[`loginDate_${b.id}`] = 'Login Date is required';
+      }
+      if (!b.status) {
+        errors[`status_${b.id}`] = 'Status is required';
+      }
+      if (!b.remarks.trim()) {
+        errors[`remarks_${b.id}`] = 'Login Submission Notes are required';
       }
     }
 
@@ -643,10 +664,11 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                PAN Card Number
+                PAN Card Number <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
+                required
                 maxLength={10}
                 placeholder="e.g. ABCDE1234F"
                 value={panNumber}
@@ -731,15 +753,26 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
 
                       <div>
                         <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                          Bank Ref / App ID
+                          Bank Ref / App ID <span className="text-rose-500">*</span>
                         </label>
                         <input
                           type="text"
+                          required
                           placeholder="e.g. SBI-2026-001"
                           value={entry.bankId}
-                          onChange={(e) => handleBankEntryChange(entry.id, 'bankId', e.target.value.replace(/[^A-Za-z0-9-]/g, ''))}
-                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 font-mono text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                          onChange={(e) => {
+                            clearFieldError(`bankId_${entry.id}`);
+                            handleBankEntryChange(entry.id, 'bankId', e.target.value.replace(/[^A-Za-z0-9-]/g, ''));
+                          }}
+                          className={`w-full rounded-lg border py-1.5 px-2.5 font-mono text-xs bg-white focus:outline-none ${
+                            formErrors[`bankId_${entry.id}`]
+                              ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40'
+                              : 'border-slate-300 focus:border-burgundy-800'
+                          }`}
                         />
+                        {formErrors[`bankId_${entry.id}`] && (
+                          <p className="text-[10px] font-medium text-rose-600 mt-0.5">{formErrors[`bankId_${entry.id}`]}</p>
+                        )}
                       </div>
 
                       <div>
@@ -784,68 +817,123 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
 
                       <div>
                         <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                          Loan Amount (₹)
+                          Loan Amount (₹) <span className="text-rose-500">*</span>
                         </label>
                         <input
                           type="text"
+                          required
                           inputMode="numeric"
                           placeholder="e.g. 1500000"
                           value={entry.loanAmount}
-                          onChange={(e) => handleBankEntryChange(entry.id, 'loanAmount', e.target.value.replace(/\D/g, ''))}
-                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 font-mono text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                          onChange={(e) => {
+                            clearFieldError(`loanAmount_${entry.id}`);
+                            handleBankEntryChange(entry.id, 'loanAmount', e.target.value.replace(/\D/g, ''));
+                          }}
+                          className={`w-full rounded-lg border py-1.5 px-2.5 font-mono text-xs bg-white focus:outline-none ${
+                            formErrors[`loanAmount_${entry.id}`]
+                              ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40'
+                              : 'border-slate-300 focus:border-burgundy-800'
+                          }`}
                         />
+                        {formErrors[`loanAmount_${entry.id}`] && (
+                          <p className="text-[10px] font-medium text-rose-600 mt-0.5">{formErrors[`loanAmount_${entry.id}`]}</p>
+                        )}
                       </div>
 
                       <div>
                         <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                          Interest Rate (%)
+                          Interest Rate (%) <span className="text-rose-500">*</span>
                         </label>
                         <input
                           type="text"
+                          required
                           placeholder="e.g. 9.5%"
                           value={entry.interestRate}
-                          onChange={(e) => handleBankEntryChange(entry.id, 'interestRate', e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                          onChange={(e) => {
+                            clearFieldError(`interestRate_${entry.id}`);
+                            handleBankEntryChange(entry.id, 'interestRate', e.target.value);
+                          }}
+                          className={`w-full rounded-lg border py-1.5 px-2.5 text-xs bg-white focus:outline-none ${
+                            formErrors[`interestRate_${entry.id}`]
+                              ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40'
+                              : 'border-slate-300 focus:border-burgundy-800'
+                          }`}
                         />
+                        {formErrors[`interestRate_${entry.id}`] && (
+                          <p className="text-[10px] font-medium text-rose-600 mt-0.5">{formErrors[`interestRate_${entry.id}`]}</p>
+                        )}
                       </div>
 
                       <div>
                         <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                          Login Date
+                          Login Date <span className="text-rose-500">*</span>
                         </label>
                         <input
                           type="date"
+                          required
                           value={entry.loginDate}
-                          onChange={(e) => handleBankEntryChange(entry.id, 'loginDate', e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                          onChange={(e) => {
+                            clearFieldError(`loginDate_${entry.id}`);
+                            handleBankEntryChange(entry.id, 'loginDate', e.target.value);
+                          }}
+                          className={`w-full rounded-lg border py-1.5 px-2.5 text-xs bg-white focus:outline-none ${
+                            formErrors[`loginDate_${entry.id}`]
+                              ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40'
+                              : 'border-slate-300 focus:border-burgundy-800'
+                          }`}
                         />
+                        {formErrors[`loginDate_${entry.id}`] && (
+                          <p className="text-[10px] font-medium text-rose-600 mt-0.5">{formErrors[`loginDate_${entry.id}`]}</p>
+                        )}
                       </div>
 
                       <div>
                         <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                          Status
+                          Status <span className="text-rose-500">*</span>
                         </label>
                         <select
+                          required
                           value={entry.status}
-                          onChange={(e) => handleBankEntryChange(entry.id, 'status', e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                          onChange={(e) => {
+                            clearFieldError(`status_${entry.id}`);
+                            handleBankEntryChange(entry.id, 'status', e.target.value);
+                          }}
+                          className={`w-full rounded-lg border py-1.5 px-2.5 text-xs bg-white focus:outline-none ${
+                            formErrors[`status_${entry.id}`]
+                              ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40'
+                              : 'border-slate-300 focus:border-burgundy-800'
+                          }`}
                         >
                           <option value="Disbursed">Disbursed</option>
                           <option value="Rejected">Rejected</option>
                         </select>
+                        {formErrors[`status_${entry.id}`] && (
+                          <p className="text-[10px] font-medium text-rose-600 mt-0.5">{formErrors[`status_${entry.id}`]}</p>
+                        )}
                       </div>
 
                       <div className="sm:col-span-2">
                         <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                          Login Submission Notes
+                          Login Submission Notes <span className="text-rose-500">*</span>
                         </label>
                         <input
                           type="text"
+                          required
                           placeholder="Enter login submission notes..."
                           value={entry.remarks}
-                          onChange={(e) => handleBankEntryChange(entry.id, 'remarks', e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs bg-white focus:outline-none focus:border-burgundy-800"
+                          onChange={(e) => {
+                            clearFieldError(`remarks_${entry.id}`);
+                            handleBankEntryChange(entry.id, 'remarks', e.target.value);
+                          }}
+                          className={`w-full rounded-lg border py-1.5 px-2.5 text-xs bg-white focus:outline-none ${
+                            formErrors[`remarks_${entry.id}`]
+                              ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40'
+                              : 'border-slate-300 focus:border-burgundy-800'
+                          }`}
                         />
+                        {formErrors[`remarks_${entry.id}`] && (
+                          <p className="text-[10px] font-medium text-rose-600 mt-0.5">{formErrors[`remarks_${entry.id}`]}</p>
+                        )}
                       </div>
                     </div>
                   </div>
