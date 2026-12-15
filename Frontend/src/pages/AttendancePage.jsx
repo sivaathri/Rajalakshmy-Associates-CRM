@@ -3478,13 +3478,13 @@ export const AttendancePage = ({ initialTab }) => {
                         <th className="px-4 py-3">Type</th>
                         <th className="px-4 py-3">Status</th>
                         <th className="px-4 py-3">Declared By</th>
-                        {canEditOrDelete && <th className="px-4 py-3 text-right">Action</th>}
+                        {isAdmin && <th className="px-4 py-3 text-right">Action</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {upcomingHolidays.length === 0 ? (
                         <tr>
-                          <td colSpan={canEditOrDelete ? 6 : 5} className="px-4 py-8 text-center text-slate-400 italic">
+                          <td colSpan={isAdmin ? 6 : 5} className="px-4 py-8 text-center text-slate-400 italic">
                             No upcoming holidays declared.
                           </td>
                         </tr>

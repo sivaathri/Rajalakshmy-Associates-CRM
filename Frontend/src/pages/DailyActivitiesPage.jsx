@@ -16,7 +16,8 @@ import {
   ChevronLeft,
   ChevronRight,
   History,
-  RefreshCw
+  RefreshCw,
+  Download
 } from 'lucide-react';
 import { DailyActivityForm } from '../components/dailyActivities/DailyActivityForm';
 import { Pagination } from '../components/common/Pagination';
@@ -63,77 +64,26 @@ export const DailyActivitiesPage = () => {
     }
   }, [location.state]);
 
-  // Unified dataset of all contacts added (from both activities and customer registrations)
+  // Unified dataset of new_database activities (matches GET /api/daily-activities)
   const unifiedActivities = useMemo(() => {
     const isPrivileged = currentUser?.role === 'Admin' || currentUser?.role === 'Manager';
-
-    // 1. Activities
     const scopedActs = activities.filter(a =>
       isPrivileged ? true : (a.submittedBy === currentUser?.id || a.submittedByName === currentUser?.name)
     );
-
-    // 2. Customers submitted directly
-    const scopedCusts = customers.filter(c =>
-      isPrivileged ? true : (c.submittedBy === currentUser?.id || c.submittedByName === currentUser?.name)
-    );
-
-    // Deduplicate by clean 10-digit mobile number
-    const seenMobiles = new Set();
-    const combined = [];
-
-    scopedActs.forEach(a => {
-      const cleanMobile = (a.mobile || '').replace(/\D/g, '').slice(-10);
-      if (cleanMobile) seenMobiles.add(cleanMobile);
+    return scopedActs.map(a => {
       const isKnown = a.customerType === 'known' || (!a.customerType && a.name && a.name !== 'Unknown / Lead');
-      combined.push({
+      return {
         ...a,
         customerName: a.customerName || a.name || (isKnown ? 'Customer' : 'Unknown / Lead'),
         classifiedTo: a.classifiedTo || `New Database - ${a.customerType === 'unknown' ? 'Unknown' : 'Known'}`
-      });
+      };
     });
-
-    scopedCusts.forEach(c => {
-      const cleanMobile = (c.mobile || '').replace(/\D/g, '').slice(-10);
-      if (!cleanMobile || !seenMobiles.has(cleanMobile)) {
-        if (cleanMobile) seenMobiles.add(cleanMobile);
-        combined.push({
-          id: c.databaseId || c.id,
-          databaseId: c.databaseId || c.id,
-          customerName: c.name,
-          mobile: c.mobile,
-          business: c.business || 'General Business',
-          customerType: c.customerType || 'known',
-          state: c.state || 'Tamil Nadu',
-          source: c.source || 'Bills',
-          referenceFrom: c.referenceFrom || '',
-          submittedBy: c.submittedBy || currentUser?.id,
-          submittedByName: c.submittedByName || currentUser?.name,
-          submissionDate: c.createdAt || new Date().toISOString().split('T')[0],
-          submissionTime: '10:00 AM',
-          classifiedTo: `New Database - ${c.customerType === 'unknown' ? 'Unknown' : 'Known'}`,
-          status: 'Direct Entry'
-        });
-      }
-    });
-
-    return combined;
-  }, [activities, customers, currentUser]);
+  }, [activities, currentUser]);
 
   // Total contacts added strictly by the current user
   const myTotalContactsCount = useMemo(() => {
-    const myActs = activities.filter(a => a.submittedBy === currentUser?.id || a.submittedByName === currentUser?.name);
-    const myCusts = customers.filter(c => c.submittedBy === currentUser?.id || c.submittedByName === currentUser?.name);
-    const seen = new Set();
-    let count = 0;
-    [...myActs, ...myCusts].forEach(item => {
-      const clean = (item.mobile || '').replace(/\D/g, '').slice(-10);
-      if (!clean || !seen.has(clean)) {
-        if (clean) seen.add(clean);
-        count++;
-      }
-    });
-    return count;
-  }, [activities, customers, currentUser]);
+    return activities.filter(a => a.submittedBy === currentUser?.id || a.submittedByName === currentUser?.name).length;
+  }, [activities, currentUser]);
 
   // Filtered Activities based on UI filters
   const filteredActivities = useMemo(() => {
@@ -240,27 +190,54 @@ export const DailyActivitiesPage = () => {
           <span>Activity Reports &amp; Logs ({myTotalContactsCount})</span>
         </button>
 
-        <button
-          type="button"
-          onClick={async () => {
-            setIsRefreshing(true);
-            try {
-              await Promise.all([reload(), refreshMenuData?.('/daily-activities')]);
-            } finally {
-              setIsRefreshing(false);
-            }
-          }}
-          disabled={isRefreshing || loading}
-          className="ml-auto my-1.5 flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition cursor-pointer disabled:opacity-60"
-          title="Refresh daily activities"
-        >
-          {(isRefreshing || loading) ? (
-            <FadeArc className="w-3.5 h-3.5 text-burgundy-800" />
-          ) : (
-            <RefreshCw className="w-3.5 h-3.5 text-burgundy-800" />
-          )}
-          <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
-        </button>
+        <div className="ml-auto my-1.5 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const rowsToExport = filteredActivities.map((act, idx) => ({
+                'Sl No': idx + 1,
+                'Customer Name': act.customerName || '',
+                'Mobile': formatMobileNumber(act.mobile),
+                'Business': act.business || '',
+                'Source': act.source || '',
+                'Reference / Location': act.referenceFrom || act.location || '',
+                'Submitted By': act.submittedByName || act.submittedBy || '',
+                'Date': formatDate(act.submissionDate),
+                'Time': act.submissionTime || '',
+                'Database Target': act.classifiedTo || ''
+              }));
+              exportToCSV(rowsToExport, `Daily_Activities_${getISTDateISO()}.csv`);
+            }}
+            disabled={filteredActivities.length === 0}
+            className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition cursor-pointer disabled:opacity-50"
+            title="Export filtered activities to CSV"
+          >
+            <Download className="w-3.5 h-3.5 text-burgundy-800" />
+            <span>Export CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={async () => {
+              setIsRefreshing(true);
+              try {
+                await Promise.all([reload(), refreshMenuData?.('/daily-activities')]);
+              } finally {
+                setIsRefreshing(false);
+              }
+            }}
+            disabled={isRefreshing || loading}
+            className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition cursor-pointer disabled:opacity-60"
+            title="Refresh daily activities"
+          >
+            {(isRefreshing || loading) ? (
+              <FadeArc className="w-3.5 h-3.5 text-burgundy-800" />
+            ) : (
+              <RefreshCw className="w-3.5 h-3.5 text-burgundy-800" />
+            )}
+            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
+        </div>
       </div>
 
       {/* TAB 1: FORM */}
@@ -438,7 +415,7 @@ export const DailyActivitiesPage = () => {
                 <tbody className="divide-y divide-slate-100">
                   {paginatedActivities.length === 0 ? (
                     <tr>
-                      <td colSpan="9" className="px-4 py-8 text-center text-xs text-slate-400 italic">
+                      <td colSpan="8" className="px-4 py-8 text-center text-xs text-slate-400 italic">
                         No field submission records found matching your filters.
                       </td>
                     </tr>

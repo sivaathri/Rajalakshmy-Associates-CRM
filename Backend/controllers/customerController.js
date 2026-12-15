@@ -228,6 +228,14 @@ const customerController = {
       const isEditorRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
       const body = req.body || {};
       if (!isEditorRole) {
+        const existingCust = await customerModel.getById(req.params.id);
+        if (!existingCust) {
+          return res.status(404).json({ success: false, message: 'Customer not found' });
+        }
+        const allowed = await canAccessCustomerRecord(req.user, existingCust);
+        if (!allowed) {
+          return res.status(403).json({ success: false, message: 'Forbidden: you do not have access to this customer record.' });
+        }
         const telecallingAllowed = new Set([
           'callingStatus', 'reminderDate', 'reminderRemark', 'lastCallDate', 'lastCalledDate',
           'nextCallDate', 'remarks', 'assignedTo', 'assignedName',
@@ -268,6 +276,18 @@ const customerController = {
 
   async addDocument(req, res) {
     try {
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
+      if (!isGlobalRole) {
+        const existingCust = await customerModel.getById(req.params.id);
+        if (!existingCust) {
+          return res.status(404).json({ success: false, message: 'Customer not found' });
+        }
+        const allowed = await canAccessCustomerRecord(req.user, existingCust);
+        if (!allowed) {
+          return res.status(403).json({ success: false, message: 'Forbidden: you do not have access to this customer record.' });
+        }
+      }
       const doc = await customerModel.addDocument(req.params.id, req.body || {}, req.body?.databaseId || null, req.file || null);
       await notificationModel.deleteByEntity('missing_docs', req.params.id);
       if (doc?.customerId && doc.customerId !== req.params.id) {

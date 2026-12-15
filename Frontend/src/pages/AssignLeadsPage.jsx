@@ -180,6 +180,7 @@ export const AssignLeadsPage = () => {
         <div className="flex items-center gap-2 flex-wrap">
           {[
             { id: 'all', label: `All Assigned (${assignedToMeLeads.length})` },
+            { id: 'collect_docs', label: `Collect Only Doc (${docCount})` },
             { id: 'transfer_case', label: `Case Transfer / For Bank Login (${caseCount})` }
           ].map(tab => (
             <button

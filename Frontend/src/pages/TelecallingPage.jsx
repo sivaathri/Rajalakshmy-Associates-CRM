@@ -74,7 +74,7 @@ export const TelecallingPage = () => {
   } = useCRM();
   const { currentUser, showToast } = useAuth();
 
-  const isAdminOrOps = ['admin', 'ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase());
+  const isAdminOrOps = ['admin', 'ops', 'operations', 'manager'].includes(String(currentUser?.role || '').toLowerCase());
 
   // State
   const [activeTab, setActiveTab] = useState(() => (isAdminOrOps ? 'queue' : 'focused')); // 'focused' | 'queue' | 'my-numbers' | 'history' | 'analytics'

@@ -482,9 +482,7 @@ export const DashboardPage = () => {
       return dateFilter === 'all' || isDateInRange(a.submissionDate || a.date || a.createdAt);
     }).length;
 
-    const contactsAddedInMonth = mKey === currentMonthKey
-      ? Math.max(activitiesInMonth, filteredActivities.length)
-      : activitiesInMonth;
+    const contactsAddedInMonth = activitiesInMonth;
 
     // Actual disbursed bank logins for this Sales Manager in this month
     const disbursedInMonth = scopedBankLogins.filter(b => {
@@ -494,18 +492,14 @@ export const DashboardPage = () => {
       return dateFilter === 'all' || isDateInRange(b.disbursementDetails?.disbursementDate || b.lastUpdateDate || b.loginDate || b.createdAt);
     });
 
-    const disbursedCountInMonth = mKey === currentMonthKey
-      ? Math.max(disbursedInMonth.length, totalDisbursedCount)
-      : disbursedInMonth.length;
+    const disbursedCountInMonth = disbursedInMonth.length;
 
     const disbursedAmountInMonth = disbursedInMonth.reduce(
       (sum, b) => sum + getDisbursedAmount(b),
       0
     );
 
-    const amountLakhsInMonth = mKey === currentMonthKey && totalDisbursedAmount > 0
-      ? Math.round(Math.max(disbursedAmountInMonth, totalDisbursedAmount) / 100000)
-      : Math.round(disbursedAmountInMonth / 100000);
+    const amountLakhsInMonth = Math.round(disbursedAmountInMonth / 100000);
 
     return {
       month: monthLabel,
@@ -597,7 +591,8 @@ export const DashboardPage = () => {
   const smActivitiesBills = filteredActivities.filter(a => a.source === 'Bills').length;
   const smActivitiesRef = filteredActivities.filter(a => a.source === 'Reference').length;
   const smActivitiesOpen = filteredActivities.filter(a => a.source === 'Open Source').length;
-  const smActivitiesOther = Math.max(0, filteredActivities.length - (smActivitiesBills + smActivitiesRef + smActivitiesOpen));
+  const smActivitiesActivities = filteredActivities.filter(a => a.source === 'Activities').length;
+  const smActivitiesOther = Math.max(0, filteredActivities.length - (smActivitiesBills + smActivitiesRef + smActivitiesOpen + smActivitiesActivities));
 
   const smClassificationPieData = [
     { name: 'Known Contacts', value: smActivitiesKnown, color: '#10B981' },
@@ -608,6 +603,7 @@ export const DashboardPage = () => {
     { name: 'Reference', value: smActivitiesRef, color: '#79091D' },
     { name: 'Bills', value: smActivitiesBills, color: '#D9A52E' },
     { name: 'Open Source', value: smActivitiesOpen, color: '#3B82F6' },
+    { name: 'Activities', value: smActivitiesActivities, color: '#10B981' },
     ...(smActivitiesOther > 0 ? [{ name: 'Other', value: smActivitiesOther, color: '#64748B' }] : [])
   ];
 
@@ -1195,10 +1191,10 @@ export const DashboardPage = () => {
               </div>
               <div className="p-2 rounded-xl bg-purple-50">
                 <span className="text-[10px] text-purple-800 font-bold block uppercase">
-                  {smPieMode === 'source' ? 'Open Source / Other' : 'Unknown Contacts'}
+                  {smPieMode === 'source' ? 'Open Source / Activities' : 'Unknown Contacts'}
                 </span>
                 <span className="font-extrabold text-sm text-purple-950">
-                  {smPieMode === 'source' ? `${smActivitiesOpen + smActivitiesOther} Leads` : `${smActivitiesUnknown} Contacts`}
+                  {smPieMode === 'source' ? `${smActivitiesOpen + smActivitiesActivities + smActivitiesOther} Leads` : `${smActivitiesUnknown} Contacts`}
                 </span>
               </div>
             </div>

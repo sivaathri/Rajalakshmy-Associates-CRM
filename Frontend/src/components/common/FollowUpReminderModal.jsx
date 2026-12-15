@@ -109,11 +109,7 @@ export const FollowUpReminderModal = () => {
         return c.assignedTo === currentUser.id || c.actionedBy === currentUser.id;
       }
       if (currentUser.role === 'Sales Manager') {
-        return (
-          c.submittedBy === currentUser.id ||
-          c.referenceFrom?.includes(currentUser.name) ||
-          c.assignedTo === currentUser.id
-        );
+        return c.actionedBy === currentUser.id;
       }
       if (currentUser.role === 'Ops') {
         return (

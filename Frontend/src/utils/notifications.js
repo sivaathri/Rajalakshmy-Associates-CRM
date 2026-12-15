@@ -110,8 +110,8 @@ export const getSystemNotifications = ({
   const todayFormatted = getISTDateDDMMYYYY();
   const roleLower = String(currentUser.role || '').toLowerCase();
 
-  // 1. Telecalling Reminders (Client-derived; excluded for Admin & Ops roles who do not have /telecalling access)
-  const isExcludedFromTelecallingNotif = ['admin', 'ops', 'operations'].includes(roleLower) || roleLower.includes('admin');
+  // 1. Telecalling Reminders (Client-derived; excluded for Admin, Ops & Sales Manager who do not have /telecalling access)
+  const isExcludedFromTelecallingNotif = ['admin', 'ops', 'operations', 'sales manager'].includes(roleLower) || roleLower.includes('admin');
   const myReminders = isExcludedFromTelecallingNotif ? [] : customers.filter(c => {
     if (c.callingStatus !== 'Reminder') return false;
     if (currentUser.role === 'RM') {

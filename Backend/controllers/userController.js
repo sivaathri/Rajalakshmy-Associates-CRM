@@ -14,7 +14,17 @@ const userController = {
       let users = await userModel.getAll();
       const roleLower = String(req.user.role || '').toLowerCase();
       const isPrivileged = ['admin', 'manager', 'ops', 'operations'].includes(roleLower);
+      const { search, role, status } = req.query || {};
+      if (role && role !== 'All') {
+        users = users.filter(u => u.role === role);
+      }
+      if (status && status !== 'All') {
+        users = users.filter(u => (u.status || 'Active') === status);
+      }
       if (!isPrivileged) {
+        if (search) {
+          users = users.filter(u => matchesTextQuery(u, search, ['id', 'name', 'role', 'status']));
+        }
         // Non-privileged roles only receive minimal assignee directory (id, name, role, status) — no sensitive contact/profile dump
         const minimal = users.map(u => ({
           id: u.id,
@@ -23,13 +33,6 @@ const userController = {
           status: u.status
         }));
         return res.json(paginateRows(minimal, parsePagination(req)));
-      }
-      const { search, role, status } = req.query || {};
-      if (role && role !== 'All') {
-        users = users.filter(u => u.role === role);
-      }
-      if (status && status !== 'All') {
-        users = users.filter(u => (u.status || 'Active') === status);
       }
       if (search) {
         users = users.filter(u => matchesTextQuery(u, search, ['id', 'name', 'role', 'email', 'mobile', 'department', 'location']));

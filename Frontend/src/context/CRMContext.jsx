@@ -2111,7 +2111,7 @@ export const CRMProvider = ({ children }) => {
     }
 
     const now = new Date();
-    const dateStr = now.toISOString().split('T')[0];
+    const dateStr = getISTDateISO();
     const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
     const isKnown = activity.customerType === 'known';
@@ -2150,9 +2150,13 @@ export const CRMProvider = ({ children }) => {
       if (res && res.success && res.data) {
         newActivity = { ...newActivity, ...res.data };
         setActivities(prev => [newActivity, ...prev.filter(a => a.id !== res.data.id && a.id !== tempDbId)]);
+      } else {
+        throw new Error(res?.message || 'Failed to save daily activity to database');
       }
     } catch (err) {
-      console.warn('[CRM Context] Failed to persist daily activity to MySQL:', err.message);
+      setActivities(prev => prev.filter(a => a.id !== tempDbId));
+      showToast(err?.message || 'Failed to save daily activity to database.', 'error');
+      return null;
     }
 
     // Keep in-memory database view updated for CustomerDatabasePage (as raw database contact, NOT official customer)

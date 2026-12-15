@@ -17,9 +17,26 @@ const dailyActivityModel = {
 
   // Save field activities exclusively into new_database table with sequential DB-X IDs starting from 1
   async create(act) {
+    const m10 = clean10Digits(act.mobile);
+    if (m10 && m10.length === 10) {
+      const [newDup, oldDup, custDup] = await Promise.all([
+        query(`SELECT id, name FROM new_database WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => []),
+        query(`SELECT id, name FROM old_database WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => []),
+        query(`SELECT id, name FROM customers WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => [])
+      ]);
+      const existing = newDup[0] || oldDup[0] || custDup[0];
+      if (existing) {
+        const err = new Error(`Mobile number already exists in database (${existing.name || existing.id}).`);
+        err.statusCode = 409;
+        throw err;
+      }
+    }
+
     const id = await getNextDatabaseId();
     const now = new Date();
-    const dateStr = act.submissionDate || act.date || now.toISOString().split('T')[0];
+    const w = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const istToday = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+    const dateStr = act.submissionDate || act.date || istToday;
     const timeStr = act.submissionTime || act.submittedAt || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
     const custType = (act.customerType === 'unknown') ? 'unknown' : 'known';
@@ -90,7 +107,8 @@ const dailyActivityModel = {
     let nextNum = Number(String(firstId).split('-').pop()) || 1;
 
     const now = new Date();
-    const defaultDate = now.toISOString().split('T')[0];
+    const w = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const defaultDate = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
     const defaultTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
     const rowsToInsert = [];

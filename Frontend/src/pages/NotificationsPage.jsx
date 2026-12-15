@@ -124,6 +124,10 @@ export const NotificationsPage = () => {
       if (filterType !== 'all' && filterType !== 'unread') {
         if (filterType === 'Performance') {
           if (item.category !== 'Performance' && item.category !== 'Case Approval') return false;
+        } else if (filterType === 'Leave Approval') {
+          if (!['Leave Approval', 'Attendance Regularization', 'Advance Request', 'Resignation', 'Case Approval'].includes(item.category)) {
+            return false;
+          }
         } else if (item.category !== filterType) {
           return false;
         }
@@ -219,7 +223,7 @@ export const NotificationsPage = () => {
             { id: 'Advance Request', label: 'Advance Requests' },
             { id: 'Performance', label: 'Performance' },
             { id: 'Resignation', label: 'Resignations' },
-            ...(!['ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase())
+            ...(!['ops', 'operations', 'sales manager'].includes(String(currentUser?.role || '').toLowerCase())
               ? [{ id: 'Telecalling', label: 'Call Reminders' }]
               : []),
             ...(String(currentUser?.role || '').toLowerCase() !== 'admin'
