@@ -131,11 +131,16 @@ export const DashboardPage = () => {
     return isDateInRange(b.loginDate || b.createdAt);
   });
 
+  const getDisbursedAmount = (b) => {
+    const raw = b?.disbursementDetails?.loanAmount ?? b?.disbursedAmount ?? b?.loanAmount ?? 0;
+    return typeof raw === 'number' ? raw : Number(String(raw).replace(/[^\d.-]/g, '')) || 0;
+  };
+
   const totalBankLogins = filteredBankLogins.length;
   const disbursedBankLogins = filteredBankLogins.filter(b => b.status === 'Disbursed');
   const totalDisbursedCount = disbursedBankLogins.length;
   const totalDisbursedAmount = disbursedBankLogins.reduce(
-    (sum, b) => sum + (Number(b.disbursedAmount) || Number(b.loanAmount) || 0),
+    (sum, b) => sum + getDisbursedAmount(b),
     0
   );
   const rejectedBankLogins = filteredBankLogins.filter(b => b.status === 'Rejected');
@@ -224,6 +229,70 @@ export const DashboardPage = () => {
     c.databaseType !== 'old' &&
     ['OK', 'Not Attend', 'No Need', 'Field Visit', 'Reminder'].includes(c.callingStatus)
   ).length;
+
+  const actionCallsOldKnown = Math.max(
+    filteredCalls.filter(c => {
+      const mob10 = c.mobile ? c.mobile.replace(/\D/g, '').slice(-10) : '';
+      const cust = customers.find(x => x.id === c.customerId || (c.databaseId && x.databaseId === c.databaseId) || (mob10 && x.mobile && x.mobile.replace(/\D/g, '').slice(-10) === mob10));
+      const dbType = cust ? cust.databaseType : c.databaseType;
+      const custType = cust ? cust.customerType : c.customerType;
+      return dbType === 'old' && custType !== 'unknown';
+    }).length,
+    filteredCustomers.filter(c =>
+      ((currentUser?.id && (c.actionedBy === currentUser.id || c.assignedTo === currentUser.id)) ||
+        (currentUser?.name && (c.actionedByName === currentUser.name || c.assignedName === currentUser.name))) &&
+      c.databaseType === 'old' && c.customerType !== 'unknown' &&
+      ['OK', 'Not Attend', 'No Need', 'Field Visit', 'Reminder'].includes(c.callingStatus)
+    ).length
+  );
+
+  const actionCallsOldUnknown = Math.max(
+    filteredCalls.filter(c => {
+      const mob10 = c.mobile ? c.mobile.replace(/\D/g, '').slice(-10) : '';
+      const cust = customers.find(x => x.id === c.customerId || (c.databaseId && x.databaseId === c.databaseId) || (mob10 && x.mobile && x.mobile.replace(/\D/g, '').slice(-10) === mob10));
+      const dbType = cust ? cust.databaseType : c.databaseType;
+      const custType = cust ? cust.customerType : c.customerType;
+      return dbType === 'old' && custType === 'unknown';
+    }).length,
+    filteredCustomers.filter(c =>
+      ((currentUser?.id && (c.actionedBy === currentUser.id || c.assignedTo === currentUser.id)) ||
+        (currentUser?.name && (c.actionedByName === currentUser.name || c.assignedName === currentUser.name))) &&
+      c.databaseType === 'old' && c.customerType === 'unknown' &&
+      ['OK', 'Not Attend', 'No Need', 'Field Visit', 'Reminder'].includes(c.callingStatus)
+    ).length
+  );
+
+  const actionCallsNewKnown = Math.max(
+    filteredCalls.filter(c => {
+      const mob10 = c.mobile ? c.mobile.replace(/\D/g, '').slice(-10) : '';
+      const cust = customers.find(x => x.id === c.customerId || (c.databaseId && x.databaseId === c.databaseId) || (mob10 && x.mobile && x.mobile.replace(/\D/g, '').slice(-10) === mob10));
+      const dbType = cust ? cust.databaseType : c.databaseType;
+      const custType = cust ? cust.customerType : c.customerType;
+      return dbType !== 'old' && custType !== 'unknown';
+    }).length,
+    filteredCustomers.filter(c =>
+      ((currentUser?.id && (c.actionedBy === currentUser.id || c.assignedTo === currentUser.id)) ||
+        (currentUser?.name && (c.actionedByName === currentUser.name || c.assignedName === currentUser.name))) &&
+      c.databaseType !== 'old' && c.customerType !== 'unknown' &&
+      ['OK', 'Not Attend', 'No Need', 'Field Visit', 'Reminder'].includes(c.callingStatus)
+    ).length
+  );
+
+  const actionCallsNewUnknown = Math.max(
+    filteredCalls.filter(c => {
+      const mob10 = c.mobile ? c.mobile.replace(/\D/g, '').slice(-10) : '';
+      const cust = customers.find(x => x.id === c.customerId || (c.databaseId && x.databaseId === c.databaseId) || (mob10 && x.mobile && x.mobile.replace(/\D/g, '').slice(-10) === mob10));
+      const dbType = cust ? cust.databaseType : c.databaseType;
+      const custType = cust ? cust.customerType : c.customerType;
+      return dbType !== 'old' && custType === 'unknown';
+    }).length,
+    filteredCustomers.filter(c =>
+      ((currentUser?.id && (c.actionedBy === currentUser.id || c.assignedTo === currentUser.id)) ||
+        (currentUser?.name && (c.actionedByName === currentUser.name || c.assignedName === currentUser.name))) &&
+      c.databaseType !== 'old' && c.customerType === 'unknown' &&
+      ['OK', 'Not Attend', 'No Need', 'Field Visit', 'Reminder'].includes(c.callingStatus)
+    ).length
+  );
 
   const actionCallsKnown = Math.max(rmKnownCallsCount, actionedCustomersKnown);
   const actionCallsUnknown = Math.max(rmUnknownCallsCount, actionedCustomersUnknown);
@@ -386,7 +455,7 @@ export const DashboardPage = () => {
     const disbursedCountInMonth = disbursedInMonth.length;
 
     const disbursedAmountInMonth = disbursedInMonth.reduce(
-      (sum, b) => sum + (Number(b.disbursedAmount) || Number(b.loanAmount) || 0),
+      (sum, b) => sum + getDisbursedAmount(b),
       0
     );
 
@@ -430,7 +499,7 @@ export const DashboardPage = () => {
       : disbursedInMonth.length;
 
     const disbursedAmountInMonth = disbursedInMonth.reduce(
-      (sum, b) => sum + (Number(b.disbursedAmount) || Number(b.loanAmount) || 0),
+      (sum, b) => sum + getDisbursedAmount(b),
       0
     );
 
@@ -485,7 +554,7 @@ export const DashboardPage = () => {
     const casesInMonth = scopedCases.filter(c => getRecordMonthKey(c.submissionDate || c.date || c.createdAt) === mKey);
     const approvedInMonth = casesInMonth.filter(c => c.status === 'Approved');
     const vol =
-      disbursedInMonth.reduce((sum, b) => sum + (Number(b.disbursedAmount) || Number(b.loanAmount) || 0), 0) +
+      disbursedInMonth.reduce((sum, b) => sum + getDisbursedAmount(b), 0) +
       approvedInMonth.reduce((sum, c) => sum + (Number(c.caseAmount) || 0), 0);
 
     return {
@@ -512,12 +581,12 @@ export const DashboardPage = () => {
     { name: 'New Unknown', value: newUnknown, color: '#F3CF7A' }
   ];
 
-  // RM Action Calls Donut Chart Data
+  // RM Action Calls Donut Chart Data (mutually exclusive DB x Type slices = 100%)
   const rmActionCallsData = [
-    { name: 'Old DB Calls', value: actionCallsOld, color: '#79091D' },
-    { name: 'New DB Calls', value: actionCallsNew, color: '#D9A52E' },
-    { name: 'Actioned Known', value: actionCallsKnown, color: '#10B981' },
-    { name: 'Actioned Unknown', value: actionCallsUnknown, color: '#8B5CF6' }
+    { name: 'Old DB • Known', value: actionCallsOldKnown, color: '#79091D' },
+    { name: 'Old DB • Unknown', value: actionCallsOldUnknown, color: '#A8203D' },
+    { name: 'New DB • Known', value: actionCallsNewKnown, color: '#D9A52E' },
+    { name: 'New DB • Unknown', value: actionCallsNewUnknown, color: '#8B5CF6' }
   ];
 
   // Sales Manager Activities Added Contacts Donut Chart Data
