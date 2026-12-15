@@ -176,13 +176,13 @@ export const ResignationPage = () => {
                 <th className="px-4 py-3">Last Working Date</th>
                 <th className="px-4 py-3">Reason</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">{canReview ? 'Actions' : 'Review Status'}</th>
+                {canReview && <th className="px-4 py-3 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {displayedResignations.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-slate-500">
+                  <td colSpan={canReview ? 8 : 7} className="px-4 py-12 text-center text-slate-500">
                     <AlertCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                     <div className="text-sm font-semibold text-slate-700">
                       {canReview ? 'No Resignation Records Found' : 'No Personal Resignation Records Found'}
@@ -219,9 +219,9 @@ export const ResignationPage = () => {
                         <span className="text-[10px] text-slate-400 block mt-0.5">By {r.reviewedBy}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      {r.status === 'Pending Approval' ? (
-                        canReview ? (
+                    {canReview && (
+                      <td className="px-4 py-3 text-right">
+                        {r.status === 'Pending Approval' ? (
                           <div className="inline-flex items-center justify-end gap-1.5">
                             <button
                               type="button"
@@ -246,20 +246,10 @@ export const ResignationPage = () => {
                             </button>
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                            <Clock className="w-3 h-3 text-amber-600" /> Pending HR Review
-                          </span>
-                        )
-                      ) : r.status === 'Approved' ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          <CheckCircle className="w-3 h-3 text-emerald-600" /> Approved
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-rose-700 font-semibold bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                          <XCircle className="w-3 h-3 text-rose-600" /> Rejected
-                        </span>
-                      )}
-                    </td>
+                          <span className="text-[11px] text-slate-400 italic">Reviewed</span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
