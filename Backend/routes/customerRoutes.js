@@ -3,10 +3,23 @@ const multer = require('multer');
 const router = express.Router();
 const customerController = require('../controllers/customerController');
 const { requireRole } = require('../middleware/authMiddleware');
+const { validateDocumentPayload } = require('../utils/uploadValidation');
 
 const uploadDoc = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 50 * 1024 * 1024 }
+  limits: { fileSize: 50 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const check = validateDocumentPayload({
+      mimeType: file?.mimetype,
+      fileName: file?.originalname
+    });
+    if (!check.ok) {
+      const err = new Error(check.message);
+      err.status = 400;
+      return cb(err);
+    }
+    return cb(null, true);
+  }
 });
 
 router.get('/', customerController.getAll);

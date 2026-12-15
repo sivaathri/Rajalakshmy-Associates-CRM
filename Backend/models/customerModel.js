@@ -1,6 +1,7 @@
 const zlib = require('zlib');
 const { query, pool } = require('../config/db');
 const { getNextSequentialId, getNextDatabaseId, getNextCustomerId, clean10Digits } = require('../utils/idGenerator');
+const { validateDocumentPayload } = require('../utils/uploadValidation');
 
 const DOC_META_SELECT = `id, customerId, databaseId, category, name, docTitle, size, mimeType, compression, uploadDate, url, createdAt, (fileData IS NOT NULL AND OCTET_LENGTH(fileData) > 0) AS hasFile`;
 
@@ -37,9 +38,19 @@ const formatFileSizeLabel = (bytes) => {
 
 const extractBinaryFromDoc = (doc = {}, uploadedFile = null) => {
   if (uploadedFile && Buffer.isBuffer(uploadedFile.buffer)) {
+    const check = validateDocumentPayload({
+      buffer: uploadedFile.buffer,
+      mimeType: uploadedFile.mimetype || doc.mimeType || '',
+      fileName: uploadedFile.originalname || doc.name || ''
+    });
+    if (!check.ok) {
+      const err = new Error(check.message);
+      err.status = 400;
+      throw err;
+    }
     return {
       buffer: uploadedFile.buffer,
-      mimeType: uploadedFile.mimetype || doc.mimeType || 'application/octet-stream',
+      mimeType: check.mimeType,
       sizeBytes: uploadedFile.size || uploadedFile.buffer.length,
       originalName: uploadedFile.originalname || null
     };
@@ -55,9 +66,19 @@ const extractBinaryFromDoc = (doc = {}, uploadedFile = null) => {
     const base64Body = dataUrlMatch ? dataUrlMatch[2] : rawPayload;
     const buffer = Buffer.from(base64Body, 'base64');
     if (buffer.length > 0) {
-      return {
+      const check = validateDocumentPayload({
         buffer,
         mimeType,
+        fileName: doc.name || ''
+      });
+      if (!check.ok) {
+        const err = new Error(check.message);
+        err.status = 400;
+        throw err;
+      }
+      return {
+        buffer,
+        mimeType: check.mimeType,
         sizeBytes: buffer.length,
         originalName: null
       };

@@ -3,6 +3,7 @@ const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
 const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
+const { SAFE_INLINE_MIMES } = require('../utils/uploadValidation');
 
 const canAccessCustomerRecord = async (user, customer) => {
   if (!user || !customer) return false;
@@ -172,7 +173,7 @@ const customerController = {
       }
       return res.json({ success: true, data: customer });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -181,7 +182,7 @@ const customerController = {
       const nextId = await customerModel.getNextCustomerId();
       return res.json({ success: true, nextId });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -190,7 +191,7 @@ const customerController = {
       const result = await customerModel.checkMobile(req.params.mobile);
       return res.json({ success: true, ...result });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -199,7 +200,7 @@ const customerController = {
       const result = await customerModel.lookupByMobile(req.params.mobile, req.user);
       return res.json({ success: true, ...result });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -248,7 +249,7 @@ const customerController = {
       }
       return res.json({ success: true, message: 'Customer updated successfully', data: customer });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -258,7 +259,7 @@ const customerController = {
       emitEvent('customer:deleted', { id: req.params.id });
       return res.json({ success: true, message: 'Customer deleted successfully' });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -272,7 +273,7 @@ const customerController = {
       emitEvent('customer:doc_added', { customerId: req.params.id, document: doc });
       return res.status(201).json({ success: true, message: 'Document saved successfully', data: doc });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -294,14 +295,19 @@ const customerController = {
         return res.status(404).json({ success: false, message: 'Binary document file not found' });
       }
       const safeName = String(doc.name || 'document').replace(/[\r\n"]/g, '_');
-      const disposition = req.query.download === '1' ? 'attachment' : 'inline';
-      res.setHeader('Content-Type', doc.mimeType || 'application/octet-stream');
+      const rawMime = String(doc.mimeType || 'application/octet-stream').split(';')[0].trim().toLowerCase();
+      const canInline = req.query.download !== '1' && SAFE_INLINE_MIMES.has(rawMime);
+      const disposition = canInline ? 'inline' : 'attachment';
+      const servedMime = SAFE_INLINE_MIMES.has(rawMime) ? rawMime : 'application/octet-stream';
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+      res.setHeader('Content-Type', servedMime);
       res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
       res.setHeader('Content-Length', doc.fileData.length);
       res.setHeader('Cache-Control', 'private, max-age=300');
       return res.send(doc.fileData);
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -311,7 +317,7 @@ const customerController = {
       emitEvent('customer:doc_deleted', { customerId: req.params.id, docId: req.params.docId });
       return res.json({ success: true, message: 'Document deleted successfully' });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -321,7 +327,7 @@ const customerController = {
       emitEvent('customer:service_added', { customerId: req.params.id, service });
       return res.status(201).json({ success: true, message: 'Service added successfully', data: service });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -334,7 +340,7 @@ const customerController = {
       emitEvent('customer:service_updated', { customerId: req.params.id, service });
       return res.json({ success: true, message: 'Service updated successfully', data: service });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -344,7 +350,7 @@ const customerController = {
       emitEvent('customer:service_deleted', { customerId: req.params.id, serviceId: req.params.serviceId });
       return res.json({ success: true, message: 'Service deleted successfully' });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   }
 };
