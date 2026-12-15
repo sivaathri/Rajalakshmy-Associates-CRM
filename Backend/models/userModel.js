@@ -1,4 +1,12 @@
+const bcrypt = require('bcryptjs');
 const { query } = require('../config/db');
+
+const BCRYPT_HASH_RE = /^\$2[aby]\$\d{2}\$.{53}$/;
+const hashPassword = async (plain) => {
+  const s = typeof plain === 'string' ? plain.trim() : '';
+  if (!s) return null;
+  return BCRYPT_HASH_RE.test(s) ? s : bcrypt.hash(s, 10);
+};
 
 const normalizeUserAvatar = (row) => {
   if (!row) return row;
@@ -69,6 +77,11 @@ const userModel = {
       }
     }
 
+    const hashedPassword = await hashPassword(user.password);
+    if (!hashedPassword) {
+      throw new Error('Password is required.');
+    }
+
     const sql = `
       INSERT INTO users (id, name, role, title, department, email, mobile, location, status, avatar, avatar_data, avatar_mimetype, password)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -86,7 +99,7 @@ const userModel = {
       avatarDataUrl,
       avatarBuffer,
       avatarBuffer ? avatarMime : null,
-      user.password || 'admin123'
+      hashedPassword
     ]);
     return this.getById(user.id);
   },
@@ -111,8 +124,10 @@ const userModel = {
       if (key === 'password') {
         const cleanPwd = typeof fields.password === 'string' ? fields.password.trim() : '';
         if (!cleanPwd) continue;
+        const hashed = await hashPassword(cleanPwd);
+        if (!hashed) continue;
         updates.push('password = ?');
-        values.push(cleanPwd);
+        values.push(hashed);
         continue;
       }
       updates.push(`${key} = ?`);
@@ -161,9 +176,12 @@ const userModel = {
     try {
       const rows = await query(`SELECT id FROM users LIMIT 1`);
       if (!rows || rows.length === 0) {
+        const defaultAdminPwd = process.env.DEFAULT_ADMIN_PASSWORD || 'admin123';
+        const hashedAdminPwd = await hashPassword(defaultAdminPwd);
         await query(
           `INSERT INTO users (id, name, role, title, department, email, mobile, location, status, password)
-           VALUES ('admin', 'Admin', 'Admin', 'System Administrator', 'Administration', 'admin@rajalakshmy.com', '+91 9840111001', '', 'Active', 'admin123')`
+           VALUES ('admin', 'Admin', 'Admin', 'System Administrator', 'Administration', 'admin@rajalakshmy.com', '+91 9840111001', '', 'Active', ?)`,
+          [hashedAdminPwd]
         );
         console.log('[Database] Auto-created default admin user (id: "admin", role: "Admin")');
       }

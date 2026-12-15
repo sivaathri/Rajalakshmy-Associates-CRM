@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 const userModel = require('../models/userModel');
 const { query } = require('../config/db');
 const { emitToUser } = require('../socket/socketHandler');
@@ -25,8 +26,22 @@ const authController = {
         return res.status(400).json({ success: false, message: 'Password is required.' });
       }
 
-      if (!user.password || password !== user.password) {
+      if (!user.password) {
         return res.status(401).json({ success: false, message: 'Incorrect password. Please try again.' });
+      }
+
+      const isBcryptHash = /^\$2[aby]\$\d{2}\$.{53}$/.test(user.password);
+      const isPasswordValid = isBcryptHash
+        ? await bcrypt.compare(password, user.password)
+        : password === user.password;
+
+      if (!isPasswordValid) {
+        return res.status(401).json({ success: false, message: 'Incorrect password. Please try again.' });
+      }
+
+      // Transparently migrate legacy plaintext passwords to bcrypt on successful login
+      if (!isBcryptHash) {
+        await userModel.update(user.id, { password }, { allowPrivileged: false }).catch(() => {});
       }
 
       // Generate a brand-new unique session ID (jti) so any previous token expires immediately
