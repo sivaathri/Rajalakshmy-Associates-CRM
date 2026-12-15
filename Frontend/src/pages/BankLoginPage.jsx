@@ -137,7 +137,7 @@ export const BankLoginPage = () => {
       routineTab,
       status: statusFilter !== 'All' ? statusFilter : undefined,
       bank: bankFilter !== 'All' ? bankFilter : undefined,
-      dateFilter: dateRangeType !== 'all' ? dateRangeType : undefined,
+      dateFilter: dateRangeType !== 'all' ? (dateRangeType === 'week' ? '7days' : dateRangeType) : undefined,
       startDate: dateRangeType === 'custom' && customStartDate ? customStartDate : undefined,
       endDate: dateRangeType === 'custom' && customEndDate ? customEndDate : undefined,
       search: searchTerm.trim() || undefined

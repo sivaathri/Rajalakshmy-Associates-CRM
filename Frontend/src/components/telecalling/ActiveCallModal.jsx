@@ -60,7 +60,9 @@ export const ActiveCallModal = () => {
           : 'OK'
       );
       setRemarks(activeCallContact.reminderRemark || '');
-      setReminderDate(activeCallContact.reminderDate || '');
+      const todayStr = new Date().toISOString().split('T')[0];
+      const existingRem = activeCallContact.reminderDate ? String(activeCallContact.reminderDate).slice(0, 10) : '';
+      setReminderDate(existingRem && existingRem >= todayStr ? existingRem : '');
       setAssignOption('none');
       setAssigneeId('');
       setDocCollectionNote('');

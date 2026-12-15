@@ -80,7 +80,7 @@ const bankLoginController = {
           const d = String(l.loginDate || l.createdAt || '').slice(0, 10);
           if (!d) return false;
           if (dateFilter === 'today') return d === todayStr;
-          if (dateFilter === '7days') {
+          if (dateFilter === '7days' || dateFilter === 'week') {
             const diff = (new Date(todayStr) - new Date(d)) / (1000 * 60 * 60 * 24);
             return diff >= 0 && diff <= 7;
           }

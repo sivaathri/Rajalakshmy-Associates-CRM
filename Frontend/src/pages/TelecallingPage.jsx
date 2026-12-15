@@ -525,7 +525,9 @@ export const TelecallingPage = () => {
           : ''
       );
       setRemarks(currentFocusedContact.reminderRemark || '');
-      setReminderDate(currentFocusedContact.reminderDate || '');
+      const todayStr = new Date().toISOString().split('T')[0];
+      const existingRem = currentFocusedContact.reminderDate ? String(currentFocusedContact.reminderDate).slice(0, 10) : '';
+      setReminderDate(existingRem && existingRem >= todayStr ? existingRem : '');
       setAssignOption('none');
       setAssigneeId('');
       setDocCollectionNote('');

@@ -235,8 +235,10 @@ export const FollowUpReminderModal = () => {
   const handleSelectOutcome = (customerId, outcome) => {
     setSelectedOutcomes(prev => ({ ...prev, [customerId]: outcome }));
     const customer = customers.find(c => c.id === customerId);
-    if (outcome === 'Reminder' && customer?.reminderDate) {
-      setRescheduleDates(prev => ({ ...prev, [customerId]: customer.reminderDate }));
+    if (outcome === 'Reminder') {
+      const existing = customer?.reminderDate ? String(customer.reminderDate).slice(0, 10) : '';
+      const defaultDate = existing && existing >= todayIsoStr ? existing : todayIsoStr;
+      setRescheduleDates(prev => ({ ...prev, [customerId]: defaultDate }));
     }
   };
 
