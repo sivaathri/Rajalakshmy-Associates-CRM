@@ -232,8 +232,16 @@ const customerModel = {
 
         // RM scope filter on new_database records when calling
         if (isStaff && userRole === 'RM') {
-          const isAssignedToOther = linkedLead?.assignedToId && linkedLead.assignedToId !== userId && !isOpenShared;
-          const isClaimedByOther = lastCall && !isOpenShared && lastCall.callerId && lastCall.callerId !== userId;
+          const isLeadParticipant = Boolean(
+            linkedLead && (
+              linkedLead.assignedToId === userId ||
+              linkedLead.docCollectionAssigneeId === userId ||
+              linkedLead.assignedById === userId ||
+              linkedLead.originalRmId === userId
+            )
+          );
+          const isAssignedToOther = linkedLead?.assignedToId && linkedLead.assignedToId !== userId && !isLeadParticipant && !isOpenShared;
+          const isClaimedByOther = !isLeadParticipant && lastCall && !isOpenShared && lastCall.callerId && lastCall.callerId !== userId;
           if (isAssignedToOther || isClaimedByOther) {
             continue;
           }
