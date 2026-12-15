@@ -39,6 +39,18 @@ const resignationController = {
       if (!req.user?.id) {
         return res.status(401).json({ success: false, message: 'Authentication required' });
       }
+      const existing = await query(
+        `SELECT id, status FROM resignations WHERE employeeId = ? AND status IN ('Pending Approval', 'Approved') LIMIT 1`,
+        [req.user.id]
+      );
+      if (existing && existing.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: existing[0].status === 'Approved'
+            ? 'Your resignation notice has already been approved.'
+            : 'You already have a resignation notice pending approval.'
+        });
+      }
       const item = await resignationModel.create({
         ...req.body,
         employeeId: req.user.id,

@@ -25,6 +25,13 @@ export const ResignationPage = () => {
 
   const canReview = ['Admin', 'Manager'].includes(currentUser?.role);
 
+  const activeResignation = useMemo(
+    () => (resignations || []).find(
+      r => r.employeeId === currentUser?.id && (r.status === 'Pending Approval' || r.status === 'Approved')
+    ),
+    [resignations, currentUser?.id]
+  );
+
   // Approvers (Admin, Manager) see all employee resignation notices; staff & Ops see only their own
   const displayedResignations = canReview
     ? resignations
@@ -53,6 +60,15 @@ export const ResignationPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (activeResignation) {
+      showToast(
+        activeResignation.status === 'Approved'
+          ? 'Your resignation notice has already been approved.'
+          : 'You already have a resignation notice pending approval.',
+        'error'
+      );
+      return;
+    }
     if (!lastWorkingDate || !reason.trim()) {
       showToast('Please fill all fields', 'error');
       return;
@@ -111,11 +127,30 @@ export const ResignationPage = () => {
 
         {currentUser?.role !== 'Admin' && (
           <button
+            type="button"
+            disabled={Boolean(activeResignation)}
             onClick={() => setShowSubmitModal(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-gold-500 hover:bg-gold-600 px-4 py-2.5 text-xs font-bold text-amber-950 shadow-md transition self-start sm:self-center"
+            title={
+              activeResignation
+                ? activeResignation.status === 'Approved'
+                  ? 'Your resignation has already been approved'
+                  : 'You already have a resignation pending approval'
+                : 'Submit a new resignation notice'
+            }
+            className={`flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold shadow-md transition self-start sm:self-center ${
+              activeResignation
+                ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                : 'bg-gold-500 hover:bg-gold-600 text-amber-950 cursor-pointer'
+            }`}
           >
             <Plus className="w-4 h-4" />
-            <span>Submit Resignation</span>
+            <span>
+              {activeResignation
+                ? activeResignation.status === 'Approved'
+                  ? 'Resignation Approved'
+                  : 'Resignation Pending'
+                : 'Submit Resignation'}
+            </span>
           </button>
         )}
       </div>
