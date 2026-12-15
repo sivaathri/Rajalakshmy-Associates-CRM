@@ -716,9 +716,14 @@ const customerModel = {
     }
   },
 
-  async update(id, fields) {
+  async update(id, fields = {}) {
+    const normalizedFields = { ...fields };
+    if (fields.mobile !== undefined) {
+      normalizedFields.mobile10 = clean10Digits(fields.mobile) || null;
+    }
+
     const allowed = [
-      'name', 'mobile', 'altMobile', 'dob', 'panNumber', 'business', 'city', 'state',
+      'name', 'mobile', 'mobile10', 'altMobile', 'dob', 'panNumber', 'business', 'city', 'state',
       'address', 'customerType', 'databaseType', 'source', 'assignedTo', 'assignedName',
       'actionedBy', 'actionedByName', 'lastActionedBy', 'lastActionedByName',
       'callingStatus', 'lastCallDate', 'nextCallDate', 'remarks', 'reminderRemark',
@@ -728,10 +733,10 @@ const customerModel = {
     const updates = [];
     const values = [];
 
-    for (const key of Object.keys(fields)) {
+    for (const key of Object.keys(normalizedFields)) {
       if (allowed.includes(key)) {
         updates.push(`${key} = ?`);
-        values.push(fields[key]);
+        values.push(normalizedFields[key]);
       }
     }
 
@@ -745,20 +750,34 @@ const customerModel = {
         `UPDATE old_database SET ${updates.join(', ')} WHERE id = ? OR customerId = ?`,
         [...values, id, id]
       ).catch(() => {});
+    }
 
-      const newDbAllowed = ['name', 'mobile', 'business', 'customerType', 'source', 'referenceFrom', 'location', 'docCollectionStatus'];
-      const newUpdates = [];
-      const newValues = [];
-      for (const k of Object.keys(fields)) {
-        if (newDbAllowed.includes(k)) {
-          newUpdates.push(`${k} = ?`);
-          newValues.push(fields[k]);
-        }
+    const newDbFields = { ...normalizedFields };
+    if (newDbFields.location === undefined && newDbFields.city !== undefined) {
+      newDbFields.location = newDbFields.city;
+    }
+    const newDbAllowed = ['name', 'mobile', 'mobile10', 'business', 'customerType', 'source', 'referenceFrom', 'location', 'docCollectionStatus'];
+    const newUpdates = [];
+    const newValues = [];
+    for (const k of Object.keys(newDbFields)) {
+      if (newDbAllowed.includes(k)) {
+        newUpdates.push(`${k} = ?`);
+        newValues.push(newDbFields[k]);
       }
-      if (newUpdates.length > 0) {
-        newValues.push(id);
-        await query(`UPDATE new_database SET ${newUpdates.join(', ')} WHERE id = ?`, newValues).catch(() => {});
+    }
+    if (newUpdates.length > 0) {
+      let newDbTargetId = id;
+      if (String(id || '').startsWith('RA-CUST-')) {
+        const cRows = await query(
+          `SELECT databaseId FROM customers WHERE id = ? OR customerId = ? LIMIT 1`,
+          [id, id]
+        ).catch(() => []);
+        if (cRows[0]?.databaseId) newDbTargetId = cRows[0].databaseId;
       }
+      await query(
+        `UPDATE new_database SET ${newUpdates.join(', ')} WHERE id = ?`,
+        [...newValues, newDbTargetId]
+      ).catch(() => {});
     }
     return this.getById(id);
   },
