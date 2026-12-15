@@ -9,6 +9,7 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 
 const { testConnection } = require('./config/db');
 const { getJwtSecret } = require('./config/jwt');
+const { corsOptions } = require('./config/cors');
 const { initSocket } = require('./socket/socketHandler');
 const userModel = require('./models/userModel');
 const { ensureSchemaUpgrades } = require('./utils/schemaUpgrade');
@@ -43,16 +44,32 @@ const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 initSocket(server, CLIENT_URL);
 
 // Middleware
-app.use(cors({
-  origin: true, // Dynamically allows requesting origins (localhost, 127.0.0.1, LAN IPs like 192.168.x.x, etc.)
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin'],
-  maxAge: 86400 // Cache CORS preflight for 24 hours so browser doesn't send duplicate OPTIONS requests
-}));
-app.options('*', cors({ origin: true, credentials: true, maxAge: 86400 }));
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('X-XSS-Protection', '0');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+  }
+  next();
+});
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
+
+// Large 50 MB JSON parser only for bulk/binary-upload endpoints; 2 MB default everywhere else
+const largeJsonParser = express.json({ limit: '50mb' });
+app.use(['/api/customers', '/api/daily-activities/bulk', '/api/users'], (req, res, next) => {
+  if (req.method === 'POST' || req.method === 'PUT') {
+    return largeJsonParser(req, res, next);
+  }
+  return next();
+});
+app.use('/api/auth/login', express.json({ limit: '64kb' }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // JWT Authentication & User Session Middleware
 const authMiddleware = require('./middleware/authMiddleware');

@@ -2,6 +2,7 @@ const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const { query } = require('../config/db');
 const { getJwtSecret } = require('../config/jwt');
+const { corsOptions } = require('../config/cors');
 
 let io = null;
 const CALL_LOCK_TTL_MS = 45000;
@@ -41,11 +42,7 @@ const broadcastCallLocks = () => {
 
 const initSocket = (httpServer) => {
   io = new Server(httpServer, {
-    cors: {
-      origin: true,
-      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-      credentials: true
-    }
+    cors: corsOptions
   });
 
   // Verify JWT and active session on every Socket.IO handshake
