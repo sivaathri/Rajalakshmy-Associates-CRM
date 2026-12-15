@@ -367,13 +367,19 @@ export const FollowUpReminderModal = () => {
       }
       addLoginUpdate(login.id, form.updateNote.trim());
     } else if (actionType === 'disburse') {
-      if (!form.bankName?.trim() || !String(form.loanAmount || '').trim() || !form.loanType?.trim()) {
+      const cleanAmt = String(form.loanAmount || '').replace(/,/g, '').trim();
+      const numericAmt = Number(cleanAmt);
+      if (!form.bankName?.trim() || !cleanAmt || !form.loanType?.trim()) {
         showToast('Please enter Bank Name, Disbursed Amount, and Loan Type', 'error');
+        return;
+      }
+      if (!/^\d+$/.test(cleanAmt) || !Number.isFinite(numericAmt) || numericAmt <= 0 || cleanAmt.length > 10) {
+        showToast('Please enter a valid positive Disbursed Amount (numbers only, max 10 digits)', 'error');
         return;
       }
       disburseLogin(login.id, {
         bankName: form.bankName.trim(),
-        loanAmount: String(form.loanAmount).trim(),
+        loanAmount: cleanAmt,
         loanType: form.loanType.trim(),
         interestRate: (form.interestRate || '').trim(),
         disbursementDate: form.disbursementDate || todayIsoStr,
@@ -628,8 +634,10 @@ export const FollowUpReminderModal = () => {
                                     </label>
                                     <input
                                       type="text"
+                                      inputMode="numeric"
+                                      maxLength={10}
                                       value={form.loanAmount || ''}
-                                      onChange={(e) => updateLoginFormField(b.id, 'loanAmount', e.target.value)}
+                                      onChange={(e) => updateLoginFormField(b.id, 'loanAmount', e.target.value.replace(/\D/g, '').slice(0, 10))}
                                       className="w-full text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 focus:outline-none focus:border-burgundy-800"
                                     />
                                   </div>
