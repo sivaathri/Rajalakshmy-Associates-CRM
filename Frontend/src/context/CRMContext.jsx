@@ -652,21 +652,6 @@ export const CRMProvider = ({ children }) => {
         if (regRes && regRes.success && Array.isArray(regRes.data)) {
           setResignations(regRes.data);
         }
-      } else if (path.startsWith('/reports')) {
-        const [custRes, callsRes, actRes, loginsRes, perfRes, usersRes] = await Promise.all([
-          api.customers.getAll().catch(() => null),
-          api.telecalling.getAllCalls().catch(() => null),
-          api.dailyActivities.getAll().catch(() => null),
-          api.bankLogins.getAll().catch(() => null),
-          api.performance.getAll().catch(() => null),
-          api.users.getAll().catch(() => null)
-        ]);
-        if (custRes && custRes.success && Array.isArray(custRes.data)) setCustomers(ensureUniqueCustomerIds(custRes.data));
-        if (callsRes && callsRes.success && Array.isArray(callsRes.data)) setCalls(callsRes.data);
-        if (actRes && actRes.success && Array.isArray(actRes.data)) setActivities(actRes.data);
-        if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) setBankLogins(loginsRes.data);
-        if (perfRes && perfRes.success && Array.isArray(perfRes.data)) setPerformanceCases(perfRes.data.map(normalizePerformanceCase));
-        if (usersRes && usersRes.success && Array.isArray(usersRes.data)) setEmployees(usersRes.data.map(normalizeRecordContacts));
       } else if (path.startsWith('/dashboard') || path === '/' || path === '') {
         // Dashboard & Sidebar hydration: attendance, customers, telecalls, activities, bank logins, performance, leaves, advances, regularizations & holidays
         const [attRes, custRes, holRes, loginsRes, callsRes, actRes, perfRes, levRes, advRes, regRes] = await Promise.all([

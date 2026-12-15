@@ -24,7 +24,6 @@ import { AttendancePage } from './pages/AttendancePage';
 import { BankLoginPage } from './pages/BankLoginPage';
 import { AssignLeadsPage } from './pages/AssignLeadsPage';
 import { StatementPage } from './pages/StatementPage';
-import { ReportsPage } from './pages/ReportsPage';
 import { UserManagementPage } from './pages/UserManagementPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { NotificationsPage } from './pages/NotificationsPage';
@@ -84,7 +83,6 @@ const ProtectedLayout = ({ children, requiredRoute }) => {
     if (path.startsWith('/advance-requests')) return 'Employee Advance Amount Requests & Approvals';
     if (path.startsWith('/advance')) return 'Employee Advance Amount';
     if (path.startsWith('/approve-leaves')) return 'Employee Leave Approvals & Requisitions';
-    if (path.startsWith('/reports')) return 'Intelligence Reports & Leaderboards';
     if (path.startsWith('/users') || path.startsWith('/user-management')) return 'User Management & Personnel Directory';
     if (path.startsWith('/settings')) return 'Settings';
     return 'Rajalakshmy Associates CRM';
@@ -298,15 +296,6 @@ export function App() {
               element={
                 <ProtectedLayout requiredRoute="advance">
                   <AdvanceAmountPage />
-                </ProtectedLayout>
-              }
-            />
-
-            <Route
-              path="/reports"
-              element={
-                <ProtectedLayout requiredRoute="reports">
-                  <ReportsPage />
                 </ProtectedLayout>
               }
             />
