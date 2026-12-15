@@ -629,7 +629,7 @@ export const DashboardPage = () => {
           link: '/telecalling',
           state: {
             activeTab: 'history',
-            reportDateRange: dateFilter === 'today' ? 'today' : (dateFilter === 'custom' ? 'range' : 'this-month'),
+            reportDateRange: dateFilter === 'today' ? 'today' : (dateFilter === 'custom' ? 'range' : 'all'),
             customStartDate,
             customEndDate,
             selectedOutcomeFilter: 'All'

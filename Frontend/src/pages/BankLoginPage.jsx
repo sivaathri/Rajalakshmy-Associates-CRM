@@ -135,6 +135,8 @@ export const BankLoginPage = () => {
     params: {
       grouped: '1',
       routineTab,
+      onlyDueReminders: onlyDueReminders ? '1' : undefined,
+      executiveFilter: executiveFilter !== 'All' ? executiveFilter : undefined,
       status: statusFilter !== 'All' ? statusFilter : undefined,
       bank: bankFilter !== 'All' ? bankFilter : undefined,
       dateFilter: dateRangeType !== 'all' ? (dateRangeType === 'week' ? '7days' : dateRangeType) : undefined,
@@ -1405,7 +1407,7 @@ export const BankLoginPage = () => {
                 <th className="px-4 py-3 text-center">Actions</th>
               </tr>
             </thead>
-            {groupedCustomerLogins.length === 0 ? (
+            {paginatedCustomerRecords.length === 0 ? (
               <tbody className="divide-y divide-slate-100">
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-slate-400">

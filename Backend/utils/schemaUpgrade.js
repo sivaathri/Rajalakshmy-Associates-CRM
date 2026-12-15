@@ -116,6 +116,10 @@ async function ensureSchemaUpgrades() {
     await ensureColumn(dbName, 'assign_leads', 'originalRmRole', 'VARCHAR(50) NULL');
     await ensureColumn(dbName, 'assign_leads', 'actionedBy', 'VARCHAR(50) NULL');
     await ensureColumn(dbName, 'assign_leads', 'actionedByName', 'VARCHAR(150) NULL');
+    await ensureColumn(dbName, 'assign_leads', 'docCollectedBy', 'VARCHAR(150) NULL');
+    await ensureColumn(dbName, 'assign_leads', 'docCollectedById', 'VARCHAR(50) NULL');
+    await ensureColumn(dbName, 'assign_leads', 'docCollectedAt', 'VARCHAR(50) NULL');
+    await ensureColumn(dbName, 'assign_leads', 'docCollectionCompletionNote', 'TEXT NULL');
 
     // 3b. Ensure users table has dob and address columns for Settings profile persistence
     await ensureColumn(dbName, 'users', 'dob', 'VARCHAR(50) NULL');

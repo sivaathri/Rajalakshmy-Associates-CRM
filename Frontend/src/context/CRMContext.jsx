@@ -1716,39 +1716,54 @@ export const CRMProvider = ({ children }) => {
   };
 
   const deleteEmployee = async (id) => {
-    if (!checkCanEditOrDelete('delete staff accounts')) return false;
+    if (String(currentUser?.role || '').toLowerCase() !== 'admin') {
+      showToast('Access Denied: Only Admin can delete staff accounts.', 'error');
+      return false;
+    }
     if (id === 'admin' || id === currentUser?.id) {
       showToast('Cannot delete primary Admin or your active account', 'error');
       return false;
     }
+    const previousEmployees = employees;
     setEmployees(prev => prev.filter(e => e.id !== id));
     try {
-      await api.users.delete(id);
+      const res = await api.users.delete(id);
+      if (res && res.success === false) {
+        throw new Error(res.message || 'Failed to delete user');
+      }
+      showToast(`User ${id} removed from system`, 'info');
+      return true;
     } catch (err) {
-      console.warn('[CRM Context] Failed to delete user from MySQL:', err.message);
+      setEmployees(previousEmployees);
+      showToast(err?.message || 'Failed to delete user from database', 'error');
+      return false;
     }
-    showToast(`User ${id} removed from system`, 'info');
-    return true;
   };
 
   const toggleEmployeeStatus = async (id) => {
+    if (String(currentUser?.role || '').toLowerCase() !== 'admin') {
+      showToast('Access Denied: Only Admin can change account status.', 'error');
+      return false;
+    }
     if (id === 'admin' || id === currentUser?.id) {
       showToast('Cannot deactivate primary Admin or your active account', 'error');
-      return;
+      return false;
     }
     const target = employees.find(e => e.id === id);
-    const nextStatus = target?.status === 'Active' ? 'Inactive' : 'Active';
-    setEmployees(prev => prev.map(e => {
-      if (e.id === id) {
-        showToast(`User ${e.name} account is now ${nextStatus}`, 'info');
-        return { ...e, status: nextStatus };
-      }
-      return e;
-    }));
+    const previousStatus = target?.status || 'Active';
+    const nextStatus = previousStatus === 'Active' ? 'Inactive' : 'Active';
+    setEmployees(prev => prev.map(e => (e.id === id ? { ...e, status: nextStatus } : e)));
     try {
-      await api.users.update(id, { status: nextStatus });
+      const res = await api.users.update(id, { status: nextStatus });
+      if (res && res.success === false) {
+        throw new Error(res.message || 'Failed to update user status');
+      }
+      showToast(`User ${target?.name || id} account is now ${nextStatus}`, 'info');
+      return true;
     } catch (err) {
-      console.warn('[CRM Context] Failed to update user status in MySQL:', err.message);
+      setEmployees(prev => prev.map(e => (e.id === id ? { ...e, status: previousStatus } : e)));
+      showToast(err?.message || 'Failed to update user status in database', 'error');
+      return false;
     }
   };
 
@@ -1770,7 +1785,7 @@ export const CRMProvider = ({ children }) => {
     if (!customer) return;
 
     const now = new Date();
-    const callDate = now.toISOString().split('T')[0];
+    const callDate = getISTDateISO(now.getTime());
     const callTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     const actionUser = currentUser || { id: 'admin', name: 'Admin', role: 'Admin' };
     const isPositiveLead = outcome === 'OK' || outcome === 'Field Visit';
@@ -2655,11 +2670,12 @@ export const CRMProvider = ({ children }) => {
   // Date format strictly: DD-MM-YYYY
   const punchIn = async () => {
     if (!currentUser) return { success: false, message: 'Please log in to punch attendance' };
-    if (new Date().getDay() === 0) {
+    const nowMs = Date.now();
+    const todayIso = getISTDateISO(nowMs);
+    if (isSundayDate(todayIso)) {
       showToast('Today is Sunday (Weekly Holiday). Attendance punch is not required.', 'info');
       return { success: false, message: 'Today is Sunday (Weekly Holiday).' };
     }
-    const todayIso = new Date().toISOString().split('T')[0];
     const todayHoliday = getHolidayForDate(todayIso, holidays);
     if (todayHoliday) {
       showToast(`Today is a company holiday: ${todayHoliday.name}. Attendance punch is not required.`, 'info');
@@ -2669,8 +2685,6 @@ export const CRMProvider = ({ children }) => {
       showToast('Admin accounts are exempted from attendance in-punch.', 'info');
       return { success: false, message: 'Admin accounts are exempted from attendance in-punch.' };
     }
-
-    const nowMs = Date.now();
     const todayDate = getISTDateDDMMYYYY(nowMs); // Strictly IST (UTC+05:30) DD-MM-YYYY
     const nowTime = formatISTTime(nowMs, false);
 
@@ -3003,6 +3017,7 @@ export const CRMProvider = ({ children }) => {
         employeeRole: currentUser.role,
         missedDate,
         formattedDate,
+        expectedInTime: newRegularization.expectedInTime,
         reason: newRegularization.reason,
         remarks: newRegularization.remarks,
         requestedAt: nowIso
@@ -3562,9 +3577,15 @@ export const CRMProvider = ({ children }) => {
             status: 'Converted to Login'
           }).catch(() => {});
         }
+      } else {
+        setBankLogins(prev => prev.filter(b => b.id !== tempLoginId));
+        showToast(res?.message || 'Failed to save bank login to database.', 'error');
+        return null;
       }
     } catch (err) {
-      console.warn('[CRM Context] Failed to persist bank login to MySQL:', err.message);
+      setBankLogins(prev => prev.filter(b => b.id !== tempLoginId));
+      showToast(err?.message || 'Failed to save bank login to database.', 'error');
+      return null;
     }
 
     if (!loginData._skipAudit) {
@@ -3764,31 +3785,40 @@ export const CRMProvider = ({ children }) => {
     const existingLead = leads.find(l => l.id === leadId);
     if (!existingLead) return;
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getISTDateISO();
     const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     const resolvedStatus = nextStatus || 'Documents Collected';
     const resolvedNote = note || existingLead.docCollectionCompletionNote || existingLead.docCollectionNote || '';
+    const collectorName = currentUser?.name || 'Staff';
+    const collectorId = currentUser?.id || '';
 
     setLeads(prev => prev.map(l => l.id === leadId ? {
       ...l,
       docCollectionStatus: resolvedStatus,
-      docCollectedBy: currentUser?.name || 'Staff',
-      docCollectedById: currentUser?.id || '',
+      docCollectedBy: collectorName,
+      docCollectedById: collectorId,
       docCollectedAt: todayStr,
       docCollectionNote: resolvedNote,
       docCollectionCompletionNote: resolvedNote
     } : l));
 
     const cleanMob = getClean10Digits(existingLead.mobile);
+    const matchedCustomer = (customers || []).find(c =>
+      (existingLead.sourceCustomerId && c.id === existingLead.sourceCustomerId) ||
+      (existingLead.databaseId && (c.id === existingLead.databaseId || c.databaseId === existingLead.databaseId)) ||
+      (existingLead.customerId && (c.id === existingLead.customerId || c.customerId === existingLead.customerId)) ||
+      (cleanMob && getClean10Digits(c.mobile) === cleanMob)
+    );
     setCustomers(prev => prev.map(c => {
       const matches =
         (existingLead.sourceCustomerId && c.id === existingLead.sourceCustomerId) ||
+        (existingLead.databaseId && (c.id === existingLead.databaseId || c.databaseId === existingLead.databaseId)) ||
         (existingLead.customerId && (c.id === existingLead.customerId || c.customerId === existingLead.customerId)) ||
         (cleanMob && getClean10Digits(c.mobile) === cleanMob);
       return matches ? {
         ...c,
         docCollectionStatus: resolvedStatus,
-        docCollectedBy: currentUser?.name || 'Staff',
+        docCollectedBy: collectorName,
         docCollectedAt: todayStr,
         docCollectionCompletionNote: resolvedNote
       } : c;
@@ -3805,22 +3835,31 @@ export const CRMProvider = ({ children }) => {
       toStatus: resolvedStatus,
       date: todayStr,
       time: timeStr,
-      actorId: currentUser?.id || '',
-      actorName: currentUser?.name || 'Staff',
+      actorId: collectorId,
+      actorName: collectorName,
       actorRole: currentUser?.role || '',
       details: note || `Marked as ${resolvedStatus}`
     });
 
     try {
-      const res = await api.leads.update(leadId, {
+      const leadUpdatePromise = api.leads.update(leadId, {
         docCollectionStatus: resolvedStatus,
-        docCollectionNote: resolvedNote
+        docCollectionNote: resolvedNote,
+        docCollectedBy: collectorName,
+        docCollectedById: collectorId,
+        docCollectedAt: todayStr,
+        docCollectionCompletionNote: resolvedNote
       });
+      const targetCustId = matchedCustomer?.id || existingLead.customerId || existingLead.databaseId || existingLead.sourceCustomerId;
+      const custUpdatePromise = targetCustId
+        ? api.customers.update(targetCustId, { docCollectionStatus: resolvedStatus }).catch(() => null)
+        : Promise.resolve(null);
+      const [res] = await Promise.all([leadUpdatePromise, custUpdatePromise]);
       if (res && res.success && res.data) {
         setLeads(prev => prev.map(l => l.id === leadId ? {
           ...l,
           ...res.data,
-          docCollectionCompletionNote: res.data.docCollectionNote || resolvedNote
+          docCollectionCompletionNote: res.data.docCollectionCompletionNote || res.data.docCollectionNote || resolvedNote
         } : l));
       }
       showToast(`Document collection response saved (${resolvedStatus})!`, 'success');
@@ -3830,10 +3869,11 @@ export const CRMProvider = ({ children }) => {
   };
 
   // Add 2-Day Update / Note (Req 4: remind every 2 days for do next or wt today update)
-  const addLoginUpdate = (loginId, updateNote) => {
+  const addLoginUpdate = async (loginId, updateNote) => {
     const todayStr = getISTDateISO();
     const nextDate = addTwoDays(todayStr);
     const login = bankLogins.find(l => l.id === loginId || l.loginId === loginId);
+    const prevLogin = login ? { ...login } : null;
 
     const newUpdate = {
       id: `UPD-${((login?.updates?.length || 0) + 1)}`,
@@ -3855,11 +3895,22 @@ export const CRMProvider = ({ children }) => {
       return l;
     }));
 
-    api.bankLogins.update(login?.id || loginId, {
-      lastUpdateDate: todayStr,
-      nextFollowUpDate: nextDate,
-      updates: nextUpdates
-    }).catch(() => {});
+    try {
+      const res = await api.bankLogins.update(login?.id || loginId, {
+        lastUpdateDate: todayStr,
+        nextFollowUpDate: nextDate,
+        updates: nextUpdates
+      });
+      if (!res || res.success === false) {
+        throw new Error(res?.message || 'Failed to save bank update');
+      }
+    } catch (err) {
+      if (prevLogin) {
+        setBankLogins(prev => prev.map(l => (l.id === loginId || l.loginId === loginId ? prevLogin : l)));
+      }
+      showToast(err?.message || 'Failed to save update to database.', 'error');
+      return false;
+    }
 
     if (login) {
       recordLifecycleEvent({
@@ -3880,15 +3931,17 @@ export const CRMProvider = ({ children }) => {
     }
 
     showToast(`Update saved! Next follow-up reminder scheduled for ${nextDate}`, 'success');
+    return true;
   };
 
   // Disburse Login (Req 5: convert to Disposement with bank name, loan amount, type of loan)
-  const disburseLogin = (loginId, { bankName, loanAmount, loanType, interestRate = '', disbursementDate, remarks = '' }) => {
+  const disburseLogin = async (loginId, { bankName, loanAmount, loanType, interestRate = '', disbursementDate, remarks = '' }) => {
     const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
+    const todayStr = getISTDateISO();
     const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     const login = bankLogins.find(l => l.id === loginId || l.loginId === loginId);
-    if (!login) return;
+    if (!login) return false;
+    const prevLogin = { ...login };
 
     const resolvedInterestRate = (interestRate || login.interestRate || '').trim();
     const disburseData = {
@@ -3936,13 +3989,22 @@ export const CRMProvider = ({ children }) => {
       return l;
     }));
 
-    api.bankLogins.update(login.id || loginId, {
-      status: 'Disbursed',
-      interestRate: resolvedInterestRate || login.interestRate || '',
-      lastUpdateDate: todayStr,
-      disbursementDetails: disburseData,
-      updates: nextUpdates
-    }).catch(() => {});
+    try {
+      const res = await api.bankLogins.update(login.id || loginId, {
+        status: 'Disbursed',
+        interestRate: resolvedInterestRate || login.interestRate || '',
+        lastUpdateDate: todayStr,
+        disbursementDetails: disburseData,
+        updates: nextUpdates
+      });
+      if (!res || res.success === false) {
+        throw new Error(res?.message || 'Failed to save disbursement');
+      }
+    } catch (err) {
+      setBankLogins(prev => prev.map(l => (l.id === loginId || l.loginId === loginId ? prevLogin : l)));
+      showToast(err?.message || 'Failed to save disbursement to database.', 'error');
+      return false;
+    }
 
     recordLifecycleEvent({
       mobile: login.mobile,
@@ -3973,14 +4035,16 @@ export const CRMProvider = ({ children }) => {
     });
 
     showToast(`Login #${loginId} converted to Disbursement (${displayAmt})!`, 'success');
+    return true;
   };
 
   // Reject Login (Req 5: if reject enter remarks)
-  const rejectLogin = (loginId, { remarks }) => {
+  const rejectLogin = async (loginId, { remarks }) => {
     const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
+    const todayStr = getISTDateISO();
     const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     const login = bankLogins.find(l => l.id === loginId || l.loginId === loginId);
+    const prevLogin = login ? { ...login } : null;
 
     const rejectUpdate = {
       id: `UPD-${((login?.updates?.length || 0) + 1)}`,
@@ -4008,17 +4072,28 @@ export const CRMProvider = ({ children }) => {
       return l;
     }));
 
-    api.bankLogins.update(login?.id || loginId, {
-      status: 'Rejected',
-      lastUpdateDate: todayStr,
-      rejectionRemarks: remarks,
-      rejectedById: currentUser?.id || 'admin',
-      rejectedByName: currentUser?.name || 'RM',
-      rejectedByRole: currentUser?.role || 'RM',
-      rejectedDate: todayStr,
-      rejectedTime: timeStr,
-      updates: nextUpdates
-    }).catch(() => {});
+    try {
+      const res = await api.bankLogins.update(login?.id || loginId, {
+        status: 'Rejected',
+        lastUpdateDate: todayStr,
+        rejectionRemarks: remarks,
+        rejectedById: currentUser?.id || 'admin',
+        rejectedByName: currentUser?.name || 'RM',
+        rejectedByRole: currentUser?.role || 'RM',
+        rejectedDate: todayStr,
+        rejectedTime: timeStr,
+        updates: nextUpdates
+      });
+      if (!res || res.success === false) {
+        throw new Error(res?.message || 'Failed to reject bank login');
+      }
+    } catch (err) {
+      if (prevLogin) {
+        setBankLogins(prev => prev.map(l => (l.id === loginId || l.loginId === loginId ? prevLogin : l)));
+      }
+      showToast(err?.message || 'Failed to save rejection to database.', 'error');
+      return false;
+    }
 
     if (login) {
       recordLifecycleEvent({
@@ -4043,6 +4118,7 @@ export const CRMProvider = ({ children }) => {
     }
 
     showToast(`Login #${loginId} marked as Rejected. Remarks logged.`, 'info');
+    return true;
   };
 
   const updateBankLogin = async (loginId, updates) => {

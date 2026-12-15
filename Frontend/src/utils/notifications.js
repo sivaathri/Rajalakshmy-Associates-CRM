@@ -305,14 +305,25 @@ export const getNotificationNavState = (item) => {
   if (!item) return undefined;
   if (item.state) return item.state;
   const cat = String(item.category || '').toLowerCase();
+  const notifId = String(item.notifKey || item.id || '').toLowerCase();
+  const titleLower = String(item.title || '').toLowerCase();
+  const linkLower = String(item.link || '').toLowerCase();
   if (cat.includes('leave')) {
     return { activeTab: 'leaves', activeSubTab: 'leaves' };
   }
   if (cat.includes('regularization')) {
     return { activeTab: 'leaves', activeSubTab: 'regularizations' };
   }
-  if (cat.includes('bank routine')) {
+  if (
+    cat.includes('bank routine') ||
+    (cat.includes('bank file') && (notifId.startsWith('notif-2day-') || titleLower.includes('2-day')))
+  ) {
     return { routineTab: 'due' };
+  }
+  if (
+    (cat.includes('assign lead') && (notifId.startsWith('notif-doc-collected-') || linkLower.includes('/telecalling')))
+  ) {
+    return { activeTab: 'queue', queueFilter: 'assigned-flow' };
   }
   if (cat.includes('telecalling')) {
     return { activeTab: 'queue', queueFilter: 'reminders' };

@@ -63,15 +63,24 @@ export const AdvanceAmountPage = () => {
     setShowModal(false);
   };
 
+  const hasPendingAdvance = useMemo(
+    () => (advanceAmounts || []).some(a => a.employeeId === currentUser?.id && a.status === 'Pending Approval'),
+    [advanceAmounts, currentUser?.id]
+  );
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (hasPendingAdvance) {
+      showToast?.('You already have an advance request pending approval.', 'error');
+      return;
+    }
     if (!requestedAmount || !reason.trim()) {
       showToast?.('Please fill all fields', 'error');
       return;
     }
     const parsedAmt = Number(requestedAmount);
-    if (!Number.isFinite(parsedAmt) || parsedAmt <= 0) {
-      showToast?.('Advance amount must be greater than ₹0', 'error');
+    if (!Number.isFinite(parsedAmt) || parsedAmt <= 0 || parsedAmt > 10000000) {
+      showToast?.('Advance amount must be between ₹1 and ₹1,00,00,000', 'error');
       return;
     }
     const saved = await submitAdvance({
@@ -570,6 +579,7 @@ export const AdvanceAmountPage = () => {
                 <input
                   type="number"
                   min="1"
+                  max="10000000"
                   required
                   placeholder="e.g. 25000"
                   value={requestedAmount}

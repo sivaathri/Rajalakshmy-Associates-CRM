@@ -287,6 +287,10 @@ CREATE TABLE IF NOT EXISTS `assign_leads` (
   `originalRmRole` varchar(50) DEFAULT NULL,
   `actionedBy` varchar(50) DEFAULT NULL,
   `actionedByName` varchar(150) DEFAULT NULL,
+  `docCollectedBy` varchar(150) DEFAULT NULL,
+  `docCollectedById` varchar(50) DEFAULT NULL,
+  `docCollectedAt` varchar(50) DEFAULT NULL,
+  `docCollectionCompletionNote` text DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_assign_leads_mobile10` (`mobile10`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

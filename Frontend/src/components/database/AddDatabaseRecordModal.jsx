@@ -118,7 +118,7 @@ export const AddDatabaseRecordModal = ({
     : null;
   const existingRecord = localMatch || remoteMatch;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const errors = {};
 
@@ -168,7 +168,7 @@ export const AddDatabaseRecordModal = ({
 
     const formattedMobile = `+91 ${cleanEnteredMobile}`;
 
-    addCustomer({
+    const saved = await addCustomer({
       name: customerType === 'known' ? (name.trim() || 'Contact Lead') : 'Unknown / Lead',
       mobile: formattedMobile,
       business: business.trim() || 'General Business',
@@ -186,6 +186,8 @@ export const AddDatabaseRecordModal = ({
       documents: [],
       services: []
     });
+
+    if (!saved) return;
 
     showToast(`Record added to ${databaseType.toUpperCase()} Database (${customerType})!`, 'success');
 

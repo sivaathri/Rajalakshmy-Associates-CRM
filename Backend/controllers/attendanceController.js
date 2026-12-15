@@ -1,5 +1,6 @@
 const attendanceModel = require('../models/attendanceModel');
 const notificationModel = require('../models/notificationModel');
+const { query } = require('../config/db');
 const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
@@ -82,18 +83,28 @@ const attendanceController = {
 
       // Check if Sunday (Sundays are always holidays) using explicit calendar day
       let isSunday = false;
+      let targetIsoDate = '';
       if (/^\d{2}-\d{2}-\d{4}$/.test(targetDate)) {
         const [d, m, y] = targetDate.split('-').map(Number);
         isSunday = new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0;
+        targetIsoDate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       } else if (/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
         const [y, m, d] = targetDate.split('-').map(Number);
         isSunday = new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0;
+        targetIsoDate = targetDate;
       } else {
         const dObj = new Date(targetDate);
         isSunday = !isNaN(dObj.getTime()) && dObj.getDay() === 0;
+        if (!isNaN(dObj.getTime())) targetIsoDate = dObj.toISOString().slice(0, 10);
       }
       if (isSunday) {
         return res.status(400).json({ success: false, message: 'Sunday is a weekly holiday. No punch in required.' });
+      }
+      if (targetIsoDate) {
+        const holidayRows = await query(`SELECT name FROM holidays WHERE date = ? LIMIT 1`, [targetIsoDate]).catch(() => []);
+        if (holidayRows && holidayRows.length > 0) {
+          return res.status(400).json({ success: false, message: `Today is a company holiday (${holidayRows[0].name}). No punch in required.` });
+        }
       }
 
       const record = await attendanceModel.punchIn({

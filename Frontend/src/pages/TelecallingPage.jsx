@@ -238,10 +238,11 @@ export const TelecallingPage = () => {
   const isContactActedByCurrentUser = (c) => {
     if (isAdminOrOps) return true;
     const uid = currentUser?.id;
+    const actedInHistory = Array.isArray(c.actedByIds) && c.actedByIds.includes(uid);
     return (
       c.actionedBy === uid ||
       c.assignedTo === uid ||
-      (['Not Attend', 'No Need'].includes(c.callingStatus) && c.lastActionedBy === uid)
+      (['Not Attend', 'No Need'].includes(c.callingStatus) && (c.lastActionedBy === uid || actedInHistory))
     );
   };
 
@@ -398,7 +399,7 @@ export const TelecallingPage = () => {
         if (queueOutcomeFilter === 'No Need' && c.callingStatus !== 'No Need') return false;
       } else if (queueFilter === 'completed') {
         if (!['OK', 'Not Attend', 'No Need', 'Field Visit'].includes(c.callingStatus)) return false;
-        const actedByMe = c.actionedBy === currentUser?.id || (['Not Attend', 'No Need'].includes(c.callingStatus) && c.lastActionedBy === currentUser?.id);
+        const actedByMe = isContactActedByCurrentUser(c);
         if (currentUser?.role === 'RM' && !actedByMe) return false;
       } else {
         // 'reminders' (default in Assigned Queue)
@@ -495,8 +496,16 @@ export const TelecallingPage = () => {
     }
   }, [selectedDb, selectedType]);
 
+  const pendingCallContactRef = React.useRef(null);
+
   // Release selection if user switches accounts, leaves Focused tab, or changes DB/classification
   useEffect(() => {
+    if (pendingCallContactRef.current) {
+      const target = pendingCallContactRef.current;
+      pendingCallContactRef.current = null;
+      selectContactForCall(target);
+      return;
+    }
     setSelectedContactId(null);
     releaseCallLock();
   }, [currentUser?.id, selectedDb, selectedType]);
@@ -595,7 +604,7 @@ export const TelecallingPage = () => {
 
   // Filtered Call History for Reports
   const filteredCalls = useMemo(() => {
-    const todayIso = new Date().toISOString().split('T')[0];
+    const todayIso = getISTDateISO();
     const currentMonthPrefix = todayIso.slice(0, 7);
     return calls.filter(call => {
       const empId = call.callerId || call.employeeId;
@@ -733,7 +742,7 @@ export const TelecallingPage = () => {
   const todayCallsCount = calls.filter(c => {
     const cDate = c.callDate || (c.calledAt ? String(c.calledAt).slice(0, 10) : '');
     const empId = c.callerId || c.employeeId;
-    const isToday = cDate === new Date().toISOString().split('T')[0];
+    const isToday = cDate === getISTDateISO();
     return currentUser?.role === 'RM' ? (isToday && empId === currentUser.id) : isToday;
   }).length;
 
@@ -2128,9 +2137,11 @@ export const TelecallingPage = () => {
                           <td className="px-4 py-3 text-right">
                             <button
                               onClick={() => {
+                                pendingCallContactRef.current = item;
                                 setSelectedDb(item.databaseType || 'new');
                                 setSelectedType(item.customerType || 'known');
                                 setActiveTab('focused');
+                                selectContactForCall(item);
                               }}
                               className="inline-flex items-center gap-1.5 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition"
                               title="Go to focused calling for this lead"
@@ -2262,6 +2273,7 @@ export const TelecallingPage = () => {
                       onChange={(e) => setReportDateRange(e.target.value)}
                       className="w-full h-9 text-xs rounded-xl border border-slate-300 px-3 bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-burgundy-800"
                     >
+                      <option value="all">All Time</option>
                       <option value="today">Today's Telecalls</option>
                       <option value="this-month">
                         This Month ({new Date(`${getISTDateISO()}T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })})
@@ -2360,7 +2372,14 @@ export const TelecallingPage = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {paginatedHistory.map((c, idx) => {
+                  {paginatedHistory.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-10 text-center text-xs text-slate-400 italic">
+                        No call logs found matching the selected filters.
+                      </td>
+                    </tr>
+                  ) : (
+                  paginatedHistory.map((c, idx) => {
                     const slNo = (historyPage - 1) * itemsPerPage + idx + 1;
                     return (
                       <tr key={c.id} className="hover:bg-[#FAF6EF]/60 transition">
@@ -2391,7 +2410,8 @@ export const TelecallingPage = () => {
                       </td>
                     </tr>
                     );
-                  })}
+                  })
+                  )}
                 </tbody>
               </table>
             </div>

@@ -48,8 +48,20 @@ const advanceController = {
       if (!req.user?.id) {
         return res.status(401).json({ success: false, message: 'Authentication required' });
       }
+      const amt = Number(req.body?.requestedAmount);
+      if (!Number.isFinite(amt) || amt <= 0 || amt > 10000000) {
+        return res.status(400).json({ success: false, message: 'Advance amount must be between ₹1 and ₹1,00,00,000.' });
+      }
+      const pending = await query(
+        `SELECT id FROM advance_amounts WHERE employeeId = ? AND status = 'Pending Approval' LIMIT 1`,
+        [req.user.id]
+      );
+      if (pending && pending.length > 0) {
+        return res.status(400).json({ success: false, message: 'You already have an advance request pending approval.' });
+      }
       const item = await advanceModel.create({
         ...req.body,
+        requestedAmount: Math.round(amt * 100) / 100,
         employeeId: req.user.id,
         employeeName: req.user.name,
         employeeRole: req.user.role

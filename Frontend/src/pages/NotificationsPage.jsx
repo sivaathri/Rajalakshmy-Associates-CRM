@@ -121,8 +121,12 @@ export const NotificationsPage = () => {
     return allNotifications.filter(item => {
       const isRead = isItemRead(item);
       if (filterType === 'unread' && isRead) return false;
-      if (filterType !== 'all' && filterType !== 'unread' && item.category !== filterType) {
-        return false;
+      if (filterType !== 'all' && filterType !== 'unread') {
+        if (filterType === 'Performance') {
+          if (item.category !== 'Performance' && item.category !== 'Case Approval') return false;
+        } else if (item.category !== filterType) {
+          return false;
+        }
       }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -212,9 +216,9 @@ export const NotificationsPage = () => {
                   { id: 'Missing Documents', label: 'Missing Documents' }
                 ]
               : []),
-            ...(['admin', 'ops', 'operations', 'manager'].includes(String(currentUser?.role || '').toLowerCase())
-              ? [{ id: 'Advance Request', label: 'Advance Requests' }]
-              : []),
+            { id: 'Advance Request', label: 'Advance Requests' },
+            { id: 'Performance', label: 'Performance' },
+            { id: 'Resignation', label: 'Resignations' },
             { id: 'Telecalling', label: 'Call Reminders' },
             ...(!['admin', 'ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase())
               ? [{ id: 'Assign Lead', label: 'Assign Leads' }]

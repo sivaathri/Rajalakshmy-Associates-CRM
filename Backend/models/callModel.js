@@ -1,10 +1,20 @@
 const { query } = require('../config/db');
 const { getNextSequentialId, clean10Digits } = require('../utils/idGenerator');
 
+const toISTDateStr = (val) => {
+  if (!val) return '';
+  const s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const parsed = new Date(s);
+  if (Number.isNaN(parsed.getTime())) return s.slice(0, 10);
+  const w = new Date(parsed.getTime() + 5.5 * 60 * 60 * 1000);
+  return `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+};
+
 const normalizeCallRow = (row) => {
   if (!row) return row;
   const calledAtStr = row.calledAt || row.createdAt || '';
-  const callDate = calledAtStr ? String(calledAtStr).slice(0, 10) : '';
+  const callDate = toISTDateStr(calledAtStr);
   return {
     ...row,
     employeeId: row.callerId || row.employeeId || '',
@@ -93,7 +103,7 @@ const callModel = {
 
     // Update callingStatus / reminders on old_database (and customers if already logged in)
     if (call.outcome && (resolvedDatabaseId || resolvedCustomerId)) {
-      const callDateStr = call.calledAt ? String(call.calledAt).slice(0, 10) : new Date().toISOString().slice(0, 10);
+      const callDateStr = call.callDate || toISTDateStr(call.calledAt || new Date().toISOString());
       if (resolvedCustomerId) {
         await query(
           `UPDATE customers SET callingStatus = ?, lastCallDate = ?, nextCallDate = ?, reminderRemark = ?, reminderDate = ?, reminderTime = ? WHERE id = ? OR customerId = ?`,

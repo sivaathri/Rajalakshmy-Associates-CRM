@@ -101,7 +101,10 @@ const customerController = {
         customers = customers.filter(c =>
           c.actionedBy === assignedOrActedBy ||
           c.assignedTo === assignedOrActedBy ||
-          (['Not Attend', 'No Need'].includes(c.callingStatus) && c.lastActionedBy === assignedOrActedBy)
+          (['Not Attend', 'No Need'].includes(c.callingStatus) && (
+            c.lastActionedBy === assignedOrActedBy ||
+            (Array.isArray(c.actedByIds) && c.actedByIds.includes(assignedOrActedBy))
+          ))
         );
       }
       if (callingStatus && callingStatus !== 'All') {

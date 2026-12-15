@@ -579,8 +579,10 @@ export const UserManagementPage = () => {
       if (formData.password && formData.password.trim()) {
         updatePayload.password = formData.password.trim();
       }
-      await updateEmployee(editingUserId, updatePayload);
-      setIsModalOpen(false);
+      const ok = await updateEmployee(editingUserId, updatePayload);
+      if (ok) {
+        setIsModalOpen(false);
+      }
     } else {
       const res = await addEmployee({
         id: formData.id.trim().toUpperCase(),
@@ -1467,18 +1469,32 @@ export const UserManagementPage = () => {
 
                           {/* Status */}
                           <td className="px-4 py-3">
-                            <button
-                              type="button"
-                              onClick={() => toggleEmployeeStatus(emp.id)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold transition ${
-                                emp.status === 'Active'
-                                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
-                                  : 'bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100'
-                              }`}
-                            >
-                              {emp.status === 'Active' ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-rose-600" />}
-                              <span>{emp.status || 'Active'}</span>
-                            </button>
+                            {isAdmin ? (
+                              <button
+                                type="button"
+                                onClick={() => toggleEmployeeStatus(emp.id)}
+                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold transition cursor-pointer ${
+                                  emp.status === 'Active'
+                                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+                                    : 'bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100'
+                                }`}
+                                title="Toggle Active/Inactive status"
+                              >
+                                {emp.status === 'Active' ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-rose-600" />}
+                                <span>{emp.status || 'Active'}</span>
+                              </button>
+                            ) : (
+                              <span
+                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                  emp.status === 'Active'
+                                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                    : 'bg-rose-50 text-rose-800 border border-rose-200'
+                                }`}
+                              >
+                                {emp.status === 'Active' ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-rose-600" />}
+                                <span>{emp.status || 'Active'}</span>
+                              </span>
+                            )}
                           </td>
 
                           {/* Actions */}
@@ -1498,14 +1514,14 @@ export const UserManagementPage = () => {
                                 <Activity className="w-3.5 h-3.5" />
                               </button>
 
-                              {/* Edit & Delete (Admin & Ops Only) */}
-                              {canEditOrDelete && (
+                              {/* Edit & Delete (Admin Only) */}
+                              {isAdmin && (
                                 <>
                                   <button
                                     type="button"
                                     onClick={() => handleOpenEditModal(emp)}
                                     className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition"
-                                    title="Edit Staff Profile (Admin & Ops)"
+                                    title="Edit Staff Profile (Admin Only)"
                                   >
                                     <Edit3 className="w-3.5 h-3.5" />
                                   </button>
@@ -1515,7 +1531,7 @@ export const UserManagementPage = () => {
                                       type="button"
                                       onClick={() => handleDelete(emp)}
                                       className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
-                                      title="Delete Staff Account (Admin & Ops)"
+                                      title="Delete Staff Account (Admin Only)"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>

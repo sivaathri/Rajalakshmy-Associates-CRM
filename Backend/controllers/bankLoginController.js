@@ -33,7 +33,7 @@ const bankLoginController = {
       } else {
         logins = await bankLoginModel.getAll();
       }
-      const { search, status, bank, routineTab, dateFilter, startDate, endDate } = req.query || {};
+      const { search, status, bank, routineTab, onlyDueReminders, executiveFilter, dateFilter, startDate, endDate } = req.query || {};
       const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
       const w = new Date(Date.now() + IST_OFFSET_MS);
       const todayStr = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
@@ -48,7 +48,11 @@ const bankLoginController = {
         return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
       };
 
-      if (routineTab === 'due') {
+      if (executiveFilter && executiveFilter !== 'All') {
+        logins = logins.filter(l => l.assignedRMId === executiveFilter || l.createdBy === executiveFilter || l.submittedBy === executiveFilter);
+      }
+
+      if (routineTab === 'due' || onlyDueReminders === '1' || onlyDueReminders === 'true') {
         logins = logins.filter(l => {
           if (l.status !== 'In Progress') return false;
           const nextIso = toIsoDate(l.nextFollowUpDate);

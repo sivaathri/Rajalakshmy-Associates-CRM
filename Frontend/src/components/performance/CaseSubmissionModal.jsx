@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
-import { formatMobileNumber, sanitizeMobileInput } from '../../utils/formatters';
+import { formatMobileNumber, sanitizeMobileInput, getISTDateISO } from '../../utils/formatters';
 import { X, Award, IndianRupee, Calendar, User, Phone, FileText } from 'lucide-react';
 
 export const CaseSubmissionModal = ({ isOpen, onClose }) => {
@@ -28,8 +28,23 @@ export const CaseSubmissionModal = ({ isOpen, onClose }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!customerName || !mobile || !caseAmount) {
+    if (!customerName.trim() || !mobile || !caseAmount) {
       showToast('Please fill all required fields', 'error');
+      return;
+    }
+    const cleanMob = mobile.replace(/\D/g, '');
+    if (cleanMob.length !== 10) {
+      showToast('Please enter a valid 10-digit mobile number', 'error');
+      return;
+    }
+    const amt = Number(caseAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      showToast('Case Sanction Amount must be greater than ₹0', 'error');
+      return;
+    }
+    const todayIso = getISTDateISO();
+    if (!caseDate || caseDate > todayIso) {
+      showToast('Case Date cannot be in the future', 'error');
       return;
     }
 
@@ -124,6 +139,7 @@ export const CaseSubmissionModal = ({ isOpen, onClose }) => {
               </label>
               <input
                 type="number"
+                min="1"
                 required
                 placeholder="e.g. 2500000"
                 value={caseAmount}
@@ -137,6 +153,7 @@ export const CaseSubmissionModal = ({ isOpen, onClose }) => {
               </label>
               <input
                 type="date"
+                max={getISTDateISO()}
                 required
                 value={caseDate}
                 onChange={(e) => setCaseDate(e.target.value)}

@@ -598,15 +598,20 @@ const notificationModel = {
       ).catch(() => []);
       for (const a of myAdvs) {
         const isAppr = a.status === 'Approved';
+        const displayAmt = Number(
+          a.approvedAmount !== null && a.approvedAmount !== undefined && a.approvedAmount !== ''
+            ? a.approvedAmount
+            : (a.requestedAmount || 0)
+        );
         await insertQuiet({
           notifKey: `notif-adv-stat-${a.id}`,
           type: isAppr ? 'status' : 'alert',
           category: 'Advance Request',
           title: isAppr
-            ? `Advance Request Approved: ₹${Number(a.requestedAmount || 0).toLocaleString('en-IN')}`
+            ? `Advance Request Approved: ₹${displayAmt.toLocaleString('en-IN')}`
             : 'Advance Request Rejected',
           message: isAppr
-            ? `Your advance request for ₹${Number(a.requestedAmount || 0).toLocaleString('en-IN')} has been approved!`
+            ? `Your advance request for ₹${displayAmt.toLocaleString('en-IN')} has been approved!`
             : `Your advance request was rejected.${a.actionRemarks ? ` Remarks: ${a.actionRemarks}` : ''}`,
           link: '/advance',
           priority: isAppr ? 'medium' : 'high',

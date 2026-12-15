@@ -654,9 +654,24 @@ export const AttendancePage = ({ initialTab }) => {
   const isRegCurrentMonthActive = regDateRangeStart === defaultMonthStart && regDateRangeEnd === defaultMonthEnd;
 
   // Selected date validation helpers for the Regularize modal
+  const yesterdayIso = useMemo(() => {
+    const d = new Date(`${todayIso}T00:00:00`);
+    d.setDate(d.getDate() - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, [todayIso]);
   const isSelectedDateSunday = useMemo(() => isSundayDate(regMissedDate), [regMissedDate]);
   const selectedDateHoliday = useMemo(() => getHolidayForDate(regMissedDate, holidays), [regMissedDate, holidays]);
-  const isSelectedDateFuture = regMissedDate > todayIso;
+  const isSelectedDateFuture = regMissedDate >= todayIso;
+  const overlappingLeaveForDate = useMemo(() => {
+    if (!currentUser || !regMissedDate) return null;
+    return (leaves || []).find(l => {
+      if (l.employeeId !== currentUser.id) return false;
+      if (!['Approved', 'Pending Approval'].includes(l.status)) return false;
+      const start = String(l.startDate || '').slice(0, 10);
+      const end = String(l.endDate || l.startDate || '').slice(0, 10);
+      return start && end && regMissedDate >= start && regMissedDate <= end;
+    }) || null;
+  }, [leaves, currentUser, regMissedDate]);
   const isSelectedDateAlreadyPunched = useMemo(() => {
     if (!currentUser || !regMissedDate) return false;
     const formatted = formatDateDDMMYYYY(regMissedDate);
@@ -742,7 +757,11 @@ export const AttendancePage = ({ initialTab }) => {
       return;
     }
     if (isSelectedDateFuture) {
-      showToast('Cannot regularize a future date.', 'error');
+      showToast('Only past missed dates can be regularized. Use Punch In for today.', 'error');
+      return;
+    }
+    if (overlappingLeaveForDate) {
+      showToast(`You already have a ${overlappingLeaveForDate.status} leave on ${formatDateDDMMYYYY(regMissedDate)}.`, 'error');
       return;
     }
     if (isSelectedDateSunday) {
@@ -2940,7 +2959,7 @@ export const AttendancePage = ({ initialTab }) => {
                   <input
                     type="date"
                     required
-                    max={todayIso}
+                    max={yesterdayIso}
                     value={regMissedDate}
                     onChange={(e) => setRegMissedDate(e.target.value)}
                     className="w-full text-xs rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-amber-600 font-mono bg-white cursor-pointer"

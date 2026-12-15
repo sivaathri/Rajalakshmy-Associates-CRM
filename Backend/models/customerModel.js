@@ -159,8 +159,23 @@ const customerModel = {
       });
     }
 
-    // Build latest telecalling state map by databaseId and 10-digit mobile for new_database records
+    // Build latest telecalling state map and full caller-history sets by databaseId, customerId, and 10-digit mobile
     const latestCallByKey = new Map();
+    const callerIdsByKey = new Map();
+    const addCallerKey = (key, callerId) => {
+      if (!key || !callerId) return;
+      if (!callerIdsByKey.has(key)) callerIdsByKey.set(key, new Set());
+      callerIdsByKey.get(key).add(callerId);
+    };
+    const getCallerIdsFor = (keys) => {
+      const merged = new Set();
+      for (const k of keys) {
+        if (!k) continue;
+        const s = callerIdsByKey.get(k);
+        if (s) s.forEach(id => merged.add(id));
+      }
+      return Array.from(merged);
+    };
     for (const call of recentCalls) {
       const mob10 = clean10Digits(call.mobile);
       if (call.databaseId && !latestCallByKey.has(call.databaseId)) {
@@ -171,6 +186,11 @@ const customerModel = {
       }
       if (mob10 && !latestCallByKey.has(`MOB:${mob10}`)) {
         latestCallByKey.set(`MOB:${mob10}`, call);
+      }
+      if (call.callerId) {
+        addCallerKey(call.databaseId, call.callerId);
+        addCallerKey(call.customerId, call.callerId);
+        if (mob10) addCallerKey(`MOB:${mob10}`, call.callerId);
       }
     }
 
@@ -202,6 +222,7 @@ const customerModel = {
         lastActionedByName: c.lastActionedByName || lastCall?.callerName || '',
         actionedBy: c.actionedBy || (isOpenShared ? '' : (lastCall?.callerId || '')),
         actionedByName: c.actionedByName || (isOpenShared ? '' : (lastCall?.callerName || '')),
+        actedByIds: getCallerIdsFor([c.id, dbId, mob10 ? `MOB:${mob10}` : null]),
         documents: docMap[c.id] || (c.databaseId ? docMap[c.databaseId] : []) || [],
         services: srvMap[c.id] || (c.databaseId ? srvMap[c.databaseId] : []) || []
       };
@@ -261,6 +282,7 @@ const customerModel = {
           assignedName: isOpenShared ? '' : (linkedLead?.assignedToName || lastCall?.callerName || ''),
           actionedBy: isOpenShared ? '' : (linkedLead?.actionedBy || lastCall?.callerId || ''),
           lastActionedBy: lastCall?.callerId || '',
+          actedByIds: getCallerIdsFor([n.id, mob10 ? `MOB:${mob10}` : null]),
           status: (lastOutcome === 'OK' || lastOutcome === 'Field Visit' || linkedLead) ? 'Lead' : '',
           documents: docMap[n.id] || [],
           services: srvMap[n.id] || []
@@ -302,6 +324,7 @@ const customerModel = {
           lastActionedByName: o.lastActionedByName || lastCall?.callerName || '',
           actionedBy: o.actionedBy || (isOpenShared ? '' : (lastCall?.callerId || '')),
           actionedByName: o.actionedByName || (isOpenShared ? '' : (lastCall?.callerName || '')),
+          actedByIds: getCallerIdsFor([o.id, o.customerId, mob10 ? `MOB:${mob10}` : null]),
           documents: docMap[o.id] || (o.customerId ? docMap[o.customerId] : []) || [],
           services: srvMap[o.id] || (o.customerId ? srvMap[o.customerId] : []) || []
         });

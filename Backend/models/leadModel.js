@@ -101,7 +101,8 @@ const leadModel = {
       'databaseType', 'customerType', 'source', 'referenceFrom', 'requiredService', 'estimatedAmount',
       'remarks', 'assignmentType', 'docCollectionAssigneeId', 'docCollectionAssigneeName',
       'docCollectionAssignedById', 'docCollectionAssignedByName', 'docCollectionAssignedAt',
-      'docCollectionStatus', 'docCollectionNote', 'assignedToId', 'assignedToName', 'assignedToRole',
+      'docCollectionStatus', 'docCollectionNote', 'docCollectedBy', 'docCollectedById',
+      'docCollectedAt', 'docCollectionCompletionNote', 'assignedToId', 'assignedToName', 'assignedToRole',
       'assignedById', 'assignedByName', 'assignedAt', 'originalRmId', 'originalRmName',
       'originalRmRole', 'originalRmMobile', 'actionedBy', 'actionedByName', 'status'
     ];

@@ -32,6 +32,54 @@ const regularizationController = {
       if (!req.user?.id) {
         return res.status(401).json({ success: false, message: 'Authentication required' });
       }
+      const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+      const w = new Date(Date.now() + IST_OFFSET_MS);
+      const todayStr = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+      const missedIso = String(req.body?.missedDate || '').slice(0, 10);
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(missedIso)) {
+        return res.status(400).json({ success: false, message: 'Valid missed date (YYYY-MM-DD) is required.' });
+      }
+      if (missedIso >= todayStr) {
+        return res.status(400).json({ success: false, message: 'Only past missed dates can be regularized. Use Punch In for today.' });
+      }
+      const dUtc = new Date(`${missedIso}T00:00:00Z`);
+      if (dUtc.getUTCDay() === 0) {
+        return res.status(400).json({ success: false, message: 'Sundays are weekly holidays. Regularization is not applicable.' });
+      }
+      const holidayRows = await query(`SELECT name FROM holidays WHERE date = ? LIMIT 1`, [missedIso]).catch(() => []);
+      if (holidayRows && holidayRows.length > 0) {
+        return res.status(400).json({ success: false, message: `${missedIso} was a company holiday (${holidayRows[0].name}).` });
+      }
+      const [y, m, d] = missedIso.split('-');
+      const ddmmyyyy = `${d}-${m}-${y}`;
+      const existingAtt = await query(
+        `SELECT id FROM attendance WHERE employeeId = ? AND (date = ? OR date = ?) AND status = 'Present' LIMIT 1`,
+        [req.user.id, missedIso, ddmmyyyy]
+      ).catch(() => []);
+      if (existingAtt && existingAtt.length > 0) {
+        return res.status(400).json({ success: false, message: 'You already have a Present attendance record for this date.' });
+      }
+      const overlappingLeaves = await query(
+        `SELECT id, status FROM leaves WHERE employeeId = ? AND status IN ('Approved', 'Pending Approval') AND ? BETWEEN LEFT(startDate, 10) AND LEFT(COALESCE(endDate, startDate), 10) LIMIT 1`,
+        [req.user.id, missedIso]
+      ).catch(() => []);
+      if (overlappingLeaves && overlappingLeaves.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: `You already have a ${overlappingLeaves[0].status} leave on this date.`
+        });
+      }
+      const existingReg = await query(
+        `SELECT id, status FROM attendance_regularizations WHERE employeeId = ? AND missedDate = ? AND status != 'Rejected' LIMIT 1`,
+        [req.user.id, missedIso]
+      ).catch(() => []);
+      if (existingReg && existingReg.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: `A regularization request for this date is already ${existingReg[0].status}.`
+        });
+      }
       const item = await regularizationModel.create({
         ...req.body,
         employeeId: req.user.id,
