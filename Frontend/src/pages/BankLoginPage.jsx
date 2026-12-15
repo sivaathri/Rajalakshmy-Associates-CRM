@@ -999,13 +999,13 @@ export const BankLoginPage = () => {
 
         <div
           onClick={() => { setRoutineTab('disbursed'); setStatusFilter('Disbursed'); }}
-          className={`rounded-2xl border p-4 shadow-sm cursor-pointer transition hover:scale-[1.02] ${
+          className={`rounded-2xl border p-4 shadow-sm cursor-pointer transition hover:scale-[1.02] overflow-hidden min-w-0 ${
             routineTab === 'disbursed' ? 'border-emerald-600 bg-emerald-100/60 ring-2 ring-emerald-500/40 shadow-md' : 'border-emerald-200 bg-emerald-50/60'
           }`}
-          title="Click to view all disbursed cases"
+          title={`${formatCurrency(disbursedVolume)} — Click to view all disbursed cases`}
         >
           <span className="text-[10px] uppercase font-bold text-emerald-800 block">Disbursed Volume</span>
-          <span className="text-xl font-black text-emerald-900">{formatCurrency(disbursedVolume)}</span>
+          <span className="text-xl font-black text-emerald-900 block truncate">{formatCurrency(disbursedVolume)}</span>
           <span className="text-[10px] text-emerald-700 block mt-1 font-semibold">{disbursedLogins.length} files successfully funded</span>
         </div>
 
