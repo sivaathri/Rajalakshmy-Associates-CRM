@@ -27,7 +27,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { formatDate, exportToCSV, getStatusBadgeClass, formatMobileNumber, matchesMobileSearch, sanitizeMobileInput, sanitizePanInput, isValidPanNumber } from '../utils/formatters';
+import { formatDate, exportToCSV, getStatusBadgeClass, formatMobileNumber, matchesMobileSearch, sanitizeMobileInput, sanitizePanInput, isValidPanNumber, isValidIndianMobile, isValidPersonOrEntityName, isValidAlphaPlace, hasAlphanumericChar, getISTDateISO } from '../utils/formatters';
 import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
 import { AddCustomerModal, DOCUMENT_NAME_OPTIONS } from '../components/customers/AddCustomerModal';
@@ -164,19 +164,22 @@ export const CustomerManagementPage = () => {
       ? editDocCustomName.trim()
       : editDocName;
 
-    if (!resolvedDocName) {
+    if (!resolvedDocName || !hasAlphanumericChar(resolvedDocName)) {
       showToast('Please specify a valid document name', 'error');
       return;
     }
 
-    if (editDocFile && editDocFile.size > MAX_KYC_FILE_BYTES) {
+    if (!editDocFile) {
+      showToast('Please choose a file to upload', 'error');
+      return;
+    }
+
+    if (editDocFile.size > MAX_KYC_FILE_BYTES) {
       showToast(`"${editDocFile.name}" exceeds the 50 MB upload limit.`, 'error');
       return;
     }
 
-    const fileName = editDocFile
-      ? editDocFile.name
-      : `${resolvedDocName.replace(/[^\w.-]/g, '_')}.pdf`;
+    const fileName = editDocFile.name;
 
     const existingDocs = liveEditingCustomer.documents || [];
     const isDuplicateDoc = existingDocs.some(d => {
@@ -236,9 +239,38 @@ export const CustomerManagementPage = () => {
   const handleSaveCustomerEdit = (e) => {
     e.preventDefault();
     if (!editingCustomer) return;
+    const trimmedName = editForm.name.trim();
+    if (!trimmedName || !isValidPersonOrEntityName(trimmedName)) {
+      showToast('Please enter a valid Customer / Enterprise Name (must start with a letter)', 'error');
+      return;
+    }
     const digits = sanitizeMobileInput(editForm.mobile);
-    if (digits.length !== 10) {
-      showToast('Please enter a valid 10-digit mobile number', 'error');
+    if (!isValidIndianMobile(digits)) {
+      showToast('Please enter a valid 10-digit Indian mobile number (starting with 6-9)', 'error');
+      return;
+    }
+    if (editForm.dob && editForm.dob > getISTDateISO()) {
+      showToast('Date of Birth cannot be in the future', 'error');
+      return;
+    }
+    const trimmedBusiness = editForm.business.trim();
+    if (trimmedBusiness && !isValidPersonOrEntityName(trimmedBusiness)) {
+      showToast('Please enter a valid Business / Occupation (must start with a letter)', 'error');
+      return;
+    }
+    const trimmedCity = editForm.city.trim();
+    if (trimmedCity && !isValidAlphaPlace(trimmedCity)) {
+      showToast('Please enter a valid City / District (letters only)', 'error');
+      return;
+    }
+    const trimmedState = editForm.state.trim();
+    if (trimmedState && !isValidAlphaPlace(trimmedState)) {
+      showToast('Please enter a valid State (letters only)', 'error');
+      return;
+    }
+    const trimmedAddress = editForm.address.trim();
+    if (trimmedAddress && !hasAlphanumericChar(trimmedAddress)) {
+      showToast('Please enter a valid Registered Street Address', 'error');
       return;
     }
     const cleanedPan = editForm.panNumber.trim().toUpperCase();
@@ -249,14 +281,14 @@ export const CustomerManagementPage = () => {
     const formattedMobile = `+91 ${digits}`;
 
     updateCustomer(editingCustomer.id, {
-      name: editForm.name.trim() || editingCustomer.name,
+      name: trimmedName,
       mobile: formattedMobile,
       dob: editForm.dob || '',
       panNumber: cleanedPan,
-      business: editForm.business.trim(),
-      city: editForm.city.trim(),
-      state: editForm.state.trim(),
-      address: editForm.address.trim(),
+      business: trimmedBusiness,
+      city: trimmedCity,
+      state: trimmedState,
+      address: trimmedAddress,
       source: editForm.source.trim(),
       referenceFrom: editForm.referenceFrom.trim(),
       remarks: editForm.remarks.trim()
@@ -700,6 +732,7 @@ export const CustomerManagementPage = () => {
                     </label>
                     <input
                       type="date"
+                      max={getISTDateISO()}
                       value={editForm.dob}
                       onChange={(e) => setEditForm(prev => ({ ...prev, dob: e.target.value }))}
                       className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"

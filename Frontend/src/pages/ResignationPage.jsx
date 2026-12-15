@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
 import { UserX, Plus, CheckCircle, XCircle, Clock, Calendar, AlertCircle } from 'lucide-react';
-import { formatDate, getStatusBadgeClass, getISTDateISO } from '../utils/formatters';
+import { formatDate, getStatusBadgeClass, getISTDateISO, hasAlphaChar, getMaxFutureDateISO } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
@@ -73,13 +73,21 @@ export const ResignationPage = () => {
       showToast('Please fill all fields', 'error');
       return;
     }
+    if (!hasAlphaChar(reason) || reason.trim().length < 3) {
+      showToast('Please enter a valid separation reason (at least 3 characters with letters).', 'error');
+      return;
+    }
     if (lastWorkingDate < getISTDateISO()) {
       showToast('Proposed Last Working Date cannot be in the past.', 'error');
       return;
     }
+    if (lastWorkingDate > getMaxFutureDateISO(1)) {
+      showToast('Proposed Last Working Date cannot be more than 1 year in the future.', 'error');
+      return;
+    }
     const saved = await submitResignation({
       lastWorkingDate,
-      reason
+      reason: reason.trim()
     });
     if (saved) {
       setLastWorkingDate('');
@@ -287,6 +295,7 @@ export const ResignationPage = () => {
                   type="date"
                   required
                   min={getISTDateISO()}
+                  max={getMaxFutureDateISO(1)}
                   value={lastWorkingDate}
                   onChange={(e) => setLastWorkingDate(e.target.value)}
                   className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800"

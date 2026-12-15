@@ -25,7 +25,7 @@ import {
   Eye,
   FileDown
 } from 'lucide-react';
-import { formatDate, getStatusBadgeClass, formatMobileNumber, sanitizeMobileInput, sanitizePanInput, isValidPanNumber } from '../../utils/formatters';
+import { formatDate, getStatusBadgeClass, formatMobileNumber, sanitizeMobileInput, sanitizePanInput, isValidPanNumber, isValidIndianMobile, isValidPersonOrEntityName, isValidAlphaPlace, isValidInterestRate, hasAlphanumericChar, getISTDateISO } from '../../utils/formatters';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument, fetchAppLogoForPdf, fetchDocumentPagesForPdf } from '../../utils/documentUtils';
 import { NumberLifecycleModal } from '../common/NumberLifecycleModal';
 import { DocumentPreviewModal } from '../common/DocumentPreviewModal';
@@ -228,8 +228,8 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
         nextErrors.category = 'Please select a Document Category';
       }
       const resolvedLabel = row.label === 'Others' ? String(row.customLabel || '').trim() : String(row.label || '').trim();
-      if (!resolvedLabel) {
-        nextErrors.label = row.label === 'Others' ? 'Please enter custom document name' : 'Please select a Document Label';
+      if (!resolvedLabel || (row.label === 'Others' && !hasAlphanumericChar(resolvedLabel))) {
+        nextErrors.label = row.label === 'Others' ? 'Please enter a valid custom document name' : 'Please select a Document Label';
       }
       if (!row.file) {
         nextErrors.file = 'Please choose a file to upload';
@@ -380,6 +380,10 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     if (!editingServiceId) return;
     if (!serviceEditForm.serviceName.trim()) {
       showToast('Please select a Service Name / Type', 'error');
+      return;
+    }
+    if (serviceEditForm.requestDate && serviceEditForm.requestDate > getISTDateISO()) {
+      showToast('Requested Date cannot be in the future', 'error');
       return;
     }
     if (hasDuplicateService(serviceEditForm.serviceName, serviceEditForm.requestDate, editingServiceId)) {
@@ -794,9 +798,38 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                     <form
                       onSubmit={async (e) => {
                         e.preventDefault();
+                        const trimmedName = profileEditForm.name.trim();
+                        if (!trimmedName || !isValidPersonOrEntityName(trimmedName)) {
+                          showToast('Please enter a valid Customer Name (must start with a letter)', 'error');
+                          return;
+                        }
+                        if (profileEditForm.dob && profileEditForm.dob > getISTDateISO()) {
+                          showToast('Date of Birth cannot be in the future', 'error');
+                          return;
+                        }
                         const mobDigits = sanitizeMobileInput(profileEditForm.mobile);
-                        if (mobDigits.length !== 10) {
-                          showToast('Please enter a valid 10-digit mobile number', 'error');
+                        if (!isValidIndianMobile(mobDigits)) {
+                          showToast('Please enter a valid 10-digit Indian mobile number (starting with 6-9)', 'error');
+                          return;
+                        }
+                        const trimmedBusiness = profileEditForm.business.trim();
+                        if (trimmedBusiness && !isValidPersonOrEntityName(trimmedBusiness)) {
+                          showToast('Please enter a valid Business / Enterprise (must start with a letter)', 'error');
+                          return;
+                        }
+                        const trimmedCity = profileEditForm.city.trim();
+                        if (trimmedCity && !isValidAlphaPlace(trimmedCity)) {
+                          showToast('Please enter a valid City / District (letters only)', 'error');
+                          return;
+                        }
+                        const trimmedState = profileEditForm.state.trim();
+                        if (trimmedState && !isValidAlphaPlace(trimmedState)) {
+                          showToast('Please enter a valid State (letters only)', 'error');
+                          return;
+                        }
+                        const trimmedAddress = profileEditForm.address.trim();
+                        if (trimmedAddress && !hasAlphanumericChar(trimmedAddress)) {
+                          showToast('Please enter a valid Address', 'error');
                           return;
                         }
                         const cleanedProfilePan = profileEditForm.panNumber.trim().toUpperCase();
@@ -805,13 +838,13 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           return;
                         }
                         await updateCustomer(customer.id, {
-                          name: profileEditForm.name.trim() || customer.name,
+                          name: trimmedName,
                           dob: profileEditForm.dob || '',
                           mobile: `+91 ${mobDigits}`,
-                          business: profileEditForm.business.trim(),
-                          city: profileEditForm.city.trim(),
-                          state: profileEditForm.state.trim(),
-                          address: profileEditForm.address.trim(),
+                          business: trimmedBusiness,
+                          city: trimmedCity,
+                          state: trimmedState,
+                          address: trimmedAddress,
                           panNumber: cleanedProfilePan,
                           source: profileEditForm.source.trim(),
                           referenceFrom: profileEditForm.referenceFrom.trim()
@@ -836,6 +869,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Date of Birth</label>
                           <input
                             type="date"
+                            max={getISTDateISO()}
                             value={profileEditForm.dob}
                             onChange={(e) => setProfileEditForm(prev => ({ ...prev, dob: e.target.value }))}
                             className="w-full rounded-lg border border-slate-300 bg-white py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
@@ -1127,16 +1161,39 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                             <form
                               onSubmit={async (e) => {
                                 e.preventDefault();
-                                if (!bankEditForm.bankName.trim() || !bankEditForm.loanType.trim()) {
-                                  showToast('Bank Name and Loan Type are required', 'error');
+                                const trimmedBank = bankEditForm.bankName.trim();
+                                const trimmedLoanType = bankEditForm.loanType.trim();
+                                const trimmedBankId = bankEditForm.bankId.trim();
+                                if (!trimmedBank || !isValidPersonOrEntityName(trimmedBank)) {
+                                  showToast('Please enter a valid Bank Name (must start with a letter)', 'error');
+                                  return;
+                                }
+                                if (trimmedBankId && !/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(trimmedBankId)) {
+                                  showToast('Please enter a valid Bank ID', 'error');
+                                  return;
+                                }
+                                if (!trimmedLoanType || !/[A-Za-z]/.test(trimmedLoanType)) {
+                                  showToast('Please enter a valid Loan Type', 'error');
                                   return;
                                 }
                                 const parsedAmt = Number(String(bankEditForm.loanAmount || '').replace(/[^\d.]/g, ''));
+                                if (!Number.isFinite(parsedAmt) || parsedAmt <= 0 || String(Math.floor(parsedAmt)).length > 10) {
+                                  showToast('Loan Amount must be a positive number (max 10 digits)', 'error');
+                                  return;
+                                }
+                                if (bankEditForm.interestRate.trim() && !isValidInterestRate(bankEditForm.interestRate)) {
+                                  showToast('Interest Rate must be between 0.01% and 100%', 'error');
+                                  return;
+                                }
+                                if (bankEditForm.loginDate && bankEditForm.loginDate > getISTDateISO()) {
+                                  showToast('Login Date cannot be in the future', 'error');
+                                  return;
+                                }
                                 await updateBankLogin?.(bl.id, {
-                                  bankName: bankEditForm.bankName.trim(),
-                                  bankId: bankEditForm.bankId.trim(),
-                                  loanType: bankEditForm.loanType.trim(),
-                                  loanAmount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : bankEditForm.loanAmount,
+                                  bankName: trimmedBank,
+                                  bankId: trimmedBankId,
+                                  loanType: trimmedLoanType,
+                                  loanAmount: parsedAmt,
                                   interestRate: bankEditForm.interestRate.trim(),
                                   loginDate: bankEditForm.loginDate || bl.loginDate,
                                   status: bankEditForm.status,
@@ -1180,7 +1237,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Loan Amount (₹)</label>
                                   <input
                                     type="number"
-                                    min="0"
+                                    min="1"
                                     value={bankEditForm.loanAmount}
                                     onChange={(e) => setBankEditForm(prev => ({ ...prev, loanAmount: e.target.value }))}
                                     className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 font-mono text-xs focus:outline-none focus:border-burgundy-800"
@@ -1200,6 +1257,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Login Date</label>
                                   <input
                                     type="date"
+                                    max={getISTDateISO()}
                                     value={bankEditForm.loginDate}
                                     onChange={(e) => setBankEditForm(prev => ({ ...prev, loginDate: e.target.value }))}
                                     className="w-full rounded-lg border border-slate-300 py-1.5 px-2.5 text-xs focus:outline-none focus:border-burgundy-800"
@@ -1642,6 +1700,7 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                                 <label className="block text-[11px] font-semibold text-slate-700 mb-1">Requested Date</label>
                                 <input
                                   type="date"
+                                  max={getISTDateISO()}
                                   value={serviceEditForm.requestDate}
                                   onChange={(e) => setServiceEditForm(prev => ({ ...prev, requestDate: e.target.value }))}
                                   className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"

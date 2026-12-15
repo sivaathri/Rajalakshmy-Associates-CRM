@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { formatMobileNumber, sanitizeMobileInput } from '../utils/formatters';
+import { formatMobileNumber, sanitizeMobileInput, isValidIndianMobile, hasAlphanumericChar, isStrongEnoughPassword, getISTDateISO } from '../utils/formatters';
 import {
   User,
   CheckCircle,
@@ -125,13 +125,13 @@ export const SettingsPage = () => {
     const trimmedName = profileForm.name.trim();
     if (!trimmedName) {
       errors.name = 'Name is required';
-    } else if (!/^[A-Za-z][A-Za-z\s]*$/.test(trimmedName)) {
-      errors.name = 'Please enter a valid alphabetic name (no special characters)';
+    } else if (!/^[A-Za-z][A-Za-z\s.]*$/.test(trimmedName)) {
+      errors.name = 'Please enter a valid alphabetic name (letters, spaces, and initials only)';
     }
     if (!digits) {
       errors.mobile = 'Mobile Number is required';
-    } else if (digits.length !== 10) {
-      errors.mobile = 'Please enter a valid 10-digit Mobile Number';
+    } else if (!isValidIndianMobile(digits)) {
+      errors.mobile = 'Please enter a valid 10-digit Indian Mobile Number (starting with 6-9)';
     } else {
       const dupEmp = (employees || []).find(
         emp => emp && emp.id !== currentUser?.id && sanitizeMobileInput(emp.mobile || '') === digits
@@ -140,18 +140,25 @@ export const SettingsPage = () => {
         errors.mobile = `Mobile number is already registered to ${dupEmp.name || 'another user'} (${dupEmp.id})`;
       }
     }
+    if (profileForm.dob && profileForm.dob > getISTDateISO()) {
+      errors.dob = 'Date of Birth cannot be in the future';
+    }
+    const trimmedAddress = profileForm.address.trim();
+    if (trimmedAddress && !hasAlphanumericChar(trimmedAddress)) {
+      errors.address = 'Please enter a valid Address (must contain letters or numbers)';
+    }
     const trimmedPassword = String(profileForm.password || '').trim();
     if (trimmedPassword) {
       if (/\s/.test(profileForm.password)) {
         errors.password = 'Password cannot contain spaces';
-      } else if (trimmedPassword.length < 6) {
-        errors.password = 'Password must be at least 6 characters long';
+      } else if (!isStrongEnoughPassword(trimmedPassword)) {
+        errors.password = 'Password must be at least 6 characters with at least 1 letter and 1 number';
       }
     }
 
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
-      showToast(errors.name || errors.password || errors.mobile || 'Please fill in all mandatory fields', 'error');
+      showToast(errors.name || errors.password || errors.mobile || errors.dob || errors.address || 'Please fill in all mandatory fields', 'error');
       return;
     }
 
@@ -303,7 +310,7 @@ export const SettingsPage = () => {
               value={profileForm.name}
               onChange={(e) => {
                 clearFieldError('name');
-                const sanitized = e.target.value.replace(/[^A-Za-z\s]/g, '');
+                const sanitized = e.target.value.replace(/[^A-Za-z\s.]/g, '');
                 setProfileForm(prev => ({ ...prev, name: sanitized }));
               }}
               className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none font-semibold text-slate-900 transition ${
@@ -381,6 +388,7 @@ export const SettingsPage = () => {
             </label>
             <input
               type="date"
+              max={getISTDateISO()}
               readOnly={!isEditing}
               disabled={!isEditing}
               value={profileForm.dob}

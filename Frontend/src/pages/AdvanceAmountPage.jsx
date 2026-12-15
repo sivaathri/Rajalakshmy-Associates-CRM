@@ -17,7 +17,7 @@ import {
   AlertTriangle,
   ShieldCheck
 } from 'lucide-react';
-import { formatCurrency, formatDate, getStatusBadgeClass } from '../utils/formatters';
+import { formatCurrency, formatDate, getStatusBadgeClass, hasAlphaChar, hasAlphanumericChar } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
@@ -78,6 +78,10 @@ export const AdvanceAmountPage = () => {
       showToast?.('Please fill all fields', 'error');
       return;
     }
+    if (!hasAlphaChar(reason) || reason.trim().length < 3) {
+      showToast?.('Please enter a meaningful reason (at least 3 characters with letters)', 'error');
+      return;
+    }
     const parsedAmt = Number(requestedAmount);
     if (!Number.isFinite(parsedAmt) || parsedAmt <= 0 || parsedAmt > 10000000) {
       showToast?.('Advance amount must be between ₹1 and ₹1,00,00,000', 'error');
@@ -85,7 +89,7 @@ export const AdvanceAmountPage = () => {
     }
     const saved = await submitAdvance({
       requestedAmount: parsedAmt,
-      reason
+      reason: reason.trim()
     });
     if (saved) {
       setRequestedAmount('');
@@ -239,6 +243,10 @@ export const AdvanceAmountPage = () => {
       showToast?.('Please select a payment mode.', 'error');
       return;
     }
+    if (paymentReference.trim() && !hasAlphanumericChar(paymentReference)) {
+      showToast?.('UTR / Reference must contain letters or numbers.', 'error');
+      return;
+    }
     const res = await recordAdvancePayout(payingItem.id, {
       paymentMode: paymentMode.trim(),
       paymentReference: paymentReference.trim(),
@@ -253,11 +261,11 @@ export const AdvanceAmountPage = () => {
 
   const confirmReject = async () => {
     if (!rejectingItem) return;
-    if (!rejectReason.trim()) {
-      showToast?.('Please enter a reason for rejecting this advance request.', 'error');
+    if (!rejectReason.trim() || !hasAlphaChar(rejectReason)) {
+      showToast?.('Please enter a valid rejection reason (must include letters).', 'error');
       return;
     }
-    await updateAdvanceStatus(rejectingItem.id, 'Rejected', rejectReason);
+    await updateAdvanceStatus(rejectingItem.id, 'Rejected', rejectReason.trim());
     setRejectingItem(null);
     setRejectReason('');
     if (showToast) showToast(`Advance request ${rejectingItem.id} rejected.`, 'info');

@@ -32,7 +32,7 @@ import {
   Trash2,
   RefreshCw
 } from 'lucide-react';
-import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch, getISTDateISO, sanitizeMobileInput } from '../utils/formatters';
+import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch, getISTDateISO, sanitizeMobileInput, isValidIndianMobile, isValidPersonOrEntityName, isValidAlphaPlace, isValidInterestRate, hasAlphanumericChar } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
@@ -696,29 +696,45 @@ export const BankLoginPage = () => {
   // Add Login Handler
   const handleCreateLogin = (e) => {
     e.preventDefault();
-    if (!customerMobile.trim() || customerMobile.replace(/\D/g, '').length < 10) {
-      showToast('Please enter a valid 10-digit mobile number', 'error');
+    const todayIso = getISTDateISO();
+    if (!isValidIndianMobile(customerMobile)) {
+      showToast('Please enter a valid 10-digit Indian mobile number (starting with 6-9)', 'error');
       return;
     }
-
+    if (!customerName.trim() || !isValidPersonOrEntityName(customerName)) {
+      showToast('Please enter a valid Customer Name (must start with a letter)', 'error');
+      return;
+    }
     if (!String(customerDob || '').trim()) {
       showToast('Date of Birth is mandatory', 'error');
       return;
     }
-    if (!String(customerBusiness || '').trim()) {
-      showToast('Business / Enterprise is mandatory', 'error');
+    if (customerDob > todayIso) {
+      showToast('Date of Birth cannot be in the future', 'error');
       return;
     }
-    if (!String(customerCity || '').trim()) {
-      showToast('Location / City is mandatory', 'error');
+    if (!String(customerBusiness || '').trim() || !isValidPersonOrEntityName(customerBusiness)) {
+      showToast('Please enter a valid Business / Enterprise name (must start with a letter)', 'error');
       return;
     }
-    if (!String(customerAddress || '').trim()) {
-      showToast('Address is mandatory', 'error');
+    if (!String(customerCity || '').trim() || !isValidAlphaPlace(customerCity)) {
+      showToast('Please enter a valid Location / City (letters only)', 'error');
       return;
     }
-    if (!String(bankId || '').trim()) {
-      showToast('Bank ID is mandatory', 'error');
+    if (!String(customerAddress || '').trim() || !hasAlphanumericChar(customerAddress)) {
+      showToast('Please enter a valid Address', 'error');
+      return;
+    }
+    if (!String(bankName || '').trim() || !isValidPersonOrEntityName(bankName)) {
+      showToast('Please enter a valid Bank Name (must start with a letter)', 'error');
+      return;
+    }
+    if (!String(bankId || '').trim() || !/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(bankId.trim())) {
+      showToast('Please enter a valid Bank ID', 'error');
+      return;
+    }
+    if (interestRate.trim() && !isValidInterestRate(interestRate)) {
+      showToast('Interest Rate must be between 0.01% and 100%', 'error');
       return;
     }
 
@@ -852,8 +868,17 @@ export const BankLoginPage = () => {
       showToast('Type of Loan must contain letters only (no numbers or special characters)', 'error');
       return;
     }
+    if (disburseInterestRate.trim() && !isValidInterestRate(disburseInterestRate)) {
+      showToast('Rate of Interest must be between 0.01% and 100%', 'error');
+      return;
+    }
+    const loginIso = disbursingLogin.loginDate ? String(disbursingLogin.loginDate).slice(0, 10) : '';
     if (!disburseDate || disburseDate > todayIso) {
       showToast('Disbursement Date cannot be in the future', 'error');
+      return;
+    }
+    if (loginIso && /^\d{4}-\d{2}-\d{2}$/.test(loginIso) && disburseDate < loginIso) {
+      showToast('Disbursement Date cannot be earlier than Login Date', 'error');
       return;
     }
 
@@ -1936,6 +1961,7 @@ export const BankLoginPage = () => {
                         ) : (
                           <input
                             type="date"
+                            max={getISTDateISO()}
                             required
                             value={customerDob}
                             onChange={(e) => setCustomerDob(e.target.value)}
@@ -1954,7 +1980,7 @@ export const BankLoginPage = () => {
                           disabled={profileLocks.business}
                           placeholder={profileLocks.business ? '' : 'e.g. Ramanathan Silks & Exports'}
                           value={customerBusiness}
-                          onChange={(e) => setCustomerBusiness(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
+                          onChange={(e) => setCustomerBusiness(e.target.value)}
                           className={`w-full text-xs rounded-xl border py-2 px-3 transition focus:outline-none ${
                             profileLocks.business
                               ? 'bg-slate-100/90 text-slate-700 border-slate-200 cursor-not-allowed select-none font-medium'
@@ -2328,6 +2354,7 @@ export const BankLoginPage = () => {
                   <input
                     type="date"
                     required
+                    min={disbursingLogin?.loginDate ? String(disbursingLogin.loginDate).slice(0, 10) : undefined}
                     max={getISTDateISO()}
                     value={disburseDate}
                     onChange={(e) => setDisburseDate(e.target.value)}

@@ -40,7 +40,9 @@ import {
   getISTDateDDMMYYYY,
   getISTDateISO,
   isISTSunday,
-  formatTimeNoSeconds
+  formatTimeNoSeconds,
+  hasAlphaChar,
+  getMaxFutureDateISO
 } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
 import { api } from '../services/api';
@@ -309,8 +311,9 @@ export const AttendancePage = ({ initialTab }) => {
 
   const handleDeclareHoliday = async (e) => {
     e.preventDefault();
-    if (!newHolidayName.trim()) {
-      showToast('Please enter holiday title/occasion.', 'error');
+    const maxHolidayIso = getMaxFutureDateISO(2);
+    if (!newHolidayName.trim() || !hasAlphaChar(newHolidayName) || newHolidayName.trim().length < 3) {
+      showToast('Please enter a valid holiday title (at least 3 characters with letters).', 'error');
       return;
     }
     if (!newHolidayDate) {
@@ -321,21 +324,25 @@ export const AttendancePage = ({ initialTab }) => {
       showToast('Past dates cannot be declared as holidays.', 'error');
       return;
     }
+    if (newHolidayDate > maxHolidayIso) {
+      showToast('Holiday date cannot be more than 2 years in the future.', 'error');
+      return;
+    }
     const existingHoliday = (holidays || []).find(h => h.date === newHolidayDate);
     if (existingHoliday) {
       showToast(`A holiday ("${existingHoliday.name}") already exists on ${formatDateDDMMYYYY(newHolidayDate)}.`, 'error');
       return;
     }
     const resolvedHolidayType = newHolidayType === 'Other' ? newHolidayCustomType.trim() : newHolidayType;
-    if (!resolvedHolidayType) {
-      showToast('Please enter custom holiday type.', 'error');
+    if (!resolvedHolidayType || !hasAlphaChar(resolvedHolidayType)) {
+      showToast('Please enter a valid holiday type.', 'error');
       return;
     }
     const created = await addHoliday({
-      name: newHolidayName,
+      name: newHolidayName.trim(),
       date: newHolidayDate,
       type: resolvedHolidayType,
-      notes: newHolidayNotes
+      notes: newHolidayNotes.trim()
     });
     if (created) {
       setNewHolidayName('');
@@ -422,12 +429,17 @@ export const AttendancePage = ({ initialTab }) => {
       return;
     }
     const effectiveEndDate = isHalfDay ? leaveStartDate : (leaveEndDate || leaveStartDate);
+    const maxLeaveIso = getMaxFutureDateISO(1);
     if (leaveStartDate < todayIso || effectiveEndDate < todayIso) {
       showToast('Past dates are not allowed for leave requests.', 'error');
       return;
     }
-    if (!leaveReason.trim()) {
-      showToast('Please specify the reason for your leave request.', 'error');
+    if (leaveStartDate > maxLeaveIso || effectiveEndDate > maxLeaveIso) {
+      showToast('Leave dates cannot be more than 1 year in the future.', 'error');
+      return;
+    }
+    if (!leaveReason.trim() || !hasAlphaChar(leaveReason) || leaveReason.trim().length < 3) {
+      showToast('Please enter a valid leave reason (at least 3 characters with letters).', 'error');
       return;
     }
 
@@ -456,7 +468,7 @@ export const AttendancePage = ({ initialTab }) => {
       daysCount: calculatedDays,
       isHalfDay,
       halfDaySession: isHalfDay ? halfDaySession : undefined,
-      reason: leaveReason
+      reason: leaveReason.trim()
     });
 
     closeLeaveModal();
@@ -781,12 +793,12 @@ export const AttendancePage = ({ initialTab }) => {
       return;
     }
     const resolvedRegReason = regReason === 'Other' ? regCustomReason.trim() : regReason;
-    if (!resolvedRegReason) {
-      showToast('Please specify the reason for the missed punch.', 'error');
+    if (!resolvedRegReason || !hasAlphaChar(resolvedRegReason)) {
+      showToast('Please specify a valid reason for the missed punch.', 'error');
       return;
     }
-    if (!regRemarks.trim()) {
-      showToast('Please provide an explanation or remarks for the missed punch.', 'error');
+    if (!regRemarks.trim() || !hasAlphaChar(regRemarks) || regRemarks.trim().length < 3) {
+      showToast('Please provide valid explanation remarks (at least 3 characters with letters).', 'error');
       return;
     }
 
@@ -2670,6 +2682,7 @@ export const AttendancePage = ({ initialTab }) => {
                       type="date"
                       required
                       min={todayIso}
+                      max={getMaxFutureDateISO(1)}
                       value={leaveStartDate}
                       onChange={(e) => setLeaveStartDate(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer font-mono text-xs"
@@ -2684,6 +2697,7 @@ export const AttendancePage = ({ initialTab }) => {
                       type="date"
                       required
                       min={leaveStartDate}
+                      max={getMaxFutureDateISO(1)}
                       value={leaveEndDate}
                       onChange={(e) => setLeaveEndDate(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer font-mono text-xs"
@@ -2701,6 +2715,7 @@ export const AttendancePage = ({ initialTab }) => {
                       type="date"
                       required
                       min={todayIso}
+                      max={getMaxFutureDateISO(1)}
                       value={leaveStartDate}
                       onChange={(e) => {
                         setLeaveStartDate(e.target.value);
@@ -3370,6 +3385,7 @@ export const AttendancePage = ({ initialTab }) => {
                         type="date"
                         required
                         min={todayIso}
+                        max={getMaxFutureDateISO(2)}
                         value={newHolidayDate}
                         onChange={(e) => setNewHolidayDate(e.target.value)}
                         className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 bg-white cursor-pointer font-mono"

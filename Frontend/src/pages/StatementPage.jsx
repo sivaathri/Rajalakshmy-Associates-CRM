@@ -40,6 +40,35 @@ const formatStatementCurrency = (amount) => {
 
 const STORAGE_KEY_STATEMENTS = 'rajalakshmy_bank_statements_v3';
 
+// Module-level session cache so uploaded statements & PDF object URLs survive sidebar route navigation
+let statementSessionCache = {
+  userId: null,
+  statements: [],
+  activeStatementId: null,
+  originalPdfUrls: {}
+};
+
+const loadPersistedStatements = (userId) => {
+  if (!userId) return { statements: [], activeStatementId: null, originalPdfUrls: {} };
+  if (statementSessionCache.userId === userId && statementSessionCache.statements.length > 0) {
+    return statementSessionCache;
+  }
+  try {
+    const raw = sessionStorage.getItem(`${STORAGE_KEY_STATEMENTS}_${userId}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.statements)) {
+        return {
+          statements: parsed.statements,
+          activeStatementId: parsed.activeStatementId || null,
+          originalPdfUrls: statementSessionCache.userId === userId ? statementSessionCache.originalPdfUrls : {}
+        };
+      }
+    }
+  } catch {}
+  return { statements: [], activeStatementId: null, originalPdfUrls: {} };
+};
+
 const HighlightText = ({ text = '', query = '' }) => {
   const q = query.trim();
   if (!q) return <>{text}</>;
@@ -64,12 +93,25 @@ export const StatementPage = () => {
   const { currentUser, showToast, canEditOrDelete } = useAuth();
   const fileInputRef = useRef(null);
 
-  const [statements, setStatements] = useState([]);
+  const initialCache = loadPersistedStatements(currentUser?.id);
+  const [statements, setStatements] = useState(() => initialCache.statements);
 
-  const [activeStatementId, setActiveStatementId] = useState(null);
+  const [activeStatementId, setActiveStatementId] = useState(() => initialCache.activeStatementId);
 
   // In-session Object URLs so uploaded PDFs can also be viewed in exact original document view
-  const [originalPdfUrls, setOriginalPdfUrls] = useState({});
+  const [originalPdfUrls, setOriginalPdfUrls] = useState(() => initialCache.originalPdfUrls);
+
+  useEffect(() => {
+    const uid = currentUser?.id || null;
+    if (!uid) return;
+    statementSessionCache = { userId: uid, statements, activeStatementId, originalPdfUrls };
+    try {
+      sessionStorage.setItem(
+        `${STORAGE_KEY_STATEMENTS}_${uid}`,
+        JSON.stringify({ statements, activeStatementId })
+      );
+    } catch {}
+  }, [currentUser?.id, statements, activeStatementId, originalPdfUrls]);
 
   const [isParsing, setIsParsing] = useState(false);
 

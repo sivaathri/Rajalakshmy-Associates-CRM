@@ -45,6 +45,34 @@ export const sanitizeMobileInput = (val) => {
   return digits.slice(0, 10);
 };
 
+// Shared validation helpers
+export const isValidIndianMobile = (val) => /^[6-9]\d{9}$/.test(sanitizeMobileInput(val));
+export const hasAlphaChar = (val) => /[A-Za-z]/.test(String(val || ''));
+export const hasAlphanumericChar = (val) => /[A-Za-z0-9]/.test(String(val || ''));
+export const isValidPersonOrEntityName = (val) => {
+  const s = String(val || '').trim();
+  return Boolean(s) && /^[A-Za-z][A-Za-z0-9\s.&,'()-]*$/.test(s);
+};
+export const isValidAlphaPlace = (val) => {
+  const s = String(val || '').trim();
+  return Boolean(s) && /^[A-Za-z][A-Za-z\s.-]*$/.test(s);
+};
+export const isValidInterestRate = (val) => {
+  const s = String(val || '').trim().replace(/%$/, '').trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return false;
+  const num = Number(s);
+  return Number.isFinite(num) && num > 0 && num <= 100;
+};
+export const isStrongEnoughPassword = (val) => {
+  const s = String(val || '');
+  return s.length >= 6 && !/\s/.test(s) && /[A-Za-z]/.test(s) && /\d/.test(s);
+};
+export const getMaxFutureDateISO = (yearsAhead = 2) => {
+  const d = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  d.setUTCFullYear(d.getUTCFullYear() + yearsAhead);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+};
+
 export const matchesMobileSearch = (mobile, query) => {
   if (!mobile || !query) return false;
   if (String(mobile).toLowerCase().includes(query.toLowerCase())) return true;

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
-import { formatMobileNumber, sanitizeMobileInput } from '../../utils/formatters';
+import { formatMobileNumber, sanitizeMobileInput, isValidIndianMobile, hasAlphaChar } from '../../utils/formatters';
 import {
   X,
   Database,
@@ -131,25 +131,25 @@ export const AddDatabaseRecordModal = ({
     }
     if (!mobile.trim()) {
       errors.mobile = 'Mobile Number is required';
-    } else if (cleanEnteredMobile.length < 10) {
-      errors.mobile = 'Please enter a valid 10-digit mobile number';
+    } else if (!isValidIndianMobile(cleanEnteredMobile)) {
+      errors.mobile = 'Please enter a valid 10-digit Indian mobile number (starting with 6-9)';
     }
-    if (business.trim() && !/^[A-Za-z0-9][A-Za-z0-9\s.&,'/-]*$/.test(business.trim())) {
-      errors.business = 'Please enter a valid Business / Sector';
+    if (business.trim() && (!/^[A-Za-z0-9][A-Za-z0-9\s.&,'/-]*$/.test(business.trim()) || !hasAlphaChar(business))) {
+      errors.business = 'Please enter a valid Business / Sector (must include letters)';
     }
     if (!source) {
       errors.source = 'Please select a Database Source';
     }
     if (source === 'Reference' && !referenceFrom.trim()) {
       errors.referenceFrom = 'Please specify who provided this reference';
-    } else if ((source === 'Reference' || source === 'Bills') && referenceFrom.trim() && !/^[A-Za-z0-9][A-Za-z0-9\s.&,'/-]*$/.test(referenceFrom.trim())) {
-      errors.referenceFrom = 'Please enter a valid reference name';
+    } else if ((source === 'Reference' || source === 'Bills') && referenceFrom.trim() && (!/^[A-Za-z0-9][A-Za-z0-9\s.&,'/-]*$/.test(referenceFrom.trim()) || !hasAlphaChar(referenceFrom))) {
+      errors.referenceFrom = 'Please enter a valid reference name (must include letters)';
     }
     if (source === 'Activities') {
       if (!city.trim()) {
         errors.city = 'Please enter location for Activities source';
-      } else if (!/^[A-Za-z0-9][A-Za-z0-9\s.,/-]*$/.test(city.trim())) {
-        errors.city = 'Please enter a valid location';
+      } else if (!/^[A-Za-z0-9][A-Za-z0-9\s.,/-]*$/.test(city.trim()) || !hasAlphaChar(city)) {
+        errors.city = 'Please enter a valid location (must include letters)';
       }
     }
 

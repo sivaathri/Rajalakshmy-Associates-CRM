@@ -33,7 +33,7 @@ import {
   Check,
   Trash2
 } from 'lucide-react';
-import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY, getISTDateDDMMYYYY, formatISTTime, sanitizeMobileInput } from '../utils/formatters';
+import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY, getISTDateDDMMYYYY, formatISTTime, sanitizeMobileInput, isValidIndianMobile, isValidPersonOrEntityName, isValidAlphaPlace } from '../utils/formatters';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { AddDatabaseRecordModal } from '../components/database/AddDatabaseRecordModal';
 import { Pagination } from '../components/common/Pagination';
@@ -79,13 +79,28 @@ export const CustomerDatabasePage = () => {
     e?.preventDefault();
     if (!editingRecord) return;
     const trimmedName = rowEditForm.name.trim();
-    if (!trimmedName) {
-      showToast('Customer name is required', 'error');
+    if (!trimmedName || !isValidPersonOrEntityName(trimmedName)) {
+      showToast('Please enter a valid Customer Name (must start with a letter)', 'error');
       return;
     }
     const digits = sanitizeMobileInput(rowEditForm.mobile);
-    if (digits.length !== 10) {
-      showToast('Please enter a valid 10-digit mobile number', 'error');
+    if (!isValidIndianMobile(digits)) {
+      showToast('Please enter a valid 10-digit Indian mobile number (starting with 6-9)', 'error');
+      return;
+    }
+    const trimmedBusiness = rowEditForm.business.trim();
+    if (trimmedBusiness && !isValidPersonOrEntityName(trimmedBusiness)) {
+      showToast('Please enter a valid Business / Occupation (must start with a letter)', 'error');
+      return;
+    }
+    const trimmedCity = rowEditForm.city.trim();
+    if (trimmedCity && !isValidAlphaPlace(trimmedCity)) {
+      showToast('Please enter a valid Location / City (letters only)', 'error');
+      return;
+    }
+    const trimmedState = rowEditForm.state.trim();
+    if (trimmedState && !isValidAlphaPlace(trimmedState)) {
+      showToast('Please enter a valid State (letters only)', 'error');
       return;
     }
     setIsSavingRow(true);
@@ -1273,13 +1288,20 @@ export const CustomerDatabasePage = () => {
 
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Source</label>
-                  <input
-                    type="text"
+                  <select
                     value={rowEditForm.source}
                     onChange={(e) => setRowEditForm(prev => ({ ...prev, source: e.target.value }))}
-                    placeholder="Source"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-burgundy-800"
-                  />
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-900 bg-white focus:outline-none focus:border-burgundy-800"
+                  >
+                    <option value="">Select Source...</option>
+                    <option value="Bills">Bills</option>
+                    <option value="Open Source">Open Source</option>
+                    <option value="Reference">Reference</option>
+                    <option value="Activities">Activities</option>
+                    {rowEditForm.source && !['Bills', 'Open Source', 'Reference', 'Activities'].includes(rowEditForm.source) && (
+                      <option value={rowEditForm.source}>{rowEditForm.source}</option>
+                    )}
+                  </select>
                 </div>
 
                 <div>

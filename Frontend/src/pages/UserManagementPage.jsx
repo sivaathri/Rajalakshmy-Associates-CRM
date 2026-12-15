@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCRM } from '../context/CRMContext';
 import { Pagination } from '../components/common/Pagination';
 import { FadeArc } from '../components/common/FadeArc';
-import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency, sanitizeMobileInput, toIsoDateString, formatTimeNoSeconds, exportToCSV } from '../utils/formatters';
+import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency, sanitizeMobileInput, toIsoDateString, formatTimeNoSeconds, exportToCSV, isValidIndianMobile, hasAlphaChar, isStrongEnoughPassword } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 import {
@@ -516,15 +516,19 @@ export const UserManagementPage = () => {
     const trimmedName = String(formData.name || '').trim();
     if (!trimmedName) {
       errors.name = 'Employee Full Name is required';
-    } else if (!/^[A-Za-z][A-Za-z\s]*$/.test(trimmedName)) {
-      errors.name = 'Please enter a valid alphabetic name (letters and spaces only, no special characters)';
+    } else if (!/^[A-Za-z][A-Za-z\s.]*$/.test(trimmedName)) {
+      errors.name = 'Please enter a valid alphabetic name (letters, spaces, and initials only)';
     }
-    if (!formData.title?.trim()) errors.title = 'Designation / Title is required';
-    if (!formData.department?.trim()) errors.department = 'Department is required';
+    if (!formData.title?.trim() || !hasAlphaChar(formData.title)) {
+      errors.title = 'Please enter a valid Designation / Title';
+    }
+    if (!formData.department?.trim() || !hasAlphaChar(formData.department)) {
+      errors.department = 'Please enter a valid Department';
+    }
     if (!mobileDigits) {
       errors.mobile = 'Mobile Phone is required';
-    } else if (mobileDigits.length !== 10) {
-      errors.mobile = 'Please enter a valid 10-digit mobile number';
+    } else if (!isValidIndianMobile(mobileDigits)) {
+      errors.mobile = 'Please enter a valid 10-digit Indian mobile number (starting with 6-9)';
     } else {
       const dupEmp = (employees || []).find(
         emp => emp.id !== editingUserId && sanitizeMobileInput(emp.mobile) === mobileDigits
@@ -538,11 +542,11 @@ export const UserManagementPage = () => {
     if (!editingUserId) {
       if (!trimmedPassword) {
         errors.password = 'Login Password is required';
-      } else if (trimmedPassword.length < 6) {
-        errors.password = 'Password must be at least 6 characters long';
+      } else if (!isStrongEnoughPassword(trimmedPassword)) {
+        errors.password = 'Password must be at least 6 characters with at least 1 letter and 1 number';
       }
-    } else if (trimmedPassword && trimmedPassword.length < 6) {
-      errors.password = 'Password must be at least 6 characters long';
+    } else if (trimmedPassword && !isStrongEnoughPassword(trimmedPassword)) {
+      errors.password = 'Password must be at least 6 characters with at least 1 letter and 1 number';
     }
 
     if (Object.keys(errors).length > 0) {
@@ -1672,7 +1676,7 @@ export const UserManagementPage = () => {
                   required
                   value={formData.name}
                   onChange={(e) => {
-                    const nextName = e.target.value.replace(/[^A-Za-z\s]/g, '');
+                    const nextName = e.target.value.replace(/[^A-Za-z\s.]/g, '');
                     clearFieldError('name');
                     if (!editingUserId && !isEmailManuallyEdited) {
                       clearFieldError('email');
