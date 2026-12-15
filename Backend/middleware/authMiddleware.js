@@ -3,14 +3,12 @@ const { query } = require('../config/db');
 const { getJwtSecret } = require('../config/jwt');
 
 const authMiddleware = async (req, res, next) => {
-  // 1. Extract token from Authorization header or query
+  // 1. Extract token strictly from Authorization Bearer header (never URL query strings)
   const authHeader = req.headers.authorization;
   let token = null;
 
   if (authHeader && authHeader.startsWith('Bearer ')) {
     token = authHeader.split(' ')[1];
-  } else if (req.query && req.query.token) {
-    token = req.query.token;
   }
 
   const secret = getJwtSecret();

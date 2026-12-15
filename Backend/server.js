@@ -96,6 +96,9 @@ app.use((req, res, next) => {
 
   res.json = (body) => {
     capturedBody = body;
+    if (res.statusCode >= 500 && body && typeof body === 'object') {
+      return originalJson({ ...body, message: 'Internal Server Error' });
+    }
     return originalJson(body);
   };
 
@@ -177,7 +180,9 @@ app.use((err, req, res, next) => {
   if (err.stack) {
     console.error(`\x1b[31mStack Trace:\x1b[0m\n${err.stack}`);
   }
-  res.status(err.status || 500).json({ success: false, message: err.message || 'Internal Server Error' });
+  const status = err.status || 500;
+  const clientMessage = status >= 500 ? 'Internal Server Error' : (err.message || 'Request failed');
+  res.status(status).json({ success: false, message: clientMessage });
 });
 
 // Start Server

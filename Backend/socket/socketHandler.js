@@ -52,7 +52,6 @@ const initSocket = (httpServer) => {
       const token =
         socket.handshake.auth?.token ||
         (authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null) ||
-        socket.handshake.query?.token ||
         null;
 
       if (!token) {
