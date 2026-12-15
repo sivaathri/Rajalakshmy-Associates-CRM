@@ -48,7 +48,7 @@ export const useServerPagination = (
     }
   }, [paramsKey]);
 
-  const loadPage = useCallback(async (targetPage = currentPage, { silent = false } = {}) => {
+  const loadPage = useCallback(async (targetPage = currentPage, { silent = false, retryCount = 0 } = {}) => {
     const fn = fetchFnRef.current;
     if (!enabled || typeof fn !== 'function') return;
     const seq = ++requestSeqRef.current;
@@ -67,12 +67,22 @@ export const useServerPagination = (
         setRows(nextRows);
         setTotalItems(typeof res.total === 'number' ? res.total : nextRows.length);
       }
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     } catch (err) {
       if (seq === requestSeqRef.current) {
+        const msg = String(err?.message || '').toLowerCase();
+        const isAuthErr = msg.includes('401') || msg.includes('403') || msg.includes('forbidden') || msg.includes('session') || msg.includes('unauthorized');
+        if (retryCount < 1 && !isAuthErr) {
+          setTimeout(() => {
+            if (seq === requestSeqRef.current) {
+              loadPage(targetPage, { silent: true, retryCount: retryCount + 1 });
+            }
+          }, 900);
+          return;
+        }
         console.warn('[Pagination API]', err?.message || err);
-      }
-    } finally {
-      if (seq === requestSeqRef.current) {
         setLoading(false);
       }
     }

@@ -130,9 +130,10 @@ const notificationModel = {
       );
     }
 
+    if (!emit) return null;
     const savedRows = await query(`SELECT * FROM notifications WHERE id = ? LIMIT 1`, [rowId]);
     const mapped = mapRow(savedRows[0]);
-    if (emit && mapped) {
+    if (mapped) {
       emitToUser(userId, 'notification:new', mapped);
     }
     return mapped;

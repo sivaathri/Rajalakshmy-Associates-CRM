@@ -15,11 +15,23 @@ const notificationModel = require('../models/notificationModel');
 
 const { query } = require('../config/db');
 
+const parseJsonSafe = (val, fallback) => {
+  if (Array.isArray(val) || (val && typeof val === 'object')) return val;
+  if (typeof val === 'string' && val.trim()) {
+    try { return JSON.parse(val); } catch { return fallback; }
+  }
+  return fallback;
+};
+
 const initController = {
   async getInitialState(req, res) {
     try {
       const user = req.user;
-      const isStaff = user && user.role !== 'Admin' && user.role !== 'Ops';
+      const roleLower = String(user?.role || '').toLowerCase().trim();
+      const isAdminOrOps = roleLower === 'admin' || roleLower === 'ops' || roleLower === 'operations';
+      const isBankGlobal = ['admin', 'ops', 'operations', 'manager', 'managing director'].includes(roleLower);
+      const isOps = roleLower === 'ops' || roleLower === 'operations';
+      const isAdminOrManager = roleLower === 'admin' || roleLower === 'manager';
 
       const [
         employees,
@@ -37,20 +49,50 @@ const initController = {
         holidays,
         notifications
       ] = await Promise.all([
-        userModel.getAll(),
-        customerModel.getAll(user?.id, user?.role, user?.name),
-        isStaff ? query(`SELECT * FROM bank_logins WHERE assignedRMId = ? OR createdBy = ? OR submittedBy = ? ORDER BY createdAt DESC`, [user.id, user.id, user.id]) : bankLoginModel.getAll(),
-        isStaff ? query(`SELECT * FROM assign_leads WHERE assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? OR originalRmId = ? ORDER BY createdAt DESC`, [user.id, user.id, user.id, user.id]) : leadModel.getAll(),
-        callModel.getAll(user?.id, user?.role),
-        isStaff ? query(`SELECT * FROM new_database WHERE submittedBy = ? ORDER BY createdAt DESC`, [user.id]) : dailyActivityModel.getAll(),
-        isStaff ? attendanceModel.getByEmployee(user.id) : attendanceModel.getAll(),
-        isStaff ? query(`SELECT * FROM leaves WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]) : leaveModel.getAll(),
-        isStaff ? query(`SELECT * FROM attendance_regularizations WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]) : regularizationModel.getAll(),
-        isStaff ? query(`SELECT * FROM advance_amounts WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]) : advanceModel.getAll(),
-        isStaff ? query(`SELECT * FROM resignations WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]) : resignationModel.getAll(),
-        isStaff ? query(`SELECT * FROM performance_cases WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]) : performanceModel.getAll(),
-        holidayModel.getAll(),
-        user?.id ? notificationModel.syncForUser(user) : Promise.resolve([])
+        userModel.getAll().catch(() => []),
+        customerModel.getAll(user?.id, user?.role, user?.name).catch(() => []),
+        (user && !isBankGlobal
+          ? query(`SELECT * FROM bank_logins WHERE assignedRMId = ? OR createdBy = ? OR submittedBy = ? ORDER BY createdAt DESC`, [user.id, user.id, user.id])
+              .then(rows => rows.map(row => ({
+                ...row,
+                loginId: row.id,
+                fileNumber: Number(row.fileNumber || 1),
+                updates: parseJsonSafe(row.updates, []),
+                disbursementDetails: parseJsonSafe(row.disbursementDetails, null)
+              })))
+          : bankLoginModel.getAll()
+        ).catch(() => []),
+        (user && !isAdminOrOps
+          ? query(`SELECT * FROM assign_leads WHERE assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? OR originalRmId = ? ORDER BY createdAt DESC`, [user.id, user.id, user.id, user.id])
+          : leadModel.getAll()
+        ).catch(() => []),
+        callModel.getAll(user?.id, user?.role).catch(() => []),
+        (user && !isAdminOrOps
+          ? query(`SELECT *, name AS customerName, CONCAT('New Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo FROM new_database WHERE submittedBy = ? ORDER BY createdAt DESC`, [user.id])
+          : dailyActivityModel.getAll()
+        ).catch(() => []),
+        (user && !isAdminOrOps ? attendanceModel.getByEmployee(user.id) : attendanceModel.getAll()).catch(() => []),
+        (user && !isAdminOrOps
+          ? query(`SELECT * FROM leaves WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id])
+          : leaveModel.getAll()
+        ).catch(() => []),
+        (user && !isAdminOrOps
+          ? query(`SELECT * FROM attendance_regularizations WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id])
+          : regularizationModel.getAll()
+        ).catch(() => []),
+        (user && !isAdminOrManager && !isOps
+          ? query(`SELECT * FROM advance_amounts WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id])
+          : user && isOps
+          ? query(`SELECT * FROM advance_amounts WHERE employeeId = ? OR status = 'Approved' ORDER BY createdAt DESC`, [user.id])
+          : advanceModel.getAll()
+        ).catch(() => []),
+        (user && !isAdminOrManager ? resignationModel.getByEmployee(user.id) : resignationModel.getAll()).catch(() => []),
+        (user && !isAdminOrOps
+          ? query(`SELECT * FROM performance_cases WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id])
+          : performanceModel.getAll()
+        ).catch(() => []),
+        holidayModel.getAll().catch(() => []),
+        (user?.id ? notificationModel.syncForUser(user) : Promise.resolve([])).catch(() => [])
       ]);
 
       return res.json({

@@ -314,18 +314,157 @@ export const CRMProvider = ({ children }) => {
     return false;
   }, []);
 
+  const activeUserIdRef = React.useRef(currentUser?.id || null);
+  activeUserIdRef.current = currentUser?.id || null;
+  const hydratedUserIdRef = React.useRef(null);
   const initialHydrationPromiseRef = React.useRef(null);
+  const inFlightMenuRef = React.useRef({});
+
+  const applyInitialStatePayload = React.useCallback((data = {}) => {
+    if (!data || typeof data !== 'object') return;
+    if (Array.isArray(data.employees)) {
+      setEmployees(data.employees.map(normalizeRecordContacts));
+    }
+    if (Array.isArray(data.customers)) {
+      setCustomers(ensureUniqueCustomerIds(data.customers));
+    }
+    if (Array.isArray(data.bankLogins)) {
+      setBankLogins(data.bankLogins);
+    }
+    if (Array.isArray(data.leads)) {
+      setLeads(data.leads);
+    }
+    if (Array.isArray(data.calls)) {
+      setCalls(data.calls);
+    }
+    if (Array.isArray(data.dailyActivities)) {
+      setActivities(data.dailyActivities);
+    }
+    if (Array.isArray(data.attendance)) {
+      applyAttendanceResponse({ success: true, data: data.attendance });
+    }
+    if (Array.isArray(data.leaves)) {
+      setLeaves(data.leaves);
+    }
+    if (Array.isArray(data.regularizations)) {
+      setRegularizations(data.regularizations);
+    }
+    if (Array.isArray(data.advanceAmounts)) {
+      setAdvanceAmounts(data.advanceAmounts);
+    }
+    if (Array.isArray(data.resignations)) {
+      setResignations(data.resignations);
+    }
+    if (Array.isArray(data.performanceCases)) {
+      setPerformanceCases(data.performanceCases.map(normalizePerformanceCase));
+    }
+    if (Array.isArray(data.holidays)) {
+      setHolidays(data.holidays);
+    }
+    if (Array.isArray(data.notifications)) {
+      setDbNotifications(data.notifications);
+    }
+  }, [applyAttendanceResponse]);
+
+  const ensureInitialHydration = React.useCallback(async (userId) => {
+    if (!userId) return false;
+    if (initialHydrationPromiseRef.current?.userId === userId) {
+      return initialHydrationPromiseRef.current.promise;
+    }
+
+    const promise = (async () => {
+      try {
+        // Fast single-roundtrip hydration via /api/init (avoids multi-request proxy bursts on login)
+        const initRes = await api.init.getInitialState().catch(() => null);
+        if (activeUserIdRef.current !== userId) return false;
+
+        if (initRes && initRes.success && initRes.data) {
+          applyInitialStatePayload(initRes.data);
+          hydratedUserIdRef.current = userId;
+          setIsInitialLoadDone(true);
+          return true;
+        }
+
+        // Fallback staged hydration if /api/init fails
+        const [attRes, holRes, loginsRes, custRes, callsRes, actRes, perfRes] = await Promise.all([
+          api.attendance.getAll().catch(() => null),
+          api.holidays.getAll().catch(() => null),
+          api.bankLogins.getAll().catch(() => null),
+          api.customers.getAll().catch(() => null),
+          api.telecalling.getAllCalls().catch(() => null),
+          api.dailyActivities.getAll().catch(() => null),
+          api.performance.getAll().catch(() => null)
+        ]);
+        if (activeUserIdRef.current !== userId) return false;
+
+        const attLoaded = applyAttendanceResponse(attRes);
+        if (holRes && holRes.success && Array.isArray(holRes.data)) setHolidays(holRes.data);
+        if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) setBankLogins(loginsRes.data);
+        if (custRes && custRes.success && Array.isArray(custRes.data)) setCustomers(ensureUniqueCustomerIds(custRes.data));
+        if (callsRes && callsRes.success && Array.isArray(callsRes.data)) setCalls(callsRes.data);
+        if (actRes && actRes.success && Array.isArray(actRes.data)) setActivities(actRes.data);
+        if (perfRes && perfRes.success && Array.isArray(perfRes.data)) setPerformanceCases(perfRes.data.map(normalizePerformanceCase));
+
+        const [notifRes, levRes, advRes, regRes, leadsRes, resigRes, usersRes] = await Promise.all([
+          api.notifications.getAll().catch(() => null),
+          api.leaves.getAll().catch(() => null),
+          api.advances.getAll().catch(() => null),
+          api.regularizations.getAll().catch(() => null),
+          api.leads.getAll().catch(() => null),
+          api.resignations.getAll().catch(() => null),
+          api.users.getAll().catch(() => null)
+        ]);
+        if (activeUserIdRef.current !== userId) return false;
+
+        if (notifRes && notifRes.success && Array.isArray(notifRes.data)) setDbNotifications(notifRes.data);
+        if (levRes && levRes.success && Array.isArray(levRes.data)) setLeaves(levRes.data);
+        if (advRes && advRes.success && Array.isArray(advRes.data)) setAdvanceAmounts(advRes.data);
+        if (regRes && regRes.success && Array.isArray(regRes.data)) setRegularizations(regRes.data);
+        if (leadsRes && leadsRes.success && Array.isArray(leadsRes.data)) setLeads(leadsRes.data);
+        if (resigRes && resigRes.success && Array.isArray(resigRes.data)) setResignations(resigRes.data);
+        if (usersRes && usersRes.success && Array.isArray(usersRes.data)) setEmployees(usersRes.data.map(normalizeRecordContacts));
+
+        const anyCoreSuccess = Boolean(
+          attLoaded ||
+          (custRes && custRes.success) ||
+          (holRes && holRes.success) ||
+          (loginsRes && loginsRes.success) ||
+          (callsRes && callsRes.success)
+        );
+        if (anyCoreSuccess) {
+          hydratedUserIdRef.current = userId;
+          setIsInitialLoadDone(true);
+        }
+        return anyCoreSuccess;
+      } finally {
+        if (initialHydrationPromiseRef.current?.promise === promise) {
+          initialHydrationPromiseRef.current = null;
+        }
+      }
+    })();
+
+    initialHydrationPromiseRef.current = { userId, promise };
+    return promise;
+  }, [applyAttendanceResponse, applyInitialStatePayload]);
 
   // Modular Menu-Specific MySQL API Hydration (hits only the selected sidebar menu API)
   const refreshMenuData = React.useCallback(async (pathname = '') => {
     const rawPath = pathname || (typeof window !== 'undefined' ? (window.location.hash.replace('#', '') || window.location.pathname) : '');
     const path = rawPath.toLowerCase();
+    const uid = activeUserIdRef.current;
 
-    if (initialHydrationPromiseRef.current && (path.startsWith('/dashboard') || path === '/' || path === '')) {
-      await initialHydrationPromiseRef.current;
-      return;
+    if (uid && hydratedUserIdRef.current !== uid) {
+      const ok = await ensureInitialHydration(uid);
+      if (ok && (path.startsWith('/dashboard') || path === '/' || path === '')) {
+        return;
+      }
     }
 
+    if (inFlightMenuRef.current[path]) {
+      return inFlightMenuRef.current[path];
+    }
+
+    const run = (async () => {
     try {
       if (path.startsWith('/daily-activities')) {
         const res = await api.dailyActivities.getAll();
@@ -507,6 +646,21 @@ export const CRMProvider = ({ children }) => {
         if (regRes && regRes.success && Array.isArray(regRes.data)) {
           setResignations(regRes.data);
         }
+      } else if (path.startsWith('/reports')) {
+        const [custRes, callsRes, actRes, loginsRes, perfRes, usersRes] = await Promise.all([
+          api.customers.getAll().catch(() => null),
+          api.telecalling.getAllCalls().catch(() => null),
+          api.dailyActivities.getAll().catch(() => null),
+          api.bankLogins.getAll().catch(() => null),
+          api.performance.getAll().catch(() => null),
+          api.users.getAll().catch(() => null)
+        ]);
+        if (custRes && custRes.success && Array.isArray(custRes.data)) setCustomers(ensureUniqueCustomerIds(custRes.data));
+        if (callsRes && callsRes.success && Array.isArray(callsRes.data)) setCalls(callsRes.data);
+        if (actRes && actRes.success && Array.isArray(actRes.data)) setActivities(actRes.data);
+        if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) setBankLogins(loginsRes.data);
+        if (perfRes && perfRes.success && Array.isArray(perfRes.data)) setPerformanceCases(perfRes.data.map(normalizePerformanceCase));
+        if (usersRes && usersRes.success && Array.isArray(usersRes.data)) setEmployees(usersRes.data.map(normalizeRecordContacts));
       } else if (path.startsWith('/dashboard') || path === '/' || path === '') {
         // Dashboard & Sidebar hydration: attendance, customers, telecalls, activities, bank logins, performance, leaves, advances, regularizations & holidays
         const [attRes, custRes, holRes, loginsRes, callsRes, actRes, perfRes, levRes, advRes, regRes] = await Promise.all([
@@ -554,8 +708,13 @@ export const CRMProvider = ({ children }) => {
       console.warn(`[CRM Context] Failed to fetch data for menu "${path}":`, err.message);
     } finally {
       setIsInitialLoadDone(true);
+      delete inFlightMenuRef.current[path];
     }
-  }, [applyAttendanceResponse]);
+    })();
+
+    inFlightMenuRef.current[path] = run;
+    return run;
+  }, [applyAttendanceResponse, ensureInitialHydration]);
 
   const refreshData = refreshMenuData;
 
@@ -565,98 +724,50 @@ export const CRMProvider = ({ children }) => {
     let cancelled = false;
     let retryTimer = null;
 
-    // Reset session-scoped attendance/load flags whenever active user changes or logs out
-    setAttendance([]);
-    setBankLogins([]);
-    setIsAttendanceLoaded(false);
-    setIsInitialLoadDone(false);
+    if (currentUser?.id) {
+      if (hydratedUserIdRef.current !== currentUser.id) {
+        setAttendance([]);
+        setBankLogins([]);
+        setIsAttendanceLoaded(false);
+        setIsInitialLoadDone(false);
+      }
 
-    if (currentUser) {
-      const fetchAttendanceWithRetry = (attempt = 0) => {
-        const hydrationPromise = (async () => {
-          const [attRes, holRes, loginsRes, custRes, callsRes, actRes, perfRes] = await Promise.all([
-            api.attendance.getAll().catch(() => null),
-            api.holidays.getAll().catch(() => null),
-            attempt === 0 ? api.bankLogins.getAll().catch(() => null) : Promise.resolve(null),
-            attempt === 0 ? api.customers.getAll().catch(() => null) : Promise.resolve(null),
-            attempt === 0 ? api.telecalling.getAllCalls().catch(() => null) : Promise.resolve(null),
-            attempt === 0 ? api.dailyActivities.getAll().catch(() => null) : Promise.resolve(null),
-            attempt === 0 ? api.performance.getAll().catch(() => null) : Promise.resolve(null)
-          ]);
-          if (cancelled) return;
-          if (holRes && holRes.success && Array.isArray(holRes.data)) {
-            setHolidays(holRes.data);
-          }
-          if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
-            setBankLogins(loginsRes.data);
-          }
-          if (custRes && custRes.success && Array.isArray(custRes.data)) {
-            setCustomers(ensureUniqueCustomerIds(custRes.data));
-          }
-          if (callsRes && callsRes.success && Array.isArray(callsRes.data)) {
-            setCalls(callsRes.data);
-          }
-          if (actRes && actRes.success && Array.isArray(actRes.data)) {
-            setActivities(actRes.data);
-          }
-          if (perfRes && perfRes.success && Array.isArray(perfRes.data)) {
-            setPerformanceCases(perfRes.data.map(normalizePerformanceCase));
-          }
-
-          if (attempt === 0) {
-            const [notifRes, levRes, advRes, regRes, leadsRes, resigRes, usersRes] = await Promise.all([
-              api.notifications.getAll().catch(() => null),
-              api.leaves.getAll().catch(() => null),
-              api.advances.getAll().catch(() => null),
-              api.regularizations.getAll().catch(() => null),
-              api.leads.getAll().catch(() => null),
-              api.resignations.getAll().catch(() => null),
-              api.users.getAll().catch(() => null)
-            ]);
-            if (cancelled) return;
-            if (notifRes && notifRes.success && Array.isArray(notifRes.data)) {
-              setDbNotifications(notifRes.data);
-            }
-            if (levRes && levRes.success && Array.isArray(levRes.data)) {
-              setLeaves(levRes.data);
-            }
-            if (advRes && advRes.success && Array.isArray(advRes.data)) {
-              setAdvanceAmounts(advRes.data);
-            }
-            if (regRes && regRes.success && Array.isArray(regRes.data)) {
-              setRegularizations(regRes.data);
-            }
-            if (leadsRes && leadsRes.success && Array.isArray(leadsRes.data)) {
-              setLeads(leadsRes.data);
-            }
-            if (resigRes && resigRes.success && Array.isArray(resigRes.data)) {
-              setResignations(resigRes.data);
-            }
-            if (usersRes && usersRes.success && Array.isArray(usersRes.data)) {
-              setEmployees(usersRes.data.map(normalizeRecordContacts));
-            }
-            setIsInitialLoadDone(true);
-          }
-
-          const loaded = applyAttendanceResponse(attRes);
-          if (!loaded && attempt < 2) {
-            retryTimer = setTimeout(() => fetchAttendanceWithRetry(attempt + 1), 2000);
-          }
-        })().finally(() => {
-          if (attempt === 0 && initialHydrationPromiseRef.current === hydrationPromise) {
-            initialHydrationPromiseRef.current = null;
-          }
-        });
-
-        if (attempt === 0) {
-          initialHydrationPromiseRef.current = hydrationPromise;
+      const hydrateWithRetry = async (attempt = 0) => {
+        const ok = await ensureInitialHydration(currentUser.id);
+        if (cancelled) return;
+        if (!ok && attempt < 3) {
+          const delayMs = attempt === 0 ? 800 : attempt === 1 ? 1800 : 3000;
+          retryTimer = setTimeout(() => hydrateWithRetry(attempt + 1), delayMs);
+        } else if (!ok) {
+          setIsInitialLoadDone(true);
         }
       };
-      fetchAttendanceWithRetry(0);
+
+      if (hydratedUserIdRef.current !== currentUser.id) {
+        hydrateWithRetry(0);
+      }
     } else {
+      hydratedUserIdRef.current = null;
+      initialHydrationPromiseRef.current = null;
+      inFlightMenuRef.current = {};
+      setCustomers([]);
+      setCalls([]);
+      setActivities([]);
+      setPerformanceCases([]);
+      setResignations([]);
+      setAdvanceAmounts([]);
+      setAttendance([]);
+      setLeads([]);
+      setBankLogins([]);
+      setLeaves([]);
+      setHolidays([]);
+      setRegularizations([]);
+      setAuditTrail([]);
       setEmployees([]);
       setDbNotifications([]);
       setLiveNotifications([]);
+      setIsAttendanceLoaded(false);
+      setIsInitialLoadDone(false);
     }
 
     if (socket) {
