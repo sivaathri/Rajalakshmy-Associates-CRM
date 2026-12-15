@@ -8,8 +8,9 @@ const performanceController = {
   async getAll(req, res) {
     try {
       const user = req.user;
+      const roleLower = String(user?.role || '').toLowerCase().trim();
       let cases;
-      if (user && user.role !== 'Admin' && user.role !== 'Ops') {
+      if (user && !['admin', 'ops', 'operations', 'manager'].includes(roleLower)) {
         cases = await query(`SELECT * FROM performance_cases WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]);
       } else {
         cases = await performanceModel.getAll();

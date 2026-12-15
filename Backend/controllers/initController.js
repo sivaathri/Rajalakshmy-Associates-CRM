@@ -87,7 +87,7 @@ const initController = {
           : advanceModel.getAll()
         ).catch(() => []),
         (user && !isAdminOrManager ? resignationModel.getByEmployee(user.id) : resignationModel.getAll()).catch(() => []),
-        (user && !isAdminOrOps
+        (user && !isAdminOrOps && !isAdminOrManager
           ? query(`SELECT * FROM performance_cases WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id])
           : performanceModel.getAll()
         ).catch(() => []),

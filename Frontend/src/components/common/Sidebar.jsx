@@ -23,7 +23,8 @@ import {
   LogOut,
   Bell,
   X,
-  CheckCircle2
+  CheckCircle2,
+  Award
 } from 'lucide-react';
 import { formatDateDDMMYYYY, getISTDateDDMMYYYY } from '../../utils/formatters';
 import { getSystemNotifications } from '../../utils/notifications';
@@ -317,6 +318,24 @@ const NavContent = ({
           >
             <FileText className="w-4 h-4 shrink-0 text-amber-300" />
             {isExpanded && <span>Statement</span>}
+          </NavLink>
+        )}
+
+        {/* Performance & Case Disposition Menu */}
+        {canAccessRoute('performance') && (
+          <NavLink
+            to="/performance"
+            onClick={handleNavClick}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition-all duration-200 ease-out active:scale-[0.98] hover:translate-x-0.5 ${
+                isActive
+                  ? 'bg-white/15 text-gold-300 shadow-inner font-bold border-l-4 border-gold-400'
+                  : 'text-white/80 hover:bg-white/10 hover:text-white'
+              }`
+            }
+          >
+            <Award className="w-4 h-4 shrink-0 text-gold-400" />
+            {isExpanded && <span>Performance</span>}
           </NavLink>
         )}
 

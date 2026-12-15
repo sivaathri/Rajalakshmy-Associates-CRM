@@ -33,7 +33,8 @@ export const PerformancePage = () => {
     totalItems: serverTotalCases,
     currentPage,
     setCurrentPage,
-    itemsPerPage
+    itemsPerPage,
+    reload
   } = useServerPagination(api.performance.getAll, {
     pageSize: 15,
     params: {
@@ -45,15 +46,19 @@ export const PerformancePage = () => {
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [rejectingCase, setRejectingCase] = useState(null);
 
-  // Check if current user has permission to approve/reject
-  const canApprove = currentUser?.role === 'Admin' || currentUser?.role === 'Manager';
+  const roleLower = String(currentUser?.role || '').toLowerCase().trim();
+  const isGlobalViewer = ['admin', 'ops', 'operations', 'manager'].includes(roleLower);
 
-  // Base cases strictly scoped to logged-in user
+  // Check if current user has permission to approve/reject
+  const canApprove = roleLower === 'admin' || roleLower === 'manager';
+
+  // Base cases: Admin/Ops/Manager see all company cases; RM/Sales Manager see their own submissions
   const baseCases = useMemo(() => {
+    if (isGlobalViewer) return performanceCases;
     return performanceCases.filter(
       c => c.submittedBy === currentUser?.id || c.submittedByName === currentUser?.name
     );
-  }, [performanceCases, currentUser]);
+  }, [performanceCases, currentUser, isGlobalViewer]);
 
   // Filter dataset by status
   const filteredCases = useMemo(() => {
@@ -97,7 +102,9 @@ export const PerformancePage = () => {
         <div>
          
           <h2 className="text-xl md:text-2xl font-extrabold text-white mt-1 font-corporate">
-            Personal Case Disposition & Approval Console
+            {isGlobalViewer
+              ? 'Performance & Case Disposition Console'
+              : 'Personal Case Disposition & Approval Console'}
           </h2>
          
         </div>
@@ -188,9 +195,15 @@ export const PerformancePage = () => {
       {/* Cases Table */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="px-6 py-3.5 bg-[#FAF6EF] border-b border-slate-200 text-xs font-bold text-slate-800 flex flex-wrap items-center justify-between gap-2">
-          <span>Personal Case Dispositions ({filteredCases.length})</span>
+          <span>
+            {isGlobalViewer
+              ? `All Case Dispositions (${filteredCases.length})`
+              : `Personal Case Dispositions (${filteredCases.length})`}
+          </span>
           <span className="text-[11px] text-burgundy-900 font-semibold bg-burgundy-50 px-2.5 py-0.5 rounded-full border border-burgundy-200">
-            Filed By: {currentUser?.name} ({currentUser?.id} • {currentUser?.role})
+            {isGlobalViewer
+              ? `Viewing All Staff Cases (${currentUser?.name} • ${currentUser?.role})`
+              : `Filed By: ${currentUser?.name} (${currentUser?.id} • ${currentUser?.role})`}
           </span>
         </div>
         <div className="overflow-x-auto">
@@ -208,13 +221,17 @@ export const PerformancePage = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredCases.length === 0 ? (
+              {paginatedCases.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="text-center py-12 text-slate-500">
                     <AlertCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                    <div className="text-sm font-semibold text-slate-700">No Personal Performance Cases Found</div>
+                    <div className="text-sm font-semibold text-slate-700">
+                      {isGlobalViewer ? 'No Performance Cases Found' : 'No Personal Performance Cases Found'}
+                    </div>
                     <div className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                      Only cases submitted by you ({currentUser?.name}) are displayed here. Use "+ Submit Case Disposition" to record a new case.
+                      {isGlobalViewer
+                        ? 'No case dispositions match the current filter. Use "+ Submit Case Disposition" to record a new case.'
+                        : `Only cases submitted by you (${currentUser?.name}) are displayed here. Use "+ Submit Case Disposition" to record a new case.`}
                     </div>
                   </td>
                 </tr>
@@ -252,9 +269,33 @@ export const PerformancePage = () => {
                     </td>
                     <td className="px-4 py-3 text-right">
                       {item.status === 'Pending Approval' ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                          <Clock className="w-3 h-3 text-amber-600" /> Pending HR Review
-                        </span>
+                        canApprove ? (
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await approvePerformanceCase(item.id);
+                                reload();
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs transition cursor-pointer"
+                            >
+                              <CheckCircle className="w-3 h-3" />
+                              <span>Approve</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRejectingCase(item)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-bold text-rose-700 transition cursor-pointer"
+                            >
+                              <XCircle className="w-3 h-3" />
+                              <span>Reject</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                            <Clock className="w-3 h-3 text-amber-600" /> Pending HR Review
+                          </span>
+                        )
                       ) : item.status === 'Approved' ? (
                         <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                           <CheckCircle className="w-3 h-3 text-emerald-600" /> Approved
@@ -291,7 +332,10 @@ export const PerformancePage = () => {
       {rejectingCase && (
         <RejectCaseModal
           caseItem={rejectingCase}
-          onClose={() => setRejectingCase(null)}
+          onClose={() => {
+            setRejectingCase(null);
+            reload();
+          }}
         />
       )}
     </div>
