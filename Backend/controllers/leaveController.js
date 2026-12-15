@@ -47,6 +47,34 @@ const leaveController = {
         return res.status(400).json({ success: false, message: 'Leave request must have at least 0.5 working days.' });
       }
 
+      // Exclude Sundays and company holidays
+      const holidayRows = await query(
+        `SELECT date FROM holidays WHERE date BETWEEN ? AND ?`,
+        [startIso, endIso]
+      ).catch(() => []);
+      const holidaySet = new Set((holidayRows || []).map(h => String(h.date || '').slice(0, 10)));
+
+      if (isHalfDay) {
+        const d = new Date(`${startIso}T00:00:00Z`);
+        if (d.getUTCDay() === 0 || holidaySet.has(startIso)) {
+          return res.status(400).json({ success: false, message: 'Half-day leave cannot be applied on a Sunday or company holiday.' });
+        }
+      } else {
+        let workingDays = 0;
+        const cur = new Date(`${startIso}T00:00:00Z`);
+        const end = new Date(`${endIso}T00:00:00Z`);
+        while (cur <= end) {
+          const curIso = cur.toISOString().slice(0, 10);
+          if (cur.getUTCDay() !== 0 && !holidaySet.has(curIso)) {
+            workingDays++;
+          }
+          cur.setUTCDate(cur.getUTCDate() + 1);
+        }
+        if (workingDays <= 0) {
+          return res.status(400).json({ success: false, message: 'Leave request must include at least 1 working day (excluding Sundays and holidays).' });
+        }
+      }
+
       const empId = req.user?.id;
       if (!empId) {
         return res.status(401).json({ success: false, message: 'Authentication required' });

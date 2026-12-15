@@ -2804,6 +2804,9 @@ export const CRMProvider = ({ children }) => {
         leaveType: newLeave.leaveType,
         startDate: newLeave.startDate,
         endDate: newLeave.endDate,
+        daysCount,
+        isHalfDay,
+        halfDaySession,
         duration,
         reason: newLeave.reason,
         appliedOn: todayStr

@@ -367,9 +367,12 @@ export const AttendancePage = ({ initialTab }) => {
   // Auto-calculate days count reactively whenever dates or half-day toggle change (Sundays & company holidays excluded)
   useEffect(() => {
     if (isHalfDay) {
-      setLeaveDaysCount(0.5);
       if (leaveStartDate) {
         setLeaveEndDate(leaveStartDate);
+        const isOff = isSundayDate(leaveStartDate) || isHolidayDate(leaveStartDate, holidays);
+        setLeaveDaysCount(isOff ? 0 : 0.5);
+      } else {
+        setLeaveDaysCount(0.5);
       }
     } else {
       if (!leaveStartDate) return;
