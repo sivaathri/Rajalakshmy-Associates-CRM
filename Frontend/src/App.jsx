@@ -32,7 +32,7 @@ import { NotificationsPage } from './pages/NotificationsPage';
 // Protected Route Guard with Role Verification
 const ProtectedLayout = ({ children, requiredRoute }) => {
   const { currentUser, canAccessRoute, showToast } = useAuth();
-  const { refreshData } = useCRM();
+  const { refreshData } = useCRM() || {};
   const [sidebarOpen, setSidebarOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
   );

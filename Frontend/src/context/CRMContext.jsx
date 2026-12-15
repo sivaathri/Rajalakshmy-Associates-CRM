@@ -14,7 +14,7 @@ const normalizeRecordContacts = (item) => {
   return updated;
 };
 
-const CRMContext = createContext();
+const CRMContext = createContext({});
 
 const STORAGE_KEYS = {
   CUSTOMERS: 'rajalakshmy_customers_v2',
