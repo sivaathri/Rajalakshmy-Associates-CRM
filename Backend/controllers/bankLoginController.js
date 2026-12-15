@@ -225,6 +225,19 @@ const bankLoginController = {
 
   async update(req, res) {
     try {
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'ops', 'operations', 'manager', 'managing director'].includes(callerRole);
+      if (!isGlobalRole) {
+        const existing = await bankLoginModel.getById(req.params.id);
+        if (!existing) {
+          return res.status(404).json({ success: false, message: 'Bank login record not found.' });
+        }
+        const uid = req.user?.id;
+        const isOwner = uid && (existing.assignedRMId === uid || existing.createdBy === uid || existing.submittedBy === uid);
+        if (!isOwner) {
+          return res.status(403).json({ success: false, message: 'Forbidden: you can only update your own or assigned bank logins.' });
+        }
+      }
       const item = await bankLoginModel.update(req.params.id, req.body);
       if (item && item.id) {
         emitEvent('bankLogin:updated', item);

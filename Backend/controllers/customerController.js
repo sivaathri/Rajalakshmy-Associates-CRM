@@ -164,7 +164,25 @@ const customerController = {
 
   async update(req, res) {
     try {
-      const pan = req.body?.panNumber !== undefined ? String(req.body.panNumber).trim().toUpperCase() : '';
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isEditorRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
+      const body = req.body || {};
+      if (!isEditorRole) {
+        const telecallingAllowed = new Set([
+          'callingStatus', 'reminderDate', 'reminderRemark', 'lastCallDate', 'lastCalledDate',
+          'nextCallDate', 'remarks', 'assignedTo', 'assignedName',
+          'lastActionedBy', 'lastActionedByName', 'docCollectionStatus'
+        ]);
+        const disallowedKeys = Object.keys(body).filter(k => !telecallingAllowed.has(k));
+        if (disallowedKeys.length > 0) {
+          return res.status(403).json({
+            success: false,
+            message: 'Forbidden: only Admin, Manager, or Ops roles can edit customer profile details.'
+          });
+        }
+      }
+
+      const pan = body.panNumber !== undefined ? String(body.panNumber).trim().toUpperCase() : '';
       if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
         return res.status(400).json({ success: false, message: 'Invalid PAN Card Number format (expected e.g. ABCDE1234F).' });
       }

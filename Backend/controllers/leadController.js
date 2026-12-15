@@ -102,6 +102,25 @@ const leadController = {
 
   async update(req, res) {
     try {
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
+      if (!isGlobalRole) {
+        const existing = await leadModel.getById(req.params.id);
+        if (!existing) {
+          return res.status(404).json({ success: false, message: 'Lead record not found.' });
+        }
+        const uid = req.user?.id;
+        const isParticipant = uid && (
+          existing.assignedToId === uid ||
+          existing.docCollectionAssigneeId === uid ||
+          existing.assignedById === uid ||
+          existing.docCollectionAssignedById === uid ||
+          existing.originalRmId === uid
+        );
+        if (!isParticipant) {
+          return res.status(403).json({ success: false, message: 'Forbidden: you can only update leads assigned to or created by you.' });
+        }
+      }
       const lead = await leadModel.update(req.params.id, req.body);
       emitEvent('lead:updated', lead);
       if (lead && lead.assignedToId && req.body.assignedToId) {

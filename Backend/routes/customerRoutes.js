@@ -25,7 +25,7 @@ router.delete('/:id/documents/:docId', requireRole('Admin', 'Manager', 'Ops'), c
 
 // Customer Services
 router.post('/:id/services', customerController.addService);
-router.put('/:id/services/:serviceId', customerController.updateService);
+router.put('/:id/services/:serviceId', requireRole('Admin', 'Manager', 'Ops'), customerController.updateService);
 router.delete('/:id/services/:serviceId', requireRole('Admin', 'Manager', 'Ops'), customerController.deleteService);
 
 module.exports = router;
