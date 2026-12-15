@@ -317,10 +317,37 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     }
   };
 
+  const normalizeServiceDate = (val) => (val ? String(val).slice(0, 10) : new Date().toISOString().split('T')[0]);
+
+  const hasDuplicateService = (targetName, targetDate, excludeId = null) => {
+    const normName = String(targetName || '').trim().toLowerCase();
+    const normDate = normalizeServiceDate(targetDate);
+    if (!normName) return false;
+    return (customer.services || []).some(s =>
+      s &&
+      s.id !== excludeId &&
+      String(s.serviceName || '').trim().toLowerCase() === normName &&
+      normalizeServiceDate(s.requestDate) === normDate
+    );
+  };
+
+  const SERVICE_OPTIONS = [
+    'MSME Udyam Registration & Subsidy',
+    'Working Capital / CC Loan Advisory',
+    'Project Loan & Machinery Finance',
+    'GST & Financial Audit Compliance',
+    'Export Credit Insurance & LC Advisory'
+  ];
+
   const handleServiceSubmit = (e) => {
     e.preventDefault();
     if (!serviceName.trim()) {
       showToast('Please select a Service Name / Type', 'error');
+      return;
+    }
+
+    if (hasDuplicateService(serviceName, null)) {
+      showToast(`"${serviceName.trim()}" is already recorded for today.`, 'error');
       return;
     }
 
@@ -353,6 +380,10 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     if (!editingServiceId) return;
     if (!serviceEditForm.serviceName.trim()) {
       showToast('Please select a Service Name / Type', 'error');
+      return;
+    }
+    if (hasDuplicateService(serviceEditForm.serviceName, serviceEditForm.requestDate, editingServiceId)) {
+      showToast(`"${serviceEditForm.serviceName.trim()}" already exists for this date.`, 'error');
       return;
     }
     await updateCustomerService(customer.id, editingServiceId, {
@@ -1505,11 +1536,14 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                         className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"
                       >
                         <option value="">Select Service...</option>
-                        <option value="MSME Udyam Registration & Subsidy">MSME Udyam Registration & Subsidy</option>
-                        <option value="Working Capital / CC Loan Advisory">Working Capital / CC Loan Advisory</option>
-                        <option value="Project Loan & Machinery Finance">Project Loan & Machinery Finance</option>
-                        <option value="GST & Financial Audit Compliance">GST & Financial Audit Compliance</option>
-                        <option value="Export Credit Insurance & LC Advisory">Export Credit Insurance & LC Advisory</option>
+                        {SERVICE_OPTIONS.map(opt => {
+                          const existsToday = hasDuplicateService(opt, null);
+                          return (
+                            <option key={opt} value={opt} disabled={existsToday}>
+                              {existsToday ? `${opt} (Already added today)` : opt}
+                            </option>
+                          );
+                        })}
                       </select>
                     </div>
                     <div>
@@ -1575,19 +1609,16 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                                   className="w-full text-xs rounded-lg border border-slate-300 py-1.5 px-2 bg-white"
                                 >
                                   <option value="">Select Service...</option>
-                                  <option value="MSME Udyam Registration & Subsidy">MSME Udyam Registration & Subsidy</option>
-                                  <option value="Working Capital / CC Loan Advisory">Working Capital / CC Loan Advisory</option>
-                                  <option value="Project Loan & Machinery Finance">Project Loan & Machinery Finance</option>
-                                  <option value="GST & Financial Audit Compliance">GST & Financial Audit Compliance</option>
-                                  <option value="Export Credit Insurance & LC Advisory">Export Credit Insurance & LC Advisory</option>
+                                  {SERVICE_OPTIONS.map(opt => {
+                                    const existsOnDate = hasDuplicateService(opt, serviceEditForm.requestDate, srv.id);
+                                    return (
+                                      <option key={opt} value={opt} disabled={existsOnDate}>
+                                        {existsOnDate ? `${opt} (Already added)` : opt}
+                                      </option>
+                                    );
+                                  })}
                                   {serviceEditForm.serviceName &&
-                                    ![
-                                      'MSME Udyam Registration & Subsidy',
-                                      'Working Capital / CC Loan Advisory',
-                                      'Project Loan & Machinery Finance',
-                                      'GST & Financial Audit Compliance',
-                                      'Export Credit Insurance & LC Advisory'
-                                    ].includes(serviceEditForm.serviceName) && (
+                                    !SERVICE_OPTIONS.includes(serviceEditForm.serviceName) && (
                                       <option value={serviceEditForm.serviceName}>{serviceEditForm.serviceName}</option>
                                     )}
                                 </select>
