@@ -8,8 +8,9 @@ const regularizationController = {
   async getAll(req, res) {
     try {
       const user = req.user;
+      const roleLower = String(user?.role || '').toLowerCase().trim();
       let records;
-      if (user && user.role !== 'Admin' && user.role !== 'Ops') {
+      if (user && !['admin', 'manager'].includes(roleLower)) {
         records = await query(`SELECT * FROM attendance_regularizations WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id]);
       } else {
         records = await regularizationModel.getAll();
