@@ -3,7 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useCRM } from '../context/CRMContext';
 import { Pagination } from '../components/common/Pagination';
 import { FadeArc } from '../components/common/FadeArc';
-import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency, sanitizeMobileInput, toIsoDateString, formatTimeNoSeconds } from '../utils/formatters';
+import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency, sanitizeMobileInput, toIsoDateString, formatTimeNoSeconds, exportToCSV } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 import {
@@ -404,17 +404,7 @@ export const UserManagementPage = () => {
       'Details / Remarks': a.details
     }));
     const filename = `${selectedEmployee.name.replace(/\s+/g, '_')}_Daily_Work_Report_${startDateFilter || 'All'}_to_${endDateFilter || 'All'}.csv`;
-    const csvContent = "data:text/csv;charset=utf-8," + [
-      Object.keys(rows[0]).join(","),
-      ...rows.map(r => Object.values(r).map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(","))
-    ].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    exportToCSV(rows, filename);
   };
 
   // ========================================================
