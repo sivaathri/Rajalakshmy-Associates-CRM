@@ -26,7 +26,8 @@ import {
   Sparkles,
   Trash2,
   Zap,
-  Briefcase
+  Briefcase,
+  Eye
 } from 'lucide-react';
 import {
   formatDateDDMMYYYY,
@@ -618,6 +619,7 @@ export const AttendancePage = ({ initialTab }) => {
   const [approveRegRemarks, setApproveRegRemarks] = useState('');
   const [rejectingReg, setRejectingReg] = useState(null);
   const [rejectRegRemarks, setRejectRegRemarks] = useState('');
+  const [viewingReg, setViewingReg] = useState(null);
 
   // Lock background page scroll whenever any modal is open
   const isAnyModalOpen = Boolean(
@@ -627,7 +629,8 @@ export const AttendancePage = ({ initialTab }) => {
     approvingLeave ||
     rejectingLeave ||
     approvingReg ||
-    rejectingReg
+    rejectingReg ||
+    viewingReg
   );
   useEffect(() => {
     if (!isAnyModalOpen) return;
@@ -2348,18 +2351,21 @@ export const AttendancePage = ({ initialTab }) => {
                                         </button>
                                       </div>
                                     ) : (
-                                      <div className="text-[11px] text-slate-500 text-right">
-                                        {reg.status === 'Approved' ? (
-                                          <div>
-                                            <span className="font-semibold text-emerald-700">Marked Present</span>
-                                            <span className="text-[10px] text-slate-400 block">{reg.actionedBy}</span>
-                                          </div>
-                                        ) : (
-                                          <div>
-                                            <span className="font-semibold text-rose-700">Rejected</span>
-                                            <span className="text-[10px] text-slate-400 block">{reg.actionedBy}</span>
-                                          </div>
+                                      <div className="flex items-center justify-end gap-2">
+                                        {reg.actionedBy && (
+                                          <span className="text-[10px] text-slate-400">
+                                            By {reg.actionedBy}
+                                          </span>
                                         )}
+                                        <button
+                                          type="button"
+                                          onClick={() => setViewingReg(reg)}
+                                          className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer"
+                                          title="View regularization decision details & remarks"
+                                        >
+                                          <Eye className="w-3 h-3" />
+                                          <span>View</span>
+                                        </button>
                                       </div>
                                     )}
                                   </td>
@@ -3030,6 +3036,90 @@ export const AttendancePage = ({ initialTab }) => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* MODAL: VIEW REGULARIZATION DECISION DETAILS          */}
+      {/* ==================================================== */}
+      {viewingReg && (
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+          <div className="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <div className={`p-4 text-white flex items-center justify-between ${
+              viewingReg.status === 'Approved'
+                ? 'bg-gradient-to-r from-emerald-700 to-emerald-900'
+                : 'bg-gradient-to-r from-rose-700 to-rose-900'
+            }`}>
+              <div className="flex items-center gap-2">
+                <Eye className="w-5 h-5 text-white/90" />
+                <h3 className="text-base font-bold text-white font-corporate">Regularization Details</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingReg(null)}
+                className="p-1 rounded-lg text-white/80 hover:bg-white/10 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div className="font-bold text-sm text-slate-900">
+                  {viewingReg.employeeName} ({viewingReg.employeeRole})
+                </div>
+                <div className="text-slate-600">
+                  Employee ID: <strong className="font-mono">{viewingReg.employeeId}</strong>
+                </div>
+                <div className="text-slate-600">
+                  Missed Date: <strong className="font-mono">{viewingReg.formattedDate || viewingReg.missedDate}</strong>
+                </div>
+                <div className="text-slate-600">
+                  Reason: <strong>{viewingReg.reason}</strong>
+                </div>
+                {viewingReg.remarks && (
+                  <div className="text-slate-500 italic pt-1">
+                    Employee Note: "{viewingReg.remarks}"
+                  </div>
+                )}
+              </div>
+
+              <div className={`p-3 rounded-xl border space-y-1 ${
+                viewingReg.status === 'Approved'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                  : 'bg-rose-50 border-rose-200 text-rose-950'
+              }`}>
+                <div className="font-bold">
+                  Status: {viewingReg.status === 'Approved' ? 'Approved • Marked Present' : viewingReg.status}
+                </div>
+                {viewingReg.actionedBy && (
+                  <div>
+                    Actioned By: <strong>{viewingReg.actionedBy}</strong>
+                  </div>
+                )}
+                {(viewingReg.actionedAt || viewingReg.updatedAt) && (
+                  <div>
+                    Actioned On: <strong>{formatDateDDMMYYYY(viewingReg.actionedAt || viewingReg.updatedAt)}</strong>
+                  </div>
+                )}
+                {(viewingReg.adminRemarks || viewingReg.decisionRemarks || viewingReg.rejectionReason) && (
+                  <div className="pt-1">
+                    Admin Remarks: <strong>{viewingReg.adminRemarks || viewingReg.decisionRemarks || viewingReg.rejectionReason}</strong>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  type="button"
+                  onClick={() => setViewingReg(null)}
+                  className="px-4 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
