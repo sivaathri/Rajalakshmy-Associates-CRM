@@ -206,6 +206,41 @@ const userController = {
           }
         }
       }
+      if (isAdminCaller) {
+        const target = await userModel.getById(req.params.id);
+        if (!target) {
+          return res.status(404).json({ success: false, message: 'User not found' });
+        }
+        const isSelfTarget = String(req.params.id) === String(req.user?.id);
+        const targetIsAdmin = String(target.role || '').trim().toLowerCase() === 'admin';
+
+        if (isSelfTarget && filteredBody.status === 'Inactive') {
+          return res.status(400).json({ success: false, message: 'You cannot deactivate your own account.' });
+        }
+        if (isSelfTarget && filteredBody.role !== undefined && String(filteredBody.role).trim().toLowerCase() !== 'admin') {
+          return res.status(400).json({ success: false, message: 'You cannot remove your own Admin role.' });
+        }
+        if (
+          targetIsAdmin &&
+          (filteredBody.status === 'Inactive' ||
+            (filteredBody.role !== undefined && String(filteredBody.role).trim().toLowerCase() !== 'admin'))
+        ) {
+          const allUsers = await userModel.getAll();
+          const otherActiveAdmins = allUsers.filter(
+            u =>
+              u.id !== req.params.id &&
+              String(u.role || '').trim().toLowerCase() === 'admin' &&
+              String(u.status || 'Active').trim().toLowerCase() !== 'inactive'
+          );
+          if (otherActiveAdmins.length === 0) {
+            return res.status(400).json({
+              success: false,
+              message: 'Cannot deactivate or demote the last active Admin account.'
+            });
+          }
+        }
+      }
+
       const user = await userModel.update(req.params.id, filteredBody, { allowPrivileged: isAdminCaller });
       const { password: _, ...userSafe } = user;
       emitEvent('user:updated', userSafe);
@@ -217,6 +252,16 @@ const userController = {
 
   async delete(req, res) {
     try {
+      if (String(req.params.id) === String(req.user?.id)) {
+        return res.status(400).json({ success: false, message: 'You cannot delete your own account.' });
+      }
+      const target = await userModel.getById(req.params.id);
+      if (!target) {
+        return res.status(404).json({ success: false, message: 'User not found' });
+      }
+      if (String(target.role || '').trim().toLowerCase() === 'admin') {
+        return res.status(403).json({ success: false, message: 'Admin accounts cannot be deleted.' });
+      }
       await userModel.delete(req.params.id);
       emitEvent('user:deleted', { id: req.params.id });
       return res.json({ success: true, message: 'User account deleted' });
