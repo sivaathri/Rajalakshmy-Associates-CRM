@@ -1641,7 +1641,7 @@ export const CRMProvider = ({ children }) => {
     }
 
     // Check duplicate ID
-    if (employees.some(e => e.id.toUpperCase() === empId)) {
+    if (employees.some(e => String(e?.id || '').toUpperCase() === empId)) {
       showToast(`Employee ID ${empId} already exists! Please use a unique ID.`, 'error');
       return { success: false, message: 'Employee ID already exists' };
     }

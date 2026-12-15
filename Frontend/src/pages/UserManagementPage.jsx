@@ -403,7 +403,7 @@ export const UserManagementPage = () => {
       'Duration': a.duration || '-',
       'Details / Remarks': a.details
     }));
-    const filename = `${selectedEmployee.name.replace(/\s+/g, '_')}_Daily_Work_Report_${startDateFilter || 'All'}_to_${endDateFilter || 'All'}.csv`;
+    const filename = `${(selectedEmployee.name || selectedEmployee.id || 'Employee').replace(/\s+/g, '_')}_Daily_Work_Report_${startDateFilter || 'All'}_to_${endDateFilter || 'All'}.csv`;
     exportToCSV(rows, filename);
   };
 
