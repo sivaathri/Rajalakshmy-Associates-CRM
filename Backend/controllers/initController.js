@@ -29,6 +29,7 @@ const initController = {
       const user = req.user;
       const roleLower = String(user?.role || '').toLowerCase().trim();
       const isAdminOrOps = roleLower === 'admin' || roleLower === 'ops' || roleLower === 'operations';
+      const isPrivilegedUsers = ['admin', 'manager', 'ops', 'operations'].includes(roleLower);
       const isBankGlobal = ['admin', 'ops', 'operations', 'manager', 'managing director'].includes(roleLower);
       const isOps = roleLower === 'ops' || roleLower === 'operations';
       const isAdminOrManager = roleLower === 'admin' || roleLower === 'manager';
@@ -49,7 +50,18 @@ const initController = {
         holidays,
         notifications
       ] = await Promise.all([
-        userModel.getAll().catch(() => []),
+        userModel.getAll()
+          .then(list => (
+            isPrivilegedUsers
+              ? list
+              : (list || []).map(u => ({
+                  id: u.id,
+                  name: u.name,
+                  role: u.role,
+                  status: u.status
+                }))
+          ))
+          .catch(() => []),
         customerModel.getAll(user?.id, user?.role, user?.name).catch(() => []),
         (user && !isBankGlobal
           ? query(`SELECT * FROM bank_logins WHERE assignedRMId = ? OR createdBy = ? OR submittedBy = ? ORDER BY createdAt DESC`, [user.id, user.id, user.id])
