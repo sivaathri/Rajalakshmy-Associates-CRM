@@ -259,8 +259,22 @@ export const NotificationsPage = () => {
               setSearchQuery(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full text-xs rounded-xl border border-slate-300 py-1.5 pl-8 pr-3 focus:outline-none focus:border-burgundy-800"
+            className="w-full text-xs rounded-xl border border-slate-300 py-1.5 pl-8 pr-8 focus:outline-none focus:border-burgundy-800"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setCurrentPage(1);
+              }}
+              title="Clear search"
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
