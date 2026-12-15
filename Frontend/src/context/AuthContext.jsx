@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { formatMobileNumber } from '../utils/formatters';
 import { api } from '../services/api';
 import { initSocketClient, joinUserRoom, joinRoleRoom } from '../services/socket';
@@ -32,6 +32,7 @@ export const AuthProvider = ({ children }) => {
   const [loginSessionNonce, setLoginSessionNonce] = useState(0);
   const [showLogoutConfirmModal, setShowLogoutConfirmModal] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
+  const toastTimerRef = useRef(null);
 
   const confirmAndLogout = () => {
     setShowLogoutConfirmModal(true);
@@ -117,15 +118,23 @@ export const AuthProvider = ({ children }) => {
 
     return () => {
       window.removeEventListener('auth:session-expired', handleSessionExpired);
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
     };
   }, []);
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToastMessage({ message, type, id: Date.now() });
-    setTimeout(() => {
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null;
       setToastMessage(null);
     }, 4000);
-  };
+  }, []);
 
   const login = async (employeeId, password) => {
     // Backend API login (generates a brand-new JWT token and invalidates any previous token)
