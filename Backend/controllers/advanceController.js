@@ -45,7 +45,15 @@ const advanceController = {
 
   async request(req, res) {
     try {
-      const item = await advanceModel.create(req.body);
+      if (!req.user?.id) {
+        return res.status(401).json({ success: false, message: 'Authentication required' });
+      }
+      const item = await advanceModel.create({
+        ...req.body,
+        employeeId: req.user.id,
+        employeeName: req.user.name,
+        employeeRole: req.user.role
+      });
       emitEvent('advance:requested', item);
       await notificationModel.createForRoles(['admin', 'manager'], {
         notifKey: `notif-adv-${item.id}`,

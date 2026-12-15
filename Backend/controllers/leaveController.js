@@ -47,7 +47,10 @@ const leaveController = {
         return res.status(400).json({ success: false, message: 'Leave request must have at least 0.5 working days.' });
       }
 
-      const empId = req.body?.employeeId || req.user?.id;
+      const empId = req.user?.id;
+      if (!empId) {
+        return res.status(401).json({ success: false, message: 'Authentication required' });
+      }
       if (empId) {
         const existing = await query(
           `SELECT id, startDate, endDate FROM leaves WHERE employeeId = ? AND status IN ('Pending Approval', 'Approved')`,
@@ -63,7 +66,12 @@ const leaveController = {
         }
       }
 
-      const leave = await leaveModel.create(req.body);
+      const leave = await leaveModel.create({
+        ...req.body,
+        employeeId: req.user.id,
+        employeeName: req.user.name,
+        employeeRole: req.user.role
+      });
       emitEvent('leave:applied', leave);
       const leavePeriodText = leave.startDate
         ? (leave.endDate && leave.endDate !== leave.startDate

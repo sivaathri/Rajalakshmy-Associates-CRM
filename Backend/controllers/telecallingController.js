@@ -36,7 +36,14 @@ const telecallingController = {
 
   async logCall(req, res) {
     try {
-      const call = await callModel.create(req.body);
+      if (!req.user?.id) {
+        return res.status(401).json({ success: false, message: 'Authentication required' });
+      }
+      const call = await callModel.create({
+        ...req.body,
+        callerId: req.user.id,
+        callerName: req.user.name
+      });
       emitEvent('call:logged', call);
       return res.status(201).json({ success: true, message: 'Call logged successfully', data: call });
     } catch (error) {

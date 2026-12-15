@@ -30,7 +30,15 @@ const performanceController = {
 
   async create(req, res) {
     try {
-      const item = await performanceModel.create(req.body);
+      if (!req.user?.id) {
+        return res.status(401).json({ success: false, message: 'Authentication required' });
+      }
+      const item = await performanceModel.create({
+        ...req.body,
+        employeeId: req.user.id,
+        employeeName: req.user.name,
+        employeeRole: req.user.role
+      });
       emitEvent('performance:created', item);
       await notificationModel.createForRoles(['admin'], {
         notifKey: `notif-case-${item.id}`,

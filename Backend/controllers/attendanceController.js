@@ -69,9 +69,12 @@ const attendanceController = {
 
   async punchIn(req, res) {
     try {
-      const { employeeId, employeeName, employeeRole, date, inTime, inTimestamp, remarks } = req.body;
+      const { date, inTime, inTimestamp, remarks } = req.body;
+      const employeeId = req.user?.id;
+      const employeeName = req.user?.name || '';
+      const employeeRole = req.user?.role || '';
       if (!employeeId) {
-        return res.status(400).json({ success: false, message: 'Employee ID is required' });
+        return res.status(401).json({ success: false, message: 'Authentication required' });
       }
 
       const nowMs = Date.now();

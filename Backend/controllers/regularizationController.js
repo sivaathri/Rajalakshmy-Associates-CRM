@@ -29,7 +29,15 @@ const regularizationController = {
 
   async request(req, res) {
     try {
-      const item = await regularizationModel.create(req.body);
+      if (!req.user?.id) {
+        return res.status(401).json({ success: false, message: 'Authentication required' });
+      }
+      const item = await regularizationModel.create({
+        ...req.body,
+        employeeId: req.user.id,
+        employeeName: req.user.name,
+        employeeRole: req.user.role
+      });
       emitEvent('regularization:requested', item);
       const regDateDisplay = item.formattedDate ? notificationModel.formatDateDDMMYYYY(item.formattedDate) : notificationModel.formatDateDDMMYYYY(item.missedDate);
       await notificationModel.createForRoles(['admin', 'manager'], {
