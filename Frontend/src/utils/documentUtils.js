@@ -109,7 +109,7 @@ export const openOrDownloadDocument = async ({ customerId, doc, download = false
     }
 
     if (!blob) {
-      const msg = `No binary file stored for "${doc?.name || 'this document'}".`;
+      const msg = `File not available for "${doc?.name || 'this document'}". Please upload it again.`;
       if (showToast) showToast(msg, 'info');
       return;
     }
