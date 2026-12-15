@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
 import { Pagination } from '../components/common/Pagination';
@@ -7,116 +7,118 @@ import {
   CheckCircle,
   XCircle,
   Clock,
-  PlusCircle,
-  Filter,
   Download,
-  IndianRupee,
-  ShieldCheck,
-  User,
-  Calendar,
-  AlertCircle
+  Search,
+  AlertCircle,
+  RotateCcw
 } from 'lucide-react';
 import { formatCurrency, formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber } from '../utils/formatters';
-import { CaseSubmissionModal } from '../components/performance/CaseSubmissionModal';
-import { RejectCaseModal } from '../components/performance/RejectCaseModal';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
+const toNumericAmount = (val) => {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  return Number(String(val || '').replace(/[^\d.-]/g, '')) || 0;
+};
+
 export const PerformancePage = () => {
-  const { performanceCases, approvePerformanceCase } = useCRM();
+  const { bankLogins = [] } = useCRM();
   const { currentUser } = useAuth();
 
-  const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'Pending Approval' | 'Approved' | 'Rejected'
+  const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'In Progress' | 'Disbursed' | 'Rejected'
+  const [searchTerm, setSearchTerm] = useState('');
 
   const {
-    rows: paginatedCases,
-    totalItems: serverTotalCases,
+    rows: paginatedLogins,
+    totalItems: serverTotalLogins,
     currentPage,
     setCurrentPage,
-    itemsPerPage,
-    reload
-  } = useServerPagination(api.performance.getAll, {
+    itemsPerPage
+  } = useServerPagination(api.bankLogins.getAll, {
     pageSize: 15,
     params: {
-      status: statusFilter !== 'All' ? statusFilter : undefined
+      status: statusFilter !== 'All' ? statusFilter : undefined,
+      search: searchTerm.trim() || undefined
     },
-    syncKey: performanceCases.length,
-    domains: ['performance']
+    syncKey: bankLogins.length,
+    domains: ['bankLogins']
   });
-  const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
-  const [rejectingCase, setRejectingCase] = useState(null);
 
   const roleLower = String(currentUser?.role || '').toLowerCase().trim();
-  const isGlobalViewer = ['admin', 'ops', 'operations', 'manager'].includes(roleLower);
+  const isGlobalViewer = ['admin', 'ops', 'operations', 'manager', 'managing director'].includes(roleLower);
 
-  // Check if current user has permission to approve/reject
-  const canApprove = roleLower === 'admin' || roleLower === 'manager';
-
-  // Base cases: Admin/Ops/Manager see all company cases; RM/Sales Manager see their own submissions
-  const baseCases = useMemo(() => {
-    if (isGlobalViewer) return performanceCases;
-    return performanceCases.filter(
-      c => c.submittedBy === currentUser?.id || c.submittedByName === currentUser?.name
+  // Scope KPIs to logged-in user for RM/Sales Manager; global for Admin/Ops/Manager
+  const baseLogins = useMemo(() => {
+    if (isGlobalViewer) return bankLogins;
+    return bankLogins.filter(
+      l =>
+        l.assignedRMId === currentUser?.id ||
+        l.createdBy === currentUser?.id ||
+        l.submittedBy === currentUser?.id
     );
-  }, [performanceCases, currentUser, isGlobalViewer]);
+  }, [bankLogins, currentUser, isGlobalViewer]);
 
-  // Filter dataset by status
-  const filteredCases = useMemo(() => {
-    return baseCases.filter(c => {
-      if (statusFilter !== 'All' && c.status !== statusFilter) {
-        return false;
+  const filteredLogins = useMemo(() => {
+    return baseLogins.filter(l => {
+      if (statusFilter !== 'All' && l.status !== statusFilter) return false;
+      if (searchTerm.trim()) {
+        const q = searchTerm.trim().toLowerCase();
+        const fields = [l.id, l.loginId, l.customerId, l.customerName, l.mobile, l.bankName, l.bankId, l.loanType, l.business];
+        if (!fields.some(f => String(f || '').toLowerCase().includes(q))) return false;
       }
       return true;
     });
-  }, [baseCases, statusFilter]);
+  }, [baseLogins, statusFilter, searchTerm]);
 
-  // Aggregate Metrics (Scoped to logged-in user)
-  const totalVolume = baseCases.reduce((sum, c) => sum + (c.caseAmount || 0), 0);
-  const approvedCases = baseCases.filter(c => c.status === 'Approved');
-  const approvedVolume = approvedCases.reduce((sum, c) => sum + (c.caseAmount || 0), 0);
-  const pendingCases = baseCases.filter(c => c.status === 'Pending Approval');
-  const pendingVolume = pendingCases.reduce((sum, c) => sum + (c.caseAmount || 0), 0);
-  const rejectedCases = baseCases.filter(c => c.status === 'Rejected');
+  const getLoginAmount = (l) => {
+    if (l.status === 'Disbursed') {
+      return toNumericAmount(l.disbursementDetails?.loanAmount || l.disbursedAmount || l.loanAmount);
+    }
+    return toNumericAmount(l.loanAmount);
+  };
+
+  const totalVolume = baseLogins.reduce((sum, l) => sum + getLoginAmount(l), 0);
+  const disbursedLogins = baseLogins.filter(l => l.status === 'Disbursed');
+  const disbursedVolume = disbursedLogins.reduce((sum, l) => sum + getLoginAmount(l), 0);
+  const pendingLogins = baseLogins.filter(l => l.status === 'In Progress');
+  const pendingVolume = pendingLogins.reduce((sum, l) => sum + getLoginAmount(l), 0);
+  const rejectedLogins = baseLogins.filter(l => l.status === 'Rejected');
+  const rejectedVolume = rejectedLogins.reduce((sum, l) => sum + getLoginAmount(l), 0);
 
   const handleExport = () => {
-    const data = filteredCases.map(c => ({
-      "Case ID": c.id,
-      "Customer Name": c.customerName,
-      "Mobile": formatMobileNumber(c.mobile),
-      "Sanction Amount": c.caseAmount,
-      "Case Date": formatDate(c.caseDate),
-      "Details": c.details,
-      "Submitted By": `${c.submittedByName} (${c.submittedBy})`,
-      "Status": c.status,
-      "Approved By": c.approvedBy || '-',
-      "Approval Date": c.approvalDate ? formatDate(c.approvalDate) : '-',
-      "Rejection Remarks": c.rejectionRemarks || '-'
+    const data = filteredLogins.map(l => ({
+      'Login ID': l.id || l.loginId,
+      'Customer ID': l.customerId || '-',
+      'Customer Name': l.customerName,
+      'Mobile': formatMobileNumber(l.mobile),
+      'Bank Name': l.bankName || '-',
+      'Loan Type': l.loanType || '-',
+      'Amount (INR)': getLoginAmount(l),
+      'Login Date': formatDate(l.loginDate || l.createdAt),
+      'Submitted / RM': l.submittedByName || l.createdByName || l.assignedRMName || '-',
+      'Status': l.status === 'In Progress' ? 'Pending (In Progress)' : l.status
     }));
     exportToCSV(data, 'rajalakshmy_performance_case_dispositions.csv');
   };
+
+  const statusTabs = [
+    { value: 'All', label: 'All', count: baseLogins.length },
+    { value: 'In Progress', label: 'Pending', count: pendingLogins.length },
+    { value: 'Disbursed', label: 'Disbursed', count: disbursedLogins.length },
+    { value: 'Rejected', label: 'Rejected', count: rejectedLogins.length }
+  ];
 
   return (
     <div className="space-y-6">
       {/* Top Banner */}
       <div className="rounded-2xl bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 p-6 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-         
           <h2 className="text-xl md:text-2xl font-extrabold text-white mt-1 font-corporate">
-            {isGlobalViewer
-              ? 'Performance & Case Disposition Console'
-              : 'Personal Case Disposition & Approval Console'}
+            Performance &amp; Case Disposition Console
           </h2>
-         
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={() => setIsSubmitModalOpen(true)}
-            className="flex items-center gap-2 rounded-xl bg-gold-500 hover:bg-gold-600 px-5 py-2.5 text-xs font-bold text-amber-950 shadow-md transition"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>+ Submit Case Disposition</span>
-          </button>
+          <p className="text-xs text-gold-200/90 mt-1">
+            Overview of all bank logins, pending files, disbursements, and rejections
+          </p>
         </div>
       </div>
 
@@ -124,30 +126,30 @@ export const PerformancePage = () => {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-semibold text-slate-500">Total Cases Sourced</span>
+            <span className="text-xs font-semibold text-slate-500">Total Logins</span>
             <Award className="w-4 h-4 text-purple-700" />
           </div>
-          <div className="text-2xl font-black text-slate-900">{baseCases.length}</div>
+          <div className="text-2xl font-black text-slate-900">{baseLogins.length}</div>
           <span className="text-[10px] text-slate-500 block mt-0.5">Value: {formatCurrency(totalVolume)}</span>
         </div>
 
         <div className="rounded-2xl border border-emerald-300 bg-emerald-50/60 p-4 shadow-sm">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-bold text-emerald-800">Approved Volume</span>
+            <span className="text-xs font-bold text-emerald-800">Disbursed</span>
             <CheckCircle className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl font-black text-emerald-950">{formatCurrency(approvedVolume)}</div>
+          <div className="text-2xl font-black text-emerald-950">{disbursedLogins.length}</div>
           <span className="text-[10px] text-emerald-700 font-semibold block mt-0.5">
-            {approvedCases.length} cases officially sanctioned
+            {formatCurrency(disbursedVolume)} disbursed
           </span>
         </div>
 
         <div className="rounded-2xl border border-amber-300 bg-amber-50/60 p-4 shadow-sm">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-bold text-amber-800">Pending Approvals</span>
+            <span className="text-xs font-bold text-amber-800">Pending (In Progress)</span>
             <Clock className="w-4 h-4 text-amber-600" />
           </div>
-          <div className="text-2xl font-black text-amber-950">{pendingCases.length}</div>
+          <div className="text-2xl font-black text-amber-950">{pendingLogins.length}</div>
           <span className="text-[10px] text-amber-700 block mt-0.5">
             Pipeline: {formatCurrency(pendingVolume)}
           </span>
@@ -155,36 +157,63 @@ export const PerformancePage = () => {
 
         <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-4 shadow-sm">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-bold text-rose-800">Rejected Cases</span>
+            <span className="text-xs font-bold text-rose-800">Rejected</span>
             <XCircle className="w-4 h-4 text-rose-600" />
           </div>
-          <div className="text-2xl font-black text-rose-950">{rejectedCases.length}</div>
-          <span className="text-[10px] text-rose-700 block mt-0.5">Below credit criteria</span>
+          <div className="text-2xl font-black text-rose-950">{rejectedLogins.length}</div>
+          <span className="text-[10px] text-rose-700 block mt-0.5">
+            Value: {formatCurrency(rejectedVolume)}
+          </span>
         </div>
       </div>
 
       {/* Filter and Control Bar */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {['All', 'Pending Approval', 'Approved', 'Rejected'].map(st => (
+          {statusTabs.map(tab => (
             <button
-              key={st}
-              onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition ${
-                statusFilter === st
+              key={tab.value}
+              type="button"
+              onClick={() => setStatusFilter(tab.value)}
+              className={`px-3 py-1.5 text-xs font-bold rounded-xl border transition cursor-pointer ${
+                statusFilter === tab.value
                   ? 'bg-burgundy-900 text-white border-burgundy-900 shadow-sm'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
               }`}
             >
-              {st} ({baseCases.filter(c => st === 'All' ? true : c.status === st).length})
+              {tab.label} ({tab.count})
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search customer, mobile, bank..."
+              className="w-56 sm:w-64 rounded-xl border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-burgundy-800"
+            />
+          </div>
+          {(statusFilter !== 'All' || searchTerm.trim()) && (
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('All');
+                setSearchTerm('');
+              }}
+              className="flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+          )}
           <button
+            type="button"
             onClick={handleExport}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
           >
             <Download className="w-3.5 h-3.5 text-slate-500" />
             <span>Export CSV</span>
@@ -192,118 +221,92 @@ export const PerformancePage = () => {
         </div>
       </div>
 
-      {/* Cases Table */}
+      {/* Cases / Logins Table */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="px-6 py-3.5 bg-[#FAF6EF] border-b border-slate-200 text-xs font-bold text-slate-800 flex flex-wrap items-center justify-between gap-2">
           <span>
             {isGlobalViewer
-              ? `All Case Dispositions (${filteredCases.length})`
-              : `Personal Case Dispositions (${filteredCases.length})`}
+              ? `All Bank Login & Case Statuses (${serverTotalLogins})`
+              : `My Bank Login & Case Statuses (${serverTotalLogins})`}
           </span>
           <span className="text-[11px] text-burgundy-900 font-semibold bg-burgundy-50 px-2.5 py-0.5 rounded-full border border-burgundy-200">
             {isGlobalViewer
               ? `Viewing All Staff Cases (${currentUser?.name} • ${currentUser?.role})`
-              : `Filed By: ${currentUser?.name} (${currentUser?.id} • ${currentUser?.role})`}
+              : `Staff: ${currentUser?.name} (${currentUser?.id} • ${currentUser?.role})`}
           </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-700 min-w-[760px]">
             <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
               <tr>
-                <th className="px-4 py-3">Case ID</th>
+                <th className="px-4 py-3">Login ID</th>
                 <th className="px-4 py-3">Customer / Enterprise</th>
                 <th className="px-4 py-3">Mobile Contact</th>
-                <th className="px-4 py-3">Sanction Amount (₹)</th>
-                <th className="px-4 py-3">Case Date</th>
+                <th className="px-4 py-3">Bank &amp; Loan Type</th>
+                <th className="px-4 py-3">Loan Amount (₹)</th>
+                <th className="px-4 py-3">Login Date</th>
                 <th className="px-4 py-3">Submitted By</th>
-                <th className="px-4 py-3">Approval Status</th>
-                <th className="px-4 py-3 text-right">Review Status</th>
+                <th className="px-4 py-3 text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {paginatedCases.length === 0 ? (
+              {paginatedLogins.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="text-center py-12 text-slate-500">
                     <AlertCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                    <div className="text-sm font-semibold text-slate-700">
-                      {isGlobalViewer ? 'No Performance Cases Found' : 'No Personal Performance Cases Found'}
-                    </div>
+                    <div className="text-sm font-semibold text-slate-700">No Records Found</div>
                     <div className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                      {isGlobalViewer
-                        ? 'No case dispositions match the current filter. Use "+ Submit Case Disposition" to record a new case.'
-                        : `Only cases submitted by you (${currentUser?.name}) are displayed here. Use "+ Submit Case Disposition" to record a new case.`}
+                      No bank login or case records match the selected status or search filter.
                     </div>
                   </td>
                 </tr>
               ) : (
-                paginatedCases.map(item => (
-                  <tr key={item.id} className="hover:bg-[#FAF6EF]/60 transition">
-                    <td className="px-4 py-3 font-mono font-bold text-burgundy-900">{item.id}</td>
+                paginatedLogins.map(item => (
+                  <tr key={item.id || item.loginId} className="hover:bg-[#FAF6EF]/60 transition">
+                    <td className="px-4 py-3 font-mono font-bold text-burgundy-900">
+                      {item.id || item.loginId}
+                      {item.customerId && (
+                        <span className="block text-[10px] text-slate-400 font-normal">{item.customerId}</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <div className="font-bold text-slate-900">{item.customerName}</div>
-                      <div className="text-[11px] text-slate-500 truncate max-w-xs">{item.details}</div>
+                      {item.business && (
+                        <div className="text-[11px] text-slate-500 truncate max-w-xs">{item.business}</div>
+                      )}
                     </td>
                     <td className="px-4 py-3 font-mono font-medium">{formatMobileNumber(item.mobile)}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-slate-800">{item.bankName || '-'}</div>
+                      <div className="text-[11px] text-slate-500">{item.loanType || '-'}</div>
+                    </td>
                     <td className="px-4 py-3 font-bold text-slate-900 text-sm">
-                      {formatCurrency(item.caseAmount)}
+                      {formatCurrency(getLoginAmount(item))}
                     </td>
-                    <td className="px-4 py-3">{formatDate(item.caseDate)}</td>
+                    <td className="px-4 py-3">{formatDate(item.loginDate || item.createdAt)}</td>
                     <td className="px-4 py-3">
-                      <span className="font-semibold text-slate-800">{item.submittedByName}</span>
-                      <span className="text-[10px] text-slate-400 font-mono block">{item.submittedBy}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(item.status)}`}>
-                        {item.status}
+                      <span className="font-semibold text-slate-800">
+                        {item.submittedByName || item.createdByName || item.assignedRMName || '-'}
                       </span>
-                      {item.status === 'Approved' && item.approvedBy && (
-                        <div className="text-[10px] text-emerald-800 font-semibold mt-1">
-                          By: {item.approvedBy} on {formatDate(item.approvalDate)}
-                        </div>
-                      )}
-                      {item.status === 'Rejected' && item.rejectionRemarks && (
-                        <div className="text-[10px] text-rose-700 italic mt-1 max-w-xs">
-                          "{item.rejectionRemarks}"
-                        </div>
+                      {(item.submittedBy || item.createdBy || item.assignedRMId) && (
+                        <span className="text-[10px] text-slate-400 font-mono block">
+                          {item.submittedBy || item.createdBy || item.assignedRMId}
+                        </span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {item.status === 'Pending Approval' ? (
-                        canApprove ? (
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                await approvePerformanceCase(item.id);
-                                reload();
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white shadow-xs transition cursor-pointer"
-                            >
-                              <CheckCircle className="w-3 h-3" />
-                              <span>Approve</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setRejectingCase(item)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-bold text-rose-700 transition cursor-pointer"
-                            >
-                              <XCircle className="w-3 h-3" />
-                              <span>Reject</span>
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                            <Clock className="w-3 h-3 text-amber-600" /> Pending HR Review
-                          </span>
-                        )
-                      ) : item.status === 'Approved' ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          <CheckCircle className="w-3 h-3 text-emerald-600" /> Approved
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-rose-700 font-semibold bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                          <XCircle className="w-3 h-3 text-rose-600" /> Rejected
-                        </span>
+                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(item.status)}`}>
+                        {item.status === 'In Progress' ? 'Pending' : item.status}
+                      </span>
+                      {item.status === 'Disbursed' && item.disbursementDetails?.disbursementDate && (
+                        <div className="text-[10px] text-emerald-800 font-semibold mt-1">
+                          On {formatDate(item.disbursementDetails.disbursementDate)}
+                        </div>
+                      )}
+                      {item.status === 'Rejected' && item.rejectionRemarks && (
+                        <div className="text-[10px] text-rose-700 italic mt-1 max-w-xs ml-auto">
+                          "{item.rejectionRemarks}"
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -313,31 +316,14 @@ export const PerformancePage = () => {
           </table>
         </div>
 
-        {/* Reusable Pagination */}
         <Pagination
           currentPage={currentPage}
-          totalItems={serverTotalCases}
+          totalItems={serverTotalLogins}
           itemsPerPage={itemsPerPage}
           onPageChange={setCurrentPage}
-          summaryLabel="performance cases"
+          summaryLabel="records"
         />
       </div>
-
-      {/* Modals */}
-      <CaseSubmissionModal
-        isOpen={isSubmitModalOpen}
-        onClose={() => setIsSubmitModalOpen(false)}
-      />
-
-      {rejectingCase && (
-        <RejectCaseModal
-          caseItem={rejectingCase}
-          onClose={() => {
-            setRejectingCase(null);
-            reload();
-          }}
-        />
-      )}
     </div>
   );
 };

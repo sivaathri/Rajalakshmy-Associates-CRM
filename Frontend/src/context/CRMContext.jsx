@@ -599,9 +599,15 @@ export const CRMProvider = ({ children }) => {
           setLeads(res.data);
         }
       } else if (path.startsWith('/performance')) {
-        const res = await api.performance.getAll();
-        if (res && res.success && Array.isArray(res.data)) {
-          setPerformanceCases(res.data.map(normalizePerformanceCase));
+        const [perfRes, loginsRes] = await Promise.all([
+          api.performance.getAll().catch(() => null),
+          api.bankLogins.getAll().catch(() => null)
+        ]);
+        if (perfRes && perfRes.success && Array.isArray(perfRes.data)) {
+          setPerformanceCases(perfRes.data.map(normalizePerformanceCase));
+        }
+        if (loginsRes && loginsRes.success && Array.isArray(loginsRes.data)) {
+          setBankLogins(loginsRes.data);
         }
       } else if (path.startsWith('/resignation')) {
         const res = await api.resignations.getAll();
