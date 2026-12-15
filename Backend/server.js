@@ -63,7 +63,6 @@ const PUBLIC_API_EXACT = new Set(['/api/health', '/api/auth/login', '/api/auth/l
 app.use('/api', (req, res, next) => {
   const pathOnly = (req.originalUrl || req.url || '').split('?')[0];
   if (PUBLIC_API_EXACT.has(pathOnly)) return next();
-  if (req.method === 'GET' && /^\/api\/users\/[^/]+\/avatar$/.test(pathOnly)) return next();
   return requireAuth(req, res, next);
 });
 

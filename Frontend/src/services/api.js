@@ -229,7 +229,13 @@ export const api = {
     create: (data) => request('/users', { method: 'POST', body: JSON.stringify(data) }),
     update: (id, data) => request(`/users/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     updateAvatar: (id, avatar) => request(`/users/${id}/avatar`, { method: 'PUT', body: JSON.stringify({ avatar }) }),
-    getAvatarUrl: (id) => `${API_BASE_URL}/users/${id}/avatar`,
+    getAvatarUrl: (id) => {
+      let token = '';
+      try { token = sessionStorage.getItem('rajalakshmy_token') || ''; } catch {}
+      return token
+        ? `${API_BASE_URL}/users/${encodeURIComponent(id)}/avatar?token=${encodeURIComponent(token)}`
+        : `${API_BASE_URL}/users/${encodeURIComponent(id)}/avatar`;
+    },
     delete: (id) => request(`/users/${id}`, { method: 'DELETE' })
   }
 };
