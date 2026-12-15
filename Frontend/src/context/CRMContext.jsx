@@ -3547,12 +3547,21 @@ export const CRMProvider = ({ children }) => {
             : call;
         }));
         setLeads(prev => prev.map(lead => {
+          const matchesLeadId = loginData.leadId && lead.id === loginData.leadId;
           const matchesDb = confirmedDbId && (lead.databaseId === confirmedDbId || lead.sourceCustomerId === confirmedDbId);
+          const matchesCust = custId && lead.customerId === custId;
           const matchesMob = cleanMobile && getClean10Digits(lead.mobile) === cleanMobile;
-          return (matchesDb || matchesMob)
-            ? { ...lead, customerId: custId, databaseId: lead.databaseId || confirmedDbId }
+          return (matchesLeadId || matchesDb || matchesCust || matchesMob)
+            ? { ...lead, customerId: custId, databaseId: lead.databaseId || confirmedDbId, status: 'Converted to Login' }
             : lead;
         }));
+        if (loginData.leadId) {
+          api.leads.update(loginData.leadId, {
+            customerId: custId,
+            databaseId: confirmedDbId,
+            status: 'Converted to Login'
+          }).catch(() => {});
+        }
       }
     } catch (err) {
       console.warn('[CRM Context] Failed to persist bank login to MySQL:', err.message);

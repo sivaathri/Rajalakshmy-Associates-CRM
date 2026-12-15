@@ -555,8 +555,8 @@ const customerModel = {
       ).catch(() => {});
 
       await query(
-        `UPDATE assign_leads SET customerId = ?, databaseId = COALESCE(databaseId, ?) WHERE databaseId = ? OR customerId = ?`,
-        [officialCustomerId, databaseId, databaseId, databaseId]
+        `UPDATE assign_leads SET customerId = ?, databaseId = COALESCE(databaseId, ?), status = 'Converted to Login' WHERE databaseId = ? OR customerId = ? OR customerId = ?`,
+        [officialCustomerId, databaseId, databaseId, databaseId, officialCustomerId]
       ).catch(() => {});
 
       await query(
@@ -582,12 +582,12 @@ const customerModel = {
         ).catch(() => {});
       }
 
-      const matchingLeads = await query(`SELECT id, mobile FROM assign_leads WHERE customerId IS NULL OR customerId = ''`).catch(() => []);
+      const matchingLeads = await query(`SELECT id, mobile FROM assign_leads WHERE customerId IS NULL OR customerId = '' OR status != 'Converted to Login'`).catch(() => []);
       const leadIdsToUpdate = matchingLeads.filter(r => clean10Digits(r.mobile) === mob10).map(r => r.id);
       if (leadIdsToUpdate.length > 0) {
         const placeholders = leadIdsToUpdate.map(() => '?').join(',');
         await query(
-          `UPDATE assign_leads SET customerId = ?, databaseId = COALESCE(databaseId, ?) WHERE id IN (${placeholders})`,
+          `UPDATE assign_leads SET customerId = ?, databaseId = COALESCE(databaseId, ?), status = 'Converted to Login' WHERE id IN (${placeholders})`,
           [officialCustomerId, databaseId, ...leadIdsToUpdate]
         ).catch(() => {});
       }

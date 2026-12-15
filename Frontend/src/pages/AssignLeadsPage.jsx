@@ -394,7 +394,12 @@ export const AssignLeadsPage = () => {
                                     item,
                                     `Copied ${clean10(item.mobile) || item.mobile} — paste it in Add New Bank File Login`
                                   );
-                                  navigate('/bank-logins');
+                                  navigate('/bank-logins', {
+                                    state: {
+                                      leadId: item.id,
+                                      mobile: clean10(item.mobile) || item.mobile
+                                    }
+                                  });
                                 }}
                                 className="inline-flex items-center gap-1 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 text-white px-2.5 py-1.5 text-[11px] font-bold shadow-2xs transition whitespace-nowrap"
                                 title="Copy mobile number & go to Add Bank Login"
