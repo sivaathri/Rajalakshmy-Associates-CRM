@@ -649,6 +649,9 @@ export const TelecallingPage = () => {
     params: queueFilter === 'assigned-flow'
       ? {
           assignedByMe: '1',
+          tab: 'assigned_flow',
+          databaseType: selectedDb || 'all',
+          customerType: selectedType || 'all',
           search: searchQueue.trim() || undefined
         }
       : {

@@ -18,13 +18,21 @@ const leadController = {
         leads = await leadModel.getAll();
       }
 
-      const { search, status, role, onlyMyLeads, assignedByMe, assignmentType, tab, startDate, endDate } = req.query || {};
+      const { search, status, role, onlyMyLeads, assignedByMe, assignmentType, tab, databaseType, customerType, startDate, endDate } = req.query || {};
       if (tab === 'collect_docs') {
         leads = leads.filter(l => l.assignmentType === 'collect_docs');
       } else if (tab === 'transfer_case') {
         leads = leads.filter(l => l.assignmentType === 'transfer_case');
+      } else if (tab === 'assigned_flow') {
+        leads = leads.filter(l => l.assignmentType === 'collect_docs' || l.assignmentType === 'transfer_case');
       } else if (assignmentType && assignmentType !== 'all') {
         leads = leads.filter(l => l.assignmentType === assignmentType);
+      }
+      if (databaseType && databaseType !== 'all') {
+        leads = leads.filter(l => !l.databaseType || l.databaseType === databaseType);
+      }
+      if (customerType && customerType !== 'all') {
+        leads = leads.filter(l => !l.customerType || l.customerType === customerType);
       }
       if (status && status !== 'All') {
         leads = leads.filter(l => l.status === status);
@@ -34,6 +42,7 @@ const leadController = {
       }
       if ((assignedByMe === '1' || assignedByMe === 'true') && user?.id) {
         leads = leads.filter(l =>
+          l.assignedBy === user.id ||
           l.assignedById === user.id ||
           l.docCollectionAssignedById === user.id ||
           l.originalRmId === user.id
