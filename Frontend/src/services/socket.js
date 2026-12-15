@@ -10,12 +10,39 @@ const SOCKET_URL = getSocketUrl();
 
 let socket = null;
 let activeSocketUser = null;
+let activeSocketToken = null;
+
+const getStoredToken = () => {
+  try {
+    return sessionStorage.getItem('rajalakshmy_token') || '';
+  } catch {
+    return '';
+  }
+};
 
 export const initSocketClient = (currentUser = null) => {
+  const token = getStoredToken();
   activeSocketUser = currentUser || null;
 
+  // Disconnect and skip connecting when logged out or missing JWT
+  if (!currentUser || !token) {
+    activeSocketToken = null;
+    if (socket) {
+      try { socket.disconnect(); } catch {}
+      socket = null;
+    }
+    return null;
+  }
+
   if (socket) {
-    if (socket.connected) {
+    if (activeSocketToken !== token) {
+      activeSocketToken = token;
+      socket.auth = { token };
+      if (socket.connected) {
+        socket.disconnect();
+      }
+      socket.connect();
+    } else if (socket.connected) {
       socket.emit('join_user', activeSocketUser?.id || null);
       socket.emit('join_role', activeSocketUser?.role || null);
     }
@@ -23,8 +50,10 @@ export const initSocketClient = (currentUser = null) => {
   }
 
   try {
+    activeSocketToken = token;
     socket = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
+      auth: (cb) => cb({ token: getStoredToken() }),
       reconnectionAttempts: 10,
       reconnectionDelay: 2000,
       timeout: 10000

@@ -1,4 +1,7 @@
 const { Server } = require('socket.io');
+const jwt = require('jsonwebtoken');
+const { query } = require('../config/db');
+const { getJwtSecret } = require('../config/jwt');
 
 let io = null;
 const CALL_LOCK_TTL_MS = 45000;
@@ -45,6 +48,43 @@ const initSocket = (httpServer) => {
     }
   });
 
+  // Verify JWT and active session on every Socket.IO handshake
+  io.use(async (socket, next) => {
+    try {
+      const authHeader = socket.handshake.headers?.authorization;
+      const token =
+        socket.handshake.auth?.token ||
+        (authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : null) ||
+        socket.handshake.query?.token ||
+        null;
+
+      if (!token) {
+        return next(new Error('Unauthorized: authentication token required'));
+      }
+
+      const decoded = jwt.verify(token, getJwtSecret());
+      if (decoded.jti && decoded.id) {
+        const rows = await query(
+          `SELECT active_session_id, status FROM users WHERE id = ? LIMIT 1`,
+          [decoded.id]
+        ).catch(() => null);
+        if (rows && rows[0]) {
+          if (rows[0].status === 'Inactive') {
+            return next(new Error('Unauthorized: account is inactive'));
+          }
+          if (!rows[0].active_session_id || rows[0].active_session_id !== decoded.jti) {
+            return next(new Error('Unauthorized: session expired or superseded'));
+          }
+        }
+      }
+
+      socket.user = decoded;
+      return next();
+    } catch (err) {
+      return next(new Error('Unauthorized: invalid or expired token'));
+    }
+  });
+
   // Periodically sweep expired locks so abandoned selections reappear to other users
   setInterval(() => {
     if (pruneExpiredCallLocks()) {
@@ -53,31 +93,37 @@ const initSocket = (httpServer) => {
   }, 15000);
 
   io.on('connection', (socket) => {
-    console.log(`[Socket.io] Client connected: ${socket.id}`);
+    console.log(`[Socket.io] Client connected: ${socket.id} (${socket.user?.id || 'unknown'})`);
+
+    // Auto-join verified user & role rooms from authenticated JWT
+    if (socket.user?.id) {
+      socket.join(`user_${socket.user.id}`);
+    }
+    if (socket.user?.role) {
+      socket.join(`role_${String(socket.user.role).toLowerCase()}`);
+    }
 
     // Send active call locks immediately to newly connected client
     socket.emit('call:locks_updated', serializeCallLocks());
 
-    // Join user-specific room (leave any previous user room first so account switches stay isolated)
-    socket.on('join_user', (userId) => {
+    // Join user-specific room (restricted strictly to authenticated socket.user.id)
+    socket.on('join_user', () => {
       for (const room of socket.rooms) {
         if (room.startsWith('user_')) socket.leave(room);
       }
-      if (userId) {
-        socket.join(`user_${userId}`);
-        console.log(`[Socket.io] Socket ${socket.id} joined user_${userId}`);
+      if (socket.user?.id) {
+        socket.join(`user_${socket.user.id}`);
       }
     });
 
-    // Join role-specific room (e.g. role_admin, role_ops, role_rm)
-    socket.on('join_role', (role) => {
+    // Join role-specific room (restricted strictly to authenticated socket.user.role)
+    socket.on('join_role', () => {
       for (const room of socket.rooms) {
         if (room.startsWith('role_')) socket.leave(room);
       }
-      if (role) {
-        const roleLower = String(role).toLowerCase();
+      if (socket.user?.role) {
+        const roleLower = String(socket.user.role).toLowerCase();
         socket.join(`role_${roleLower}`);
-        console.log(`[Socket.io] Socket ${socket.id} joined role_${roleLower}`);
       }
     });
 
