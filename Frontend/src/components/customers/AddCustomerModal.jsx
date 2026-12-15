@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
-import { formatMobileNumber, sanitizeMobileInput, sanitizePanInput, isValidPanNumber } from '../../utils/formatters';
+import { formatMobileNumber, sanitizeMobileInput, sanitizePanInput, isValidPanNumber, getISTDateISO } from '../../utils/formatters';
 import { MAX_KYC_FILE_BYTES, readFileAsDataUrl } from '../../utils/documentUtils';
 import {
   X,
@@ -281,9 +281,14 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     e.preventDefault();
     const errors = {};
     const mobileDigits = sanitizeMobileInput(mobile);
+    const todayIso = getISTDateISO();
 
-    if (customerType === 'known' && !name.trim()) {
-      errors.name = 'Customer / Enterprise Name is required';
+    if (customerType === 'known') {
+      if (!name.trim()) {
+        errors.name = 'Customer / Enterprise Name is required';
+      } else if (!/^[A-Za-z][A-Za-z0-9\s.&,'()-]*$/.test(name.trim())) {
+        errors.name = 'Please enter a valid Customer / Enterprise Name (must start with a letter)';
+      }
     }
     if (!mobile.trim()) {
       errors.mobile = 'Primary Mobile Number is required';
@@ -292,19 +297,21 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     }
     if (!business.trim()) {
       errors.business = 'Business / Occupation is required';
-    } else if (!/^[A-Za-z0-9][A-Za-z0-9\s.&,'/-]*$/.test(business.trim())) {
-      errors.business = 'Please enter a valid Business / Occupation';
+    } else if (!/^[A-Za-z][A-Za-z0-9\s.&,'/-]*$/.test(business.trim())) {
+      errors.business = 'Please enter a valid Business / Occupation (must start with a letter)';
     }
     if (!state) {
       errors.state = 'State is required';
     }
     if (!city.trim()) {
       errors.city = 'City / District is required';
-    } else if (!/^[A-Za-z0-9][A-Za-z0-9\s.-]*$/.test(city.trim())) {
-      errors.city = 'Please enter a valid City / District';
+    } else if (!/^[A-Za-z][A-Za-z\s.-]*$/.test(city.trim())) {
+      errors.city = 'Please enter a valid City / District (letters only)';
     }
     if (!address.trim()) {
       errors.address = 'Registered Street Address is required';
+    } else if (!/[A-Za-z0-9]/.test(address.trim())) {
+      errors.address = 'Please enter a valid Registered Street Address';
     }
     const cleanedPan = panNumber.trim().toUpperCase();
     if (!cleanedPan) {
@@ -320,32 +327,46 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       }
       if (!b.bankId.trim()) {
         errors[`bankId_${b.id}`] = 'Bank ID is required';
+      } else if (!/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(b.bankId.trim())) {
+        errors[`bankId_${b.id}`] = 'Please enter a valid Bank ID';
       }
-      if (b.loanType === 'Other' && !b.customLoanType.trim()) {
-        errors[`loanType_${b.id}`] = 'Please enter Loan Type';
+      if (b.loanType === 'Other' && (!b.customLoanType.trim() || !/[A-Za-z]/.test(b.customLoanType.trim()))) {
+        errors[`loanType_${b.id}`] = 'Please enter a valid Loan Type';
       }
-      if (!String(b.loanAmount || '').trim()) {
+      const cleanAmt = String(b.loanAmount || '').trim();
+      const parsedAmt = Number(cleanAmt);
+      if (!cleanAmt) {
         errors[`loanAmount_${b.id}`] = 'Loan Amount is required';
+      } else if (!/^\d+$/.test(cleanAmt) || !Number.isFinite(parsedAmt) || parsedAmt <= 0 || cleanAmt.length > 10) {
+        errors[`loanAmount_${b.id}`] = 'Loan Amount must be a positive number (max 10 digits)';
       }
-      if (!b.interestRate.trim()) {
+      const cleanRate = String(b.interestRate || '').trim().replace(/%$/, '').trim();
+      const parsedRate = Number(cleanRate);
+      if (!String(b.interestRate || '').trim()) {
         errors[`interestRate_${b.id}`] = 'Interest Rate is required';
+      } else if (!/^\d+(\.\d{1,2})?$/.test(cleanRate) || !Number.isFinite(parsedRate) || parsedRate <= 0 || parsedRate > 100) {
+        errors[`interestRate_${b.id}`] = 'Interest Rate must be between 0.01% and 100%';
       }
       if (!b.loginDate) {
         errors[`loginDate_${b.id}`] = 'Login Date is required';
+      } else if (b.loginDate > todayIso) {
+        errors[`loginDate_${b.id}`] = 'Login Date cannot be in the future';
       }
       if (!b.status) {
         errors[`status_${b.id}`] = 'Status is required';
       }
       if (!b.remarks.trim()) {
         errors[`remarks_${b.id}`] = 'Login Submission Notes are required';
+      } else if (!/[A-Za-z0-9]/.test(b.remarks.trim())) {
+        errors[`remarks_${b.id}`] = 'Login Submission Notes must contain letters or numbers';
       }
     }
 
     const seenDocNames = new Set();
     for (let i = 0; i < docRows.length; i++) {
       const r = docRows[i];
-      if (r.docName === 'Others' && !r.customDocName.trim()) {
-        errors[`doc_${r.id}`] = `Please enter the document name for Sl No ${i + 1}`;
+      if (r.docName === 'Others' && (!r.customDocName.trim() || !/[A-Za-z0-9]/.test(r.customDocName.trim()))) {
+        errors[`doc_${r.id}`] = `Please enter a valid document name for Sl No ${i + 1}`;
       } else {
         const resolvedTitle = (r.docName === 'Others' ? r.customDocName.trim() : r.docName).toLowerCase();
         if (resolvedTitle) {
@@ -838,11 +859,12 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                           type="text"
                           required
                           inputMode="numeric"
+                          maxLength={10}
                           placeholder="e.g. 1500000"
                           value={entry.loanAmount}
                           onChange={(e) => {
                             clearFieldError(`loanAmount_${entry.id}`);
-                            handleBankEntryChange(entry.id, 'loanAmount', e.target.value.replace(/\D/g, ''));
+                            handleBankEntryChange(entry.id, 'loanAmount', e.target.value.replace(/\D/g, '').slice(0, 10));
                           }}
                           className={`w-full rounded-lg border py-1.5 px-2.5 font-mono text-xs bg-white focus:outline-none ${
                             formErrors[`loanAmount_${entry.id}`]
@@ -862,11 +884,13 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                         <input
                           type="text"
                           required
+                          maxLength={7}
                           placeholder="e.g. 9.5%"
                           value={entry.interestRate}
                           onChange={(e) => {
                             clearFieldError(`interestRate_${entry.id}`);
-                            handleBankEntryChange(entry.id, 'interestRate', e.target.value);
+                            const sanitized = e.target.value.replace(/[^0-9.%]/g, '');
+                            handleBankEntryChange(entry.id, 'interestRate', sanitized);
                           }}
                           className={`w-full rounded-lg border py-1.5 px-2.5 text-xs bg-white focus:outline-none ${
                             formErrors[`interestRate_${entry.id}`]
@@ -885,6 +909,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                         </label>
                         <input
                           type="date"
+                          max={getISTDateISO()}
                           required
                           value={entry.loginDate}
                           onChange={(e) => {
