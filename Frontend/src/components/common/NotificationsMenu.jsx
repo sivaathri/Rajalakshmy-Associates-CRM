@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCRM } from '../../context/CRMContext';
@@ -23,6 +24,7 @@ export const NotificationsMenu = () => {
   const crm = useCRM();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
+  const [showClearConfirmModal, setShowClearConfirmModal] = useState(false);
   const menuRef = useRef(null);
 
   const storageKey = `rajalakshmy_read_notifications_${currentUser?.id || 'guest'}`;
@@ -330,10 +332,7 @@ export const NotificationsMenu = () => {
               {allNotifications.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => {
-                    const visibleIds = allNotifications.map(n => n.notifKey || n.id).filter(Boolean);
-                    crm.clearAllNotifications?.(visibleIds);
-                  }}
+                  onClick={() => setShowClearConfirmModal(true)}
                   className="text-[11px] text-rose-600 hover:text-rose-700 font-bold cursor-pointer"
                 >
                   Clear All
@@ -349,6 +348,52 @@ export const NotificationsMenu = () => {
             </div>
           </div>
         </div>
+      )}
+      {showClearConfirmModal && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-gradient-to-r from-rose-900 to-rose-800 px-5 py-4 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <AlertCircle className="w-5 h-5 text-rose-200" />
+                <h3 className="text-sm font-bold text-white">Clear All Notifications</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowClearConfirmModal(false)}
+                className="p-1 rounded-lg hover:bg-white/15 transition text-white/80 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 text-xs text-slate-700 space-y-2.5">
+              <p>
+                Are you sure you want to clear all <span className="font-bold text-slate-900">{allNotifications.length}</span> notifications?
+              </p>
+              <p className="text-slate-500">This will remove them from your notification list.</p>
+            </div>
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowClearConfirmModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-semibold text-xs transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const visibleIds = allNotifications.map(n => n.notifKey || n.id).filter(Boolean);
+                  crm.clearAllNotifications?.(visibleIds);
+                  setShowClearConfirmModal(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs shadow-sm transition cursor-pointer"
+              >
+                <span>Yes, Clear All</span>
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );
