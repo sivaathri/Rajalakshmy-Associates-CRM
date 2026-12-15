@@ -84,11 +84,11 @@ const initController = {
           : dailyActivityModel.getAll()
         ).catch(() => []),
         (user && !isAdminOrOps ? attendanceModel.getByEmployee(user.id) : attendanceModel.getAll()).catch(() => []),
-        (user && !isAdminOrOps
+        (user && !isAdminOrManager
           ? query(`SELECT * FROM leaves WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id])
           : leaveModel.getAll()
         ).catch(() => []),
-        (user && !isAdminOrOps
+        (user && !isAdminOrManager
           ? query(`SELECT * FROM attendance_regularizations WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id])
           : regularizationModel.getAll()
         ).catch(() => []),

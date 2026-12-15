@@ -219,8 +219,10 @@ export const NotificationsPage = () => {
             { id: 'Advance Request', label: 'Advance Requests' },
             { id: 'Performance', label: 'Performance' },
             { id: 'Resignation', label: 'Resignations' },
-            { id: 'Telecalling', label: 'Call Reminders' },
-            ...(!['admin', 'ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase())
+            ...(!['ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase())
+              ? [{ id: 'Telecalling', label: 'Call Reminders' }]
+              : []),
+            ...(String(currentUser?.role || '').toLowerCase() !== 'admin'
               ? [{ id: 'Assign Lead', label: 'Assign Leads' }]
               : []),
             { id: 'Bank File', label: 'Bank 2-Day Due' },

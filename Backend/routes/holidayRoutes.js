@@ -4,7 +4,7 @@ const holidayController = require('../controllers/holidayController');
 const { requireRole } = require('../middleware/authMiddleware');
 
 router.get('/', holidayController.getAll);
-router.post('/', requireRole('Admin', 'Manager', 'Ops'), holidayController.create);
-router.delete('/:id', requireRole('Admin', 'Manager', 'Ops'), holidayController.delete);
+router.post('/', requireRole('Admin', 'Manager'), holidayController.create);
+router.delete('/:id', requireRole('Admin', 'Manager'), holidayController.delete);
 
 module.exports = router;

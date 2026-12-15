@@ -551,7 +551,9 @@ export const DashboardPage = () => {
     const disbursedInMonth = (bankLogins || []).filter(
       b => b.status === 'Disbursed' && getRecordMonthKey(b.disbursementDetails?.disbursementDate || b.lastUpdateDate || b.loginDate || b.createdAt) === mKey
     );
-    const casesInMonth = scopedCases.filter(c => getRecordMonthKey(c.submissionDate || c.date || c.createdAt) === mKey);
+    const casesInMonth = scopedCases.filter(
+      c => !/\(from Login #/i.test(c.details || '') && getRecordMonthKey(c.submissionDate || c.date || c.createdAt) === mKey
+    );
     const approvedInMonth = casesInMonth.filter(c => c.status === 'Approved');
     const vol =
       disbursedInMonth.reduce((sum, b) => sum + getDisbursedAmount(b), 0) +

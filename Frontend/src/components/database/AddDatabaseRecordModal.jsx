@@ -26,7 +26,7 @@ export const AddDatabaseRecordModal = ({
   const { addCustomer, customers } = useCRM();
   const { currentUser, showToast } = useAuth();
 
-  const databaseType = 'new'; // All records are automatically saved to New Database
+  const databaseType = defaultDatabase === 'old' ? 'old' : 'new';
   const [customerType, setCustomerType] = useState(defaultType); // 'known' | 'unknown'
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');

@@ -87,6 +87,13 @@ const advanceController = {
 
   async updateStatus(req, res) {
     try {
+      const existing = await advanceModel.getById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Advance request not found' });
+      }
+      if (existing.employeeId === req.user?.id) {
+        return res.status(403).json({ success: false, message: 'You cannot approve or reject your own advance request.' });
+      }
       const { status, actionedBy, actionRemarks, approvalType, approvedAmount } = req.body;
       if (status === 'Approved' && approvalType === 'Partial') {
         const rawStr = String(approvedAmount ?? '').trim();

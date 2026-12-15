@@ -3502,7 +3502,7 @@ export const AttendancePage = ({ initialTab }) => {
                                 <td className="px-4 py-3 text-[11px] text-slate-500">
                                   {h.declaredBy || 'Admin'}
                                 </td>
-                                {canEditOrDelete && (
+                                {isAdmin && (
                                   <td className="px-4 py-3 text-right">
                                     <button
                                       type="button"
