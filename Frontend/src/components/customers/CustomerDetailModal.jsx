@@ -1663,14 +1663,16 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                                     {srv.status}
                                   </span>
                                 )}
-                                <button
-                                  type="button"
-                                  onClick={() => handleStartEditService(srv)}
-                                  className="p-1 rounded-md text-slate-500 hover:text-burgundy-800 hover:bg-burgundy-50 transition cursor-pointer"
-                                  title="Edit service history"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                </button>
+                                {canEditOrDelete && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStartEditService(srv)}
+                                    className="p-1 rounded-md text-slate-500 hover:text-burgundy-800 hover:bg-burgundy-50 transition cursor-pointer"
+                                    title="Edit service history (Admin & Ops)"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
                                 {canEditOrDelete && (
                                   <button
                                     type="button"
