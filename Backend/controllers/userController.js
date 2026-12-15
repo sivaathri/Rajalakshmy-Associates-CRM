@@ -159,7 +159,31 @@ const userController = {
 
   async update(req, res) {
     try {
-      const { name, mobile, password } = req.body || {};
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isAdminCaller = callerRole === 'admin';
+      const body = req.body || {};
+
+      const privilegedFields = ['role', 'status', 'title', 'department', 'email', 'location'];
+      if (!isAdminCaller) {
+        const attemptedPrivileged = privilegedFields.filter(f => body[f] !== undefined);
+        if (attemptedPrivileged.length > 0) {
+          return res.status(403).json({
+            success: false,
+            message: 'Forbidden: only Admin can modify role, status, title, department, email, or location.'
+          });
+        }
+      }
+
+      const selfAllowedFields = ['name', 'mobile', 'dob', 'address', 'password', 'avatar'];
+      const filteredBody = isAdminCaller
+        ? body
+        : Object.fromEntries(
+            selfAllowedFields
+              .filter(k => body[k] !== undefined)
+              .map(k => [k, body[k]])
+          );
+
+      const { name, mobile, password } = filteredBody;
       if (name !== undefined && !isValidEmployeeName(name)) {
         return res.status(400).json({ success: false, message: 'Please enter a valid alphabetic employee name.' });
       }
@@ -182,7 +206,7 @@ const userController = {
           }
         }
       }
-      const user = await userModel.update(req.params.id, req.body);
+      const user = await userModel.update(req.params.id, filteredBody, { allowPrivileged: isAdminCaller });
       const { password: _, ...userSafe } = user;
       emitEvent('user:updated', userSafe);
       return res.json({ success: true, message: 'User updated successfully', data: userSafe });

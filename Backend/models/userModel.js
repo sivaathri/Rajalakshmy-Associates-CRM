@@ -99,8 +99,10 @@ const userModel = {
     return this.getById(id);
   },
 
-  async update(id, fields) {
-    const allowed = ['name', 'role', 'title', 'department', 'email', 'mobile', 'location', 'dob', 'address', 'status', 'password'];
+  async update(id, fields, { allowPrivileged = false } = {}) {
+    const selfAllowed = ['name', 'mobile', 'dob', 'address', 'password'];
+    const adminAllowed = ['role', 'title', 'department', 'email', 'location', 'status'];
+    const allowed = allowPrivileged ? [...selfAllowed, ...adminAllowed] : selfAllowed;
     const updates = [];
     const values = [];
 
