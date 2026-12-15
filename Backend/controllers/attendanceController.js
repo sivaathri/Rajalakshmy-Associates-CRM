@@ -23,8 +23,9 @@ const attendanceController = {
   async getAll(req, res) {
     try {
       const user = req.user;
+      const roleLower = String(user?.role || '').toLowerCase().trim();
       let records;
-      if (user && user.role !== 'Admin' && user.role !== 'Ops') {
+      if (user && !['admin', 'ops', 'operations', 'manager'].includes(roleLower)) {
         records = await attendanceModel.getByEmployee(user.id);
       } else {
         records = await attendanceModel.getAll();

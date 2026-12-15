@@ -821,8 +821,10 @@ export const DashboardPage = () => {
           sub: 'Interested / positive telecalling contacts',
           icon: <CheckCircle className="w-5 h-5 text-emerald-700" />,
           color: 'bg-emerald-50/60 border-emerald-200',
-          link: '/ok-field-visits',
-          state: { statusFilter: 'OK' }
+          link: currentUser?.role === 'Manager' ? '/telecalling' : '/ok-field-visits',
+          state: currentUser?.role === 'Manager'
+            ? { activeTab: 'queue', queueFilter: 'ok' }
+            : { statusFilter: 'OK' }
         },
         {
           title: 'Field Visit Status',
@@ -830,8 +832,10 @@ export const DashboardPage = () => {
           sub: 'Contacts scheduled for field visit',
           icon: <MapPin className="w-5 h-5 text-purple-700" />,
           color: 'bg-purple-50/60 border-purple-200',
-          link: '/ok-field-visits',
-          state: { statusFilter: 'Field Visit' }
+          link: currentUser?.role === 'Manager' ? '/telecalling' : '/ok-field-visits',
+          state: currentUser?.role === 'Manager'
+            ? { activeTab: 'queue', queueFilter: 'field-visit' }
+            : { statusFilter: 'Field Visit' }
         },
         {
           title: 'Pending Follow-ups',

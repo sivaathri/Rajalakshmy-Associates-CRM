@@ -14,7 +14,7 @@ const dailyActivityController = {
           CONCAT('New Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo 
         FROM new_database
       `;
-      if (user && user.role !== 'Admin' && user.role !== 'Ops') {
+      if (user && !['admin', 'ops', 'operations', 'manager'].includes(String(user.role || '').toLowerCase().trim())) {
         activities = await query(`${selectSql} WHERE submittedBy = ? ORDER BY createdAt DESC`, [user.id]);
       } else {
         activities = await query(`${selectSql} ORDER BY createdAt DESC`);

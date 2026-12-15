@@ -58,7 +58,7 @@ const resignationController = {
         employeeRole: req.user.role
       });
       emitEvent('resignation:submitted', item);
-      await notificationModel.createForRoles(['admin'], {
+      await notificationModel.createForRoles(['admin', 'manager'], {
         notifKey: `notif-res-${item.id}`,
         type: 'approval',
         category: 'Resignation',
@@ -78,6 +78,13 @@ const resignationController = {
 
   async updateStatus(req, res) {
     try {
+      const existing = await resignationModel.getById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Resignation record not found' });
+      }
+      if (String(existing.employeeId) === String(req.user?.id)) {
+        return res.status(403).json({ success: false, message: 'You cannot approve or reject your own resignation notice.' });
+      }
       const { status, actionedBy, actionRemarks } = req.body;
       const item = await resignationModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
       emitEvent('resignation:status_updated', item);

@@ -99,7 +99,8 @@ const customerModel = {
     let newDbRecords = [];
     let oldDbRecords = [];
 
-    const isStaff = userId && userRole !== 'Admin' && userRole !== 'Ops';
+    const roleLower = String(userRole || '').toLowerCase().trim();
+    const isStaff = userId && !['admin', 'ops', 'operations', 'manager'].includes(roleLower);
     if (isStaff) {
       if (userRole === 'RM') {
         customers = await query(

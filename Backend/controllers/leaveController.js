@@ -127,6 +127,13 @@ const leaveController = {
 
   async updateStatus(req, res) {
     try {
+      const existing = await leaveModel.getById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Leave request not found' });
+      }
+      if (String(existing.employeeId) === String(req.user?.id)) {
+        return res.status(403).json({ success: false, message: 'You cannot approve or reject your own leave request.' });
+      }
       const { status, actionedBy, actionRemarks } = req.body;
       const leave = await leaveModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
       emitEvent('leave:status_updated', leave);

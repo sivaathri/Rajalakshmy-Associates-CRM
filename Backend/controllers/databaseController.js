@@ -41,7 +41,7 @@ const databaseController = {
     try {
       const user = req.user;
       let records;
-      if (user && user.role !== 'Admin' && user.role !== 'Ops') {
+      if (user && !['admin', 'ops', 'operations', 'manager'].includes(String(user.role || '').toLowerCase().trim())) {
         records = await query(
           `SELECT n.*, n.id AS databaseId, c.customerId AS customerId, IF(c.id IS NOT NULL, TRUE, FALSE) AS isCustomer
            FROM new_database n

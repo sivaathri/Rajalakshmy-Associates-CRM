@@ -1835,6 +1835,11 @@ export const AttendancePage = ({ initialTab }) => {
                               {/* Admin Action */}
                               <td className="px-4 py-3 text-right">
                                 {isPending ? (
+                                  leave.employeeId === currentUser?.id ? (
+                                    <span className="text-[11px] text-amber-700 font-semibold italic">
+                                      Own Request (Admin Review)
+                                    </span>
+                                  ) : (
                                   <div className="flex items-center justify-end gap-1.5">
                                     <button
                                       type="button"
@@ -1861,6 +1866,7 @@ export const AttendancePage = ({ initialTab }) => {
                                       <span>Reject</span>
                                     </button>
                                   </div>
+                                  )
                                 ) : (
                                   <span className="text-[11px] text-slate-400 font-medium italic">
                                     Actioned ({leave.actionedAt ? formatDate(leave.actionedAt) : 'Done'})
@@ -2358,6 +2364,11 @@ export const AttendancePage = ({ initialTab }) => {
                                   </td>
                                   <td className="px-4 py-3 text-right">
                                     {isPending ? (
+                                      reg.employeeId === currentUser?.id ? (
+                                        <span className="text-[11px] text-amber-700 font-semibold italic">
+                                          Own Request (Admin Review)
+                                        </span>
+                                      ) : (
                                       <div className="flex items-center justify-end gap-1.5">
                                         <button
                                           type="button"
@@ -2384,6 +2395,7 @@ export const AttendancePage = ({ initialTab }) => {
                                           <span>Reject</span>
                                         </button>
                                       </div>
+                                      )
                                     ) : (
                                       <div className="flex items-center justify-end gap-2">
                                         {reg.actionedBy && (

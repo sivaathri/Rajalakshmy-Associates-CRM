@@ -60,6 +60,13 @@ const performanceController = {
 
   async updateStatus(req, res) {
     try {
+      const existing = await performanceModel.getById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Performance case not found' });
+      }
+      if (String(existing.employeeId) === String(req.user?.id)) {
+        return res.status(403).json({ success: false, message: 'You cannot approve or reject your own performance case.' });
+      }
       const { status, actionedBy, approvalDate, remarks } = req.body;
       const item = await performanceModel.updateStatus(req.params.id, { status, actionedBy, approvalDate, remarks });
       emitEvent('performance:status_updated', item);

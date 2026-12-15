@@ -263,8 +263,8 @@ const NavContent = ({
           </NavLink>
         )}
 
-        {/* Database Menu (Admin & Ops Roles) */}
-        {canAccessRoute('database') && isOpsOrAdmin && (
+        {/* Database Menu (Admin, Manager & Ops Roles) */}
+        {canAccessRoute('database') && (isOpsOrAdmin || currentUser?.role === 'Manager') && (
           <NavLink
             to="/database"
             onClick={handleNavClick}
@@ -430,8 +430,8 @@ const NavContent = ({
           </NavLink>
         )}
 
-        {/* Admin Menu: Advan amt req */}
-        {isAdmin && (
+        {/* Admin / Manager Menu: Advan amt req */}
+        {canAccessRoute('advance-requests') && (
           <NavLink
             to="/advance-requests"
             onClick={handleNavClick}
@@ -455,8 +455,8 @@ const NavContent = ({
           </NavLink>
         )}
 
-        {/* Admin Menu: Approve leaves */}
-        {isAdmin && (
+        {/* Admin / Manager Menu: Approve leaves */}
+        {canAccessRoute('approve-leaves') && (
           <NavLink
             to="/approve-leaves"
             onClick={handleNavClick}

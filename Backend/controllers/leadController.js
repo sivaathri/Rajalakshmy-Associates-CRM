@@ -8,8 +8,9 @@ const leadController = {
   async getAll(req, res) {
     try {
       const user = req.user;
+      const roleLower = String(user?.role || '').toLowerCase().trim();
       let leads;
-      if (user && user.role !== 'Admin' && user.role !== 'Ops') {
+      if (user && !['admin', 'ops', 'operations', 'manager'].includes(roleLower)) {
         leads = await query(
           `SELECT * FROM assign_leads WHERE assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? OR originalRmId = ? ORDER BY createdAt DESC`,
           [user.id, user.id, user.id, user.id]

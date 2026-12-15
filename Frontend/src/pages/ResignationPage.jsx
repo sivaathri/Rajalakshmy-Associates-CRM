@@ -230,6 +230,11 @@ export const ResignationPage = () => {
                     {canReview && (
                       <td className="px-4 py-3 text-right">
                         {r.status === 'Pending Approval' ? (
+                          r.employeeId === currentUser?.id ? (
+                            <span className="text-[11px] text-amber-700 font-semibold italic">
+                              Own Request (Admin Review)
+                            </span>
+                          ) : (
                           <div className="inline-flex items-center justify-end gap-1.5">
                             <button
                               type="button"
@@ -253,6 +258,7 @@ export const ResignationPage = () => {
                               <span>Reject</span>
                             </button>
                           </div>
+                          )
                         ) : (
                           <span className="text-[11px] text-slate-400 italic">Reviewed</span>
                         )}

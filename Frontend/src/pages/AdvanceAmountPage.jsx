@@ -491,7 +491,7 @@ export const AdvanceAmountPage = () => {
                       </td>
                       <td className="px-4 py-3 text-right">
                         {isPending ? (
-                          canReview ? (
+                          canReview && a.employeeId !== currentUser?.id ? (
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"

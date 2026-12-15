@@ -29,6 +29,7 @@ const initController = {
       const user = req.user;
       const roleLower = String(user?.role || '').toLowerCase().trim();
       const isAdminOrOps = roleLower === 'admin' || roleLower === 'ops' || roleLower === 'operations';
+      const isGlobalOrManager = ['admin', 'ops', 'operations', 'manager'].includes(roleLower);
       const isPrivilegedUsers = ['admin', 'manager', 'ops', 'operations'].includes(roleLower);
       const isBankGlobal = ['admin', 'ops', 'operations', 'manager', 'managing director'].includes(roleLower);
       const isOps = roleLower === 'ops' || roleLower === 'operations';
@@ -74,16 +75,16 @@ const initController = {
               })))
           : bankLoginModel.getAll()
         ).catch(() => []),
-        (user && !isAdminOrOps
+        (user && !isGlobalOrManager
           ? query(`SELECT * FROM assign_leads WHERE assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? OR originalRmId = ? ORDER BY createdAt DESC`, [user.id, user.id, user.id, user.id])
           : leadModel.getAll()
         ).catch(() => []),
         callModel.getAll(user?.id, user?.role).catch(() => []),
-        (user && !isAdminOrOps
+        (user && !isGlobalOrManager
           ? query(`SELECT *, name AS customerName, CONCAT('New Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo FROM new_database WHERE submittedBy = ? ORDER BY createdAt DESC`, [user.id])
           : dailyActivityModel.getAll()
         ).catch(() => []),
-        (user && !isAdminOrOps ? attendanceModel.getByEmployee(user.id) : attendanceModel.getAll()).catch(() => []),
+        (user && !isGlobalOrManager ? attendanceModel.getByEmployee(user.id) : attendanceModel.getAll()).catch(() => []),
         (user && !isAdminOrManager
           ? query(`SELECT * FROM leaves WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id])
           : leaveModel.getAll()

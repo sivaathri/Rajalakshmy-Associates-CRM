@@ -109,6 +109,13 @@ const regularizationController = {
 
   async updateStatus(req, res) {
     try {
+      const existing = await regularizationModel.getById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Regularization request not found' });
+      }
+      if (String(existing.employeeId) === String(req.user?.id)) {
+        return res.status(403).json({ success: false, message: 'You cannot approve or reject your own regularization request.' });
+      }
       const { status, actionedBy, actionRemarks } = req.body;
       const cleanRemarks = actionRemarks ? String(actionRemarks).trim() : '';
       const item = await regularizationModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks: cleanRemarks || null });
