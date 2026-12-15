@@ -8,6 +8,7 @@ const path = require('path');
 dotenv.config({ path: path.join(__dirname, '.env') });
 
 const { testConnection } = require('./config/db');
+const { getJwtSecret } = require('./config/jwt');
 const { initSocket } = require('./socket/socketHandler');
 const userModel = require('./models/userModel');
 const { ensureSchemaUpgrades } = require('./utils/schemaUpgrade');
@@ -165,6 +166,7 @@ app.use((err, req, res, next) => {
 
 // Start Server
 const startServer = async () => {
+  getJwtSecret();
   await testConnection();
   await ensureSchemaUpgrades();
   await userModel.ensureDefaultAdmin();

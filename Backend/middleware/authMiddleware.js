@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { query } = require('../config/db');
+const { getJwtSecret } = require('../config/jwt');
 
 const authMiddleware = async (req, res, next) => {
   // 1. Extract token from Authorization header or query
@@ -12,7 +13,7 @@ const authMiddleware = async (req, res, next) => {
     token = req.query.token;
   }
 
-  const secret = process.env.JWT_SECRET || 'rajalakshmy_crm_secret_key_2026';
+  const secret = getJwtSecret();
 
   if (token) {
     try {

@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const userModel = require('../models/userModel');
+const { getJwtSecret } = require('../config/jwt');
 const { query } = require('../config/db');
 const { emitToUser } = require('../socket/socketHandler');
 
@@ -55,7 +56,7 @@ const authController = {
         message: 'Logged out: Your account was signed in from another browser or device.'
       });
 
-      const secret = process.env.JWT_SECRET || 'rajalakshmy_crm_secret_key_2026';
+      const secret = getJwtSecret();
       const token = jwt.sign(
         { id: user.id, name: user.name, role: user.role, jti: sessionId },
         secret,
@@ -89,7 +90,7 @@ const authController = {
         return res.status(403).json({ success: false, message: 'Account is Inactive' });
       }
 
-      const secret = process.env.JWT_SECRET || 'rajalakshmy_crm_secret_key_2026';
+      const secret = getJwtSecret();
       const sessionId = req.user?.jti || crypto.randomUUID();
       if (!req.user?.jti) {
         await query(`UPDATE users SET active_session_id = ? WHERE id = ?`, [sessionId, user.id]).catch(() => {});
