@@ -1278,7 +1278,8 @@ export const UserManagementPage = () => {
                             <th className="px-4 py-3 whitespace-nowrap">Date</th>
                             <th className="px-4 py-3 whitespace-nowrap">Time</th>
                             <th className="px-4 py-3 whitespace-nowrap">Category</th>
-                          
+                            <th className="px-4 py-3">Activity &amp; Details</th>
+                            <th className="px-4 py-3 whitespace-nowrap">Customer / Mobile</th>
                             <th className="px-4 py-3 text-right whitespace-nowrap">Status</th>
                           </tr>
                         </thead>
@@ -1299,14 +1300,14 @@ export const UserManagementPage = () => {
                               <td className="px-4 py-3 whitespace-nowrap">
                                 <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase border ${
                                   action.category === 'Phone Call'
-                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
                                     : action.category === 'Field Activity'
-                                    ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                                    ? 'bg-amber-50 text-amber-900 border-amber-300'
                                     : action.category === 'Bank File Login'
-                                    ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                    ? 'bg-blue-50 text-blue-800 border-blue-300'
                                     : action.category === 'Attendance Punch'
-                                    ? 'bg-teal-50 text-teal-800 border-teal-200'
-                                    : 'bg-purple-50 text-purple-800 border-purple-200'
+                                    ? 'bg-cyan-50 text-cyan-900 border-cyan-300'
+                                    : 'bg-purple-50 text-purple-800 border-purple-300'
                                 }`}>
                                   {action.category === 'Phone Call' && <PhoneCall className="w-3 h-3" />}
                                   {action.category === 'Field Activity' && <Briefcase className="w-3 h-3" />}
@@ -1316,8 +1317,24 @@ export const UserManagementPage = () => {
                                   <span>{action.category}</span>
                                 </span>
                               </td>
-                              
-                              
+                              <td className="px-4 py-3 max-w-xs">
+                                <div className="font-bold text-slate-900">{action.title || '-'}</div>
+                                {action.details && (
+                                  <div className="text-[11px] text-slate-500 mt-0.5 break-words">{action.details}</div>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                {action.customerName || action.mobile ? (
+                                  <div>
+                                    <div className="font-semibold text-slate-800">{action.customerName || '-'}</div>
+                                    {action.mobile && (
+                                      <div className="font-mono text-[11px] text-slate-500">{formatMobileNumber(action.mobile)}</div>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </td>
                               <td className="px-4 py-3 text-right whitespace-nowrap">
                                 <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                                   action.status === 'OK' || action.status === 'Interested' || action.status === 'Disbursed' || action.status === 'Present'
