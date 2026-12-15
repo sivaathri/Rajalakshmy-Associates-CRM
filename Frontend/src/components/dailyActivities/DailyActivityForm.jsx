@@ -29,6 +29,8 @@ export const DailyActivityForm = () => {
   const [isBulkParsing, setIsBulkParsing] = useState(false);
   const [bulkResult, setBulkResult] = useState(null);
   const [isBulkSaved, setIsBulkSaved] = useState(false);
+  const [openSourceReference, setOpenSourceReference] = useState('');
+  const [openSourceRefError, setOpenSourceRefError] = useState('');
 
   const handleDownloadSample = () => {
     const isUnknownSample = openSourceType === 'unknown';
@@ -113,11 +115,13 @@ export const DailyActivityForm = () => {
         const ws = wb.Sheets[wsname];
         const rawData = XLSX.utils.sheet_to_json(ws);
 
-        // Guarantee all imported records are tagged as Open Source and selected Known/Unknown classification
+        // Guarantee all imported records are tagged as Open Source, Reference Name, and selected Known/Unknown classification
         const resolvedType = openSourceType || (customerType === 'unknown' ? 'unknown' : 'known');
+        const resolvedRef = openSourceReference.trim();
         const mappedData = rawData.map(r => ({
           ...r,
           Source: 'Open Source',
+          Reference: resolvedRef,
           Type: resolvedType
         }));
 
@@ -163,9 +167,16 @@ export const DailyActivityForm = () => {
 
   const handleSaveBulkImport = async () => {
     if (!bulkResult || isBulkSaved || isBulkParsing || !(bulkResult.importedCount > 0)) return;
+    const trimmedRef = openSourceReference.trim();
+    if (!trimmedRef) {
+      setOpenSourceRefError('Please enter Reference Name');
+      showToast('Please enter Reference Name before saving.', 'error');
+      return;
+    }
+    setOpenSourceRefError('');
     setIsBulkParsing(true);
     try {
-      await bulkResult.commitImport?.();
+      await bulkResult.commitImport?.(trimmedRef);
       setIsBulkSaved(true);
     } finally {
       setIsBulkParsing(false);
@@ -586,7 +597,36 @@ export const DailyActivityForm = () => {
             </div>
 
             {openSourceType && (
-            <div className="flex flex-wrap items-center gap-3 pt-1 animate-fade-in">
+            <div className="space-y-3 pt-1 animate-fade-in">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-blue-950 mb-1">
+                  Reference Name <span className="text-rose-600">*</span>
+                </label>
+                <div className="relative max-w-md">
+                  <Share2 className="absolute left-3 top-2.5 w-3.5 h-3.5 text-blue-600" />
+                  <input
+                    type="text"
+                    required
+                    disabled={isBulkSaved}
+                    placeholder="Enter reference name (e.g. Justdial, IndiaMART, Partner)"
+                    value={openSourceReference}
+                    onChange={(e) => {
+                      setOpenSourceReference(e.target.value);
+                      if (openSourceRefError) setOpenSourceRefError('');
+                    }}
+                    className={`w-full rounded-xl border bg-white py-2 pl-9 pr-3 text-xs font-medium text-slate-800 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500 ${
+                      openSourceRefError
+                        ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40'
+                        : 'border-blue-200 focus:border-blue-600'
+                    }`}
+                  />
+                </div>
+                {openSourceRefError && (
+                  <p className="text-[11px] font-medium text-rose-600 mt-1">{openSourceRefError}</p>
+                )}
+              </div>
+
+            <div className="flex flex-wrap items-center gap-3">
               <input
                 type="file"
                 ref={fileInputRef}
@@ -600,6 +640,11 @@ export const DailyActivityForm = () => {
                 onClick={() => {
                   if (!openSourceType) {
                     showToast('Please select Known or Unknown first.', 'error');
+                    return;
+                  }
+                  if (!openSourceReference.trim()) {
+                    setOpenSourceRefError('Please enter Reference Name before uploading.');
+                    showToast('Please enter Reference Name before uploading.', 'error');
                     return;
                   }
                   if (bulkFile) {
@@ -626,6 +671,8 @@ export const DailyActivityForm = () => {
                       setBulkFile(null);
                       setBulkResult(null);
                       setIsBulkSaved(false);
+                      setOpenSourceReference('');
+                      setOpenSourceRefError('');
                       if (fileInputRef.current) fileInputRef.current.value = '';
                       showToast('Uploaded Excel file removed', 'info');
                     }}
@@ -637,6 +684,7 @@ export const DailyActivityForm = () => {
                   </button>
                 </div>
               )}
+            </div>
             </div>
             )}
 
@@ -680,6 +728,7 @@ export const DailyActivityForm = () => {
                               )}
                               <th className="px-3 py-2">Mobile Number</th>
                               <th className="px-3 py-2">Business / Occupation</th>
+                              <th className="px-3 py-2">Reference Name</th>
                               <th className="px-3 py-2">Status</th>
                             </tr>
                           </thead>
@@ -692,6 +741,9 @@ export const DailyActivityForm = () => {
                                 )}
                                 <td className="px-3 py-1.5 font-mono">{row.mobileFormatted || row.rawMobile}</td>
                                 <td className="px-3 py-1.5">{row.business}</td>
+                                <td className="px-3 py-1.5 font-medium text-amber-900">
+                                  {openSourceReference.trim() || row.referenceFrom || '-'}
+                                </td>
                                 <td className="px-3 py-1.5">
                                   <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                     {isBulkSaved ? 'Saved' : 'Ready to Save'}

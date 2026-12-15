@@ -963,6 +963,9 @@ export const CustomerDatabasePage = () => {
                       <td className="px-4 py-3">
                         <div className="font-medium text-slate-800">{cust.business || 'Individual Contact'}</div>
                         <div className="text-[10px] text-slate-400">{cust.source || 'Direct Base'}</div>
+                        {cust.referenceFrom && (
+                          <div className="text-[10px] text-amber-800 font-medium">Ref: {cust.referenceFrom}</div>
+                        )}
                       </td>
 
                       <td className="px-4 py-3">

@@ -2212,6 +2212,7 @@ export const CRMProvider = ({ children }) => {
       const business = row['Business / Occupation'] || row.Business || row.business || row['Occupation'] || 'Commercial Trader';
       const state = row.State || row.state || 'Tamil Nadu';
       const source = row.Source || row.source || 'Bills';
+      const referenceFrom = String(row.Reference || row.reference || row.referenceFrom || row['Reference Name'] || '').trim();
       const type = (row.Type || row.type || (name.toLowerCase().includes('unknown') ? 'unknown' : 'known')).toLowerCase();
 
       let status = 'valid';
@@ -2234,6 +2235,7 @@ export const CRMProvider = ({ children }) => {
           databaseType: 'new',
           customerType: type === 'unknown' ? 'unknown' : 'known',
           source: ['Bills', 'Open Source', 'Reference'].includes(source) ? source : 'Bills',
+          referenceFrom,
           assignedTo: currentUser?.id || '',
           assignedName: currentUser?.name || ''
         });
@@ -2248,6 +2250,7 @@ export const CRMProvider = ({ children }) => {
         state,
         type,
         source,
+        referenceFrom,
         status
       });
     });
@@ -2263,14 +2266,16 @@ export const CRMProvider = ({ children }) => {
         duplicates: duplicateCount,
         invalid: invalidCount
       },
-      commitImport: async () => {
+      commitImport: async (overrideReferenceFrom = '') => {
         if (newCustomersToAdd.length === 0) return;
 
         const nowStr = new Date().toISOString().split('T')[0];
         const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        const resolvedRef = String(overrideReferenceFrom || '').trim();
 
         const payloadItems = newCustomersToAdd.map(cust => ({
           ...cust,
+          referenceFrom: resolvedRef || cust.referenceFrom || '',
           submittedBy: currentUser?.id || 'admin',
           submittedByName: currentUser?.name || 'Admin',
           submissionDate: nowStr,
