@@ -21,9 +21,11 @@ const authController = {
         return res.status(403).json({ success: false, message: `Account ${user.id} (${user.name}) is Inactive. Please contact Admin.` });
       }
 
-      // Default password check
-      const expectedPassword = user.password || 'admin123';
-      if (password && password !== expectedPassword) {
+      if (typeof password !== 'string' || !password) {
+        return res.status(400).json({ success: false, message: 'Password is required.' });
+      }
+
+      if (!user.password || password !== user.password) {
         return res.status(401).json({ success: false, message: 'Incorrect password. Please try again.' });
       }
 
