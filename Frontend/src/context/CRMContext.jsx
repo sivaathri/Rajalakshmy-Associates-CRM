@@ -761,8 +761,9 @@ export const CRMProvider = ({ children }) => {
       setIsInitialLoadDone(false);
     }
 
+    let socketEvents = [];
     if (socket) {
-      const socketEvents = [
+      socketEvents = [
         'call:locks_updated', 'notification:new', 'notification:deleted', 'notification:read', 'notification:read_all', 'notification:cleared_all',
         'customer:created', 'customer:updated', 'customer:deleted', 'customer:mapped',
         'customer:doc_added', 'customer:doc_deleted',
@@ -1097,12 +1098,15 @@ export const CRMProvider = ({ children }) => {
         } catch {}
       });
 
-      return () => {
-        cancelled = true;
-        if (retryTimer) clearTimeout(retryTimer);
-        socketEvents.forEach(ev => socket.off(ev));
-      };
     }
+
+    return () => {
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (socket) {
+        socketEvents.forEach(ev => socket.off(ev));
+      }
+    };
   }, [currentUser?.id, currentUser?.role]);
 
   // Auto-broadcast domain changes whenever any CRM collection updates (via local action, API hydration, or Socket.IO)
