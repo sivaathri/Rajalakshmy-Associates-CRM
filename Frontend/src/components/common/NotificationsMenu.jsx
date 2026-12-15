@@ -338,13 +338,7 @@ export const NotificationsMenu = () => {
                   Clear All
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                className="text-[11px] text-slate-400 hover:text-slate-600 font-medium"
-              >
-                Close
-              </button>
+             
             </div>
           </div>
         </div>

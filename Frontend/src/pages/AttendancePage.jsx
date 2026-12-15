@@ -945,19 +945,6 @@ export const AttendancePage = ({ initialTab }) => {
             </button>
           )}
 
-          {/* Action Button: Regularize (Opens modal directly, for users who missed punch due to power cut, field visit, etc.) */}
-          {!isStrictAdmin && (
-            <button
-              type="button"
-              onClick={() => setShowRegularizeModal(true)}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-600 via-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white text-xs font-bold shadow-sm transition active:scale-98 cursor-pointer"
-              title="Request Attendance Regularization for missed punch"
-            >
-              <RotateCcw className="w-4 h-4 text-amber-100" />
-              <span>Regularize</span>
-            </button>
-          )}
-
           {/* Action Button: Apply Leave (Opens modal directly, hidden for Admin) */}
           {!isStrictAdmin && (
             <button
