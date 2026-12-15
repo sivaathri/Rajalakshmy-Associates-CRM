@@ -1068,7 +1068,7 @@ export const BankLoginPage = () => {
             >
               <option value="All">All File Statuses</option>
               <option value="In Progress">In Progress (Bank Appraisal)</option>
-              <option value="Disbursed">Disbursed ("Disposement")</option>
+              <option value="Disbursed">Disbursed</option>
               <option value="Rejected">Rejected</option>
             </select>
           </div>
@@ -1355,7 +1355,7 @@ export const BankLoginPage = () => {
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            <span>Disbursed ("Disposement")</span>
+            <span>Disbursed</span>
             <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
               routineTab === 'disbursed' ? 'bg-white text-emerald-900' : 'bg-slate-200 text-slate-700'
             }`}>
@@ -2239,7 +2239,7 @@ export const BankLoginPage = () => {
             <div className="bg-gradient-to-r from-emerald-800 to-emerald-950 px-6 py-4 text-white flex items-center justify-between">
               <div>
                 <span className="text-[10px] uppercase tracking-wider font-bold text-emerald-300 block">Loan Funded</span>
-                <h3 className="text-base font-bold text-white">Convert to Disbursement ("Disposement")</h3>
+                <h3 className="text-base font-bold text-white">Convert to Disbursement</h3>
               </div>
               <button
                 onClick={() => setDisbursingLogin(null)}
@@ -2626,7 +2626,7 @@ export const BankLoginPage = () => {
                 <div className="p-4 bg-emerald-50/90 rounded-2xl border border-emerald-200 text-xs space-y-2">
                   <div className="font-bold text-emerald-950 flex items-center gap-1.5 text-xs">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>Disbursement ("Disposement") Confirmed</span>
+                    <span>Disbursement Confirmed</span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1 text-[11px]">
                     <div>

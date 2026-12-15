@@ -738,7 +738,7 @@ export const DashboardPage = () => {
           state: { statusFilter: 'Field Visit' }
         },
         {
-          title: 'Total Disbursed ("Disposement")',
+          title: 'Total Disbursed',
           value: `${totalDisbursedCount} (${formatCurrency(totalDisbursedAmount)})`,
           sub: 'Approved & disbursed bank files',
           icon: <TrendingUp className="w-5 h-5 text-emerald-700" />,
@@ -1014,11 +1014,11 @@ export const DashboardPage = () => {
             <div>
               <h4 className="text-sm font-bold text-burgundy-900 font-corporate">
                 {isSalesManager
-                  ? 'Monthly Contacts Added & Disbursements ("Disposement")'
+                  ? 'Monthly Contacts Added & Disbursements'
                   : isRM
-                  ? 'Monthly Calls & Disbursements ("Disposement")'
+                  ? 'Monthly Calls & Disbursements'
                   : isOps
-                  ? 'Monthly Total Customers & Disbursements ("Disposement")'
+                  ? 'Monthly Total Customers & Disbursements'
                   : 'Daily Telecalling Volume & Conversions'}
               </h4>
             
@@ -1031,7 +1031,7 @@ export const DashboardPage = () => {
                 </span>
                 <span className="flex items-center gap-1.5 font-medium text-slate-600">
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-                  {(isRM || isSalesManager || isOps) ? 'Disbursements ("Disposement")' : 'OK / Converted'}
+                  {(isRM || isSalesManager || isOps) ? 'Disbursements' : 'OK / Converted'}
                 </span>
               </div>
             </div>
@@ -1064,7 +1064,7 @@ export const DashboardPage = () => {
                 />
                 <Bar
                   dataKey={(isRM || isSalesManager || isOps) ? 'disbursed' : 'converted'}
-                  name={(isRM || isSalesManager || isOps) ? 'Disbursements ("Disposement")' : 'OK Outcomes'}
+                  name={(isRM || isSalesManager || isOps) ? 'Disbursements' : 'OK Outcomes'}
                   fill="#10B981"
                   radius={[6, 6, 0, 0]}
                   barSize={22}
@@ -1241,7 +1241,7 @@ export const DashboardPage = () => {
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                 {(isRM || isSalesManager || isOps)
-                  ? `Total Disbursed: ₹${Math.round(totalDisbursedAmount / 100000)} Lakhs (${totalDisbursedCount} Cases)`
+                  ? `Total Disbursed: ${totalDisbursedAmount >= 10000000 ? `₹${(totalDisbursedAmount / 10000000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} Cr` : `₹${Math.round(totalDisbursedAmount / 100000).toLocaleString('en-IN')} Lakhs`} (${totalDisbursedCount} Cases)`
                   : `Portfolio: ${formatCurrency(approvedVolume)}`}
               </span>
             </div>
