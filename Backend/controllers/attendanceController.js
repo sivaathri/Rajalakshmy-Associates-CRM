@@ -55,6 +55,11 @@ const attendanceController = {
 
   async getByEmployee(req, res) {
     try {
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
+      if (!isGlobalRole && req.params.employeeId !== req.user?.id) {
+        return res.status(403).json({ success: false, message: 'Forbidden: you can only view your own attendance records.' });
+      }
       const records = await attendanceModel.getByEmployee(req.params.employeeId);
       return res.json({ success: true, count: records.length, data: records });
     } catch (error) {

@@ -132,6 +132,15 @@ const bankLoginController = {
     try {
       const item = await bankLoginModel.getById(req.params.id);
       if (!item) return res.status(404).json({ success: false, message: 'Bank login not found' });
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'ops', 'operations', 'manager', 'managing director'].includes(callerRole);
+      if (!isGlobalRole) {
+        const uid = req.user?.id;
+        const isOwner = uid && (item.assignedRMId === uid || item.createdBy === uid || item.submittedBy === uid);
+        if (!isOwner) {
+          return res.status(403).json({ success: false, message: 'Forbidden: you can only view your own or assigned bank logins.' });
+        }
+      }
       return res.json({ success: true, data: item });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

@@ -66,6 +66,21 @@ const leadController = {
     try {
       const lead = await leadModel.getById(req.params.id);
       if (!lead) return res.status(404).json({ success: false, message: 'Lead not found' });
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
+      if (!isGlobalRole) {
+        const uid = req.user?.id;
+        const isParticipant = uid && (
+          lead.assignedToId === uid ||
+          lead.docCollectionAssigneeId === uid ||
+          lead.assignedById === uid ||
+          lead.docCollectionAssignedById === uid ||
+          lead.originalRmId === uid
+        );
+        if (!isParticipant) {
+          return res.status(403).json({ success: false, message: 'Forbidden: you can only view leads assigned to or created by you.' });
+        }
+      }
       return res.json({ success: true, data: lead });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

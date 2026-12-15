@@ -1,7 +1,59 @@
 const customerModel = require('../models/customerModel');
 const notificationModel = require('../models/notificationModel');
+const { query } = require('../config/db');
 const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
+
+const canAccessCustomerRecord = async (user, customer) => {
+  if (!user || !customer) return false;
+  const roleLower = String(user.role || '').trim().toLowerCase();
+  if (['admin', 'ops', 'operations', 'manager'].includes(roleLower)) return true;
+
+  const uid = user.id;
+  if (
+    customer.submittedBy === uid ||
+    customer.assignedTo === uid ||
+    customer.actionedBy === uid ||
+    customer.lastActionedBy === uid
+  ) {
+    return true;
+  }
+
+  if (roleLower === 'rm') {
+    const status = customer.callingStatus || 'Pending';
+    if (status === 'Not Attend' || status === 'No Need') return true;
+    if ((status === 'Pending' || !customer.callingStatus) && !customer.assignedTo) return true;
+  }
+
+  if (roleLower === 'sales manager' && customer.referenceFrom) {
+    const refText = String(customer.referenceFrom).toLowerCase();
+    if (refText.includes(String(user.name || uid).toLowerCase())) return true;
+  }
+
+  const candidateIds = [customer.id, customer.customerId, customer.databaseId].filter(Boolean);
+  if (candidateIds.length > 0) {
+    const placeholders = candidateIds.map(() => '?').join(', ');
+    const linkedLead = await query(
+      `SELECT id FROM assign_leads
+       WHERE (customerId IN (${placeholders}) OR databaseId IN (${placeholders}))
+         AND (assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? OR docCollectionAssignedById = ? OR originalRmId = ?)
+       LIMIT 1`,
+      [...candidateIds, ...candidateIds, uid, uid, uid, uid, uid]
+    ).catch(() => []);
+    if (linkedLead.length > 0) return true;
+
+    const linkedLogin = await query(
+      `SELECT id FROM bank_logins
+       WHERE (customerId IN (${placeholders}) OR databaseId IN (${placeholders}))
+         AND (assignedRMId = ? OR createdBy = ? OR submittedBy = ?)
+       LIMIT 1`,
+      [...candidateIds, ...candidateIds, uid, uid, uid]
+    ).catch(() => []);
+    if (linkedLogin.length > 0) return true;
+  }
+
+  return false;
+};
 
 const customerController = {
   async getAll(req, res) {
@@ -114,6 +166,10 @@ const customerController = {
       if (!customer) {
         return res.status(404).json({ success: false, message: 'Customer not found' });
       }
+      const allowed = await canAccessCustomerRecord(req.user, customer);
+      if (!allowed) {
+        return res.status(403).json({ success: false, message: 'Forbidden: you do not have access to this customer record.' });
+      }
       return res.json({ success: true, data: customer });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
@@ -222,6 +278,17 @@ const customerController = {
 
   async getDocumentFile(req, res) {
     try {
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      if (!['admin', 'ops', 'operations', 'manager'].includes(callerRole)) {
+        const customer = await customerModel.getById(req.params.id);
+        if (!customer) {
+          return res.status(404).json({ success: false, message: 'Customer not found' });
+        }
+        const allowed = await canAccessCustomerRecord(req.user, customer);
+        if (!allowed) {
+          return res.status(403).json({ success: false, message: 'Forbidden: you do not have permission to download this document.' });
+        }
+      }
       const doc = await customerModel.getDocumentBinary(req.params.id, req.params.docId);
       if (!doc || !doc.fileData) {
         return res.status(404).json({ success: false, message: 'Binary document file not found' });
