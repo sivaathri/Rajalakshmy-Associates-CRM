@@ -614,6 +614,12 @@ export const StatementPage = () => {
   );
   const currentPdfUrl = activeStatement ? originalPdfUrls[activeStatement.id] : null;
 
+  useEffect(() => {
+    if (viewMode === 'document' && !currentPdfUrl) {
+      setViewMode('table');
+    }
+  }, [viewMode, currentPdfUrl]);
+
   return (
     <div className="space-y-6 w-full">
       {/* Upload & Statement Extraction Card */}
@@ -729,7 +735,12 @@ export const StatementPage = () => {
                   >
                     <button
                       type="button"
-                      onClick={() => setActiveStatementId(st.id)}
+                      onClick={() => {
+                        setActiveStatementId(st.id);
+                        if (viewMode === 'document' && !originalPdfUrls[st.id]) {
+                          setViewMode('table');
+                        }
+                      }}
                       className="text-left flex items-center gap-2 cursor-pointer"
                     >
                       <span className="text-[10px] font-mono font-bold bg-white border border-slate-200 px-1.5 py-0.5 rounded">
