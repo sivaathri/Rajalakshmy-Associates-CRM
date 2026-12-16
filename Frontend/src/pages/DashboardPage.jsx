@@ -327,7 +327,7 @@ export const DashboardPage = () => {
   const approvedCases = scopedCases.filter(c => c.status === 'Approved').length;
   const approvedVolume = scopedCases
     .filter(c => c.status === 'Approved')
-    .reduce((sum, c) => sum + (c.caseAmount || 0), 0);
+    .reduce((sum, c) => sum + (Number(c.caseAmount) || 0), 0);
 
   // Daily Call Activity Bar Chart Data (last 7 real calendar days in IST)
   const callActivityData = Array.from({ length: 7 }, (_, idx) => {

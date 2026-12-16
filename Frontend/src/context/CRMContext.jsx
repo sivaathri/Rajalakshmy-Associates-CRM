@@ -2437,6 +2437,7 @@ export const CRMProvider = ({ children }) => {
       mobile: c.mobile || c.customerMobile || '',
       customerMobile: c.customerMobile || c.mobile || '',
       details: c.details || c.remarks || '',
+      caseAmount: Number(c.caseAmount) || 0,
       approvedBy: c.approvedBy || c.actionedBy || '',
       rejectionRemarks: c.rejectionRemarks || (c.status === 'Rejected' ? (c.remarks || '') : '')
     });
