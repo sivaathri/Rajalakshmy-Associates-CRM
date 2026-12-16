@@ -10,13 +10,17 @@ const authController = {
   async login(req, res) {
     try {
       const { employeeId, password } = req.body;
-      if (!employeeId) {
+      const cleanEmployeeId = typeof employeeId === 'string' ? employeeId.trim() : '';
+      if (!cleanEmployeeId) {
         return res.status(400).json({ success: false, message: 'Employee ID is required.' });
       }
+      if (cleanEmployeeId.includes('@') || /\s/.test(cleanEmployeeId) || !/^[A-Za-z][A-Za-z0-9_-]{1,29}$/.test(cleanEmployeeId)) {
+        return res.status(400).json({ success: false, message: 'Only Employee ID and password are allowed to log in.' });
+      }
 
-      const user = await userModel.getByCredentials(employeeId);
+      const user = await userModel.getByCredentials(cleanEmployeeId);
       if (!user) {
-        return res.status(401).json({ success: false, message: 'Invalid credentials or user not found.' });
+        return res.status(401).json({ success: false, message: 'Invalid Employee ID or credentials.' });
       }
 
       if (user.status === 'Inactive') {

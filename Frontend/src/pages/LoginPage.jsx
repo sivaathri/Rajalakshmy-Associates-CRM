@@ -2,25 +2,23 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
-  Mail,
+  User,
   Lock,
   Eye,
   EyeOff,
   LogIn,
-  Sparkles,
-  ChevronDown,
-  ChevronUp,
   AlertTriangle,
   X
 } from 'lucide-react';
 
 export const LoginPage = () => {
   const { login, showToast } = useAuth();
-  const [username, setUsername] = useState(() => {
+  const [employeeId, setEmployeeId] = useState(() => {
     try {
-      return localStorage.getItem('rajalakshmy_remember_me') === 'true'
-        ? (localStorage.getItem('rajalakshmy_remembered_user') || '')
-        : '';
+      if (localStorage.getItem('rajalakshmy_remember_me') !== 'true') return '';
+      const saved = (localStorage.getItem('rajalakshmy_remembered_user') || '').trim();
+      if (!saved || saved.includes('@') || /\s/.test(saved)) return '';
+      return saved;
     } catch {
       return '';
     }
@@ -68,14 +66,28 @@ export const LoginPage = () => {
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
+    const cleanEmployeeId = employeeId.trim();
+    if (!cleanEmployeeId) {
+      setError('Employee ID is required.');
+      return;
+    }
+    if (cleanEmployeeId.includes('@') || /\s/.test(cleanEmployeeId) || !/^[A-Za-z][A-Za-z0-9_-]{1,29}$/.test(cleanEmployeeId)) {
+      setError('Please enter a valid Employee ID (e.g. EMP001). Email and username login are not allowed.');
+      return;
+    }
+    if (!password) {
+      setError('Password is required.');
+      return;
+    }
+
     setLoading(true);
     try {
-      const res = await login(username, password);
+      const res = await login(cleanEmployeeId, password);
       if (res && res.success) {
         try {
           if (rememberMe) {
             localStorage.setItem('rajalakshmy_remember_me', 'true');
-            localStorage.setItem('rajalakshmy_remembered_user', username.trim());
+            localStorage.setItem('rajalakshmy_remembered_user', cleanEmployeeId);
           } else {
             localStorage.removeItem('rajalakshmy_remember_me');
             localStorage.removeItem('rajalakshmy_remembered_user');
@@ -83,7 +95,7 @@ export const LoginPage = () => {
         } catch {}
         navigate('/dashboard');
       } else {
-        setError(res?.message || 'Login failed. Please check credentials.');
+        setError(res?.message || 'Login failed. Please check Employee ID and password.');
       }
     } catch (err) {
       setError(err?.message || 'Login failed. Please try again.');
@@ -147,17 +159,17 @@ export const LoginPage = () => {
 
           {/* Login Form */}
           <form onSubmit={handleLogin} className="space-y-3.5">
-            {/* Username or Email Input */}
+            {/* Employee ID Input */}
             <div>
               <div className="relative">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                 <input
                   type="text"
                   required
-                  placeholder="Username or Email"
-                  value={username}
+                  placeholder="Employee ID"
+                  value={employeeId}
                   onChange={(e) => {
-                    setUsername(e.target.value);
+                    setEmployeeId(e.target.value);
                     if (error) setError('');
                     if (sessionAlert) dismissSessionAlert();
                   }}

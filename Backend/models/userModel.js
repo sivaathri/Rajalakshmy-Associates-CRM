@@ -55,11 +55,12 @@ const userModel = {
     return rows[0] || null;
   },
 
-  async getByCredentials(identifier) {
-    const q = (identifier || '').trim().toLowerCase();
+  async getByCredentials(employeeId) {
+    const q = (employeeId || '').trim().toLowerCase();
+    if (!q) return null;
     const rows = await query(
-      `SELECT * FROM users WHERE LOWER(id) = ? OR LOWER(email) = ? OR LOWER(name) = ? LIMIT 1`,
-      [q, q, q]
+      `SELECT * FROM users WHERE LOWER(id) = ? LIMIT 1`,
+      [q]
     );
     return rows[0] ? normalizeUserAvatar(rows[0]) : null;
   },
