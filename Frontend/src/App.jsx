@@ -17,7 +17,6 @@ import { CustomerDatabasePage } from './pages/CustomerDatabasePage';
 import { TelecallingPage } from './pages/TelecallingPage';
 import { OkFieldVisitsPage } from './pages/OkFieldVisitsPage';
 import { DailyActivitiesPage } from './pages/DailyActivitiesPage';
-import { PerformancePage } from './pages/PerformancePage';
 import { ResignationPage } from './pages/ResignationPage';
 import { AdvanceAmountPage } from './pages/AdvanceAmountPage';
 import { AttendancePage } from './pages/AttendancePage';
@@ -77,7 +76,6 @@ const ProtectedLayout = ({ children, requiredRoute }) => {
     if (path.startsWith('/customers/new/unknown') || path.startsWith('/database/new/unknown')) return 'Database • New Unknown Numbers';
     if (path.startsWith('/bank-logins') || path.startsWith('/logins')) return 'Bank File Login & 2-Day Routine Console';
     if (path.startsWith('/daily-activities')) return 'Daily Activities';
-    if (path.startsWith('/performance')) return 'Performance & Case Disposition';
     if (path.startsWith('/attendance')) return 'Daily Attendance & In-Punch';
     if (path.startsWith('/resignation')) return 'Resignation Management';
     if (path.startsWith('/advance-requests')) return 'Employee Advance Amount Requests & Approvals';
@@ -242,15 +240,6 @@ export function App() {
               element={
                 <ProtectedLayout requiredRoute="daily-activities">
                   <DailyActivitiesPage />
-                </ProtectedLayout>
-              }
-            />
-
-            <Route
-              path="/performance"
-              element={
-                <ProtectedLayout requiredRoute="performance">
-                  <PerformancePage />
                 </ProtectedLayout>
               }
             />

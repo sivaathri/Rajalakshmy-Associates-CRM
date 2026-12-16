@@ -862,7 +862,7 @@ export const CRMProvider = ({ children }) => {
           type === 'holiday' || payload.category === 'Attendance Regularization' ? '/attendance' :
           payload.category === 'Leave Approval' ? (['Admin', 'Manager'].includes(currentUser.role) ? '/approve-leaves' : '/attendance') :
           payload.category === 'Advance Request' ? (['Admin', 'Manager'].includes(currentUser.role) ? '/advance-requests' : '/advance') :
-          payload.category === 'Performance' ? '/performance' :
+          payload.category === 'Performance' ? '/dashboard' :
           payload.category === 'Resignation' ? '/resignation' :
           '/notifications';
 
