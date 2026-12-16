@@ -32,17 +32,31 @@ const canAccessCustomerRecord = async (user, customer) => {
   }
 
   const candidateIds = [customer.id, customer.customerId, customer.databaseId].filter(Boolean);
-  if (candidateIds.length > 0) {
-    const placeholders = candidateIds.map(() => '?').join(', ');
+  const custMob10 = String(customer.mobile || '').replace(/\D/g, '').slice(-10);
+  if (candidateIds.length > 0 || custMob10.length === 10) {
+    const idPlaceholders = candidateIds.map(() => '?').join(', ');
+    const leadMatchClauses = [];
+    const leadMatchParams = [];
+    if (candidateIds.length > 0) {
+      leadMatchClauses.push(`customerId IN (${idPlaceholders})`, `databaseId IN (${idPlaceholders})`);
+      leadMatchParams.push(...candidateIds, ...candidateIds);
+    }
+    if (custMob10.length === 10) {
+      leadMatchClauses.push(`(mobile10 = ? AND (assignedToId = ? OR docCollectionAssigneeId = ?))`);
+      leadMatchParams.push(custMob10, uid, uid);
+    }
     const linkedLead = await query(
       `SELECT id FROM assign_leads
-       WHERE (customerId IN (${placeholders}) OR databaseId IN (${placeholders}))
+       WHERE (${leadMatchClauses.join(' OR ')})
          AND (assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? OR docCollectionAssignedById = ? OR originalRmId = ?)
        LIMIT 1`,
-      [...candidateIds, ...candidateIds, uid, uid, uid, uid, uid]
+      [...leadMatchParams, uid, uid, uid, uid, uid]
     ).catch(() => []);
     if (linkedLead.length > 0) return true;
+  }
 
+  if (candidateIds.length > 0) {
+    const placeholders = candidateIds.map(() => '?').join(', ');
     const linkedLogin = await query(
       `SELECT id FROM bank_logins
        WHERE (customerId IN (${placeholders}) OR databaseId IN (${placeholders}))
@@ -261,16 +275,20 @@ const customerController = {
         if (!allowed) {
           return res.status(403).json({ success: false, message: 'Forbidden: you do not have access to this customer record.' });
         }
-        const telecallingAllowed = new Set([
-          'callingStatus', 'reminderDate', 'reminderRemark', 'lastCallDate', 'lastCalledDate',
-          'nextCallDate', 'remarks', 'assignedTo', 'assignedName',
-          'actionedBy', 'actionedByName', 'lastActionedBy', 'lastActionedByName', 'docCollectionStatus'
-        ]);
-        const disallowedKeys = Object.keys(body).filter(k => !telecallingAllowed.has(k));
+        const allowedFieldSet = callerRole === 'sales manager'
+          ? new Set(['docCollectionStatus'])
+          : new Set([
+              'callingStatus', 'reminderDate', 'reminderRemark', 'lastCallDate', 'lastCalledDate',
+              'nextCallDate', 'remarks', 'assignedTo', 'assignedName',
+              'actionedBy', 'actionedByName', 'lastActionedBy', 'lastActionedByName', 'docCollectionStatus'
+            ]);
+        const disallowedKeys = Object.keys(body).filter(k => !allowedFieldSet.has(k));
         if (disallowedKeys.length > 0) {
           return res.status(403).json({
             success: false,
-            message: 'Forbidden: only Admin, Manager, or Ops roles can edit customer profile details.'
+            message: callerRole === 'sales manager'
+              ? 'Forbidden: Sales Manager can only update document collection status on assigned customer records.'
+              : 'Forbidden: only Admin, Manager, or Ops roles can edit customer profile details.'
           });
         }
       } else if (body.mobile !== undefined) {

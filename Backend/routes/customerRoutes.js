@@ -29,11 +29,11 @@ router.get('/lookup/:mobile', customerController.lookupMobile);
 router.get('/:id/documents/:docId/file', customerController.getDocumentFile);
 router.get('/:id', customerController.getById);
 router.post('/', requireRole('Admin', 'Manager', 'Ops', 'RM'), customerController.create);
-router.put('/:id', requireRole('Admin', 'Manager', 'Ops', 'RM'), customerController.update);
+router.put('/:id', requireRole('Admin', 'Manager', 'Ops', 'RM', 'Sales Manager'), customerController.update);
 router.delete('/:id', requireRole('Admin', 'Ops'), customerController.delete);
 
 // Customer Documents (supports multipart binary file upload or JSON base64)
-router.post('/:id/documents', requireRole('Admin', 'Manager', 'Ops', 'RM'), uploadDoc.single('file'), customerController.addDocument);
+router.post('/:id/documents', requireRole('Admin', 'Manager', 'Ops', 'RM', 'Sales Manager'), uploadDoc.single('file'), customerController.addDocument);
 router.delete('/:id/documents/:docId', requireRole('Admin', 'Ops'), customerController.deleteDocument);
 
 // Customer Services

@@ -3842,6 +3842,7 @@ export const CRMProvider = ({ children }) => {
         category: doc.category || 'KYC 1',
         uploadDate: todayStr
       });
+      if (!savedDoc) return;
     }
 
     const newDocItem = savedDoc || {
@@ -3974,7 +3975,10 @@ export const CRMProvider = ({ children }) => {
       });
       const targetCustId = matchedCustomer?.id || existingLead.customerId || existingLead.databaseId || existingLead.sourceCustomerId;
       const custUpdatePromise = targetCustId
-        ? api.customers.update(targetCustId, { docCollectionStatus: resolvedStatus }).catch(() => null)
+        ? api.customers.update(targetCustId, { docCollectionStatus: resolvedStatus }).catch((err) => {
+            if (err?.status === 404) return null;
+            throw err;
+          })
         : Promise.resolve(null);
       const [res] = await Promise.all([leadUpdatePromise, custUpdatePromise]);
       if (res && res.success && res.data) {

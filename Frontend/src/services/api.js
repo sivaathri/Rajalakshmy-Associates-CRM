@@ -47,7 +47,9 @@ async function request(endpoint, options = {}) {
           window.dispatchEvent(new CustomEvent('auth:session-expired', { detail: reason }));
         } catch (e) {}
       }
-      throw new Error(data.message || `Request failed with status ${res.status}`);
+      const err = new Error(data.message || `Request failed with status ${res.status}`);
+      err.status = res.status;
+      throw err;
     }
     return data;
   } catch (err) {
