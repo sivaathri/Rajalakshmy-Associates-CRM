@@ -48,7 +48,11 @@ export const SettingsPage = () => {
   const { currentUser, updateCurrentUser, showToast } = useAuth();
 
   const fileInputRef = useRef(null);
-  const liveEmployee = (employees || []).find(e => e.id === currentUser?.id) || currentUser || {};
+  const empMatch = (employees || []).find(e => e.id === currentUser?.id);
+  const cleanEmpMatch = empMatch
+    ? Object.fromEntries(Object.entries(empMatch).filter(([, v]) => v !== undefined))
+    : {};
+  const liveEmployee = { ...(currentUser || {}), ...cleanEmpMatch };
   const [isEditing, setIsEditing] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -200,7 +204,10 @@ export const SettingsPage = () => {
     setShowPassword(false);
     if (currentUser?.id) {
       try {
-        await api.users.getById(currentUser.id);
+        const res = await api.users.getById(currentUser.id);
+        if (res && res.success && res.data) {
+          setProfileForm(buildFormFromEmployee({ ...liveEmployee, ...res.data }));
+        }
       } catch {
         // Keep current form state if fetch fails
       }

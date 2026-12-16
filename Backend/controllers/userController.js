@@ -25,13 +25,17 @@ const userController = {
         if (search) {
           users = users.filter(u => matchesTextQuery(u, search, ['id', 'name', 'role', 'status']));
         }
-        // Non-privileged roles only receive minimal assignee directory (id, name, role, status) — no sensitive contact/profile dump
-        const minimal = users.map(u => ({
-          id: u.id,
-          name: u.name,
-          role: u.role,
-          status: u.status
-        }));
+        // Non-privileged roles only receive minimal assignee directory for other users — keep full safe profile for self
+        const minimal = users.map(u => (
+          String(u.id) === String(req.user.id)
+            ? u
+            : {
+                id: u.id,
+                name: u.name,
+                role: u.role,
+                status: u.status
+              }
+        ));
         return res.json(paginateRows(minimal, parsePagination(req)));
       }
       if (search) {

@@ -55,12 +55,16 @@ const initController = {
           .then(list => (
             isPrivilegedUsers
               ? list
-              : (list || []).map(u => ({
-                  id: u.id,
-                  name: u.name,
-                  role: u.role,
-                  status: u.status
-                }))
+              : (list || []).map(u => (
+                  String(u.id) === String(user?.id)
+                    ? u
+                    : {
+                        id: u.id,
+                        name: u.name,
+                        role: u.role,
+                        status: u.status
+                      }
+                ))
           ))
           .catch(() => []),
         customerModel.getAll(user?.id, user?.role, user?.name).catch(() => []),
