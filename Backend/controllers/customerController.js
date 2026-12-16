@@ -94,6 +94,7 @@ const customerController = {
         submittedBy,
         assignedOrActedBy,
         callingStatus,
+        flowStatus,
         telecallingMode,
         startDate,
         endDate,
@@ -156,6 +157,82 @@ const customerController = {
           return true;
         });
       }
+      if (flowStatus && flowStatus !== 'All' && flowStatus !== 'all') {
+        const clean10 = (val) => String(val || '').replace(/\D/g, '').slice(-10);
+        const [allBankLogins, allLeads] = await Promise.all([
+          query(`SELECT customerId, databaseId, mobile, mobile10, status FROM bank_logins`).catch(() => []),
+          query(`SELECT customerId, databaseId, mobile, mobile10, docCollectionStatus FROM assign_leads`).catch(() => [])
+        ]);
+
+        const loginsByCustId = new Map();
+        const loginsByMob = new Map();
+        for (const b of allBankLogins) {
+          if (b.customerId) {
+            if (!loginsByCustId.has(b.customerId)) loginsByCustId.set(b.customerId, []);
+            loginsByCustId.get(b.customerId).push(b);
+          }
+          const m = b.mobile10 || clean10(b.mobile);
+          if (m && m.length === 10) {
+            if (!loginsByMob.has(m)) loginsByMob.set(m, []);
+            loginsByMob.get(m).push(b);
+          }
+        }
+
+        const leadsByCustId = new Map();
+        const leadsByDbId = new Map();
+        const leadsByMob = new Map();
+        for (const l of allLeads) {
+          if (l.customerId) {
+            if (!leadsByCustId.has(l.customerId)) leadsByCustId.set(l.customerId, []);
+            leadsByCustId.get(l.customerId).push(l);
+          }
+          if (l.databaseId) {
+            if (!leadsByDbId.has(l.databaseId)) leadsByDbId.set(l.databaseId, []);
+            leadsByDbId.get(l.databaseId).push(l);
+          }
+          const m = l.mobile10 || clean10(l.mobile);
+          if (m && m.length === 10) {
+            if (!leadsByMob.has(m)) leadsByMob.set(m, []);
+            leadsByMob.get(m).push(l);
+          }
+        }
+
+        const getFlowLabel = (c) => {
+          const mob10 = clean10(c.mobile);
+          const linkedLogins = [
+            ...(c.customerId ? (loginsByCustId.get(c.customerId) || []) : []),
+            ...(c.id && c.id !== c.customerId ? (loginsByCustId.get(c.id) || []) : []),
+            ...(mob10.length === 10 ? (loginsByMob.get(mob10) || []) : [])
+          ];
+          if (linkedLogins.some(b => b.status === 'Disbursed')) return 'Disbursed';
+          const inProgress = linkedLogins.find(b => b.status !== 'Rejected');
+          if (inProgress) return `Bank Login (${inProgress.status || 'In Progress'})`;
+          if (linkedLogins.some(b => b.status === 'Rejected')) return 'Rejected';
+
+          const linkedLeads = [
+            ...(c.customerId ? (leadsByCustId.get(c.customerId) || []) : []),
+            ...(c.id ? (leadsByCustId.get(c.id) || []) : []),
+            ...(c.id ? (leadsByDbId.get(c.id) || []) : []),
+            ...(c.databaseId ? (leadsByDbId.get(c.databaseId) || []) : []),
+            ...(mob10.length === 10 ? (leadsByMob.get(mob10) || []) : [])
+          ];
+          const isDocsCollected =
+            c.docCollectionStatus === 'Documents Collected' ||
+            linkedLeads.some(l => l.docCollectionStatus === 'Documents Collected') ||
+            (Array.isArray(c.documents) && c.documents.length > 0);
+          return isDocsCollected ? 'Documents Collected' : 'Pending Docs';
+        };
+
+        const targetFlow = String(flowStatus).trim();
+        customers = customers.filter(c => {
+          const label = getFlowLabel(c);
+          if (targetFlow === 'Bank Login (In Progress)' || targetFlow === 'Bank Login') {
+            return label === targetFlow || label.startsWith('Bank Login');
+          }
+          return label === targetFlow;
+        });
+      }
+
       if (search) {
         const searchFields = searchScope === 'contact_id'
           ? ['id', 'customerId', 'databaseId', 'name', 'mobile', 'altMobile']

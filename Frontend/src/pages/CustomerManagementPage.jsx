@@ -47,6 +47,7 @@ export const CustomerManagementPage = () => {
 
   // State
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -81,10 +82,11 @@ export const CustomerManagementPage = () => {
     pageSize: 15,
     params: {
       isCustomer: '1',
-      search: searchTerm.trim() || undefined
+      search: searchTerm.trim() || undefined,
+      flowStatus: statusFilter !== 'All' ? statusFilter : undefined
     },
-    syncKey: customers.length,
-    domains: ['customers']
+    syncKey: `${customers.length}:${bankLogins.length}:${leads.length}`,
+    domains: ['customers', 'bankLogins', 'leads']
   });
 
   const handleRefresh = async () => {
@@ -355,9 +357,17 @@ export const CustomerManagementPage = () => {
 
   // Filtered dataset for export & deep-link lookup
   const filteredCustomers = useMemo(() => {
-    if (!searchTerm.trim()) return scopedCustomers;
-    const q = searchTerm.toLowerCase();
+    const q = searchTerm.trim().toLowerCase();
     return scopedCustomers.filter(c => {
+      if (statusFilter !== 'All') {
+        const flowLabel = resolveContactFlowStatus(c, bankLogins, leads).label;
+        const matchesStatus =
+          statusFilter === 'Bank Login (In Progress)'
+            ? (flowLabel === statusFilter || flowLabel.startsWith('Bank Login'))
+            : flowLabel === statusFilter;
+        if (!matchesStatus) return false;
+      }
+      if (!q) return true;
       const matchesId = (c.customerId && c.customerId.toLowerCase().includes(q)) || (c.id && c.id.toLowerCase().includes(q));
       const matchesName = c.name && c.name.toLowerCase().includes(q);
       const matchesMobile = matchesMobileSearch(c.mobile, searchTerm) || matchesMobileSearch(c.altMobile, searchTerm);
@@ -365,7 +375,7 @@ export const CustomerManagementPage = () => {
       const matchesCity = c.city && c.city.toLowerCase().includes(q);
       return matchesId || matchesName || matchesMobile || matchesBusiness || matchesCity;
     });
-  }, [scopedCustomers, searchTerm]);
+  }, [scopedCustomers, searchTerm, statusFilter, bankLogins, leads]);
 
   const handleExport = () => {
     const data = filteredCustomers.map(c => ({
@@ -451,8 +461,8 @@ export const CustomerManagementPage = () => {
           </div>
         </div>
 
-        {/* Search Bar */}
-        <div className="flex items-center gap-2 w-full md:max-w-lg">
+        {/* Search & Status Filter Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:max-w-2xl">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
@@ -466,14 +476,34 @@ export const CustomerManagementPage = () => {
               className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-4 text-xs bg-[#FAF6EF]/30 focus:bg-white focus:outline-none focus:border-burgundy-800 transition"
             />
           </div>
-          {searchTerm && (
+          <div className="relative sm:w-52 shrink-0">
+            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+            <select
+              aria-label="Filter by customer status"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full rounded-xl border border-slate-300 py-2.5 pl-8 pr-3 text-xs font-semibold text-slate-700 bg-[#FAF6EF]/30 focus:bg-white focus:outline-none focus:border-burgundy-800 transition cursor-pointer"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Disbursed">Disbursed</option>
+              <option value="Bank Login (In Progress)">Bank Login (In Progress)</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Documents Collected">Documents Collected</option>
+              <option value="Pending Docs">Pending Docs</option>
+            </select>
+          </div>
+          {(searchTerm || statusFilter !== 'All') && (
             <button
               type="button"
               onClick={() => {
                 setSearchTerm('');
+                setStatusFilter('All');
                 setCurrentPage(1);
               }}
-              className="flex items-center gap-1 rounded-xl border border-rose-700 bg-rose-600 hover:bg-rose-700 px-3 py-2.5 text-xs font-bold text-white shadow-sm transition cursor-pointer shrink-0"
+              className="flex items-center justify-center gap-1 rounded-xl border border-rose-700 bg-rose-600 hover:bg-rose-700 px-3 py-2.5 text-xs font-bold text-white shadow-sm transition cursor-pointer shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
@@ -491,7 +521,7 @@ export const CustomerManagementPage = () => {
             <span className="ml-1 px-2 py-0.5 rounded-full bg-burgundy-100 text-burgundy-900 text-[11px] font-bold">
               Total: {serverTotalCustomers}
             </span>
-            {searchTerm && (
+            {(searchTerm || statusFilter !== 'All') && (
               <span className="text-[11px] font-normal text-slate-500">
                 ({serverTotalCustomers} matching)
               </span>
