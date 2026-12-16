@@ -4217,12 +4217,16 @@ export const CRMProvider = ({ children }) => {
 
   const updateBankLogin = async (loginId, updates) => {
     if (!checkCanEditOrDelete('edit bank login specifications')) return null;
+    const prevSnapshot = bankLogins;
     setBankLogins(prev =>
       prev.map(b => (b.id === loginId || b.loginId === loginId ? { ...b, ...updates } : b))
     );
     try {
       const res = await api.bankLogins.update(loginId, updates);
-      if (res && res.success && res.data) {
+      if (!res || res.success === false) {
+        throw new Error(res?.message || 'Failed to update bank login specifications');
+      }
+      if (res.data) {
         setBankLogins(prev =>
           prev.map(b => (b.id === loginId || b.loginId === loginId ? { ...b, ...res.data } : b))
         );
@@ -4230,6 +4234,7 @@ export const CRMProvider = ({ children }) => {
       showToast('Bank syndication & loan details updated successfully', 'success');
       return res?.data || true;
     } catch (err) {
+      setBankLogins(prevSnapshot);
       showToast(err?.message || 'Failed to update bank login specifications', 'error');
       return null;
     }

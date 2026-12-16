@@ -1104,7 +1104,9 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                       const formattedAmt = rawAmt && !Number.isNaN(amtNum) && amtNum > 0
                         ? `₹${amtNum.toLocaleString('en-IN')}`
                         : (rawAmt || '—');
-                      const loginNotes = bl.notes || bl.remarks || (bl.updates && bl.updates[0]?.note) || '';
+                      const loginNotes = bl.remarks !== undefined && bl.remarks !== null
+                        ? bl.remarks
+                        : (bl.notes || (bl.updates && bl.updates[0]?.note) || '');
                       const isEditingThisBl = editingBankLoginId === bl.id;
                       const normalizeLoginDateForInput = (val) => {
                         if (!val) return '';
@@ -1189,17 +1191,35 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                                   showToast('Login Date cannot be in the future', 'error');
                                   return;
                                 }
-                                await updateBankLogin?.(bl.id, {
+                                const cleanAmtStr = String(bankEditForm.loanAmount || '').replace(/[^\d.]/g, '');
+                                const nextPayload = {
                                   bankName: trimmedBank,
                                   bankId: trimmedBankId,
                                   loanType: trimmedLoanType,
-                                  loanAmount: parsedAmt,
+                                  loanAmount: cleanAmtStr,
                                   interestRate: bankEditForm.interestRate.trim(),
                                   loginDate: bankEditForm.loginDate || bl.loginDate,
                                   status: bankEditForm.status,
-                                  remarks: bankEditForm.remarks.trim()
-                                });
-                                setEditingBankLoginId(null);
+                                  remarks: bankEditForm.remarks.trim(),
+                                  notes: bankEditForm.remarks.trim()
+                                };
+                                if (bankEditForm.status === 'Disbursed') {
+                                  nextPayload.disbursementDetails = {
+                                    ...(bl.disbursementDetails || {}),
+                                    bankName: trimmedBank,
+                                    loanType: trimmedLoanType,
+                                    loanAmount: cleanAmtStr,
+                                    interestRate: bankEditForm.interestRate.trim(),
+                                    disbursementDate: bl.disbursementDetails?.disbursementDate || getISTDateISO(),
+                                    remarks: bankEditForm.remarks.trim()
+                                  };
+                                } else if (bl.disbursementDetails) {
+                                  nextPayload.disbursementDetails = null;
+                                }
+                                const saved = await updateBankLogin?.(bl.id, nextPayload);
+                                if (saved) {
+                                  setEditingBankLoginId(null);
+                                }
                               }}
                               className="space-y-3 pt-1"
                             >

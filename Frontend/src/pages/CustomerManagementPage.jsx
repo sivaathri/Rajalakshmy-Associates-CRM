@@ -545,7 +545,7 @@ export const CustomerManagementPage = () => {
                       </td>
 
                       <td className="px-4 py-3">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${flow.badgeClass || getStatusBadgeClass(c.callingStatus || c.status)}`}>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${flow.tone || flow.badgeClass || getStatusBadgeClass(flow.label || c.callingStatus || c.status)}`}>
                           {flow.label || c.callingStatus || c.status || 'Active'}
                         </span>
                         {flow.subtext && (

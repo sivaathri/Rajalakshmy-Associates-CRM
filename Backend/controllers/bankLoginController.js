@@ -388,7 +388,10 @@ const bankLoginController = {
           sanitizedUpdates.disbursementDetails = null;
         }
       } else if (sanitizedUpdates.status === 'Disbursed') {
-        const existingDisbAmt = existing.disbursementDetails?.loanAmount;
+        const existingDisbAmt =
+          existing.disbursementDetails?.loanAmount ??
+          sanitizedUpdates.loanAmount ??
+          existing.loanAmount;
         const disbAmtCheck = validateLoanAmount(existingDisbAmt, 'Disbursed Loan Amount');
         if (!disbAmtCheck.ok) {
           return res.status(400).json({ success: false, message: disbAmtCheck.message });
