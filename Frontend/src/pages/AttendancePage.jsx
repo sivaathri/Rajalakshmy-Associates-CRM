@@ -1197,32 +1197,7 @@ export const AttendancePage = ({ initialTab }) => {
                 Office Closed
               </div>
             </div>
-          ) : userTodayPunch ? (
-            <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-teal-50/40 to-emerald-50 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-                  <CheckCircle2 className="w-6 h-6 text-white" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-emerald-950 uppercase tracking-wide">
-                      Punched In Successfully Today
-                    </span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shadow-xs">
-                      {userTodayPunch.status}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Recorded at <strong className="font-mono text-emerald-900">{formatTimeNoSeconds(userTodayPunch.inTime)}</strong> on <strong className="font-mono">{formatDate(userTodayPunch.date)}</strong>
-                  </p>
-                </div>
-              </div>
-              <div className="text-xs text-slate-500 flex sm:flex-col sm:items-end justify-between font-mono">
-            
-                <span className="font-bold text-slate-700">{currentUser?.id}</span>
-              </div>
-            </div>
-          ) : (
+          ) : userTodayPunch ? null : (
             <div className="rounded-2xl border-2 border-gold-300 bg-gradient-to-br from-white via-[#FAF6EF]/60 to-gold-50/40 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
