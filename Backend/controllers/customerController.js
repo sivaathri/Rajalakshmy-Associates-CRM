@@ -223,7 +223,22 @@ const customerController = {
       if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
         return res.status(400).json({ success: false, message: 'Invalid PAN Card Number format (expected e.g. ABCDE1234F).' });
       }
-      const customer = await customerModel.create(req.body);
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
+      const customerPayload = isGlobalRole
+        ? {
+            ...(req.body || {}),
+            submittedBy: req.body?.submittedBy || req.user?.id || '',
+            submittedByName: req.body?.submittedByName || req.user?.name || ''
+          }
+        : {
+            ...(req.body || {}),
+            submittedBy: req.user?.id || '',
+            submittedByName: req.user?.name || '',
+            createdBy: req.user?.id || '',
+            createdByName: req.user?.name || ''
+          };
+      const customer = await customerModel.create(customerPayload);
       emitEvent('customer:created', customer);
       return res.status(201).json({ success: true, message: 'Customer created successfully', data: customer });
     } catch (error) {

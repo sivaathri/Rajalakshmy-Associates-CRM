@@ -71,7 +71,7 @@ const attendanceController = {
 
   async punchIn(req, res) {
     try {
-      const { date, inTime, inTimestamp, remarks } = req.body;
+      const { date, remarks } = req.body || {};
       const employeeId = req.user?.id;
       const employeeName = req.user?.name || '';
       const employeeRole = req.user?.role || '';
@@ -124,8 +124,8 @@ const attendanceController = {
         employeeName,
         employeeRole,
         date: targetDate,
-        inTime: inTime || getISTTime12Hr(nowMs),
-        inTimestamp: inTimestamp || nowMs,
+        inTime: getISTTime12Hr(nowMs),
+        inTimestamp: nowMs,
         remarks: remarks || 'Punch In Completed'
       });
 

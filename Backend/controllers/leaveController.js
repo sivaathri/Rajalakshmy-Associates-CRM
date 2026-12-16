@@ -55,6 +55,7 @@ const leaveController = {
       ).catch(() => []);
       const holidaySet = new Set((holidayRows || []).map(h => String(h.date || '').slice(0, 10)));
 
+      let computedDaysCount = 0.5;
       if (isHalfDay) {
         const d = new Date(`${startIso}T00:00:00Z`);
         if (d.getUTCDay() === 0 || holidaySet.has(startIso)) {
@@ -74,6 +75,7 @@ const leaveController = {
         if (workingDays <= 0) {
           return res.status(400).json({ success: false, message: 'Leave request must include at least 1 working day (excluding Sundays and holidays).' });
         }
+        computedDaysCount = workingDays;
       }
 
       const empId = req.user?.id;
@@ -95,8 +97,16 @@ const leaveController = {
         }
       }
 
+      const effectiveEndIso = isHalfDay ? startIso : endIso;
+      const computedDuration = isHalfDay ? '0.5 Day' : `${computedDaysCount} Day${computedDaysCount > 1 ? 's' : ''}`;
       const leave = await leaveModel.create({
         ...req.body,
+        startDate: startIso,
+        endDate: effectiveEndIso,
+        isHalfDay,
+        halfDaySession: isHalfDay ? (req.body?.halfDaySession || 'First Half') : null,
+        daysCount: computedDaysCount,
+        duration: computedDuration,
         employeeId: req.user.id,
         employeeName: req.user.name,
         employeeRole: req.user.role

@@ -99,7 +99,31 @@ const leadController = {
 
   async create(req, res) {
     try {
-      const lead = await leadModel.create(req.body);
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
+      const body = req.body || {};
+      const leadPayload = isGlobalRole
+        ? {
+            ...body,
+            assignedById: body.assignedById || body.assignedBy || req.user?.id || '',
+            assignedByName: body.assignedByName || req.user?.name || ''
+          }
+        : {
+            ...body,
+            assignedBy: req.user?.id || '',
+            assignedById: req.user?.id || '',
+            assignedByName: req.user?.name || '',
+            originalRmId: req.user?.id || '',
+            originalRmName: req.user?.name || '',
+            originalRmRole: req.user?.role || '',
+            ...(body.assignmentType === 'collect_docs'
+              ? {
+                  docCollectionAssignedById: req.user?.id || '',
+                  docCollectionAssignedByName: req.user?.name || ''
+                }
+              : {})
+          };
+      const lead = await leadModel.create(leadPayload);
       emitEvent('lead:created', lead);
       const targetUserId = lead.docCollectionAssigneeId || lead.assignedToId;
       if (targetUserId) {
@@ -146,7 +170,22 @@ const leadController = {
           return res.status(403).json({ success: false, message: 'Forbidden: you can only update leads assigned to or created by you.' });
         }
       }
-      const lead = await leadModel.update(req.params.id, req.body);
+      const sanitizedBody = { ...(req.body || {}) };
+      if (!isGlobalRole) {
+        delete sanitizedBody.assignedBy;
+        delete sanitizedBody.assignedById;
+        delete sanitizedBody.assignedByName;
+        delete sanitizedBody.docCollectionAssignedById;
+        delete sanitizedBody.docCollectionAssignedByName;
+        delete sanitizedBody.originalRmId;
+        delete sanitizedBody.originalRmName;
+        delete sanitizedBody.originalRmRole;
+      }
+      if (sanitizedBody.docCollectionStatus === 'Documents Collected' && req.user?.id) {
+        sanitizedBody.docCollectedById = req.user.id;
+        sanitizedBody.docCollectedBy = req.user.name || sanitizedBody.docCollectedBy || '';
+      }
+      const lead = await leadModel.update(req.params.id, sanitizedBody);
       emitEvent('lead:updated', lead);
       if (lead && lead.assignedToId && req.body.assignedToId) {
         const isCollectDocs = lead.assignmentType === 'collect_docs';

@@ -200,6 +200,15 @@ const userController = {
               .map(k => [k, body[k]])
           );
 
+      if (filteredBody.avatar !== undefined && filteredBody.avatar !== '' && filteredBody.avatar !== null) {
+        const { validateAvatarDataUrl } = require('../utils/uploadValidation');
+        const parsedAvatar = validateAvatarDataUrl(filteredBody.avatar);
+        if (!parsedAvatar.ok) {
+          return res.status(400).json({ success: false, message: parsedAvatar.message });
+        }
+        filteredBody.avatar = parsedAvatar.dataUrl;
+      }
+
       const { name, mobile, password } = filteredBody;
       if (name !== undefined && !isValidEmployeeName(name)) {
         return res.status(400).json({ success: false, message: 'Please enter a valid alphabetic employee name.' });

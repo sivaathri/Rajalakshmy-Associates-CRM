@@ -235,11 +235,24 @@ const bankLoginController = {
         });
       }
 
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'ops', 'operations', 'manager', 'managing director'].includes(callerRole);
+      if (!isGlobalRole && normalizedStatus !== 'In Progress') {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: new bank logins created by staff must start with status In Progress.'
+        });
+      }
+
       const payload = {
         ...body,
         loanAmount: amtCheck.value,
         status: normalizedStatus,
         ...(body.disbursementDetails !== undefined ? { disbursementDetails: normalizedDisbursement } : {}),
+        ...(isGlobalRole ? {} : {
+          assignedRMId: req.user?.id || '',
+          assignedRMName: req.user?.name || ''
+        }),
         createdBy: req.user?.id || '',
         createdByName: req.user?.name || '',
         createdByRole: req.user?.role || '',
