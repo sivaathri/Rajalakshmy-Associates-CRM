@@ -51,6 +51,16 @@ const canAccessCustomerRecord = async (user, customer) => {
       [...candidateIds, ...candidateIds, uid, uid, uid]
     ).catch(() => []);
     if (linkedLogin.length > 0) return true;
+
+    const latestCall = await query(
+      `SELECT callerId FROM calls
+       WHERE databaseId IN (${placeholders}) OR customerId IN (${placeholders})
+       ORDER BY createdAt DESC, calledAt DESC LIMIT 1`,
+      [...candidateIds, ...candidateIds]
+    ).catch(() => []);
+    if (latestCall[0]?.callerId === uid && (!customer.assignedTo || customer.assignedTo === uid)) {
+      return true;
+    }
   }
 
   return false;

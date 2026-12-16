@@ -102,12 +102,23 @@ const callModel = {
       ]
     );
 
-    // Update callingStatus / reminders on old_database (and customers if already logged in)
+    // Update callingStatus / reminders / caller attribution on old_database (and customers if already logged in)
     if (call.outcome && (resolvedDatabaseId || resolvedCustomerId)) {
       const callDateStr = call.callDate || toISTDateStr(call.calledAt || new Date().toISOString());
+      const isOpenSharedOutcome = call.outcome === 'Not Attend' || call.outcome === 'No Need';
+      const ownerId = isOpenSharedOutcome ? '' : (call.callerId || '');
+      const ownerName = isOpenSharedOutcome ? '' : (call.callerName || '');
+
       if (resolvedCustomerId) {
         await query(
-          `UPDATE customers SET callingStatus = ?, lastCallDate = ?, nextCallDate = ?, reminderRemark = ?, reminderDate = ?, reminderTime = ? WHERE id = ? OR customerId = ?`,
+          `UPDATE customers
+           SET callingStatus = ?, lastCallDate = ?, nextCallDate = ?, reminderRemark = ?, reminderDate = ?, reminderTime = ?,
+               lastActionedBy = COALESCE(?, lastActionedBy), lastActionedByName = COALESCE(?, lastActionedByName),
+               assignedTo = CASE WHEN ? = 1 THEN '' ELSE COALESCE(NULLIF(assignedTo, ''), ?) END,
+               assignedName = CASE WHEN ? = 1 THEN '' ELSE COALESCE(NULLIF(assignedName, ''), ?) END,
+               actionedBy = CASE WHEN ? = 1 THEN '' ELSE COALESCE(NULLIF(actionedBy, ''), ?) END,
+               actionedByName = CASE WHEN ? = 1 THEN '' ELSE COALESCE(NULLIF(actionedByName, ''), ?) END
+           WHERE id = ? OR customerId = ?`,
           [
             call.outcome,
             callDateStr,
@@ -115,6 +126,12 @@ const callModel = {
             call.reminderRemark || null,
             call.reminderDate || null,
             call.reminderTime || null,
+            call.callerId || null,
+            call.callerName || null,
+            isOpenSharedOutcome ? 1 : 0, ownerId,
+            isOpenSharedOutcome ? 1 : 0, ownerName,
+            isOpenSharedOutcome ? 1 : 0, ownerId,
+            isOpenSharedOutcome ? 1 : 0, ownerName,
             resolvedCustomerId,
             resolvedCustomerId
           ]
@@ -123,7 +140,14 @@ const callModel = {
 
       if (resolvedDatabaseId) {
         await query(
-          `UPDATE old_database SET callingStatus = ?, lastCallDate = ?, nextCallDate = ?, reminderRemark = ?, reminderDate = ?, reminderTime = ? WHERE id = ?`,
+          `UPDATE old_database
+           SET callingStatus = ?, lastCallDate = ?, nextCallDate = ?, reminderRemark = ?, reminderDate = ?, reminderTime = ?,
+               lastActionedBy = COALESCE(?, lastActionedBy), lastActionedByName = COALESCE(?, lastActionedByName),
+               assignedTo = CASE WHEN ? = 1 THEN '' ELSE COALESCE(NULLIF(assignedTo, ''), ?) END,
+               assignedName = CASE WHEN ? = 1 THEN '' ELSE COALESCE(NULLIF(assignedName, ''), ?) END,
+               actionedBy = CASE WHEN ? = 1 THEN '' ELSE COALESCE(NULLIF(actionedBy, ''), ?) END,
+               actionedByName = CASE WHEN ? = 1 THEN '' ELSE COALESCE(NULLIF(actionedByName, ''), ?) END
+           WHERE id = ?`,
           [
             call.outcome,
             callDateStr,
@@ -131,6 +155,12 @@ const callModel = {
             call.reminderRemark || null,
             call.reminderDate || null,
             call.reminderTime || null,
+            call.callerId || null,
+            call.callerName || null,
+            isOpenSharedOutcome ? 1 : 0, ownerId,
+            isOpenSharedOutcome ? 1 : 0, ownerName,
+            isOpenSharedOutcome ? 1 : 0, ownerId,
+            isOpenSharedOutcome ? 1 : 0, ownerName,
             resolvedDatabaseId
           ]
         ).catch(() => {});

@@ -2008,6 +2008,9 @@ export const CRMProvider = ({ children }) => {
       await api.customers.update(customer.id, dbCustomerPayload);
     } catch (err) {
       console.warn('[CRM Context] Failed to persist telecalling action to MySQL:', err.message);
+      if (!silent) {
+        showToast(err?.message || 'Failed to persist telecalling action to database', 'error');
+      }
     }
 
     // Save to assign_leads table ONLY when user explicitly selects "Assign Case to User" (or doc collection)
