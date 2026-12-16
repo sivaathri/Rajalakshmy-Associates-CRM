@@ -1481,15 +1481,22 @@ export const CRMProvider = ({ children }) => {
     const isTelecallingUpdate = Object.keys(updatedFields).every(k =>
       ['callingStatus', 'reminderDate', 'reminderRemark', 'lastCallDate', 'lastCalledDate', 'assignedTo', 'assignedName', 'lastActionedBy', 'lastActionedByName', 'docCollectionStatus'].includes(k)
     );
-    if (!isTelecallingUpdate && !checkCanEditOrDelete('edit customer records')) return;
+    if (!isTelecallingUpdate && !checkCanEditOrDelete('edit customer records')) return false;
     const normalizedFields = normalizeRecordContacts(updatedFields);
+    const prevCustomer = customers.find(c => c.id === id) || null;
     setCustomers(prev => prev.map(c => c.id === id ? { ...c, ...normalizedFields } : c));
     try {
       await api.customers.update(id, normalizedFields);
+      showToast('Customer record updated successfully', 'success');
+      return true;
     } catch (err) {
+      if (prevCustomer) {
+        setCustomers(prev => prev.map(c => (c.id === id ? prevCustomer : c)));
+      }
       console.warn('[CRM Context] Failed to update customer in MySQL:', err.message);
+      showToast(err?.message || 'Failed to update customer in database', 'error');
+      throw err;
     }
-    showToast('Customer record updated successfully', 'success');
   };
 
   const deleteCustomer = async (id) => {
@@ -1967,6 +1974,7 @@ export const CRMProvider = ({ children }) => {
       customerUpdates.isLead = true;
     }
 
+    const prevCustomerSnapshot = { ...customer };
     setCustomers(prev => prev.map(c => (c.id === customer.id || c.id === customerId) ? { ...c, ...customerUpdates } : c));
     releaseCallLock(customer.id);
 
@@ -2007,10 +2015,13 @@ export const CRMProvider = ({ children }) => {
       }
       await api.customers.update(customer.id, dbCustomerPayload);
     } catch (err) {
+      setCalls(prev => prev.filter(x => x.id !== tempCallId));
+      setCustomers(prev => prev.map(c => (c.id === prevCustomerSnapshot.id ? prevCustomerSnapshot : c)));
       console.warn('[CRM Context] Failed to persist telecalling action to MySQL:', err.message);
       if (!silent) {
         showToast(err?.message || 'Failed to persist telecalling action to database', 'error');
       }
+      return;
     }
 
     // Save to assign_leads table ONLY when user explicitly selects "Assign Case to User" (or doc collection)
@@ -2066,6 +2077,7 @@ export const CRMProvider = ({ children }) => {
         );
 
         if (existingLead) {
+          const prevLeadSnapshot = { ...existingLead };
           const updatedLeadObj = {
             ...existingLead,
             databaseId: existingLead.databaseId || mappedDatabaseId,
@@ -2078,7 +2090,17 @@ export const CRMProvider = ({ children }) => {
             ...assignmentLeadFields
           };
           setLeads(prevLeads => prevLeads.map(l => l.id === existingLead.id ? updatedLeadObj : l));
-          api.leads.update(existingLead.id, updatedLeadObj).catch(() => {});
+          try {
+            const leadRes = await api.leads.update(existingLead.id, updatedLeadObj);
+            if (leadRes && leadRes.success && leadRes.data) {
+              setLeads(prevLeads => prevLeads.map(l => l.id === existingLead.id ? leadRes.data : l));
+            }
+          } catch (err) {
+            setLeads(prevLeads => prevLeads.map(l => l.id === existingLead.id ? prevLeadSnapshot : l));
+            console.warn('[CRM Context] Failed to update assigned lead in MySQL:', err.message);
+            if (!silent) showToast(err?.message || 'Failed to save lead assignment to database', 'error');
+            return;
+          }
         } else {
           const isUnknown = customer.customerType === 'unknown' || customer.name === 'Unknown / Lead';
           const tempLeadId = getNextSequentialLocalId(leads, 'LEAD');
@@ -2106,15 +2128,17 @@ export const CRMProvider = ({ children }) => {
             ...assignmentLeadFields
           };
           setLeads(prevLeads => [newLead, ...prevLeads]);
-          api.leads.create(newLead)
-            .then(res => {
-              if (res && res.success && res.data) {
-                setLeads(prevLeads => [res.data, ...prevLeads.filter(l => l.id !== tempLeadId && l.id !== res.data.id)]);
-              }
-            })
-            .catch(err => {
-              console.warn('[CRM Context] Failed to persist assigned lead to MySQL:', err.message);
-            });
+          try {
+            const res = await api.leads.create(newLead);
+            if (res && res.success && res.data) {
+              setLeads(prevLeads => [res.data, ...prevLeads.filter(l => l.id !== tempLeadId && l.id !== res.data.id)]);
+            }
+          } catch (err) {
+            setLeads(prevLeads => prevLeads.filter(l => l.id !== tempLeadId));
+            console.warn('[CRM Context] Failed to persist assigned lead to MySQL:', err.message);
+            if (!silent) showToast(err?.message || 'Failed to save lead assignment to database', 'error');
+            return;
+          }
         }
 
         if (effectiveAssign === 'collect_docs') {
@@ -3890,6 +3914,7 @@ export const CRMProvider = ({ children }) => {
     const collectorName = currentUser?.name || 'Staff';
     const collectorId = currentUser?.id || '';
 
+    const prevLeadSnapshot = { ...existingLead };
     setLeads(prev => prev.map(l => l.id === leadId ? {
       ...l,
       docCollectionStatus: resolvedStatus,
@@ -3907,37 +3932,25 @@ export const CRMProvider = ({ children }) => {
       (existingLead.customerId && (c.id === existingLead.customerId || c.customerId === existingLead.customerId)) ||
       (cleanMob && getClean10Digits(c.mobile) === cleanMob)
     );
+    const prevMatchedCustomers = new Map();
     setCustomers(prev => prev.map(c => {
       const matches =
         (existingLead.sourceCustomerId && c.id === existingLead.sourceCustomerId) ||
         (existingLead.databaseId && (c.id === existingLead.databaseId || c.databaseId === existingLead.databaseId)) ||
         (existingLead.customerId && (c.id === existingLead.customerId || c.customerId === existingLead.customerId)) ||
         (cleanMob && getClean10Digits(c.mobile) === cleanMob);
-      return matches ? {
-        ...c,
-        docCollectionStatus: resolvedStatus,
-        docCollectedBy: collectorName,
-        docCollectedAt: todayStr,
-        docCollectionCompletionNote: resolvedNote
-      } : c;
+      if (matches) {
+        prevMatchedCustomers.set(c.id, c);
+        return {
+          ...c,
+          docCollectionStatus: resolvedStatus,
+          docCollectedBy: collectorName,
+          docCollectedAt: todayStr,
+          docCollectionCompletionNote: resolvedNote
+        };
+      }
+      return c;
     }));
-
-    recordLifecycleEvent({
-      mobile: existingLead.mobile,
-      customerId: existingLead.customerId || '',
-      leadId: existingLead.id,
-      customerName: existingLead.customerName,
-      stage: 'Document Collection',
-      action: `Doc Collection Response (${resolvedStatus})`,
-      fromStatus: existingLead.docCollectionStatus || 'Pending Collection',
-      toStatus: resolvedStatus,
-      date: todayStr,
-      time: timeStr,
-      actorId: collectorId,
-      actorName: collectorName,
-      actorRole: currentUser?.role || '',
-      details: note || `Marked as ${resolvedStatus}`
-    });
 
     try {
       const leadUpdatePromise = api.leads.update(leadId, {
@@ -3960,8 +3973,28 @@ export const CRMProvider = ({ children }) => {
           docCollectionCompletionNote: res.data.docCollectionCompletionNote || res.data.docCollectionNote || resolvedNote
         } : l));
       }
+      recordLifecycleEvent({
+        mobile: existingLead.mobile,
+        customerId: existingLead.customerId || '',
+        leadId: existingLead.id,
+        customerName: existingLead.customerName,
+        stage: 'Document Collection',
+        action: `Doc Collection Response (${resolvedStatus})`,
+        fromStatus: existingLead.docCollectionStatus || 'Pending Collection',
+        toStatus: resolvedStatus,
+        date: todayStr,
+        time: timeStr,
+        actorId: collectorId,
+        actorName: collectorName,
+        actorRole: currentUser?.role || '',
+        details: note || `Marked as ${resolvedStatus}`
+      });
       showToast(`Document collection response saved (${resolvedStatus})!`, 'success');
     } catch (err) {
+      setLeads(prev => prev.map(l => (l.id === leadId ? prevLeadSnapshot : l)));
+      if (prevMatchedCustomers.size > 0) {
+        setCustomers(prev => prev.map(c => (prevMatchedCustomers.has(c.id) ? prevMatchedCustomers.get(c.id) : c)));
+      }
       showToast(err?.message || 'Failed to save document collection response to database', 'error');
     }
   };
