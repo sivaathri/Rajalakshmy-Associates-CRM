@@ -410,12 +410,13 @@ export const DailyActivitiesPage = () => {
                     <th className="px-4 py-3">Submitted By</th>
                     <th className="px-4 py-3">Date & Time</th>
                     <th className="px-4 py-3">Database Target</th>
+                    <th className="px-4 py-3 text-center">Tracking</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {paginatedActivities.length === 0 ? (
                     <tr>
-                      <td colSpan="8" className="px-4 py-8 text-center text-xs text-slate-400 italic">
+                      <td colSpan="9" className="px-4 py-8 text-center text-xs text-slate-400 italic">
                         No field submission records found matching your filters.
                       </td>
                     </tr>
@@ -460,7 +461,17 @@ export const DailyActivitiesPage = () => {
                               {act.classifiedTo || `New Database - ${act.customerType === 'unknown' ? 'Unknown' : 'Known'}`}
                             </span>
                           </td>
-                         
+                          <td className="px-4 py-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => setTrackingActivity(act)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-300 px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:text-amber-900 transition cursor-pointer"
+                              title="Track Flow & Audit Trail"
+                            >
+                              <History className="w-3.5 h-3.5" />
+                              <span>Track</span>
+                            </button>
+                          </td>
                         </tr>
                       );
                     })

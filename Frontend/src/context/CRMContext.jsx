@@ -2403,8 +2403,8 @@ export const CRMProvider = ({ children }) => {
       commitImport: async (overrideReferenceFrom = '') => {
         if (newCustomersToAdd.length === 0) return;
 
-        const nowStr = new Date().toISOString().split('T')[0];
-        const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        const nowStr = getISTDateISO();
+        const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
         const resolvedRef = String(overrideReferenceFrom || '').trim();
 
         const payloadItems = newCustomersToAdd.map(cust => ({
