@@ -117,11 +117,14 @@ export const BankLoginPage = () => {
       if (location.state.executiveFilter !== undefined) {
         setExecutiveFilter(location.state.executiveFilter);
       }
+      if (location.state.leadId !== undefined) {
+        setSourceLeadId(location.state.leadId || '');
+      }
       if (location.state.mobile) {
         const digits = clean10Digits(location.state.mobile);
         if (digits.length === 10) {
           setIsAddModalOpen(true);
-          setCustomerMobile(`+91 ${digits}`);
+          setCustomerMobile(digits);
           handleCheckDetails(digits);
         }
       }
@@ -168,6 +171,7 @@ export const BankLoginPage = () => {
   // Add Form State
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [sourceCustomerId, setSourceCustomerId] = useState('');
+  const [sourceLeadId, setSourceLeadId] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [customerDob, setCustomerDob] = useState('');
   const [customerDobText, setCustomerDobText] = useState('');
@@ -508,6 +512,7 @@ export const BankLoginPage = () => {
   const clearCustomerProfileFields = () => {
     setSelectedCustomerId('');
     setSourceCustomerId('');
+    setSourceLeadId('');
     setCustomerName('');
     applyDobIso('');
     setCustomerBusiness('');
@@ -838,6 +843,7 @@ export const BankLoginPage = () => {
       customerId: selectedCustomerId,
       databaseId: sourceCustomerId && !String(sourceCustomerId).startsWith('RA-CUST-') ? sourceCustomerId : '',
       sourceCustomerId,
+      leadId: sourceLeadId || lookupResult?.matchedLead?.id || '',
       customerName: customerName.trim() || 'New Loan Client',
       dob: customerDob,
       mobile: formattedMobile,
@@ -865,6 +871,7 @@ export const BankLoginPage = () => {
     setIsAddModalOpen(false);
     setSelectedCustomerId('');
     setSourceCustomerId('');
+    setSourceLeadId('');
     setRemoteLookupResult(null);
     setIsNumberConfirmed(false);
     setCustomerName('');
@@ -1021,6 +1028,7 @@ export const BankLoginPage = () => {
         <button
           onClick={() => {
             setCustomerMobile('');
+            setSourceLeadId('');
             setRemoteLookupResult(null);
             clearCustomerProfileFields();
             setBankName('');
@@ -1829,6 +1837,7 @@ export const BankLoginPage = () => {
                       value={customerMobile}
                       onChange={(e) => {
                         setCustomerMobile(sanitizeMobileInput(e.target.value));
+                        setSourceLeadId('');
                         setIsNumberConfirmed(false);
                         setRemoteLookupResult(null);
                         clearCustomerProfileFields();
