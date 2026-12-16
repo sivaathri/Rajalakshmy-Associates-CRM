@@ -30,7 +30,7 @@ const initController = {
       const roleLower = String(user?.role || '').toLowerCase().trim();
       const isAdminOrOps = roleLower === 'admin' || roleLower === 'ops' || roleLower === 'operations';
       const isGlobalOrManager = ['admin', 'ops', 'operations', 'manager'].includes(roleLower);
-      const isPrivilegedUsers = ['admin', 'manager', 'ops', 'operations'].includes(roleLower);
+      const isPrivilegedUsers = ['admin', 'manager'].includes(roleLower);
       const isBankGlobal = ['admin', 'ops', 'operations', 'manager', 'managing director'].includes(roleLower);
       const isOps = roleLower === 'ops' || roleLower === 'operations';
       const isAdminOrManager = roleLower === 'admin' || roleLower === 'manager';
@@ -62,6 +62,8 @@ const initController = {
                         id: u.id,
                         name: u.name,
                         role: u.role,
+                        title: u.title,
+                        department: u.department,
                         status: u.status
                       }
                 ))

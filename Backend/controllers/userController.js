@@ -13,7 +13,7 @@ const userController = {
       }
       let users = await userModel.getAll();
       const roleLower = String(req.user.role || '').toLowerCase();
-      const isPrivileged = ['admin', 'manager', 'ops', 'operations'].includes(roleLower);
+      const isPrivileged = ['admin', 'manager'].includes(roleLower);
       const { search, role, status } = req.query || {};
       if (role && role !== 'All') {
         users = users.filter(u => u.role === role);
@@ -23,9 +23,9 @@ const userController = {
       }
       if (!isPrivileged) {
         if (search) {
-          users = users.filter(u => matchesTextQuery(u, search, ['id', 'name', 'role', 'status']));
+          users = users.filter(u => matchesTextQuery(u, search, ['id', 'name', 'role', 'title', 'department', 'status']));
         }
-        // Non-privileged roles only receive minimal assignee directory for other users — keep full safe profile for self
+        // Non-privileged roles (RM, Sales Manager, Ops) only receive minimal non-PII directory for other users — keep full safe profile for self
         const minimal = users.map(u => (
           String(u.id) === String(req.user.id)
             ? u
@@ -33,6 +33,8 @@ const userController = {
                 id: u.id,
                 name: u.name,
                 role: u.role,
+                title: u.title,
+                department: u.department,
                 status: u.status
               }
         ));

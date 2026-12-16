@@ -67,7 +67,7 @@ export const UserManagementPage = () => {
 
   const roleLower = String(currentUser?.role || '').toLowerCase().trim();
   const isAdmin = roleLower === 'admin';
-  const canInspectDossier = isAdmin || ['ops', 'operations', 'manager'].includes(roleLower);
+  const canInspectDossier = isAdmin || roleLower === 'manager';
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Sub-tabs for Admin: 'accounts' (Directory & Create Users) vs 'activities' (Employee Work Dossier)
@@ -1368,7 +1368,7 @@ export const UserManagementPage = () => {
                 <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search staff by Name, ID, Mobile, Email..."
+                  placeholder={canInspectDossier ? 'Search staff by Name, ID, Mobile, Email...' : 'Search staff by Name, ID, Role, Department...'}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-burgundy-800 bg-slate-50 focus:bg-white transition"
@@ -1414,15 +1414,15 @@ export const UserManagementPage = () => {
                     <th className="px-4 py-3">Employee</th>
                     <th className="px-4 py-3">Role & Designation</th>
                     <th className="px-4 py-3">Department</th>
-                    <th className="px-4 py-3">Contact</th>
+                    {canInspectDossier && <th className="px-4 py-3">Contact</th>}
                     <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    {canInspectDossier && <th className="px-4 py-3 text-right">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {paginatedEmployees.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
+                      <td colSpan={canInspectDossier ? 6 : 4} className="px-4 py-12 text-center text-slate-400">
                         <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                         <span className="text-xs">No employees found matching criteria</span>
                       </td>
@@ -1463,13 +1463,15 @@ export const UserManagementPage = () => {
                             {emp.department || 'General'}
                           </td>
 
-                          {/* Contact Info */}
-                          <td className="px-4 py-3">
-                            <div className="space-y-0.5 font-mono text-[11px]">
-                              <div className="text-slate-800 font-semibold">{formatMobileNumber(emp.mobile)}</div>
-                              <div className="text-slate-400 text-[10px] truncate max-w-[170px]">{emp.email}</div>
-                            </div>
-                          </td>
+                          {/* Contact Info (Admin & Manager Only) */}
+                          {canInspectDossier && (
+                            <td className="px-4 py-3">
+                              <div className="space-y-0.5 font-mono text-[11px]">
+                                <div className="text-slate-800 font-semibold">{formatMobileNumber(emp.mobile)}</div>
+                                <div className="text-slate-400 text-[10px] truncate max-w-[170px]">{emp.email}</div>
+                              </div>
+                            </td>
+                          )}
 
                           {/* Status */}
                           <td className="px-4 py-3">
@@ -1501,49 +1503,51 @@ export const UserManagementPage = () => {
                             )}
                           </td>
 
-                          {/* Actions */}
-                          <td className="px-4 py-3 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {/* Inspect Work Button */}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedEmployee(emp);
-                                  setActiveAdminTab('activities');
-                                  applyDatePreset('month');
-                                }}
-                                className="p-1.5 rounded-lg border border-gold-300 bg-gold-50 hover:bg-gold-100 text-burgundy-900 transition"
-                                title="Inspect Employee Daily Work Timeline"
-                              >
-                                <Activity className="w-3.5 h-3.5" />
-                              </button>
+                          {/* Actions (Admin & Manager Only) */}
+                          {canInspectDossier && (
+                            <td className="px-4 py-3 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {/* Inspect Work Button */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedEmployee(emp);
+                                    setActiveAdminTab('activities');
+                                    applyDatePreset('month');
+                                  }}
+                                  className="p-1.5 rounded-lg border border-gold-300 bg-gold-50 hover:bg-gold-100 text-burgundy-900 transition"
+                                  title="Inspect Employee Daily Work Timeline"
+                                >
+                                  <Activity className="w-3.5 h-3.5" />
+                                </button>
 
-                              {/* Edit & Delete (Admin Only) */}
-                              {isAdmin && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenEditModal(emp)}
-                                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition"
-                                    title="Edit Staff Profile (Admin Only)"
-                                  >
-                                    <Edit3 className="w-3.5 h-3.5" />
-                                  </button>
-
-                                  {String(emp.role || '').trim().toLowerCase() !== 'admin' && (
+                                {/* Edit & Delete (Admin Only) */}
+                                {isAdmin && (
+                                  <>
                                     <button
                                       type="button"
-                                      onClick={() => handleDelete(emp)}
-                                      className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
-                                      title="Delete Staff Account (Admin Only)"
+                                      onClick={() => handleOpenEditModal(emp)}
+                                      className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition"
+                                      title="Edit Staff Profile (Admin Only)"
                                     >
-                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <Edit3 className="w-3.5 h-3.5" />
                                     </button>
-                                  )}
-                                </>
-                              )}
-                            </div>
-                          </td>
+
+                                    {String(emp.role || '').trim().toLowerCase() !== 'admin' && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDelete(emp)}
+                                        className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition"
+                                        title="Delete Staff Account (Admin Only)"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          )}
                         </tr>
                       );
                     })

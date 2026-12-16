@@ -7,7 +7,7 @@ router.get('/', userController.getAll);
 router.get('/:id/avatar', userController.getAvatar);
 router.put('/:id/avatar', requireSelfOrRole('Admin'), userController.uploadAvatar);
 router.post('/:id/avatar', requireSelfOrRole('Admin'), userController.uploadAvatar);
-router.get('/:id', requireSelfOrRole('Admin', 'Manager', 'Ops'), userController.getById);
+router.get('/:id', requireSelfOrRole('Admin', 'Manager'), userController.getById);
 router.post('/', requireRole('Admin'), userController.create);
 router.put('/:id', requireSelfOrRole('Admin'), userController.update);
 router.delete('/:id', requireRole('Admin'), userController.delete);
