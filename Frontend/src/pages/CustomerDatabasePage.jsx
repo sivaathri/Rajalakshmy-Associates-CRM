@@ -79,8 +79,8 @@ export const CustomerDatabasePage = () => {
     e?.preventDefault();
     if (!editingRecord) return;
     const trimmedName = rowEditForm.name.trim();
-    if (!trimmedName || !isValidPersonOrEntityName(trimmedName)) {
-      showToast('Please enter a valid Customer Name (must start with a letter)', 'error');
+    if (!trimmedName) {
+      showToast('Customer Name is required', 'error');
       return;
     }
     const digits = sanitizeMobileInput(rowEditForm.mobile);
