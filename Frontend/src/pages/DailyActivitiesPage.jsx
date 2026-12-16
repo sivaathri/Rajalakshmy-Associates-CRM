@@ -240,10 +240,10 @@ export const DailyActivitiesPage = () => {
         </div>
       </div>
 
-      {/* TAB 1: FORM */}
-      {activeTab === 'form' && (
+      {/* TAB 1: FORM (kept mounted so switching tabs preserves form inputs & uploaded Excel preview) */}
+      <div className={activeTab === 'form' ? '' : 'hidden'} hidden={activeTab !== 'form'}>
         <DailyActivityForm />
-      )}
+      </div>
 
       {/* TAB 2: REPORTS & AUDIT LOGS */}
       {activeTab === 'reports' && (
