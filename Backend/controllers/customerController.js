@@ -252,11 +252,11 @@ const customerController = {
       const callerRole = String(req.user?.role || '').trim().toLowerCase();
       const isEditorRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
       const body = req.body || {};
+      const existingCust = await customerModel.getById(req.params.id);
+      if (!existingCust) {
+        return res.status(404).json({ success: false, message: 'Customer not found' });
+      }
       if (!isEditorRole) {
-        const existingCust = await customerModel.getById(req.params.id);
-        if (!existingCust) {
-          return res.status(404).json({ success: false, message: 'Customer not found' });
-        }
         const allowed = await canAccessCustomerRecord(req.user, existingCust);
         if (!allowed) {
           return res.status(403).json({ success: false, message: 'Forbidden: you do not have access to this customer record.' });
@@ -272,6 +272,21 @@ const customerController = {
             success: false,
             message: 'Forbidden: only Admin, Manager, or Ops roles can edit customer profile details.'
           });
+        }
+      } else if (body.mobile !== undefined) {
+        const m10 = String(body.mobile || '').replace(/\D/g, '').slice(-10);
+        if (!/^[6-9]\d{9}$/.test(m10)) {
+          return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit Indian mobile number (starting with 6-9).' });
+        }
+        const prev10 = String(existingCust.mobile || '').replace(/\D/g, '').slice(-10);
+        if (m10 !== prev10) {
+          const dup = await customerModel.checkMobile(m10, existingCust);
+          if (dup?.exists) {
+            return res.status(409).json({
+              success: false,
+              message: `Mobile number already exists in ${dup.location || 'database'} (${dup.name || dup.id}).`
+            });
+          }
         }
       }
 
@@ -294,9 +309,17 @@ const customerController = {
 
   async delete(req, res) {
     try {
+      const existing = await customerModel.getById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Customer not found' });
+      }
       await customerModel.delete(req.params.id);
-      emitEvent('customer:deleted', { id: req.params.id });
-      return res.json({ success: true, message: 'Customer deleted successfully' });
+      const deletedBy = req.user?.id || 'admin';
+      const deletedByName = req.user?.name || 'Admin';
+      const deletedAt = new Date().toISOString();
+      console.info(`[Audit] Customer ${req.params.id} deleted by ${deletedBy} (${deletedByName}) at ${deletedAt}`);
+      emitEvent('customer:deleted', { id: req.params.id, deletedBy, deletedByName, deletedAt });
+      return res.json({ success: true, message: 'Customer deleted successfully', deletedBy, deletedByName, deletedAt });
     } catch (error) {
       return res.status(error.status || 500).json({ success: false, message: error.message });
     }

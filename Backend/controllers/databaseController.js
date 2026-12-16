@@ -151,8 +151,8 @@ const databaseController = {
             data.source || 'Activities',
             data.referenceFrom || null,
             data.location || data.city || null,
-            ['admin', 'ops', 'operations', 'manager'].includes(String(req.user?.role || '').toLowerCase()) ? (data.submittedBy || req.user?.id || 'admin') : (req.user?.id || 'admin'),
-            ['admin', 'ops', 'operations', 'manager'].includes(String(req.user?.role || '').toLowerCase()) ? (data.submittedByName || req.user?.name || 'Admin') : (req.user?.name || 'Admin'),
+            req.user?.id || 'admin',
+            req.user?.name || 'Admin',
             dateStr,
             timeStr
           ]
@@ -211,8 +211,8 @@ const databaseController = {
             data.source || 'Database',
             data.referenceFrom || null,
             data.location || data.city || null,
-            ['admin', 'ops', 'operations', 'manager'].includes(String(req.user?.role || '').toLowerCase()) ? (data.submittedBy || req.user?.id || null) : (req.user?.id || null),
-            ['admin', 'ops', 'operations', 'manager'].includes(String(req.user?.role || '').toLowerCase()) ? (data.submittedByName || req.user?.name || null) : (req.user?.name || null),
+            req.user?.id || null,
+            req.user?.name || null,
             dateStr,
             timeStr,
             data.assignedTo || null,

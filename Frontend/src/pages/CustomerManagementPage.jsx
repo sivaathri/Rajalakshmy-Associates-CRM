@@ -27,7 +27,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import { formatDate, exportToCSV, getStatusBadgeClass, formatMobileNumber, matchesMobileSearch, sanitizeMobileInput, sanitizePanInput, isValidPanNumber, isValidIndianMobile, isValidPersonOrEntityName, isValidAlphaPlace, hasAlphanumericChar, getISTDateISO } from '../utils/formatters';
+import { formatDate, exportToCSV, getStatusBadgeClass, formatMobileNumber, matchesMobileSearch, sanitizeMobileInput, sanitizePanInput, isValidPanNumber, isValidIndianMobile, findLocalCustomerByMobile, isValidPersonOrEntityName, isValidAlphaPlace, hasAlphanumericChar, getISTDateISO } from '../utils/formatters';
 import { resolveContactFlowStatus } from '../utils/contactFlow';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
 import { AddCustomerModal, DOCUMENT_NAME_OPTIONS } from '../components/customers/AddCustomerModal';
@@ -236,7 +236,7 @@ export const CustomerManagementPage = () => {
     reload();
   };
 
-  const handleSaveCustomerEdit = (e) => {
+  const handleSaveCustomerEdit = async (e) => {
     e.preventDefault();
     if (!editingCustomer) return;
     const trimmedName = editForm.name.trim();
@@ -247,6 +247,11 @@ export const CustomerManagementPage = () => {
     const digits = sanitizeMobileInput(editForm.mobile);
     if (!isValidIndianMobile(digits)) {
       showToast('Please enter a valid 10-digit Indian mobile number (starting with 6-9)', 'error');
+      return;
+    }
+    const dupCust = findLocalCustomerByMobile(customers, digits, editingCustomer);
+    if (dupCust) {
+      showToast(`Mobile number already exists in database (${dupCust.name || dupCust.customerId || dupCust.id})`, 'error');
       return;
     }
     if (editForm.dob && editForm.dob > getISTDateISO()) {
@@ -280,20 +285,24 @@ export const CustomerManagementPage = () => {
     }
     const formattedMobile = `+91 ${digits}`;
 
-    updateCustomer(editingCustomer.id, {
-      name: trimmedName,
-      mobile: formattedMobile,
-      dob: editForm.dob || '',
-      panNumber: cleanedPan,
-      business: trimmedBusiness,
-      city: trimmedCity,
-      state: trimmedState,
-      address: trimmedAddress,
-      source: editForm.source.trim(),
-      referenceFrom: editForm.referenceFrom.trim(),
-      remarks: editForm.remarks.trim()
-    });
-    setEditingCustomer(null);
+    try {
+      await updateCustomer(editingCustomer.id, {
+        name: trimmedName,
+        mobile: formattedMobile,
+        dob: editForm.dob || '',
+        panNumber: cleanedPan,
+        business: trimmedBusiness,
+        city: trimmedCity,
+        state: trimmedState,
+        address: trimmedAddress,
+        source: editForm.source.trim(),
+        referenceFrom: editForm.referenceFrom.trim(),
+        remarks: editForm.remarks.trim()
+      });
+      setEditingCustomer(null);
+    } catch {
+      // Keep edit modal open; updateCustomer already rolls back & shows error toast
+    }
   };
 
   // Scoped customers for Customer Directory

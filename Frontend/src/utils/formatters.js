@@ -294,4 +294,20 @@ export const sanitizePanInput = (val = '') => {
   return out;
 };
 
+export const isSameCustomerRecord = (a, b) => {
+  if (!a || !b) return false;
+  const aIds = [a.id, a.customerId, a.databaseId].filter(Boolean);
+  const bIds = [b.id, b.customerId, b.databaseId].filter(Boolean);
+  return aIds.some(id => bIds.includes(id));
+};
+
+export const findLocalCustomerByMobile = (customers = [], mobileDigits = '', excludeRecord = null) => {
+  const target = sanitizeMobileInput(mobileDigits);
+  if (target.length !== 10) return null;
+  return (customers || []).find(c => {
+    if (!c || (excludeRecord && isSameCustomerRecord(c, excludeRecord))) return false;
+    return sanitizeMobileInput(c.mobile) === target || sanitizeMobileInput(c.altMobile) === target;
+  }) || null;
+};
+
 export const isValidPanNumber = (val = '') => /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(String(val).trim().toUpperCase());

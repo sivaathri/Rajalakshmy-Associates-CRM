@@ -2,7 +2,8 @@ import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
-import { formatMobileNumber, sanitizeMobileInput, sanitizePanInput, isValidPanNumber, getISTDateISO } from '../../utils/formatters';
+import { formatMobileNumber, sanitizeMobileInput, sanitizePanInput, isValidPanNumber, isValidIndianMobile, findLocalCustomerByMobile, getISTDateISO } from '../../utils/formatters';
+import { api } from '../../services/api';
 import { MAX_KYC_FILE_BYTES, readFileAsDataUrl } from '../../utils/documentUtils';
 import {
   X,
@@ -292,8 +293,8 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     }
     if (!mobile.trim()) {
       errors.mobile = 'Primary Mobile Number is required';
-    } else if (mobileDigits.length !== 10) {
-      errors.mobile = 'Please enter a valid 10-digit mobile number';
+    } else if (!isValidIndianMobile(mobileDigits)) {
+      errors.mobile = 'Please enter a valid 10-digit Indian mobile number (starting with 6-9)';
     }
     if (!business.trim()) {
       errors.business = 'Business / Occupation is required';
@@ -386,6 +387,26 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       setFormErrors(errors);
       showToast('Please fix the highlighted mandatory fields', 'error');
       return;
+    }
+
+    // Check duplicate mobile locally and against backend across all tables before saving
+    const localDup = findLocalCustomerByMobile(customers, mobileDigits);
+    if (localDup) {
+      const msg = `Mobile number already exists in ${localDup.databaseType ? String(localDup.databaseType).toUpperCase() + ' ' : ''}Database (${localDup.name || localDup.customerId || localDup.id})`;
+      setFormErrors({ mobile: msg });
+      showToast(msg, 'error');
+      return;
+    }
+    try {
+      const remoteDup = await api.customers.checkMobile(mobileDigits);
+      if (remoteDup?.exists) {
+        const msg = `Mobile number already exists in ${remoteDup.location || 'database'} (${remoteDup.name || remoteDup.id})`;
+        setFormErrors({ mobile: msg });
+        showToast(msg, 'error');
+        return;
+      }
+    } catch {
+      // Proceed if check-mobile network request is unavailable
     }
 
     setFormErrors({});
@@ -661,7 +682,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
                 value={city}
                 onChange={(e) => {
                   clearFieldError('city');
-                  setCity(e.target.value.replace(/[^A-Za-z0-9\s.-]/g, ''));
+                  setCity(e.target.value.replace(/[^A-Za-z\s.-]/g, ''));
                 }}
                 className={`w-full text-xs rounded-xl border py-2 px-3 focus:outline-none ${
                   formErrors.city

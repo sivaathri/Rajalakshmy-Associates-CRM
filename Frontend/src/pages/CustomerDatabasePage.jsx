@@ -33,7 +33,7 @@ import {
   Check,
   Trash2
 } from 'lucide-react';
-import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY, getISTDateDDMMYYYY, getISTDateISO, formatISTTime, sanitizeMobileInput, isValidIndianMobile, isValidPersonOrEntityName, isValidAlphaPlace } from '../utils/formatters';
+import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY, getISTDateDDMMYYYY, getISTDateISO, formatISTTime, sanitizeMobileInput, isValidIndianMobile, findLocalCustomerByMobile, isValidPersonOrEntityName, isValidAlphaPlace } from '../utils/formatters';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { AddDatabaseRecordModal } from '../components/database/AddDatabaseRecordModal';
 import { Pagination } from '../components/common/Pagination';
@@ -104,6 +104,11 @@ export const CustomerDatabasePage = () => {
     const digits = sanitizeMobileInput(rowEditForm.mobile);
     if (!isValidIndianMobile(digits)) {
       showToast('Please enter a valid 10-digit Indian mobile number (starting with 6-9)', 'error');
+      return;
+    }
+    const dupCust = findLocalCustomerByMobile(customers, digits, editingRecord);
+    if (dupCust) {
+      showToast(`Mobile number already exists in database (${dupCust.name || dupCust.customerId || dupCust.id})`, 'error');
       return;
     }
     const trimmedBusiness = rowEditForm.business.trim();

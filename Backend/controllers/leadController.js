@@ -226,9 +226,17 @@ const leadController = {
 
   async delete(req, res) {
     try {
+      const existing = await leadModel.getById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Lead not found' });
+      }
       await leadModel.delete(req.params.id);
-      emitEvent('lead:deleted', { id: req.params.id });
-      return res.json({ success: true, message: 'Lead deleted successfully' });
+      const deletedBy = req.user?.id || 'admin';
+      const deletedByName = req.user?.name || 'Admin';
+      const deletedAt = new Date().toISOString();
+      console.info(`[Audit] Lead ${req.params.id} deleted by ${deletedBy} (${deletedByName}) at ${deletedAt}`);
+      emitEvent('lead:deleted', { id: req.params.id, deletedBy, deletedByName, deletedAt });
+      return res.json({ success: true, message: 'Lead deleted successfully', deletedBy, deletedByName, deletedAt });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }

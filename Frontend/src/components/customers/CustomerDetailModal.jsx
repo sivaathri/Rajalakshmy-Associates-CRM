@@ -25,7 +25,7 @@ import {
   Eye,
   FileDown
 } from 'lucide-react';
-import { formatDate, getStatusBadgeClass, formatMobileNumber, sanitizeMobileInput, sanitizePanInput, isValidPanNumber, isValidIndianMobile, isValidPersonOrEntityName, isValidAlphaPlace, isValidInterestRate, hasAlphanumericChar, getISTDateISO } from '../../utils/formatters';
+import { formatDate, getStatusBadgeClass, formatMobileNumber, sanitizeMobileInput, sanitizePanInput, isValidPanNumber, isValidIndianMobile, findLocalCustomerByMobile, isValidPersonOrEntityName, isValidAlphaPlace, isValidInterestRate, hasAlphanumericChar, getISTDateISO } from '../../utils/formatters';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument, fetchAppLogoForPdf, fetchDocumentPagesForPdf } from '../../utils/documentUtils';
 import { NumberLifecycleModal } from '../common/NumberLifecycleModal';
 import { DocumentPreviewModal } from '../common/DocumentPreviewModal';
@@ -812,6 +812,11 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           showToast('Please enter a valid 10-digit Indian mobile number (starting with 6-9)', 'error');
                           return;
                         }
+                        const dupCust = findLocalCustomerByMobile(customers, mobDigits, customer);
+                        if (dupCust) {
+                          showToast(`Mobile number already exists in database (${dupCust.name || dupCust.customerId || dupCust.id})`, 'error');
+                          return;
+                        }
                         const trimmedBusiness = profileEditForm.business.trim();
                         if (trimmedBusiness && !isValidPersonOrEntityName(trimmedBusiness)) {
                           showToast('Please enter a valid Business / Enterprise (must start with a letter)', 'error');
@@ -837,20 +842,23 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
                           showToast('Invalid PAN format. Expected 5 letters, 4 digits, 1 letter (e.g. ABCDE1234F).', 'error');
                           return;
                         }
-                        await updateCustomer(customer.id, {
-                          name: trimmedName,
-                          dob: profileEditForm.dob || '',
-                          mobile: `+91 ${mobDigits}`,
-                          business: trimmedBusiness,
-                          city: trimmedCity,
-                          state: trimmedState,
-                          address: trimmedAddress,
-                          panNumber: cleanedProfilePan,
-                          source: profileEditForm.source.trim(),
-                          referenceFrom: profileEditForm.referenceFrom.trim()
-                        });
-                        setIsEditingProfile(false);
-                        showToast('Customer profile updated successfully', 'success');
+                        try {
+                          await updateCustomer(customer.id, {
+                            name: trimmedName,
+                            dob: profileEditForm.dob || '',
+                            mobile: `+91 ${mobDigits}`,
+                            business: trimmedBusiness,
+                            city: trimmedCity,
+                            state: trimmedState,
+                            address: trimmedAddress,
+                            panNumber: cleanedProfilePan,
+                            source: profileEditForm.source.trim(),
+                            referenceFrom: profileEditForm.referenceFrom.trim()
+                          });
+                          setIsEditingProfile(false);
+                        } catch {
+                          // Keep profile edit mode open on error; updateCustomer rolls back & notifies
+                        }
                       }}
                       className="space-y-2.5 text-xs"
                     >

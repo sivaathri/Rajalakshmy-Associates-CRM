@@ -476,9 +476,17 @@ const bankLoginController = {
 
   async delete(req, res) {
     try {
+      const existing = await bankLoginModel.getById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Bank login not found' });
+      }
       await bankLoginModel.delete(req.params.id);
-      emitEvent('bankLogin:deleted', { id: req.params.id });
-      return res.json({ success: true, message: 'Bank login deleted' });
+      const deletedBy = req.user?.id || 'admin';
+      const deletedByName = req.user?.name || 'Admin';
+      const deletedAt = new Date().toISOString();
+      console.info(`[Audit] BankLogin ${req.params.id} deleted by ${deletedBy} (${deletedByName}) at ${deletedAt}`);
+      emitEvent('bankLogin:deleted', { id: req.params.id, deletedBy, deletedByName, deletedAt });
+      return res.json({ success: true, message: 'Bank login deleted', deletedBy, deletedByName, deletedAt });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }

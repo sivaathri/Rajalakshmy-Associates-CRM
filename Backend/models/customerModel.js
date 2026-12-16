@@ -996,58 +996,72 @@ const customerModel = {
     return true;
   },
 
-  async checkMobile(mobile) {
+  async checkMobile(mobile, excludeRecord = null) {
     const m10 = clean10Digits(mobile);
     if (!m10 || m10.length !== 10) {
       return { exists: false };
     }
 
+    const excludeSet = new Set(
+      [excludeRecord?.id, excludeRecord?.customerId, excludeRecord?.databaseId]
+        .filter(Boolean)
+        .map(v => String(v))
+    );
+    const isExcluded = (row) => {
+      if (excludeSet.size === 0 || !row) return false;
+      return [row.id, row.customerId, row.databaseId].some(v => v && excludeSet.has(String(v)));
+    };
+
     // Indexed B-Tree lookups (O(log N)) across all tables in parallel
     const [newRows, oldRows, custRows, leadRows] = await Promise.all([
-      query(`SELECT id, name, mobile, customerType FROM new_database WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => []),
-      query(`SELECT id, name, mobile, customerType FROM old_database WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => []),
-      query(`SELECT id, customerId, databaseId, name, mobile, databaseType, customerType FROM customers WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => []),
-      query(`SELECT id, customerName, mobile, databaseType FROM assign_leads WHERE mobile10 = ? LIMIT 1`, [m10]).catch(() => [])
+      query(`SELECT id, name, mobile, customerType FROM new_database WHERE mobile10 = ? LIMIT 5`, [m10]).catch(() => []),
+      query(`SELECT id, customerId, name, mobile, customerType FROM old_database WHERE mobile10 = ? LIMIT 5`, [m10]).catch(() => []),
+      query(`SELECT id, customerId, databaseId, name, mobile, databaseType, customerType FROM customers WHERE mobile10 = ? LIMIT 5`, [m10]).catch(() => []),
+      query(`SELECT id, customerId, databaseId, customerName, mobile, databaseType FROM assign_leads WHERE mobile10 = ? LIMIT 5`, [m10]).catch(() => [])
     ]);
 
-    if (newRows[0]) {
+    const newMatch = newRows.find(r => !isExcluded(r));
+    if (newMatch) {
       return {
         exists: true,
-        id: newRows[0].id,
-        name: newRows[0].name || 'Unknown',
-        mobile: newRows[0].mobile,
+        id: newMatch.id,
+        name: newMatch.name || 'Unknown',
+        mobile: newMatch.mobile,
         databaseType: 'new',
         location: 'NEW Database'
       };
     }
-    if (oldRows[0]) {
+    const oldMatch = oldRows.find(r => !isExcluded(r));
+    if (oldMatch) {
       return {
         exists: true,
-        id: oldRows[0].id,
-        name: oldRows[0].name || 'Unknown',
-        mobile: oldRows[0].mobile,
+        id: oldMatch.id,
+        name: oldMatch.name || 'Unknown',
+        mobile: oldMatch.mobile,
         databaseType: 'old',
         location: 'OLD Database'
       };
     }
-    if (custRows[0]) {
-      const dbType = custRows[0].databaseType || 'new';
+    const custMatch = custRows.find(r => !isExcluded(r));
+    if (custMatch) {
+      const dbType = custMatch.databaseType || 'new';
       return {
         exists: true,
-        id: custRows[0].customerId || custRows[0].id,
-        name: custRows[0].name || 'Unknown',
-        mobile: custRows[0].mobile,
+        id: custMatch.customerId || custMatch.id,
+        name: custMatch.name || 'Unknown',
+        mobile: custMatch.mobile,
         databaseType: dbType,
         location: `${String(dbType).toUpperCase()} Database`
       };
     }
-    if (leadRows[0]) {
-      const dbType = leadRows[0].databaseType || 'new';
+    const leadMatch = leadRows.find(r => !isExcluded(r));
+    if (leadMatch) {
+      const dbType = leadMatch.databaseType || 'new';
       return {
         exists: true,
-        id: leadRows[0].id,
-        name: leadRows[0].customerName || 'Unknown',
-        mobile: leadRows[0].mobile,
+        id: leadMatch.id,
+        name: leadMatch.customerName || 'Unknown',
+        mobile: leadMatch.mobile,
         databaseType: dbType,
         location: 'Assign Lead'
       };
