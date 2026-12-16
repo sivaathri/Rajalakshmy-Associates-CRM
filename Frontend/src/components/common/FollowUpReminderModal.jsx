@@ -32,7 +32,7 @@ import {
   formatISTTime
 } from '../../utils/formatters';
 
-const MANDATORY_ROLES = ['RM', 'Sales Manager', 'Ops'];
+const MANDATORY_ROLES = ['RM', 'Sales Manager'];
 const LOGIN_FOLLOWUP_ROLES = ['RM', 'Sales Manager'];
 
 export const FollowUpReminderModal = () => {
@@ -98,9 +98,11 @@ export const FollowUpReminderModal = () => {
   const isLoginFollowUpRole = Boolean(currentUser && LOGIN_FOLLOWUP_ROLES.includes(currentUser.role));
   const todayIsoStr = getISTDateISO(nowMs);
 
-  // Filter pending telecalling follow-up reminders scoped to current user (mandatory step on login for RM, Sales Manager, Ops)
+  // Filter pending telecalling follow-up reminders scoped to current user (excluded for Ops who do not have /telecalling access)
   const myReminders = useMemo(() => {
     if (!currentUser) return [];
+    const roleLower = String(currentUser.role || '').toLowerCase().trim();
+    if (roleLower === 'ops' || roleLower === 'operations' || roleLower === 'admin') return [];
     return (customers || []).filter(c => {
       if (c.callingStatus !== 'Reminder') return false;
       if (respondedIds.includes(c.id)) return false;
@@ -109,20 +111,13 @@ export const FollowUpReminderModal = () => {
         return false;
       }
 
-      if (currentUser.role === 'RM') {
+      if (roleLower === 'rm') {
         return c.assignedTo === currentUser.id || c.actionedBy === currentUser.id;
       }
-      if (currentUser.role === 'Sales Manager') {
+      if (roleLower === 'sales manager') {
         return c.actionedBy === currentUser.id;
       }
-      if (currentUser.role === 'Ops') {
-        return (
-          c.assignedTo === currentUser.id ||
-          c.actionedBy === currentUser.id ||
-          c.submittedBy === currentUser.id
-        );
-      }
-      return true;
+      return c.assignedTo === currentUser.id || c.actionedBy === currentUser.id;
     });
   }, [customers, currentUser, respondedIds, todayIsoStr]);
 
