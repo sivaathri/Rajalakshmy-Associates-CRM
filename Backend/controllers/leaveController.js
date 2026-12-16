@@ -38,8 +38,8 @@ const leaveController = {
       const isHalfDay = Boolean(req.body?.isHalfDay);
       const daysCount = isHalfDay ? 0.5 : Number(req.body?.daysCount);
 
-      if (!startIso || startIso < todayStr || endIso < todayStr) {
-        return res.status(400).json({ success: false, message: 'Past dates are not allowed for leave requests.' });
+      if (!startIso || startIso <= todayStr || endIso <= todayStr) {
+        return res.status(400).json({ success: false, message: 'Current date and past dates are not allowed for leave requests.' });
       }
       if (endIso < startIso) {
         return res.status(400).json({ success: false, message: 'End date cannot be earlier than start date.' });

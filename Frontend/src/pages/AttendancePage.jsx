@@ -104,6 +104,7 @@ export const AttendancePage = ({ initialTab }) => {
   // Today's date strictly in Indian Standard Time (IST, DD-MM-YYYY / YYYY-MM-DD)
   const todayFormatted = useMemo(() => getISTDateDDMMYYYY(currentTime), [currentTime]);
   const todayIso = useMemo(() => getISTDateISO(currentTime), [currentTime]);
+  const tomorrowIso = useMemo(() => getISTDateISO(currentTime.getTime() + 86400000), [currentTime]);
   const isTodaySunday = isISTSunday(currentTime);
 
   // Check if today is a company declared holiday
@@ -366,8 +367,8 @@ export const AttendancePage = ({ initialTab }) => {
   const [leaveType, setLeaveType] = useState('Casual Leave (CL)');
   const [isHalfDay, setIsHalfDay] = useState(false);
   const [halfDaySession, setHalfDaySession] = useState('First Half'); // 'First Half' | 'Second Half'
-  const [leaveStartDate, setLeaveStartDate] = useState(todayIso);
-  const [leaveEndDate, setLeaveEndDate] = useState(todayIso);
+  const [leaveStartDate, setLeaveStartDate] = useState(tomorrowIso);
+  const [leaveEndDate, setLeaveEndDate] = useState(tomorrowIso);
   const [leaveDaysCount, setLeaveDaysCount] = useState(1);
   const [leaveReason, setLeaveReason] = useState('');
 
@@ -411,8 +412,8 @@ export const AttendancePage = ({ initialTab }) => {
     setLeaveType('Casual Leave (CL)');
     setIsHalfDay(false);
     setHalfDaySession('First Half');
-    setLeaveStartDate(todayIso);
-    setLeaveEndDate(todayIso);
+    setLeaveStartDate(tomorrowIso);
+    setLeaveEndDate(tomorrowIso);
     setLeaveDaysCount(1);
   };
 
@@ -430,8 +431,8 @@ export const AttendancePage = ({ initialTab }) => {
     }
     const effectiveEndDate = isHalfDay ? leaveStartDate : (leaveEndDate || leaveStartDate);
     const maxLeaveIso = getMaxFutureDateISO(1);
-    if (leaveStartDate < todayIso || effectiveEndDate < todayIso) {
-      showToast('Past dates are not allowed for leave requests.', 'error');
+    if (leaveStartDate <= todayIso || effectiveEndDate <= todayIso) {
+      showToast('Current date and past dates are not allowed for leave requests.', 'error');
       return;
     }
     if (leaveStartDate > maxLeaveIso || effectiveEndDate > maxLeaveIso) {
@@ -2680,7 +2681,7 @@ export const AttendancePage = ({ initialTab }) => {
                     <input
                       type="date"
                       required
-                      min={todayIso}
+                      min={tomorrowIso}
                       max={getMaxFutureDateISO(1)}
                       value={leaveStartDate}
                       onChange={(e) => setLeaveStartDate(e.target.value)}
@@ -2695,7 +2696,7 @@ export const AttendancePage = ({ initialTab }) => {
                     <input
                       type="date"
                       required
-                      min={leaveStartDate}
+                      min={leaveStartDate && leaveStartDate >= tomorrowIso ? leaveStartDate : tomorrowIso}
                       max={getMaxFutureDateISO(1)}
                       value={leaveEndDate}
                       onChange={(e) => setLeaveEndDate(e.target.value)}
@@ -2713,7 +2714,7 @@ export const AttendancePage = ({ initialTab }) => {
                     <input
                       type="date"
                       required
-                      min={todayIso}
+                      min={tomorrowIso}
                       max={getMaxFutureDateISO(1)}
                       value={leaveStartDate}
                       onChange={(e) => {
