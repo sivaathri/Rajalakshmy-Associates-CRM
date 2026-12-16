@@ -762,6 +762,55 @@ export const CRMProvider = ({ children }) => {
     }
 
     let socketEvents = [];
+    let notifPollTimer = null;
+    let handleFocusSync = null;
+    let handleVisibilitySync = null;
+    let handleSocketConnectSync = null;
+    let notifSyncInFlight = false;
+
+    const syncNotificationsFallback = async () => {
+      if (cancelled || !currentUser?.id || notifSyncInFlight) return;
+      notifSyncInFlight = true;
+      try {
+        const res = await api.notifications.getAll().catch(() => null);
+        if (cancelled || activeUserIdRef.current !== currentUser.id) return;
+        if (res && res.success && Array.isArray(res.data)) {
+          const incoming = res.data;
+          const seenIds = new Set(incoming.map(n => n?.id).filter(Boolean));
+          const seenKeys = new Set(incoming.map(n => n?.notifKey).filter(Boolean));
+          setDbNotifications(incoming);
+          setLiveNotifications(prev =>
+            (prev || []).filter(n => n && !seenIds.has(n.id) && (!n.notifKey || !seenKeys.has(n.notifKey)))
+          );
+        }
+      } finally {
+        notifSyncInFlight = false;
+      }
+    };
+
+    if (currentUser?.id) {
+      notifPollTimer = setInterval(() => {
+        if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+          syncNotificationsFallback();
+        }
+      }, 15000);
+
+      handleFocusSync = () => {
+        syncNotificationsFallback();
+      };
+      handleVisibilitySync = () => {
+        if (document.visibilityState === 'visible') {
+          syncNotificationsFallback();
+        }
+      };
+      if (typeof window !== 'undefined') {
+        window.addEventListener('focus', handleFocusSync);
+      }
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', handleVisibilitySync);
+      }
+    }
+
     if (socket) {
       socketEvents = [
         'call:locks_updated', 'notification:new', 'notification:deleted', 'notification:read', 'notification:read_all', 'notification:cleared_all',
@@ -789,6 +838,13 @@ export const CRMProvider = ({ children }) => {
       if (socket.connected) {
         socket.emit('call:sync');
       }
+      handleSocketConnectSync = () => {
+        if (currentUser?.id) {
+          socket.emit('call:sync');
+          syncNotificationsFallback();
+        }
+      };
+      socket.on('connect', handleSocketConnectSync);
 
       socket.on('notification:new', (payload) => {
         if (!payload || !currentUser) return;
@@ -823,7 +879,10 @@ export const CRMProvider = ({ children }) => {
           liveItem,
           ...(prev || []).filter(n => n && n.id !== liveItem.id && (!liveItem.notifKey || n.notifKey !== liveItem.notifKey))
         ].slice(0, 250));
-        setLiveNotifications(prev => [liveItem, ...(prev || []).filter(n => n && n.id !== liveItem.id)].slice(0, 50));
+        setLiveNotifications(prev => [
+          liveItem,
+          ...(prev || []).filter(n => n && n.id !== liveItem.id && (!liveItem.notifKey || n.notifKey !== liveItem.notifKey))
+        ].slice(0, 50));
         showToast(liveItem.message ? `${liveItem.title} — ${liveItem.message}` : liveItem.title, 'info');
       });
 
@@ -1103,7 +1162,17 @@ export const CRMProvider = ({ children }) => {
     return () => {
       cancelled = true;
       if (retryTimer) clearTimeout(retryTimer);
+      if (notifPollTimer) clearInterval(notifPollTimer);
+      if (handleFocusSync && typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleFocusSync);
+      }
+      if (handleVisibilitySync && typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilitySync);
+      }
       if (socket) {
+        if (handleSocketConnectSync) {
+          socket.off('connect', handleSocketConnectSync);
+        }
         socketEvents.forEach(ev => socket.off(ev));
       }
     };

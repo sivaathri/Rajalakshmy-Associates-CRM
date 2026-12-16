@@ -54,8 +54,10 @@ export const initSocketClient = (currentUser = null) => {
     socket = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
       auth: (cb) => cb({ token: getStoredToken() }),
-      reconnectionAttempts: 10,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 2000,
+      reconnectionDelayMax: 15000,
       timeout: 10000
     });
 
