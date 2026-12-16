@@ -639,22 +639,33 @@ export const BankLoginPage = () => {
 
   const todayStr = getISTDateISO();
 
-  // Helper: check if a login is due for 2-day update
+  // Helper: check if a login is due for 2-day update (date-only YYYY-MM-DD comparison matching bankLoginController.js)
   // Rule: If no action of disburse or reject, every 2 days only show, or else don't show
   const is2DayUpdateDue = (login) => {
     // If action of disburse or reject was taken -> do not show in 2-day routine
     if (login.status === 'Disbursed' || login.status === 'Rejected') return false;
     if (login.status !== 'In Progress') return false;
 
-    // Check if 2 days have elapsed
-    if (!login.nextFollowUpDate) {
+    const toIsoDateOnly = (val) => {
+      if (!val) return '';
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const dmy = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+      if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+      const parsed = new Date(s);
+      return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
+    };
+
+    const nextIso = toIsoDateOnly(login.nextFollowUpDate);
+    if (!nextIso) {
       const refDate = login.lastUpdateDate || login.loginDate || login.createdAt;
-      if (!refDate) return true;
-      const diffMs = new Date(todayStr) - new Date(refDate);
+      const refIso = toIsoDateOnly(refDate);
+      if (!refIso) return true;
+      const diffMs = new Date(todayStr) - new Date(refIso);
       const diffDays = diffMs / (1000 * 60 * 60 * 24);
       return diffDays >= 2;
     }
-    return login.nextFollowUpDate <= todayStr;
+    return nextIso <= todayStr;
   };
 
   // Filtered dataset
@@ -1298,7 +1309,7 @@ export const BankLoginPage = () => {
         )}
 
         {/* Active Filters Summary Strip */}
-        {(dateRangeType !== 'all' || statusFilter !== 'All' || bankFilter !== 'All' || searchTerm || onlyDueReminders) && (
+        {(dateRangeType !== 'all' || statusFilter !== 'All' || bankFilter !== 'All' || executiveFilter !== 'All' || searchTerm || onlyDueReminders) && (
           <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between text-xs text-slate-500 gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-slate-600">Active Filters:</span>
@@ -1338,6 +1349,12 @@ export const BankLoginPage = () => {
                   <button type="button" onClick={() => setBankFilter('All')} className="ml-1 hover:text-rose-600">×</button>
                 </span>
               )}
+              {executiveFilter !== 'All' && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                  RM: {employees.find(e => e.id === executiveFilter)?.name || executiveFilter}
+                  <button type="button" onClick={() => setExecutiveFilter('All')} className="ml-1 hover:text-rose-600">×</button>
+                </span>
+              )}
               {onlyDueReminders && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-semibold">
                   2-Day Due
@@ -1358,6 +1375,7 @@ export const BankLoginPage = () => {
                 setSearchTerm('');
                 setStatusFilter('All');
                 setBankFilter('All');
+                setExecutiveFilter('All');
                 setOnlyDueReminders(false);
                 setDateRangeType('all');
                 setCustomStartDate('');
