@@ -26,7 +26,10 @@ const normalizeCallRow = (row) => {
 const callModel = {
   async getAll(userId = null, userRole = null) {
     const roleLower = String(userRole || '').toLowerCase().trim();
-    const isStaff = userId && !['admin', 'ops', 'operations', 'manager'].includes(roleLower);
+    if (roleLower === 'ops' || roleLower === 'operations') {
+      return [];
+    }
+    const isStaff = userId && !['admin', 'manager'].includes(roleLower);
     const rows = isStaff
       ? await query(`SELECT * FROM calls WHERE callerId = ? ORDER BY createdAt DESC, calledAt DESC`, [userId])
       : await query(`SELECT * FROM calls ORDER BY createdAt DESC, calledAt DESC`);

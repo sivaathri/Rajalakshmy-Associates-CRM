@@ -620,13 +620,13 @@ export const CRMProvider = ({ children }) => {
           setAdvanceAmounts(res.data);
         }
       } else if (path.startsWith('/users') || path.startsWith('/user-management')) {
-        const canReadTelecalling = ['admin', 'manager', 'rm'].includes(
-          String(currentUser?.role || '').trim().toLowerCase()
-        );
+        const roleLower = String(currentUser?.role || '').trim().toLowerCase();
+        const canReadTelecalling = ['admin', 'manager', 'rm'].includes(roleLower);
+        const canReadDailyActivities = ['admin', 'manager', 'sales manager'].includes(roleLower);
         const [usersRes, callsRes, actRes, loginsRes, attRes, advRes, levRes, regRes] = await Promise.all([
           api.users.getAll().catch(() => null),
           canReadTelecalling ? api.telecalling.getAllCalls().catch(() => null) : Promise.resolve(null),
-          api.dailyActivities.getAll().catch(() => null),
+          canReadDailyActivities ? api.dailyActivities.getAll().catch(() => null) : Promise.resolve(null),
           api.bankLogins.getAll().catch(() => null),
           api.attendance.getAll().catch(() => null),
           api.advances.getAll().catch(() => null),
@@ -657,13 +657,16 @@ export const CRMProvider = ({ children }) => {
         }
       } else if (path.startsWith('/dashboard') || path === '/' || path === '') {
         // Dashboard & Sidebar hydration: attendance, customers, telecalls, activities, bank logins, performance, leaves, advances, regularizations & holidays
+        const roleLower = String(currentUser?.role || '').trim().toLowerCase();
+        const canReadTelecalling = ['admin', 'manager', 'rm'].includes(roleLower);
+        const canReadDailyActivities = ['admin', 'manager', 'sales manager'].includes(roleLower);
         const [attRes, custRes, holRes, loginsRes, callsRes, actRes, perfRes, levRes, advRes, regRes] = await Promise.all([
           api.attendance.getAll().catch(() => null),
           api.customers.getAll().catch(() => null),
           api.holidays.getAll().catch(() => null),
           api.bankLogins.getAll().catch(() => null),
-          api.telecalling.getAllCalls().catch(() => null),
-          api.dailyActivities.getAll().catch(() => null),
+          canReadTelecalling ? api.telecalling.getAllCalls().catch(() => null) : Promise.resolve(null),
+          canReadDailyActivities ? api.dailyActivities.getAll().catch(() => null) : Promise.resolve(null),
           api.performance.getAll().catch(() => null),
           api.leaves.getAll().catch(() => null),
           api.advances.getAll().catch(() => null),

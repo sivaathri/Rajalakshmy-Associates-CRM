@@ -84,9 +84,12 @@ const initController = {
           : leadModel.getAll()
         ).catch(() => []),
         callModel.getAll(user?.id, user?.role).catch(() => []),
-        (user && !isGlobalOrManager
-          ? query(`SELECT *, name AS customerName, CONCAT('New Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo FROM new_database WHERE submittedBy = ? ORDER BY createdAt DESC`, [user.id])
-          : dailyActivityModel.getAll()
+        (isOps
+          ? Promise.resolve([])
+          : (user && !isAdminOrManager
+              ? query(`SELECT *, name AS customerName, CONCAT('New Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo FROM new_database WHERE submittedBy = ? ORDER BY createdAt DESC`, [user.id])
+              : dailyActivityModel.getAll()
+            )
         ).catch(() => []),
         (user && !isGlobalOrManager ? attendanceModel.getByEmployee(user.id) : attendanceModel.getAll()).catch(() => []),
         (user && !isAdminOrManager
