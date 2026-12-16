@@ -431,6 +431,26 @@ export const AttendancePage = ({ initialTab }) => {
     }
   }, [leaveStartDate, leaveEndDate, isHalfDay, holidays]);
 
+  const zeroLeaveDaysLabel = useMemo(() => {
+    if (!leaveStartDate) return '0 Days (Holiday)';
+    const endIso = isHalfDay || !leaveEndDate || leaveEndDate < leaveStartDate ? leaveStartDate : leaveEndDate;
+    const s = new Date(leaveStartDate + 'T00:00:00');
+    const e = new Date(endIso + 'T00:00:00');
+    let hasSunday = false;
+    let hasCompanyHoliday = false;
+    const cur = new Date(s);
+    while (cur <= e) {
+      const curIso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+      if (cur.getDay() === 0) hasSunday = true;
+      if (isHolidayDate(curIso, holidays)) hasCompanyHoliday = true;
+      cur.setDate(cur.getDate() + 1);
+    }
+    if (hasSunday && hasCompanyHoliday) return '0 Days (Sunday / Holiday)';
+    if (hasCompanyHoliday) return '0 Days (Company Holiday)';
+    if (hasSunday) return '0 Days (Sunday Holiday)';
+    return '0 Days (Holiday)';
+  }, [leaveStartDate, leaveEndDate, isHalfDay, holidays]);
+
   const resetLeaveModalForm = () => {
     setLeaveReason('');
     setLeaveType('Casual Leave (CL)');
@@ -468,7 +488,7 @@ export const AttendancePage = ({ initialTab }) => {
       return;
     }
 
-    const calculatedDays = isHalfDay ? 0.5 : leaveDaysCount;
+    const calculatedDays = leaveDaysCount;
     if (calculatedDays <= 0) {
       showToast('Selected dates fall only on Sundays or Company Holidays (0 working days).', 'error');
       return;
@@ -2751,13 +2771,17 @@ export const AttendancePage = ({ initialTab }) => {
                     {isHalfDay ? (
                       <span>Session: <strong className="text-burgundy-900">{halfDaySession}</strong> on <strong className="font-mono text-slate-900">{formatDate(leaveStartDate)}</strong></span>
                     ) : (
-                      <span>Duration: <strong className="font-mono text-slate-900">{formatDate(leaveStartDate)}</strong> to <strong className="font-mono text-slate-900">{formatDate(leaveEndDate)}</strong> <span className="text-amber-800 font-semibold">• Sundays excluded as weekly holiday</span></span>
+                      <span>Duration: <strong className="font-mono text-slate-900">{formatDate(leaveStartDate)}</strong> to <strong className="font-mono text-slate-900">{formatDate(leaveEndDate)}</strong> <span className="text-amber-800 font-semibold">• Sundays &amp; holidays excluded</span></span>
                     )}
                   </span>
                 </div>
                 <div className="text-right">
                   <span className="inline-flex items-center gap-1 text-base font-extrabold font-mono text-burgundy-950 bg-white px-3.5 py-1.5 rounded-xl border border-amber-300 shadow-sm">
-                    {isHalfDay ? '0.5 Day (Half Day)' : leaveDaysCount === 0 ? '0 Days (Sunday Holiday)' : `${leaveDaysCount} Day${leaveDaysCount > 1 ? 's' : ''}`}
+                    {leaveDaysCount === 0
+                      ? zeroLeaveDaysLabel
+                      : isHalfDay
+                      ? '0.5 Day (Half Day)'
+                      : `${leaveDaysCount} Day${leaveDaysCount > 1 ? 's' : ''}`}
                   </span>
                 </div>
               </div>
