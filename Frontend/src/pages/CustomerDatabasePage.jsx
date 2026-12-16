@@ -59,11 +59,11 @@ export const CustomerDatabasePage = () => {
     customerType: 'known',
     callingStatus: 'Pending'
   });
+  const [initialRowEditForm, setInitialRowEditForm] = useState(null);
   const [isSavingRow, setIsSavingRow] = useState(false);
 
   const handleStartRowEdit = (cust) => {
-    setEditingRecord(cust);
-    setRowEditForm({
+    const initial = {
       name: cust.name || '',
       mobile: sanitizeMobileInput(cust.mobile || ''),
       business: cust.business || '',
@@ -72,12 +72,30 @@ export const CustomerDatabasePage = () => {
       state: cust.state || '',
       customerType: cust.customerType || 'known',
       callingStatus: cust.callingStatus || 'Pending'
-    });
+    };
+    setEditingRecord(cust);
+    setRowEditForm(initial);
+    setInitialRowEditForm(initial);
   };
+
+  const hasRowEditChanges = Boolean(
+    editingRecord &&
+    initialRowEditForm &&
+    (
+      rowEditForm.name !== initialRowEditForm.name ||
+      rowEditForm.mobile !== initialRowEditForm.mobile ||
+      rowEditForm.business !== initialRowEditForm.business ||
+      rowEditForm.source !== initialRowEditForm.source ||
+      rowEditForm.city !== initialRowEditForm.city ||
+      rowEditForm.state !== initialRowEditForm.state ||
+      rowEditForm.customerType !== initialRowEditForm.customerType ||
+      (editingRecord.databaseType !== 'new' && rowEditForm.callingStatus !== initialRowEditForm.callingStatus)
+    )
+  );
 
   const handleSaveRowEdit = async (e) => {
     e?.preventDefault();
-    if (!editingRecord) return;
+    if (!editingRecord || !hasRowEditChanges) return;
     const trimmedName = rowEditForm.name.trim();
     if (!trimmedName) {
       showToast('Customer Name is required', 'error');
@@ -1368,8 +1386,8 @@ export const CustomerDatabasePage = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSavingRow}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 disabled:opacity-60 px-5 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer"
+                  disabled={isSavingRow || !hasRowEditChanges}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 disabled:opacity-50 disabled:cursor-not-allowed px-5 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5 text-gold-400" />
                   <span>{isSavingRow ? 'Saving...' : 'Save Changes'}</span>
