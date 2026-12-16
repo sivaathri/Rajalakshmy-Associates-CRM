@@ -47,6 +47,7 @@ export const AdvanceAmountPage = () => {
   const [paymentMode, setPaymentMode] = useState('UPI');
   const [paymentReference, setPaymentReference] = useState('');
   const [paymentRemarks, setPaymentRemarks] = useState('');
+  const [isRecordingPayout, setIsRecordingPayout] = useState(false);
 
   // Filters State
   const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'Pending' | 'Approved' | 'Rejected'
@@ -245,7 +246,12 @@ export const AdvanceAmountPage = () => {
 
   const confirmPayout = async (e) => {
     e.preventDefault();
-    if (!payingItem) return;
+    if (!payingItem || isRecordingPayout) return;
+    if (payingItem.paymentStatus === 'Paid') {
+      showToast?.('Advance payout has already been recorded.', 'error');
+      setPayingItem(null);
+      return;
+    }
     if (!String(paymentMode || '').trim()) {
       showToast?.('Please select a payment mode.', 'error');
       return;
@@ -254,15 +260,20 @@ export const AdvanceAmountPage = () => {
       showToast?.('UTR / Reference must contain letters or numbers.', 'error');
       return;
     }
-    const res = await recordAdvancePayout(payingItem.id, {
-      paymentMode: paymentMode.trim(),
-      paymentReference: paymentReference.trim(),
-      paymentRemarks: paymentRemarks.trim()
-    });
-    if (res) {
-      setPayingItem(null);
-      setPaymentReference('');
-      setPaymentRemarks('');
+    setIsRecordingPayout(true);
+    try {
+      const res = await recordAdvancePayout(payingItem.id, {
+        paymentMode: paymentMode.trim(),
+        paymentReference: paymentReference.trim(),
+        paymentRemarks: paymentRemarks.trim()
+      });
+      if (res) {
+        setPayingItem(null);
+        setPaymentReference('');
+        setPaymentRemarks('');
+      }
+    } finally {
+      setIsRecordingPayout(false);
     }
   };
 
@@ -905,16 +916,18 @@ export const AdvanceAmountPage = () => {
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
+                  disabled={isRecordingPayout}
                   onClick={() => setPayingItem(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold"
+                  className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 font-bold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold transition shadow-sm cursor-pointer"
+                  disabled={isRecordingPayout}
+                  className="px-5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold transition shadow-sm cursor-pointer"
                 >
-                  Confirm Payout
+                  {isRecordingPayout ? 'Recording...' : 'Confirm Payout'}
                 </button>
               </div>
             </form>

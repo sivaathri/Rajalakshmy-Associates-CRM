@@ -2758,6 +2758,11 @@ export const CRMProvider = ({ children }) => {
   };
 
   const recordAdvancePayout = async (id, { paymentMode, paymentReference = '', paymentRemarks = '' }) => {
+    const prevAdvance = (advanceAmounts || []).find(a => a.id === id) || null;
+    if (prevAdvance && prevAdvance.paymentStatus === 'Paid') {
+      showToast('Advance payout has already been recorded.', 'error');
+      return null;
+    }
     const actor = `${currentUser?.name || 'Ops'} (${currentUser?.role || 'Ops'})`;
     const nowIso = new Date().toISOString();
     setAdvanceAmounts(prev => (prev || []).map(a => a.id === id ? {
@@ -2783,6 +2788,9 @@ export const CRMProvider = ({ children }) => {
       showToast(`Advance payout recorded via ${paymentMode}!`, 'success');
       return res?.data || true;
     } catch (err) {
+      if (prevAdvance) {
+        setAdvanceAmounts(prev => (prev || []).map(a => (a.id === id ? prevAdvance : a)));
+      }
       showToast(err?.message || 'Failed to record payout in database.', 'error');
       return null;
     }
