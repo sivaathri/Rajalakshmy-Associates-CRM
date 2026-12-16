@@ -1,9 +1,7 @@
 const buildAllowedOrigins = () => {
   const list = [
-    process.env.CLIENT_URL || 'http://localhost:5173',
-    ...(process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : []),
-    'http://localhost:5173',
-    'http://127.0.0.1:5173'
+    process.env.CLIENT_URL,
+    ...(process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : [])
   ];
   return new Set(list.map(s => String(s || '').trim()).filter(Boolean));
 };
