@@ -1704,16 +1704,10 @@ export const UserManagementPage = () => {
                   <input
                     type="text"
                     required
-                    disabled={Boolean(editingUserId)}
-                    readOnly={Boolean(editingUserId)}
+                    disabled
+                    readOnly
                     value={formData.title}
-                    onChange={(e) => {
-                      clearFieldError('title');
-                      setFormData({ ...formData, title: e.target.value });
-                    }}
-                    className={`w-full px-3 py-2 rounded-xl border text-xs disabled:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 ${
-                      formErrors.title ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
-                    }`}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 text-slate-600 cursor-not-allowed focus:outline-none"
                     placeholder="Senior RM / Specialist"
                   />
                   {formErrors.title && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.title}</p>}
@@ -1725,16 +1719,10 @@ export const UserManagementPage = () => {
                   <input
                     type="text"
                     required
-                    disabled={Boolean(editingUserId)}
-                    readOnly={Boolean(editingUserId)}
+                    disabled
+                    readOnly
                     value={formData.department}
-                    onChange={(e) => {
-                      clearFieldError('department');
-                      setFormData({ ...formData, department: e.target.value });
-                    }}
-                    className={`w-full px-3 py-2 rounded-xl border text-xs disabled:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none focus:ring-2 ${
-                      formErrors.department ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
-                    }`}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 text-slate-600 cursor-not-allowed focus:outline-none"
                     placeholder="Telecalling & Client Relations"
                   />
                   {formErrors.department && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.department}</p>}
