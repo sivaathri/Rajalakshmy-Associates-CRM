@@ -284,7 +284,7 @@ export const DailyActivitiesPage = () => {
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">Date Filter:</span>
                 {[
                   { id: 'today', label: 'Today' },
-              
+                  { id: 'month', label: 'This Month' },
                   { id: 'all', label: 'All Time' }
                 ].map(opt => {
                   const isActive = dateFilterMode === opt.id;

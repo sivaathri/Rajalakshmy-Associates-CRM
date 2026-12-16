@@ -536,8 +536,8 @@ export const DailyActivityForm = () => {
         </div>
         )}
 
-        {/* Conditional Bulk Upload Option for Open Source (Requirement 1) */}
-        {(customerType === 'open_source' || source === 'Open Source') && (
+        {/* Bulk Upload Option for Open Source tab */}
+        {customerType === 'open_source' && (
           <div className="rounded-xl border-2 border-dashed border-blue-300 bg-blue-50/60 p-4 space-y-3 animate-fade-in">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
