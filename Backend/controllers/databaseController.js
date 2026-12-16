@@ -77,23 +77,38 @@ const databaseController = {
   async getOldDatabase(req, res) {
     try {
       const user = req.user;
-      const roleLower = String(user?.role || '').toLowerCase().trim();
-      const isGlobal = !user || ['admin', 'ops', 'operations', 'manager'].includes(roleLower);
-      const records = await query(`SELECT *, id AS databaseId FROM old_database ORDER BY createdAt DESC`);
-      let normalized = records.map(r => ({
+      if (!user?.id) {
+        return res.status(401).json({ success: false, message: 'Authentication required' });
+      }
+      const roleLower = String(user.role || '').toLowerCase().trim();
+      const isGlobal = ['admin', 'ops', 'operations', 'manager'].includes(roleLower);
+      const isRM = roleLower === 'rm';
+
+      const records = isGlobal
+        ? await query(`SELECT *, id AS databaseId FROM old_database ORDER BY createdAt DESC`)
+        : isRM
+        ? await query(
+            `SELECT *, id AS databaseId FROM old_database
+             WHERE assignedTo = ? OR submittedBy = ? OR actionedBy = ? OR lastActionedBy = ?
+                OR ((callingStatus IS NULL OR callingStatus = '' OR callingStatus = 'Pending') AND (assignedTo IS NULL OR assignedTo = ''))
+                OR callingStatus IN ('Not Attend', 'No Need')
+             ORDER BY createdAt DESC`,
+            [user.id, user.id, user.id, user.id]
+          )
+        : await query(
+            `SELECT *, id AS databaseId FROM old_database
+             WHERE assignedTo = ? OR submittedBy = ?
+             ORDER BY createdAt DESC`,
+            [user.id, user.id]
+          );
+
+      const normalized = records.map(r => ({
         ...r,
         databaseId: r.databaseId || r.id,
         databaseType: 'old',
         customerId: (r.isCustomer && String(r.customerId || '').startsWith('RA-CUST-')) ? r.customerId : null,
         isCustomer: Boolean(r.isCustomer) && String(r.customerId || '').startsWith('RA-CUST-')
       }));
-      if (!isGlobal) {
-        normalized = normalized.filter(r => {
-          if (r.assignedTo === user.id || r.submittedBy === user.id || r.actionedBy === user.id) return true;
-          const st = String(r.callingStatus || 'Pending').trim();
-          return !r.assignedTo || st === 'Not Attend' || st === 'No Need';
-        });
-      }
       const filtered = filterDatabaseRows(normalized, req.query || {});
       return res.json(paginateRows(filtered, parsePagination(req)));
     } catch (error) {

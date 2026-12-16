@@ -1124,6 +1124,8 @@ const customerModel = {
     const foundInDb = Boolean(matchedCustomer || matchedLead || loginRows.length > 0);
     const alerts = [];
     const currentUserId = currentUser?.id;
+    const currentRoleLower = String(currentUser?.role || '').trim().toLowerCase();
+    const isGlobalLookupRole = !currentUserId || ['admin', 'ops', 'operations', 'manager', 'managing director'].includes(currentRoleLower);
 
     if (loginRows.length > 0) {
       alerts.push({
@@ -1135,11 +1137,25 @@ const customerModel = {
       });
     }
 
-    const hasExistingCustomerLogin = loginRows.length > 0 || Boolean(matchedCustomer?.isCustomer);
     const isTransferredToCurrentUser = Boolean(
       currentUserId &&
       matchedLead?.assignmentType === 'transfer_case' &&
       matchedLead?.assignedToId === currentUserId
+    );
+    const isLeadParticipant = Boolean(
+      currentUserId &&
+      matchedLead &&
+      [
+        matchedLead.assignedToId,
+        matchedLead.docCollectionAssigneeId,
+        matchedLead.assignedById,
+        matchedLead.docCollectionAssignedById,
+        matchedLead.originalRmId
+      ].includes(currentUserId)
+    );
+    const ownsAnyLogin = Boolean(
+      currentUserId &&
+      loginRows.some(l => [l.assignedRMId, l.createdBy, l.submittedBy].includes(currentUserId))
     );
 
     const isOpenSharedFollow =
@@ -1147,29 +1163,45 @@ const customerModel = {
       matchedCustomer?.callingStatus === 'No Need';
     const followerId = isOpenSharedFollow ? '' : (matchedCustomer?.assignedTo || matchedCustomer?.actionedBy);
     const followerName = matchedCustomer?.assignedName || matchedCustomer?.actionedByName;
+    const otherLoginOwner = loginRows.find(l => {
+      const ownerId = l.assignedRMId || l.createdBy || l.submittedBy;
+      return ownerId && currentUserId && ownerId !== currentUserId;
+    });
 
-    if (!hasExistingCustomerLogin && !isTransferredToCurrentUser && followerId && currentUserId && followerId !== currentUserId) {
-      alerts.push({
-        type: 'follow',
-        severity: 'danger',
-        message: `Alert: Another user (${followerName || followerId}) is following this customer (Status: ${matchedCustomer.callingStatus || 'Active'}${matchedCustomer.reminderDate ? `, Follow-up: ${matchedCustomer.reminderDate}` : ''}).`
-      });
-    } else if (!hasExistingCustomerLogin && !isTransferredToCurrentUser && matchedLead && matchedLead.assignedToId && currentUserId && matchedLead.assignedToId !== currentUserId) {
-      alerts.push({
-        type: 'follow',
-        severity: 'danger',
-        message: `Alert: Another user (${matchedLead.assignedToName || matchedLead.assignedToId}) is following this customer in Leads (${matchedLead.status}).`
-      });
+    if (!isGlobalLookupRole && currentUserId) {
+      if (followerId && followerId !== currentUserId && !isTransferredToCurrentUser && !isLeadParticipant && !ownsAnyLogin) {
+        alerts.push({
+          type: 'follow',
+          severity: 'danger',
+          message: `Alert: Another user (${followerName || followerId}) is following this customer (Status: ${matchedCustomer.callingStatus || 'Active'}${matchedCustomer.reminderDate ? `, Follow-up: ${matchedCustomer.reminderDate}` : ''}).`
+        });
+      } else if (matchedLead && matchedLead.assignedToId && matchedLead.assignedToId !== currentUserId && !isTransferredToCurrentUser && !isLeadParticipant && !ownsAnyLogin) {
+        alerts.push({
+          type: 'follow',
+          severity: 'danger',
+          message: `Alert: Another user (${matchedLead.assignedToName || matchedLead.assignedToId}) is following this customer in Leads (${matchedLead.status}).`
+        });
+      } else if (loginRows.length > 0 && !ownsAnyLogin && !isLeadParticipant && !isTransferredToCurrentUser && otherLoginOwner) {
+        const ownerLabel = otherLoginOwner.assignedRMName || otherLoginOwner.createdByName || otherLoginOwner.assignedRMId || otherLoginOwner.createdBy || 'another RM';
+        alerts.push({
+          type: 'follow',
+          severity: 'danger',
+          message: `Alert: Another user (${ownerLabel}) already manages this customer's Bank Login(s).`
+        });
+      }
     }
 
     const hasDanger = alerts.some(a => a.severity === 'danger');
     if (hasDanger) {
+      const sanitizedAlerts = alerts
+        .filter(a => a.severity === 'danger')
+        .map(({ type, severity, message }) => ({ type, severity, message }));
       return {
         foundInDb: true,
         matchedCustomer: null,
         matchedLead: null,
         matchedLogins: [],
-        alerts
+        alerts: sanitizedAlerts
       };
     }
 

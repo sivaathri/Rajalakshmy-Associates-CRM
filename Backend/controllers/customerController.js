@@ -373,10 +373,11 @@ const customerController = {
       }
       const servicePayload = {
         ...(req.body || {}),
+        databaseId: existingCust.databaseId || (!String(existingCust.id || '').startsWith('RA-CUST-') ? existingCust.id : null),
         createdBy: req.user?.id || '',
         createdByName: req.user?.name || ''
       };
-      const service = await customerModel.addService(req.params.id, servicePayload);
+      const service = await customerModel.addService(req.params.id, servicePayload, servicePayload.databaseId);
       emitEvent('customer:service_added', { customerId: req.params.id, service });
       return res.status(201).json({ success: true, message: 'Service added successfully', data: service });
     } catch (error) {
