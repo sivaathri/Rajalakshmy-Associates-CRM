@@ -18,7 +18,8 @@ import {
   UserCheck,
   Sparkles,
   Trash2,
-  X
+  X,
+  RefreshCw
 } from 'lucide-react';
 
 export const NotificationsPage = () => {
@@ -26,6 +27,7 @@ export const NotificationsPage = () => {
   const crm = useCRM();
   const navigate = useNavigate();
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const storageKey = `rajalakshmy_read_notifications_${currentUser?.id || 'guest'}`;
 
@@ -184,7 +186,25 @@ export const NotificationsPage = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            disabled={isRefreshing}
+            onClick={async () => {
+              setIsRefreshing(true);
+              try {
+                await crm.refreshMenuData?.('/notifications');
+                showToast('Notifications refreshed', 'success');
+              } finally {
+                setIsRefreshing(false);
+              }
+            }}
+            className="flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white px-3.5 py-2 text-xs font-bold border border-white/20 transition shadow-sm cursor-pointer disabled:opacity-60"
+            title="Refresh notifications"
+          >
+            <RefreshCw className={`w-4 h-4 text-gold-300 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+          </button>
           {unreadCount > 0 && (
             <button
               onClick={markAllAsRead}
