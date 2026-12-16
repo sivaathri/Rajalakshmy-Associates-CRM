@@ -715,12 +715,14 @@ const notificationModel = {
           await query(`DELETE FROM notifications WHERE userId = ? AND notifKey = ?`, [userId, `notif-holiday-${h.id}`]).catch(() => {});
           continue;
         }
+        const holidayCreator = h.createdBy || h.declaredBy || 'Admin';
+        const holidayNotes = h.description || h.notes || '';
         await insertQuiet({
           notifKey: `notif-holiday-${h.id}`,
           type: 'holiday',
           category: 'Company Holiday',
           title: `Official Holiday Declared: ${h.name}`,
-          message: `${formatDateDDMMYYYY(h.date)} (${h.type}) • Declared by ${h.declaredBy || 'Admin'}${h.notes ? ` — ${h.notes}` : ''} • Office closed`,
+          message: `${formatDateDDMMYYYY(h.date)} (${h.type}) • Declared by ${holidayCreator}${holidayNotes ? ` — ${holidayNotes}` : ''} • Office closed`,
           link: '/attendance',
           priority: 'high',
           entityType: 'holiday',

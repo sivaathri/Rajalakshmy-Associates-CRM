@@ -77,8 +77,9 @@ const regularizationModel = {
       const updated = updatedRows[0] || null;
 
       // If approved, atomically mark Present in attendance table within the same transaction
+      let attendanceRecord = null;
       if (status === 'Approved' && updated) {
-        await attendanceModel.markPresentForRegularization({
+        attendanceRecord = await attendanceModel.markPresentForRegularization({
           employeeId: updated.employeeId,
           employeeName: updated.employeeName,
           employeeRole: updated.employeeRole,
@@ -90,6 +91,9 @@ const regularizationModel = {
       }
 
       await conn.commit();
+      if (updated && attendanceRecord) {
+        Object.defineProperty(updated, '_attendanceRecord', { value: attendanceRecord, enumerable: false });
+      }
       return updated;
     } catch (error) {
       await conn.rollback().catch(() => {});

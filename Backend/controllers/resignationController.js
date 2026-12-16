@@ -69,7 +69,7 @@ const resignationController = {
         entityType: 'resignation',
         entityId: item.id,
         createdAt: item.createdAt || new Date().toISOString()
-      });
+      }, { excludeUserIds: req.user?.id ? [req.user.id] : [] });
       return res.status(201).json({ success: true, message: 'Resignation notice submitted', data: item });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

@@ -51,7 +51,7 @@ const performanceController = {
         entityType: 'performance',
         entityId: item.id,
         createdAt: item.createdAt || new Date().toISOString()
-      });
+      }, { excludeUserIds: req.user?.id ? [req.user.id] : [] });
       return res.status(201).json({ success: true, message: 'Case proposal submitted for approval', data: item });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

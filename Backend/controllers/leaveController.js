@@ -118,7 +118,7 @@ const leaveController = {
         entityType: 'leave',
         entityId: leave.id,
         createdAt: leave.requestedAt || leave.createdAt || new Date().toISOString()
-      });
+      }, { excludeUserIds: req.user?.id ? [req.user.id] : [] });
       return res.status(201).json({ success: true, message: 'Leave application submitted for approval', data: leave });
     } catch (error) {
       return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });
@@ -175,7 +175,7 @@ const leaveController = {
         entityType: 'leave',
         entityId: leave.id,
         createdAt: nowIso
-      });
+      }, { excludeUserIds: req.user?.id ? [req.user.id] : [] });
       return res.json({ success: true, message: `Leave application marked as ${status}`, data: leave });
     } catch (error) {
       return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });

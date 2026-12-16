@@ -284,7 +284,8 @@ const bankLoginController = {
         entityId: item.id,
         createdAt: item.createdAt || new Date().toISOString()
       };
-      await notificationModel.createForRoles(['admin', 'ops', 'operations'], newLoginNotif);
+      const excludeActor = req.user?.id ? [req.user.id] : [];
+      await notificationModel.createForRoles(['admin', 'ops', 'operations'], newLoginNotif, { excludeUserIds: excludeActor });
 
       if (item.customerId) {
         const docCountRows = await query(
@@ -307,7 +308,7 @@ const bankLoginController = {
             entityType: 'missing_docs',
             entityId: item.customerId,
             createdAt: nowDate.toISOString()
-          });
+          }, { excludeUserIds: excludeActor });
         }
       }
       return res.status(201).json({
@@ -414,8 +415,9 @@ const bankLoginController = {
           const remarkText = !isDisbursed && item.rejectionRemarks ? ` — Reason: ${item.rejectionRemarks}` : '';
           const nowIso = new Date().toISOString();
 
-          // Notify Admin & Ops roles instantly (persisted in DB + Socket.IO)
-          await notificationModel.createForRoles(['admin', 'ops', 'operations'], {
+          // Notify Admin & Ops roles instantly (persisted in DB + Socket.IO), excluding the acting user
+          const excludeActor = req.user?.id ? [req.user.id] : [];
+          const roleNotifs = await notificationModel.createForRoles(['admin', 'ops', 'operations'], {
             notifKey: `notif-admin-bank-status-${item.id}-${item.status}`,
             type: isDisbursed ? 'status' : 'alert',
             category: 'Bank File',
@@ -427,11 +429,16 @@ const bankLoginController = {
             entityType: 'bank_login',
             entityId: item.id,
             createdAt: nowIso
-          });
+          }, { excludeUserIds: excludeActor });
 
-          // Notify Assigned RM / Creator
+          // Notify Assigned RM / Creator (skip actor and users already notified via Admin/Ops role alert)
+          const alreadyNotifiedIds = new Set([
+            ...excludeActor.map(String),
+            ...(roleNotifs || []).map(n => String(n.userId || '')).filter(Boolean)
+          ]);
           const targetRmIds = Array.from(new Set([item.assignedRMId, item.createdBy].filter(Boolean)));
           for (const rmId of targetRmIds) {
+            if (alreadyNotifiedIds.has(String(rmId))) continue;
             await notificationModel.upsertForUser(rmId, {
               notifKey: `notif-bank-status-${item.id}-${item.status}`,
               type: isDisbursed ? 'status' : 'alert',

@@ -90,7 +90,7 @@ const advanceController = {
         entityType: 'advance',
         entityId: item.id,
         createdAt: item.createdAt || new Date().toISOString()
-      });
+      }, { excludeUserIds: req.user?.id ? [req.user.id] : [] });
       return res.status(201).json({ success: true, message: 'Advance request submitted for approval', data: item });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
@@ -176,7 +176,7 @@ const advanceController = {
           entityType: 'advance_payout',
           entityId: item.id,
           createdAt: item.actionedAt || new Date().toISOString()
-        });
+        }, { excludeUserIds: req.user?.id ? [req.user.id] : [] });
       }
       return res.json({ success: true, message: `Advance request marked as ${status}`, data: item });
     } catch (error) {
@@ -241,7 +241,7 @@ const advanceController = {
         entityType: 'advance',
         entityId: item.id,
         createdAt: item.paidAt || new Date().toISOString()
-      }, { excludeUserIds: [item.employeeId] });
+      }, { excludeUserIds: [item.employeeId, req.user?.id].filter(Boolean) });
 
       return res.json({ success: true, message: `Advance payout recorded via ${item.paymentMode}`, data: item });
     } catch (error) {

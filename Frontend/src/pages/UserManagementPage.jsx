@@ -238,7 +238,7 @@ export const UserManagementPage = () => {
           customerName: null,
           mobile: null,
           status: att.status || 'Present',
-          details: `Punch mode: ${att.punchMode || 'Web In-Punch'} • Timestamp recorded at ${att.inTime}`,
+          details: `Punch mode: ${att.punchMode || att.method || 'Web In-Punch'} • Timestamp recorded at ${att.inTime || '09:30 AM'}`,
           icon: 'clock',
           badgeColor: 'teal'
         });

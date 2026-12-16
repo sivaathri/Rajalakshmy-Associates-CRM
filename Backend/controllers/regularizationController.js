@@ -100,7 +100,7 @@ const regularizationController = {
         entityType: 'regularization',
         entityId: item.id,
         createdAt: item.requestedAt || item.createdAt || new Date().toISOString()
-      });
+      }, { excludeUserIds: req.user?.id ? [req.user.id] : [] });
       return res.status(201).json({ success: true, message: 'Regularization request submitted to Admin', data: item });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
@@ -128,8 +128,8 @@ const regularizationController = {
       const item = await regularizationModel.updateStatus(req.params.id, { status, actionedBy: resolvedActor, actionRemarks: cleanRemarks || null });
       emitEvent('regularization:status_updated', item);
       await notificationModel.deleteByKey(`notif-reg-${item.id}`);
-      if (status === 'Approved') {
-        emitEvent('attendance:punched', { employeeId: item.employeeId, date: item.missedDate, status: 'Present' });
+      if (status === 'Approved' && item?._attendanceRecord) {
+        emitEvent('attendance:punched', item._attendanceRecord);
       }
       const isAppr = status === 'Approved';
       const nowIso = item.actionedAt || new Date().toISOString();
@@ -159,7 +159,7 @@ const regularizationController = {
         entityType: 'regularization',
         entityId: item.id,
         createdAt: nowIso
-      });
+      }, { excludeUserIds: req.user?.id ? [req.user.id] : [] });
       return res.json({ success: true, message: `Regularization marked as ${status}`, data: item });
     } catch (error) {
       return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });
