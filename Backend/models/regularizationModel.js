@@ -1,4 +1,4 @@
-const { query } = require('../config/db');
+const { query, pool } = require('../config/db');
 const attendanceModel = require('./attendanceModel');
 const { getNextSequentialId } = require('../utils/idGenerator');
 
@@ -33,27 +33,70 @@ const regularizationModel = {
   },
 
   async updateStatus(id, { status, actionedBy, actionRemarks }) {
-    const cleanRemarks = actionRemarks ? String(actionRemarks).trim() : '';
-    await query(
-      `UPDATE attendance_regularizations SET status = ?, actionedBy = ?, actionedAt = ?, actionRemarks = ? WHERE id = ?`,
-      [status, actionedBy || 'Admin', new Date().toISOString(), cleanRemarks || null, id]
-    );
-
-    const updated = await this.getById(id);
-
-    // If approved, automatically mark Present in attendance table!
-    if (status === 'Approved' && updated) {
-      await attendanceModel.markPresentForRegularization({
-        employeeId: updated.employeeId,
-        employeeName: updated.employeeName,
-        employeeRole: updated.employeeRole,
-        date: updated.missedDate,
-        actionedBy: actionedBy || 'Admin',
-        remarks: `${updated.reason} regularized`
-      });
+    if (!['Approved', 'Rejected'].includes(status)) {
+      const err = new Error('Status must be Approved or Rejected.');
+      err.statusCode = 400;
+      throw err;
     }
+    const cleanRemarks = actionRemarks ? String(actionRemarks).trim() : '';
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [rows] = await conn.execute(
+        `SELECT * FROM attendance_regularizations WHERE id = ? LIMIT 1 FOR UPDATE`,
+        [id]
+      );
+      const existing = rows[0] || null;
+      if (!existing) {
+        const err = new Error('Regularization request not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      if (existing.status !== 'Pending Approval') {
+        const err = new Error(`Regularization request has already been ${existing.status || 'processed'}.`);
+        err.statusCode = 409;
+        throw err;
+      }
 
-    return updated;
+      const [updateRes] = await conn.execute(
+        `UPDATE attendance_regularizations
+         SET status = ?, actionedBy = ?, actionedAt = ?, actionRemarks = ?
+         WHERE id = ? AND status = 'Pending Approval'`,
+        [status, actionedBy || 'Admin', new Date().toISOString(), cleanRemarks || null, id]
+      );
+      if (!updateRes || updateRes.affectedRows === 0) {
+        const err = new Error('Regularization request has already been processed.');
+        err.statusCode = 409;
+        throw err;
+      }
+
+      const [updatedRows] = await conn.execute(
+        `SELECT * FROM attendance_regularizations WHERE id = ? LIMIT 1`,
+        [id]
+      );
+      const updated = updatedRows[0] || null;
+
+      // If approved, atomically mark Present in attendance table within the same transaction
+      if (status === 'Approved' && updated) {
+        await attendanceModel.markPresentForRegularization({
+          employeeId: updated.employeeId,
+          employeeName: updated.employeeName,
+          employeeRole: updated.employeeRole,
+          date: updated.missedDate,
+          actionedBy: actionedBy || 'Admin',
+          remarks: `${updated.reason} regularized`,
+          conn
+        });
+      }
+
+      await conn.commit();
+      return updated;
+    } catch (error) {
+      await conn.rollback().catch(() => {});
+      throw error;
+    } finally {
+      conn.release();
+    }
   },
 
   async delete(id) {

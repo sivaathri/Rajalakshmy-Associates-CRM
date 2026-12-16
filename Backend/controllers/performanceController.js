@@ -67,16 +67,17 @@ const performanceController = {
       if (String(existing.employeeId) === String(req.user?.id)) {
         return res.status(403).json({ success: false, message: 'You cannot approve or reject your own performance case.' });
       }
-      if (existing.status && existing.status !== 'Pending Approval') {
-        return res.status(400).json({ success: false, message: `Performance case has already been ${existing.status}.` });
+      if (existing.status !== 'Pending Approval') {
+        return res.status(409).json({ success: false, message: `Performance case has already been ${existing.status || 'processed'}.` });
       }
-      const { status, actionedBy, approvalDate, remarks } = req.body || {};
+      const { status, approvalDate, remarks } = req.body || {};
       if (!['Approved', 'Rejected'].includes(status)) {
         return res.status(400).json({ success: false, message: 'Status must be Approved or Rejected.' });
       }
+      const actorName = req.user?.name || req.user?.id || 'Admin';
       const item = await performanceModel.updateStatus(req.params.id, {
         status,
-        actionedBy: req.user?.name || actionedBy || 'Admin',
+        actionedBy: actorName,
         approvalDate,
         remarks
       });
@@ -99,7 +100,7 @@ const performanceController = {
       });
       return res.json({ success: true, message: `Proposal marked as ${status}`, data: item });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });
     }
   },
 

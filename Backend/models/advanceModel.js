@@ -31,9 +31,21 @@ const advanceModel = {
   },
 
   async updateStatus(id, { status, actionedBy, actionRemarks, approvalType, approvedAmount }) {
+    if (!['Approved', 'Rejected'].includes(status)) {
+      const err = new Error('Status must be Approved or Rejected.');
+      err.statusCode = 400;
+      throw err;
+    }
     const existing = await this.getById(id);
     if (!existing) {
-      throw new Error('Advance request not found');
+      const err = new Error('Advance request not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    if (existing.status !== 'Pending Approval') {
+      const err = new Error(`Advance request has already been ${existing.status || 'processed'}.`);
+      err.statusCode = 409;
+      throw err;
     }
     const reqAmt = Number(existing.requestedAmount || 0);
     let finalType = approvalType || 'Full';
@@ -44,13 +56,19 @@ const advanceModel = {
       if (finalType === 'Partial') {
         const parsed = Number(approvedAmount);
         if (!Number.isFinite(parsed) || parsed <= 0) {
-          throw new Error('Partial approved amount must be greater than 0');
+          const err = new Error('Partial approved amount must be greater than 0');
+          err.statusCode = 400;
+          throw err;
         }
         if (parsed > reqAmt) {
-          throw new Error(`Approved amount cannot exceed requested amount (₹${reqAmt})`);
+          const err = new Error(`Approved amount cannot exceed requested amount (₹${reqAmt})`);
+          err.statusCode = 400;
+          throw err;
         }
         if (parsed === reqAmt) {
-          throw new Error(`Partial approved amount must be less than requested amount (₹${reqAmt}). Use Full approval instead.`);
+          const err = new Error(`Partial approved amount must be less than requested amount (₹${reqAmt}). Use Full approval instead.`);
+          err.statusCode = 400;
+          throw err;
         }
         finalApprovedAmt = Math.round(parsed * 100) / 100;
       } else {
@@ -63,11 +81,11 @@ const advanceModel = {
       finalPayStatus = 'Cancelled';
     }
 
-    await query(
+    const result = await query(
       `UPDATE advance_amounts
        SET status = ?, actionedBy = ?, actionedAt = ?, actionRemarks = ?,
            approvalType = ?, approvedAmount = ?, paymentStatus = ?
-       WHERE id = ?`,
+       WHERE id = ? AND status = 'Pending Approval'`,
       [
         status,
         actionedBy || 'Admin',
@@ -79,21 +97,35 @@ const advanceModel = {
         id
       ]
     );
+    if (!result || result.affectedRows === 0) {
+      const err = new Error('Advance request has already been processed.');
+      err.statusCode = 409;
+      throw err;
+    }
     return this.getById(id);
   },
 
   async recordPayout(id, { paymentMode, paymentReference, paymentRemarks, paidBy }) {
     const existing = await this.getById(id);
     if (!existing) {
-      throw new Error('Advance request not found');
+      const err = new Error('Advance request not found');
+      err.statusCode = 404;
+      throw err;
     }
     if (existing.status !== 'Approved') {
-      throw new Error('Only Approved advance requests can be disbursed');
+      const err = new Error('Only Approved advance requests can be disbursed.');
+      err.statusCode = 409;
+      throw err;
     }
-    await query(
+    if (existing.paymentStatus === 'Paid') {
+      const err = new Error('Advance payout has already been recorded.');
+      err.statusCode = 409;
+      throw err;
+    }
+    const result = await query(
       `UPDATE advance_amounts
        SET paymentStatus = 'Paid', paymentMode = ?, paymentReference = ?, paymentRemarks = ?, paidBy = ?, paidAt = ?
-       WHERE id = ?`,
+       WHERE id = ? AND status = 'Approved' AND (paymentStatus IS NULL OR paymentStatus != 'Paid')`,
       [
         paymentMode,
         paymentReference || null,
@@ -103,6 +135,11 @@ const advanceModel = {
         id
       ]
     );
+    if (!result || result.affectedRows === 0) {
+      const err = new Error('Advance payout has already been recorded or status changed.');
+      err.statusCode = 409;
+      throw err;
+    }
     return this.getById(id);
   },
 

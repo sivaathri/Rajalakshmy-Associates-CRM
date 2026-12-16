@@ -116,14 +116,14 @@ const regularizationController = {
       if (String(existing.employeeId) === String(req.user?.id)) {
         return res.status(403).json({ success: false, message: 'You cannot approve or reject your own regularization request.' });
       }
-      if (existing.status && existing.status !== 'Pending Approval') {
-        return res.status(400).json({ success: false, message: `Regularization request has already been ${existing.status}.` });
+      if (existing.status !== 'Pending Approval') {
+        return res.status(409).json({ success: false, message: `Regularization request has already been ${existing.status || 'processed'}.` });
       }
-      const { status, actionedBy, actionRemarks } = req.body || {};
+      const { status, actionRemarks } = req.body || {};
       if (!['Approved', 'Rejected'].includes(status)) {
         return res.status(400).json({ success: false, message: 'Status must be Approved or Rejected.' });
       }
-      const resolvedActor = req.user?.name || actionedBy || 'Admin';
+      const resolvedActor = req.user?.name || req.user?.id || 'Admin';
       const cleanRemarks = actionRemarks ? String(actionRemarks).trim() : '';
       const item = await regularizationModel.updateStatus(req.params.id, { status, actionedBy: resolvedActor, actionRemarks: cleanRemarks || null });
       emitEvent('regularization:status_updated', item);
@@ -140,8 +140,8 @@ const regularizationController = {
         category: 'Attendance Regularization',
         title: isAppr ? 'Attendance Regularized & Marked Present!' : 'Regularization Request Rejected',
         message: isAppr
-          ? `Your missed punch for ${regDateDisplay} (${item.reason}) was approved by ${actionedBy || 'Admin'}. You are marked Present!`
-          : `Your regularization request for ${regDateDisplay} was rejected by ${actionedBy || 'Admin'}. Remarks: ${cleanRemarks || 'Declined'}`,
+          ? `Your missed punch for ${regDateDisplay} (${item.reason}) was approved by ${resolvedActor}. You are marked Present!`
+          : `Your regularization request for ${regDateDisplay} was rejected by ${resolvedActor}. Remarks: ${cleanRemarks || 'Declined'}`,
         link: '/attendance',
         priority: isAppr ? 'medium' : 'high',
         entityType: 'regularization',
@@ -153,7 +153,7 @@ const regularizationController = {
         type: isAppr ? 'status' : 'alert',
         category: 'Attendance Regularization',
         title: isAppr ? `Regularization Approved: ${item.employeeName}` : `Regularization Rejected: ${item.employeeName}`,
-        message: `${regDateDisplay} (${item.reason}) • Marked ${isAppr ? 'Present' : 'Rejected'} by ${actionedBy || 'Admin'}${cleanRemarks ? ` — "${cleanRemarks}"` : ''}`,
+        message: `${regDateDisplay} (${item.reason}) • Marked ${isAppr ? 'Present' : 'Rejected'} by ${resolvedActor}${cleanRemarks ? ` — "${cleanRemarks}"` : ''}`,
         link: '/approve-leaves',
         priority: isAppr ? 'medium' : 'high',
         entityType: 'regularization',
@@ -162,7 +162,7 @@ const regularizationController = {
       });
       return res.json({ success: true, message: `Regularization marked as ${status}`, data: item });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });
     }
   },
 

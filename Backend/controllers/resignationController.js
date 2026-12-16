@@ -85,16 +85,17 @@ const resignationController = {
       if (String(existing.employeeId) === String(req.user?.id)) {
         return res.status(403).json({ success: false, message: 'You cannot approve or reject your own resignation notice.' });
       }
-      if (existing.status && existing.status !== 'Pending Approval') {
-        return res.status(400).json({ success: false, message: `Resignation notice has already been ${existing.status}.` });
+      if (existing.status !== 'Pending Approval') {
+        return res.status(409).json({ success: false, message: `Resignation notice has already been ${existing.status || 'processed'}.` });
       }
-      const { status, actionedBy, actionRemarks } = req.body || {};
+      const { status, actionRemarks } = req.body || {};
       if (!['Approved', 'Rejected'].includes(status)) {
         return res.status(400).json({ success: false, message: 'Status must be Approved or Rejected.' });
       }
+      const actorName = req.user?.name || req.user?.id || 'Admin';
       const item = await resignationModel.updateStatus(req.params.id, {
         status,
-        actionedBy: req.user?.name || actionedBy || 'Admin',
+        actionedBy: actorName,
         actionRemarks
       });
       emitEvent('resignation:status_updated', item);
@@ -116,7 +117,7 @@ const resignationController = {
       });
       return res.json({ success: true, message: `Resignation notice marked as ${status}`, data: item });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });
     }
   },
 

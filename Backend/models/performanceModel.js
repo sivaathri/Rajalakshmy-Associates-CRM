@@ -34,10 +34,31 @@ const performanceModel = {
   },
 
   async updateStatus(id, { status, actionedBy, approvalDate, remarks }) {
-    await query(
-      `UPDATE performance_cases SET status = ?, actionedBy = ?, approvalDate = ?, remarks = COALESCE(?, remarks) WHERE id = ?`,
+    if (!['Approved', 'Rejected'].includes(status)) {
+      const err = new Error('Status must be Approved or Rejected.');
+      err.statusCode = 400;
+      throw err;
+    }
+    const existing = await this.getById(id);
+    if (!existing) {
+      const err = new Error('Performance case not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    if (existing.status !== 'Pending Approval') {
+      const err = new Error(`Performance case has already been ${existing.status || 'processed'}.`);
+      err.statusCode = 409;
+      throw err;
+    }
+    const result = await query(
+      `UPDATE performance_cases SET status = ?, actionedBy = ?, approvalDate = ?, remarks = COALESCE(?, remarks) WHERE id = ? AND status = 'Pending Approval'`,
       [status, actionedBy || 'Admin', approvalDate || new Date().toISOString().split('T')[0], remarks || null, id]
     );
+    if (!result || result.affectedRows === 0) {
+      const err = new Error('Performance case has already been processed.');
+      err.statusCode = 409;
+      throw err;
+    }
     return this.getById(id);
   },
 

@@ -94,13 +94,14 @@ const advanceController = {
       if (existing.employeeId === req.user?.id) {
         return res.status(403).json({ success: false, message: 'You cannot approve or reject your own advance request.' });
       }
-      if (existing.status && existing.status !== 'Pending Approval') {
-        return res.status(400).json({ success: false, message: `Advance request has already been ${existing.status}.` });
+      if (existing.status !== 'Pending Approval') {
+        return res.status(409).json({ success: false, message: `Advance request has already been ${existing.status || 'processed'}.` });
       }
-      const { status, actionedBy, actionRemarks, approvalType, approvedAmount } = req.body || {};
+      const { status, actionRemarks, approvalType, approvedAmount } = req.body || {};
       if (!['Approved', 'Rejected'].includes(status)) {
         return res.status(400).json({ success: false, message: 'Status must be Approved or Rejected.' });
       }
+      const actorName = req.user?.name || req.user?.id || 'Admin';
       if (status === 'Approved' && approvalType === 'Partial') {
         const rawStr = String(approvedAmount ?? '').trim();
         if (!/^\d+(\.\d{1,2})?$/.test(rawStr)) {
@@ -119,7 +120,7 @@ const advanceController = {
       }
       const item = await advanceModel.updateStatus(req.params.id, {
         status,
-        actionedBy: req.user?.name || actionedBy || 'Admin',
+        actionedBy: actorName,
         actionRemarks,
         approvalType,
         approvedAmount
@@ -157,7 +158,7 @@ const advanceController = {
           type: 'approval',
           category: 'Advance Request',
           title: `Advance Payout Required: ${item.employeeName}`,
-          message: `₹${approvedAmt.toLocaleString('en-IN')} (${sanctionLabel}) approved by ${actionedBy || 'Admin'}. Record payment mode (Online / UPI / Bank Transfer / Cash).`,
+          message: `₹${approvedAmt.toLocaleString('en-IN')} (${sanctionLabel}) approved by ${actorName}. Record payment mode (Online / UPI / Bank Transfer / Cash).`,
           link: '/advance',
           priority: 'high',
           entityType: 'advance_payout',
@@ -185,12 +186,12 @@ const advanceController = {
         return res.status(403).json({ success: false, message: 'You cannot record a payout on your own advance request.' });
       }
       if (existing.status !== 'Approved') {
-        return res.status(400).json({ success: false, message: 'Only Approved advance requests can be paid out.' });
+        return res.status(409).json({ success: false, message: 'Only Approved advance requests can be paid out.' });
       }
       if (existing.paymentStatus === 'Paid') {
-        return res.status(400).json({ success: false, message: 'Advance payout has already been recorded.' });
+        return res.status(409).json({ success: false, message: 'Advance payout has already been recorded.' });
       }
-      const paidBy = req.user ? `${req.user.name || 'Ops'} (${req.user.role || 'Ops'})` : (req.body.paidBy || 'Ops');
+      const paidBy = req.user ? `${req.user.name || req.user.id || 'Ops'} (${req.user.role || 'Ops'})` : 'Ops';
       const item = await advanceModel.recordPayout(req.params.id, {
         paymentMode: String(paymentMode).trim(),
         paymentReference,

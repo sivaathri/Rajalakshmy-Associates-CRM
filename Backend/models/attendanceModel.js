@@ -75,11 +75,18 @@ const attendanceModel = {
     };
   },
 
-  async markPresentForRegularization({ employeeId, employeeName, employeeRole, date, actionedBy, remarks }) {
+  async markPresentForRegularization({ employeeId, employeeName, employeeRole, date, actionedBy, remarks, conn = null }) {
+    const exec = conn
+      ? async (sql, params = []) => {
+          const [rows] = await conn.execute(sql, params);
+          return rows;
+        }
+      : query;
+
     const formattedDate = toDDMMYYYY(date);
     const isoDate = toYYYYMMDD(date);
     const id = `ATT-${employeeId}-${formattedDate}`;
-    const existing = await query(
+    const existing = await exec(
       `SELECT * FROM attendance WHERE employeeId = ? AND (date = ? OR date = ?) LIMIT 1`,
       [employeeId, formattedDate, isoDate]
     );
@@ -89,19 +96,19 @@ const attendanceModel = {
     const finalRemarks = `Regularized by ${actionedBy || 'Admin'}${remarks ? `: ${remarks}` : ''}`;
 
     if (existing.length > 0) {
-      await query(
+      await exec(
         `UPDATE attendance SET date = ?, inTime = ?, inTimestamp = ?, status = 'Present', remarks = ?, method = 'Regularization Approved' WHERE id = ?`,
         [formattedDate, punchInTime, punchTimestamp, finalRemarks, existing[0].id]
       );
-      const rows = await query(`SELECT * FROM attendance WHERE id = ?`, [existing[0].id]);
+      const rows = await exec(`SELECT * FROM attendance WHERE id = ?`, [existing[0].id]);
       return normalizeAttendance(rows[0]);
     } else {
-      await query(
+      await exec(
         `INSERT INTO attendance (id, employeeId, employeeName, employeeRole, date, inTime, inTimestamp, status, remarks, method)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'Present', ?, 'Regularization Approved')`,
         [id, employeeId, employeeName, employeeRole || null, formattedDate, punchInTime, punchTimestamp, finalRemarks]
       );
-      const rows = await query(`SELECT * FROM attendance WHERE id = ?`, [id]);
+      const rows = await exec(`SELECT * FROM attendance WHERE id = ?`, [id]);
       return normalizeAttendance(rows[0]);
     }
   },

@@ -55,10 +55,31 @@ const leaveModel = {
   },
 
   async updateStatus(id, { status, actionedBy, actionRemarks }) {
-    await query(
-      `UPDATE leaves SET status = ?, actionedBy = ?, actionedAt = ?, actionRemarks = ? WHERE id = ?`,
+    if (!['Approved', 'Rejected'].includes(status)) {
+      const err = new Error('Status must be Approved or Rejected.');
+      err.statusCode = 400;
+      throw err;
+    }
+    const existing = await this.getById(id);
+    if (!existing) {
+      const err = new Error('Leave request not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    if (existing.status !== 'Pending Approval') {
+      const err = new Error(`Leave request has already been ${existing.status || 'processed'}.`);
+      err.statusCode = 409;
+      throw err;
+    }
+    const result = await query(
+      `UPDATE leaves SET status = ?, actionedBy = ?, actionedAt = ?, actionRemarks = ? WHERE id = ? AND status = 'Pending Approval'`,
       [status, actionedBy || 'Admin', new Date().toISOString(), actionRemarks || null, id]
     );
+    if (!result || result.affectedRows === 0) {
+      const err = new Error('Leave request has already been processed.');
+      err.statusCode = 409;
+      throw err;
+    }
     return this.getById(id);
   },
 
