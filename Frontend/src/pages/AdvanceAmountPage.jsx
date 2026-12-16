@@ -132,7 +132,14 @@ export const AdvanceAmountPage = () => {
         const matchesId = a.id?.toLowerCase().includes(q);
         const matchesEmpId = a.employeeId?.toLowerCase().includes(q);
         const matchesReason = a.reason?.toLowerCase().includes(q);
-        const matchesAmt = a.requestedAmount?.toString().includes(q);
+        const cleanAmtQ = q.replace(/[₹,\s]/g, '');
+        const matchesAmt =
+          a.requestedAmount?.toString().includes(q) ||
+          a.approvedAmount?.toString().includes(q) ||
+          (Boolean(cleanAmtQ) && /^\d+(\.\d+)?$/.test(cleanAmtQ) && (
+            String(a.requestedAmount ?? '').includes(cleanAmtQ) ||
+            String(a.approvedAmount ?? '').includes(cleanAmtQ)
+          ));
         if (!matchesName && !matchesId && !matchesEmpId && !matchesReason && !matchesAmt) return false;
       }
 
@@ -449,14 +456,14 @@ export const AdvanceAmountPage = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredAdvances.length === 0 ? (
+              {paginatedAdvances.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-12 text-center text-slate-500">
                     <CreditCard className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                     <div className="text-sm font-semibold text-slate-700">No Advance Requests Found</div>
                     <div className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
                       {hasActiveFilters
-                        ? 'No advance applications match your active filter criteria. Try resettings filters.'
+                        ? 'No advance applications match your active filter criteria. Try resetting filters.'
                         : 'No salary advance requisitions have been recorded yet.'}
                     </div>
                   </td>

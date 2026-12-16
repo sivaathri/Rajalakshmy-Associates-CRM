@@ -35,7 +35,19 @@ const advanceController = {
         records = records.filter(a => String(a.requestDate || '').slice(0, 10) === targetDate);
       }
       if (search) {
-        records = records.filter(a => matchesTextQuery(a, search, ['id', 'employeeId', 'employeeName', 'reason', 'status', 'requestDate']));
+        const cleanAmountQuery = String(search).trim().replace(/[₹,\s]/g, '');
+        records = records.filter(a => {
+          if (matchesTextQuery(a, search, ['id', 'employeeId', 'employeeName', 'reason', 'status', 'requestDate', 'requestedAmount', 'approvedAmount'])) {
+            return true;
+          }
+          if (cleanAmountQuery && /^\d+(\.\d+)?$/.test(cleanAmountQuery)) {
+            return (
+              String(a.requestedAmount ?? '').includes(cleanAmountQuery) ||
+              String(a.approvedAmount ?? '').includes(cleanAmountQuery)
+            );
+          }
+          return false;
+        });
       }
       return res.json(paginateRows(records, parsePagination(req)));
     } catch (error) {
