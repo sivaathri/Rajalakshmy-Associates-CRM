@@ -33,7 +33,7 @@ import {
   Check,
   Trash2
 } from 'lucide-react';
-import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY, getISTDateDDMMYYYY, formatISTTime, sanitizeMobileInput, isValidIndianMobile, isValidPersonOrEntityName, isValidAlphaPlace } from '../utils/formatters';
+import { formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch, formatDateDDMMYYYY, getISTDateDDMMYYYY, getISTDateISO, formatISTTime, sanitizeMobileInput, isValidIndianMobile, isValidPersonOrEntityName, isValidAlphaPlace } from '../utils/formatters';
 import { CustomerDetailModal } from '../components/customers/CustomerDetailModal';
 import { AddDatabaseRecordModal } from '../components/database/AddDatabaseRecordModal';
 import { Pagination } from '../components/common/Pagination';
@@ -174,11 +174,12 @@ export const CustomerDatabasePage = () => {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
-  // Handle Preset Date Range Selection
+  // Handle Preset Date Range Selection (IST-safe, independent of browser timezone)
   const applyDatePreset = (preset) => {
     setDatePreset(preset);
-    const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
+    const nowMs = Date.now();
+    const todayStr = getISTDateISO(nowMs);
+    const [istY, istM, istD] = todayStr.split('-').map(Number);
 
     if (preset === 'all') {
       setStartDate('');
@@ -187,25 +188,19 @@ export const CustomerDatabasePage = () => {
       setStartDate(todayStr);
       setEndDate(todayStr);
     } else if (preset === 'yesterday') {
-      const y = new Date();
-      y.setDate(y.getDate() - 1);
-      const yStr = y.toISOString().split('T')[0];
+      const yStr = getISTDateISO(nowMs - 86400000);
       setStartDate(yStr);
       setEndDate(yStr);
     } else if (preset === 'week') {
-      const startOfWeek = new Date();
-      const day = startOfWeek.getDay() || 7;
-      startOfWeek.setDate(startOfWeek.getDate() - day + 1);
-      setStartDate(startOfWeek.toISOString().split('T')[0]);
+      const utcDow = new Date(Date.UTC(istY, istM - 1, istD)).getUTCDay();
+      const daysSinceMonday = utcDow === 0 ? 6 : utcDow - 1;
+      setStartDate(getISTDateISO(nowMs - daysSinceMonday * 86400000));
       setEndDate(todayStr);
     } else if (preset === 'month') {
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-      setStartDate(startOfMonth.toISOString().split('T')[0]);
+      setStartDate(`${istY}-${String(istM).padStart(2, '0')}-01`);
       setEndDate(todayStr);
     } else if (preset === 'last30') {
-      const past30 = new Date();
-      past30.setDate(past30.getDate() - 30);
-      setStartDate(past30.toISOString().split('T')[0]);
+      setStartDate(getISTDateISO(nowMs - 30 * 86400000));
       setEndDate(todayStr);
     }
   };
@@ -283,15 +278,13 @@ export const CustomerDatabasePage = () => {
         return false;
       }
 
-      // 3. Calendar Date Range filter
+      // 3. Calendar Date Range filter (aligned with customerController.getAll)
       if (startDate || endDate) {
-        // Resolve date signal from customer record (createdAt, createdDate, date, or lastCallDate)
-        const recDate = c.createdAt || c.createdDate || c.date || c.lastCallDate || '';
+        const recDate = c.createdAt || c.submissionDate || c.lastCallDate || '';
         const isoMatch = String(recDate).slice(0, 10);
-        if (isoMatch) {
-          if (startDate && isoMatch < startDate) return false;
-          if (endDate && isoMatch > endDate) return false;
-        }
+        if (!isoMatch) return false;
+        if (startDate && isoMatch < startDate) return false;
+        if (endDate && isoMatch > endDate) return false;
       }
 
       // 4. Role restrictions (standard CRM policy)
@@ -307,20 +300,30 @@ export const CustomerDatabasePage = () => {
       if (
         currentUser?.role === 'Sales Manager' &&
         c.submittedBy !== currentUser.id &&
-        !c.referenceFrom?.includes(currentUser.name) &&
+        !String(c.referenceFrom || '').toLowerCase().includes(String(currentUser.name || currentUser.id || '').toLowerCase()) &&
         c.assignedTo !== currentUser.id
       ) {
         return false;
       }
 
-      // 5. Universal Search
+      // 5. Universal Search (aligned with customerController.getAll)
       if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase();
+        const q = searchTerm.trim().toLowerCase();
+        const matchesId =
+          (c.id && String(c.id).toLowerCase().includes(q)) ||
+          (c.customerId && String(c.customerId).toLowerCase().includes(q)) ||
+          (c.databaseId && String(c.databaseId).toLowerCase().includes(q));
         const matchesName = c.name && c.name.toLowerCase().includes(q);
-        const matchesMobile = matchesMobileSearch(c.mobile, searchTerm);
+        const matchesMobile = matchesMobileSearch(c.mobile, searchTerm) || matchesMobileSearch(c.altMobile, searchTerm);
         const matchesBusiness = c.business && c.business.toLowerCase().includes(q);
         const matchesLocation = (c.location && c.location.toLowerCase().includes(q)) || (c.city && c.city.toLowerCase().includes(q));
-        if (!matchesName && !matchesMobile && !matchesBusiness && !matchesLocation) return false;
+        const matchesMeta =
+          (c.source && c.source.toLowerCase().includes(q)) ||
+          (c.submittedByName && c.submittedByName.toLowerCase().includes(q)) ||
+          (c.actionedByName && c.actionedByName.toLowerCase().includes(q)) ||
+          (c.assignedName && c.assignedName.toLowerCase().includes(q)) ||
+          (c.lastActionedByName && c.lastActionedByName.toLowerCase().includes(q));
+        if (!matchesId && !matchesName && !matchesMobile && !matchesBusiness && !matchesLocation && !matchesMeta) return false;
       }
 
       // 6. Sub-filters

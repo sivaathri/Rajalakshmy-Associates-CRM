@@ -14,7 +14,7 @@ const paginateRows = (rows = [], pagination = null) => {
   }
   const total = list.length;
   const totalPages = Math.max(1, Math.ceil(total / pagination.limit));
-  const safePage = pagination.page;
+  const safePage = Math.min(Math.max(1, pagination.page), totalPages);
   const start = (safePage - 1) * pagination.limit;
   const slice = start >= total ? [] : list.slice(start, start + pagination.limit);
   return {

@@ -14,6 +14,7 @@ export const useServerPagination = (
   const paramsKey = JSON.stringify(params || {});
   const domainsKey = JSON.stringify(domains || []);
   const prevParamsKeyRef = useRef(paramsKey);
+  const skipPageFetchRef = useRef(null);
   const requestSeqRef = useRef(0);
   const fetchFnRef = useRef(fetchFn);
   const transformRef = useRef(transform);
@@ -40,14 +41,6 @@ export const useServerPagination = (
     };
   }, [domainsKey, enabled]);
 
-  // Reset back to page 1 when filters/search params change
-  useEffect(() => {
-    if (prevParamsKeyRef.current !== paramsKey) {
-      prevParamsKeyRef.current = paramsKey;
-      setCurrentPage(1);
-    }
-  }, [paramsKey]);
-
   const loadPage = useCallback(async (targetPage = currentPage, { silent = false, retryCount = 0 } = {}) => {
     const fn = fetchFnRef.current;
     if (!enabled || typeof fn !== 'function') return;
@@ -63,14 +56,23 @@ export const useServerPagination = (
       if (seq !== requestSeqRef.current) return;
       if (res && res.success && Array.isArray(res.data)) {
         const total = typeof res.total === 'number' ? res.total : res.data.length;
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        const serverPage = typeof res.page === 'number'
+          ? Math.min(Math.max(1, res.page), totalPages)
+          : Math.min(targetPage, totalPages);
         if (res.data.length === 0 && targetPage > 1 && total > 0) {
-          setCurrentPage(Math.max(1, Math.ceil(total / pageSize)));
+          setTotalItems(total);
+          setCurrentPage(totalPages);
           return;
         }
         const transformer = transformRef.current;
         const nextRows = typeof transformer === 'function' ? transformer(res.data) : res.data;
         setRows(nextRows);
         setTotalItems(total);
+        if (serverPage !== targetPage) {
+          skipPageFetchRef.current = serverPage;
+          setCurrentPage(serverPage);
+        }
       }
       if (seq === requestSeqRef.current) {
         setLoading(false);
@@ -95,11 +97,24 @@ export const useServerPagination = (
 
   useEffect(() => {
     if (!enabled) {
+      prevParamsKeyRef.current = paramsKey;
       setLoading(false);
       return;
     }
+    if (prevParamsKeyRef.current !== paramsKey) {
+      prevParamsKeyRef.current = paramsKey;
+      skipPageFetchRef.current = null;
+      if (currentPage !== 1) {
+        setCurrentPage(1);
+        return;
+      }
+    }
+    if (skipPageFetchRef.current === currentPage) {
+      skipPageFetchRef.current = null;
+      return;
+    }
     loadPage(currentPage, { silent: liveRevision > 0 });
-  }, [enabled, loadPage, syncKey, liveRevision]);
+  }, [enabled, paramsKey, currentPage, loadPage, syncKey, liveRevision]);
 
   return {
     rows,

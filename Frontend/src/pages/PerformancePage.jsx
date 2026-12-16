@@ -12,7 +12,7 @@ import {
   AlertCircle,
   RotateCcw
 } from 'lucide-react';
-import { formatCurrency, formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber } from '../utils/formatters';
+import { formatCurrency, formatDate, getStatusBadgeClass, exportToCSV, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
@@ -63,8 +63,10 @@ export const PerformancePage = () => {
       if (statusFilter !== 'All' && l.status !== statusFilter) return false;
       if (searchTerm.trim()) {
         const q = searchTerm.trim().toLowerCase();
-        const fields = [l.id, l.loginId, l.customerId, l.customerName, l.mobile, l.bankName, l.bankId, l.loanType, l.business];
-        if (!fields.some(f => String(f || '').toLowerCase().includes(q))) return false;
+        const fields = [l.id, l.loginId, l.customerId, l.customerName, l.bankName, l.bankId, l.loanType, l.business];
+        const matchesField = fields.some(f => String(f || '').toLowerCase().includes(q));
+        const matchesMob = matchesMobileSearch(l.mobile, searchTerm);
+        if (!matchesField && !matchesMob) return false;
       }
       return true;
     });
