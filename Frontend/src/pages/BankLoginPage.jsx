@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
@@ -32,7 +32,7 @@ import {
   Trash2,
   RefreshCw
 } from 'lucide-react';
-import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch, getISTDateISO, sanitizeMobileInput, isValidIndianMobile, isValidPersonOrEntityName, isValidAlphaPlace, isValidInterestRate, hasAlphanumericChar } from '../utils/formatters';
+import { formatCurrency, formatDate, formatDateDDMMYYYY, formatMobileNumber, matchesMobileSearch, getISTDateISO, sanitizeMobileInput, isValidIndianMobile, isValidPersonOrEntityName, isValidAlphaPlace, isValidInterestRate, hasAlphanumericChar } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
@@ -162,6 +162,8 @@ export const BankLoginPage = () => {
   const [sourceCustomerId, setSourceCustomerId] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [customerDob, setCustomerDob] = useState('');
+  const [customerDobText, setCustomerDobText] = useState('');
+  const dobPickerRef = useRef(null);
   const [customerMobile, setCustomerMobile] = useState('');
   const [customerBusiness, setCustomerBusiness] = useState('');
   const [customerCity, setCustomerCity] = useState('');
@@ -281,7 +283,7 @@ export const BankLoginPage = () => {
     setSourceCustomerId(cust.sourceCustomerId || cust.id || '');
     const cName = cust.customerName || cust.name || '';
     setCustomerName(cName === 'Unknown / Lead' ? '' : cName);
-    setCustomerDob(cust.dob || cust.dateOfBirth || '');
+    const normalizedCustDob = applyDobIso(cust.dob || cust.dateOfBirth || '');
     setCustomerBusiness(cust.business || '');
     setCustomerCity(cust.city || '');
     setCustomerAddress(cust.address || '');
@@ -290,7 +292,7 @@ export const BankLoginPage = () => {
     const isOtherOwner = Boolean(currentUser?.id && custOwner && custOwner !== currentUser.id);
     setProfileLocks({
       name: isOtherOwner && Boolean(cName && cName !== 'Unknown / Lead'),
-      dob: isOtherOwner && Boolean(cust.dob || cust.dateOfBirth),
+      dob: isOtherOwner && Boolean(normalizedCustDob),
       business: isOtherOwner && Boolean(cust.business),
       city: isOtherOwner && Boolean(cust.city),
       address: isOtherOwner && Boolean(cust.address)
@@ -449,11 +451,57 @@ export const BankLoginPage = () => {
     return !disallowed.some(d => clean.toLowerCase() === d.toLowerCase());
   };
 
+  const applyDobIso = (rawDob) => {
+    let iso = String(rawDob || '').trim();
+    if (iso && /^\d{2}[/-]\d{2}[/-]\d{4}$/.test(iso)) {
+      const [dd, mm, yyyy] = iso.split(/[/-]/);
+      iso = `${yyyy}-${mm}-${dd}`;
+    }
+    setCustomerDob(iso);
+    setCustomerDobText(iso ? formatDateDDMMYYYY(iso) : '');
+    return iso;
+  };
+
+  const handleDobTextChange = (rawValue) => {
+    const digits = String(rawValue || '').replace(/\D/g, '').slice(0, 8);
+    let formatted = digits;
+    if (digits.length > 4) {
+      formatted = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+    } else if (digits.length > 2) {
+      formatted = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+    } else if (digits.length === 2 && String(rawValue).endsWith('-')) {
+      formatted = `${digits}-`;
+    }
+    if (digits.length === 4 && String(rawValue).endsWith('-')) {
+      formatted = `${digits.slice(0, 2)}-${digits.slice(2)}-`;
+    }
+    setCustomerDobText(formatted);
+
+    if (digits.length === 8) {
+      const dd = Number(digits.slice(0, 2));
+      const mm = Number(digits.slice(2, 4));
+      const yyyy = Number(digits.slice(4, 8));
+      const dt = new Date(yyyy, mm - 1, dd);
+      if (
+        yyyy >= 1900 &&
+        dt.getFullYear() === yyyy &&
+        dt.getMonth() === mm - 1 &&
+        dt.getDate() === dd
+      ) {
+        setCustomerDob(
+          `${String(yyyy).padStart(4, '0')}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`
+        );
+        return;
+      }
+    }
+    setCustomerDob('');
+  };
+
   const clearCustomerProfileFields = () => {
     setSelectedCustomerId('');
     setSourceCustomerId('');
     setCustomerName('');
-    setCustomerDob('');
+    applyDobIso('');
     setCustomerBusiness('');
     setCustomerCity('');
     setCustomerAddress('');
@@ -525,13 +573,8 @@ export const BankLoginPage = () => {
       ]);
 
       setCustomerName(fetchedName);
-      // Normalize DD-MM-YYYY or DD/MM/YYYY to YYYY-MM-DD for <input type="date">
-      let normalizedDob = fetchedDob;
-      if (normalizedDob && /^\d{2}[/-]\d{2}[/-]\d{4}$/.test(normalizedDob)) {
-        const [dd, mm, yyyy] = normalizedDob.split(/[/-]/);
-        normalizedDob = `${yyyy}-${mm}-${dd}`;
-      }
-      setCustomerDob(normalizedDob);
+      // Normalize DD-MM-YYYY or DD/MM/YYYY to YYYY-MM-DD for storage & date picker while displaying DD-MM-YYYY
+      const normalizedDob = applyDobIso(fetchedDob);
       setCustomerBusiness(fetchedBusiness);
       setCustomerCity(fetchedCity);
       setCustomerAddress(fetchedAddress);
@@ -705,6 +748,10 @@ export const BankLoginPage = () => {
       showToast('Please enter a valid Customer Name (must start with a letter)', 'error');
       return;
     }
+    if (!profileLocks.dob && customerDobText.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(customerDob)) {
+      showToast('Please enter a valid Date of Birth in DD-MM-YYYY format', 'error');
+      return;
+    }
     if (!String(customerDob || '').trim()) {
       showToast('Date of Birth is mandatory', 'error');
       return;
@@ -802,7 +849,7 @@ export const BankLoginPage = () => {
     setRemoteLookupResult(null);
     setIsNumberConfirmed(false);
     setCustomerName('');
-    setCustomerDob('');
+    applyDobIso('');
     setCustomerMobile('');
     setCustomerBusiness('');
     setCustomerCity('');
@@ -1955,18 +2002,47 @@ export const BankLoginPage = () => {
                             type="text"
                             readOnly
                             disabled
-                            value={customerDob}
+                            value={customerDob ? formatDateDDMMYYYY(customerDob) : ''}
                             className="w-full text-xs rounded-xl border border-slate-200 py-2 px-3 bg-slate-100/90 text-slate-700 cursor-not-allowed select-none font-medium focus:outline-none"
                           />
                         ) : (
-                          <input
-                            type="date"
-                            max={getISTDateISO()}
-                            required
-                            value={customerDob}
-                            onChange={(e) => setCustomerDob(e.target.value)}
-                            className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 bg-white"
-                          />
+                          <div className="relative">
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={10}
+                              required
+                              placeholder="dd-mm-yyyy"
+                              value={customerDobText}
+                              onChange={(e) => handleDobTextChange(e.target.value)}
+                              className="w-full text-xs rounded-xl border border-slate-300 py-2 pl-3 pr-9 focus:outline-none focus:border-burgundy-800 bg-white"
+                            />
+                            <input
+                              ref={dobPickerRef}
+                              type="date"
+                              max={getISTDateISO()}
+                              tabIndex={-1}
+                              aria-hidden="true"
+                              value={/^\d{4}-\d{2}-\d{2}$/.test(customerDob) ? customerDob : ''}
+                              onChange={(e) => applyDobIso(e.target.value)}
+                              className="absolute right-0 bottom-0 w-9 h-full opacity-0 pointer-events-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (dobPickerRef.current?.showPicker) {
+                                  dobPickerRef.current.showPicker();
+                                } else {
+                                  dobPickerRef.current?.focus();
+                                  dobPickerRef.current?.click();
+                                }
+                              }}
+                              title="Select Date of Birth"
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-burgundy-800 p-0.5 rounded transition"
+                            >
+                              <Calendar className="w-4 h-4" />
+                            </button>
+                          </div>
                         )}
                       </div>
                       <div>
