@@ -216,11 +216,39 @@ export const AttendancePage = ({ initialTab }) => {
     return attendance.filter(a => a.employeeId === currentUser.id && !isSundayDate(a.date) && !isHolidayDate(a.date, holidays)).length;
   }, [attendance, currentUser, holidays]);
 
+  const getApprovedLeaveFractionForDate = (iso, approvedLeaves = []) => {
+    if (!iso) return 0;
+    let totalFraction = 0;
+    for (const l of approvedLeaves) {
+      const s = toIsoDateString(l.startDate);
+      const e = toIsoDateString(l.endDate || l.startDate);
+      if (!s || !e || iso < s || iso > e) continue;
+      const isHalf = Boolean(l.isHalfDay) || Number(l.daysCount) === 0.5;
+      totalFraction += isHalf ? 0.5 : 1;
+      if (totalFraction >= 1) return 1;
+    }
+    return totalFraction;
+  };
+
   const myMonthPunchesCount = useMemo(() => {
     if (!currentUser) return 0;
     const currentMonthYear = todayFormatted.slice(3); // e.g. "11-2026"
-    return attendance.filter(a => a.employeeId === currentUser.id && a.date.endsWith(currentMonthYear) && !isSundayDate(a.date) && !isHolidayDate(a.date, holidays)).length;
-  }, [attendance, currentUser, todayFormatted, holidays]);
+    const approvedLeaves = (leaves || []).filter(
+      l => l.employeeId === currentUser.id && l.status === 'Approved'
+    );
+    const seenDates = new Set();
+    let totalPresent = 0;
+    for (const a of attendance || []) {
+      if (a.employeeId !== currentUser.id || !a.date?.endsWith(currentMonthYear)) continue;
+      if (isSundayDate(a.date) || isHolidayDate(a.date, holidays)) continue;
+      const iso = toIsoDateString(a.date);
+      if (!iso || seenDates.has(iso)) continue;
+      seenDates.add(iso);
+      const leaveFraction = getApprovedLeaveFractionForDate(iso, approvedLeaves);
+      totalPresent += Math.max(0, 1 - leaveFraction);
+    }
+    return Math.round(totalPresent * 10) / 10;
+  }, [attendance, leaves, currentUser, todayFormatted, holidays]);
 
   // Total working days in current calendar month (Sundays & company declared holidays excluded)
   const totalWorkingDaysInCurrentMonth = useMemo(() => {
@@ -243,7 +271,7 @@ export const AttendancePage = ({ initialTab }) => {
   }, [todayFormatted, holidays]);
 
   // Total absent working days in current calendar month up to yesterday
-  // (Excludes Sundays, company declared holidays, Present punches, Approved leaves, and pre-joining days)
+  // (Excludes Sundays, company declared holidays, Present punches, Approved leaves, and pre-joining days; half-day leaves without punch count 0.5 absent)
   const myMonthAbsentDays = useMemo(() => {
     if (!currentUser?.id) return 0;
     const parts = todayIso.split('-');
@@ -275,15 +303,11 @@ export const AttendancePage = ({ initialTab }) => {
       if (holidaySet.has(iso)) continue;
       const ddmmyyyy = `${dd}-${mm}-${y}`;
       if (presentDates.has(ddmmyyyy)) continue;
-      const onApprovedLeave = approvedLeaves.some(l => {
-        const s = toIsoDateString(l.startDate);
-        const e = toIsoDateString(l.endDate || l.startDate);
-        return s && e && iso >= s && iso <= e;
-      });
-      if (onApprovedLeave) continue;
-      absentCount++;
+      const leaveFraction = getApprovedLeaveFractionForDate(iso, approvedLeaves);
+      if (leaveFraction >= 1) continue;
+      absentCount += Math.max(0, 1 - leaveFraction);
     }
-    return absentCount;
+    return Math.round(absentCount * 10) / 10;
   }, [currentUser, todayIso, attendance, holidays, leaves]);
 
   // ----------------------------------------------------
