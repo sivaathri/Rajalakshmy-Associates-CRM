@@ -1,0 +1,933 @@
+{
+  "phase": "after",
+  "timestamp": "2026-12-16T06:59:09.391Z",
+  "total": 69,
+  "passed": 69,
+  "failed": 0,
+  "consoleErrorCount": 0,
+  "networkErrorCount": 0,
+  "results": [
+    {
+      "id": "E2E-001",
+      "suite": "Login UI",
+      "name": "Login form blocks email login and shows Employee ID rule",
+      "expected": "Blocked with message",
+      "actual": "Blocked cleanly",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_ADMIN-_dashboard",
+      "suite": "Role Navigation (Admin)",
+      "name": "Render /dashboard without bounce or blank screen",
+      "expected": "Renders /dashboard cleanly",
+      "actual": "hash=#/dashboard, textLen=1363, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_ADMIN-_notifications",
+      "suite": "Role Navigation (Admin)",
+      "name": "Render /notifications without bounce or blank screen",
+      "expected": "Renders /notifications cleanly",
+      "actual": "hash=#/notifications, textLen=1040, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_ADMIN-_ok_field_visits",
+      "suite": "Role Navigation (Admin)",
+      "name": "Render /ok-field-visits without bounce or blank screen",
+      "expected": "Renders /ok-field-visits cleanly",
+      "actual": "hash=#/ok-field-visits, textLen=967, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_ADMIN-_customers",
+      "suite": "Role Navigation (Admin)",
+      "name": "Render /customers without bounce or blank screen",
+      "expected": "Renders /customers cleanly",
+      "actual": "hash=#/customers, textLen=689, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_ADMIN-_database",
+      "suite": "Role Navigation (Admin)",
+      "name": "Render /database without bounce or blank screen",
+      "expected": "Renders /database cleanly",
+      "actual": "hash=#/database, textLen=945, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_ADMIN-_performance",
+      "suite": "Role Navigation (Admin)",
+      "name": "Render /performance without bounce or blank screen",
+      "expected": "Renders /performance cleanly",
+      "actual": "hash=#/performance, textLen=979, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_ADMIN-_resignation",
+      "suite": "Role Navigation (Admin)",
+      "name": "Render /resignation without bounce or blank screen",
+      "expected": "Renders /resignation cleanly",
+      "actual": "hash=#/resignation, textLen=571, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_ADMIN-_advance_requests",
+      "suite": "Role Navigation (Admin)",
+      "name": "Render /advance-requests without bounce or blank screen",
+      "expected": "Renders /advance-requests cleanly",
+      "actual": "hash=#/advance-requests, textLen=793, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_ADMIN-_approve_leaves",
+      "suite": "Role Navigation (Admin)",
+      "name": "Render /approve-leaves without bounce or blank screen",
+      "expected": "Renders /approve-leaves cleanly",
+      "actual": "hash=#/approve-leaves, textLen=1202, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_ADMIN-_users",
+      "suite": "Role Navigation (Admin)",
+      "name": "Render /users without bounce or blank screen",
+      "expected": "Renders /users cleanly",
+      "actual": "hash=#/users, textLen=1417, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_ADMIN-_statement",
+      "suite": "Role Navigation (Admin)",
+      "name": "Render /statement without bounce or blank screen",
+      "expected": "Renders /statement cleanly",
+      "actual": "hash=#/statement, textLen=656, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_ADMIN-_settings",
+      "suite": "Role Navigation (Admin)",
+      "name": "Render /settings without bounce or blank screen",
+      "expected": "Renders /settings cleanly",
+      "actual": "hash=#/settings, textLen=455, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_dashboard",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /dashboard without bounce or blank screen",
+      "expected": "Renders /dashboard cleanly",
+      "actual": "hash=#/dashboard, textLen=1805, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_notifications",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /notifications without bounce or blank screen",
+      "expected": "Renders /notifications cleanly",
+      "actual": "hash=#/notifications, textLen=724, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_telecalling",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /telecalling without bounce or blank screen",
+      "expected": "Renders /telecalling cleanly",
+      "actual": "hash=#/telecalling, textLen=1150, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_assigned_leads",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /assigned-leads without bounce or blank screen",
+      "expected": "Renders /assigned-leads cleanly",
+      "actual": "hash=#/assigned-leads, textLen=671, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_customers",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /customers without bounce or blank screen",
+      "expected": "Renders /customers cleanly",
+      "actual": "hash=#/customers, textLen=743, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_database",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /database without bounce or blank screen",
+      "expected": "Renders /database cleanly",
+      "actual": "hash=#/database, textLen=1015, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_bank_logins",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /bank-logins without bounce or blank screen",
+      "expected": "Renders /bank-logins cleanly",
+      "actual": "hash=#/bank-logins, textLen=1506, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_daily_activities",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /daily-activities without bounce or blank screen",
+      "expected": "Renders /daily-activities cleanly",
+      "actual": "hash=#/daily-activities, textLen=704, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_attendance",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /attendance without bounce or blank screen",
+      "expected": "Renders /attendance cleanly",
+      "actual": "hash=#/attendance, textLen=1210, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_approve_leaves",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /approve-leaves without bounce or blank screen",
+      "expected": "Renders /approve-leaves cleanly",
+      "actual": "hash=#/approve-leaves, textLen=1615, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_advance",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /advance without bounce or blank screen",
+      "expected": "Renders /advance cleanly",
+      "actual": "hash=#/advance, textLen=809, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_advance_requests",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /advance-requests without bounce or blank screen",
+      "expected": "Renders /advance-requests cleanly",
+      "actual": "hash=#/advance-requests, textLen=830, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_resignation",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /resignation without bounce or blank screen",
+      "expected": "Renders /resignation cleanly",
+      "actual": "hash=#/resignation, textLen=611, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_users",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /users without bounce or blank screen",
+      "expected": "Renders /users cleanly",
+      "actual": "hash=#/users, textLen=1458, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_statement",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /statement without bounce or blank screen",
+      "expected": "Renders /statement cleanly",
+      "actual": "hash=#/statement, textLen=713, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_MANAGER-_settings",
+      "suite": "Role Navigation (Manager)",
+      "name": "Render /settings without bounce or blank screen",
+      "expected": "Renders /settings cleanly",
+      "actual": "hash=#/settings, textLen=520, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_dashboard",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /dashboard without bounce or blank screen",
+      "expected": "Renders /dashboard cleanly",
+      "actual": "hash=#/dashboard, textLen=1149, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_notifications",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /notifications without bounce or blank screen",
+      "expected": "Renders /notifications cleanly",
+      "actual": "hash=#/notifications, textLen=1051, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_ok_field_visits",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /ok-field-visits without bounce or blank screen",
+      "expected": "Renders /ok-field-visits cleanly",
+      "actual": "hash=#/ok-field-visits, textLen=979, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_customers",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /customers without bounce or blank screen",
+      "expected": "Renders /customers cleanly",
+      "actual": "hash=#/customers, textLen=701, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_database",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /database without bounce or blank screen",
+      "expected": "Renders /database cleanly",
+      "actual": "hash=#/database, textLen=953, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_bank_logins",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /bank-logins without bounce or blank screen",
+      "expected": "Renders /bank-logins cleanly",
+      "actual": "hash=#/bank-logins, textLen=1452, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_performance",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /performance without bounce or blank screen",
+      "expected": "Renders /performance cleanly",
+      "actual": "hash=#/performance, textLen=987, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_attendance",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /attendance without bounce or blank screen",
+      "expected": "Renders /attendance cleanly",
+      "actual": "hash=#/attendance, textLen=1155, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_advance",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /advance without bounce or blank screen",
+      "expected": "Renders /advance cleanly",
+      "actual": "hash=#/advance, textLen=752, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_resignation",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /resignation without bounce or blank screen",
+      "expected": "Renders /resignation cleanly",
+      "actual": "hash=#/resignation, textLen=613, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_users",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /users without bounce or blank screen",
+      "expected": "Renders /users cleanly",
+      "actual": "hash=#/users, textLen=1404, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_statement",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /statement without bounce or blank screen",
+      "expected": "Renders /statement cleanly",
+      "actual": "hash=#/statement, textLen=659, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_OPS-_settings",
+      "suite": "Role Navigation (Ops)",
+      "name": "Render /settings without bounce or blank screen",
+      "expected": "Renders /settings cleanly",
+      "actual": "hash=#/settings, textLen=450, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_SM-_dashboard",
+      "suite": "Role Navigation (Sales Manager)",
+      "name": "Render /dashboard without bounce or blank screen",
+      "expected": "Renders /dashboard cleanly",
+      "actual": "hash=#/dashboard, textLen=1052, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_SM-_notifications",
+      "suite": "Role Navigation (Sales Manager)",
+      "name": "Render /notifications without bounce or blank screen",
+      "expected": "Renders /notifications cleanly",
+      "actual": "hash=#/notifications, textLen=614, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_SM-_daily_activities",
+      "suite": "Role Navigation (Sales Manager)",
+      "name": "Render /daily-activities without bounce or blank screen",
+      "expected": "Renders /daily-activities cleanly",
+      "actual": "hash=#/daily-activities, textLen=627, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_SM-_assigned_leads",
+      "suite": "Role Navigation (Sales Manager)",
+      "name": "Render /assigned-leads without bounce or blank screen",
+      "expected": "Renders /assigned-leads cleanly",
+      "actual": "hash=#/assigned-leads, textLen=594, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_SM-_bank_logins",
+      "suite": "Role Navigation (Sales Manager)",
+      "name": "Render /bank-logins without bounce or blank screen",
+      "expected": "Renders /bank-logins cleanly",
+      "actual": "hash=#/bank-logins, textLen=1025, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_SM-_attendance",
+      "suite": "Role Navigation (Sales Manager)",
+      "name": "Render /attendance without bounce or blank screen",
+      "expected": "Renders /attendance cleanly",
+      "actual": "hash=#/attendance, textLen=1159, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_SM-_advance",
+      "suite": "Role Navigation (Sales Manager)",
+      "name": "Render /advance without bounce or blank screen",
+      "expected": "Renders /advance cleanly",
+      "actual": "hash=#/advance, textLen=763, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_SM-_resignation",
+      "suite": "Role Navigation (Sales Manager)",
+      "name": "Render /resignation without bounce or blank screen",
+      "expected": "Renders /resignation cleanly",
+      "actual": "hash=#/resignation, textLen=635, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_SM-_statement",
+      "suite": "Role Navigation (Sales Manager)",
+      "name": "Render /statement without bounce or blank screen",
+      "expected": "Renders /statement cleanly",
+      "actual": "hash=#/statement, textLen=636, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_SM-_settings",
+      "suite": "Role Navigation (Sales Manager)",
+      "name": "Render /settings without bounce or blank screen",
+      "expected": "Renders /settings cleanly",
+      "actual": "hash=#/settings, textLen=440, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_RM1-_dashboard",
+      "suite": "Role Navigation (RM)",
+      "name": "Render /dashboard without bounce or blank screen",
+      "expected": "Renders /dashboard cleanly",
+      "actual": "hash=#/dashboard, textLen=1470, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_RM1-_notifications",
+      "suite": "Role Navigation (RM)",
+      "name": "Render /notifications without bounce or blank screen",
+      "expected": "Renders /notifications cleanly",
+      "actual": "hash=#/notifications, textLen=1228, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_RM1-_telecalling",
+      "suite": "Role Navigation (RM)",
+      "name": "Render /telecalling without bounce or blank screen",
+      "expected": "Renders /telecalling cleanly",
+      "actual": "hash=#/telecalling, textLen=1283, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_RM1-_assigned_leads",
+      "suite": "Role Navigation (RM)",
+      "name": "Render /assigned-leads without bounce or blank screen",
+      "expected": "Renders /assigned-leads cleanly",
+      "actual": "hash=#/assigned-leads, textLen=1073, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_RM1-_bank_logins",
+      "suite": "Role Navigation (RM)",
+      "name": "Render /bank-logins without bounce or blank screen",
+      "expected": "Renders /bank-logins cleanly",
+      "actual": "hash=#/bank-logins, textLen=1758, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_RM1-_attendance",
+      "suite": "Role Navigation (RM)",
+      "name": "Render /attendance without bounce or blank screen",
+      "expected": "Renders /attendance cleanly",
+      "actual": "hash=#/attendance, textLen=1731, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_RM1-_advance",
+      "suite": "Role Navigation (RM)",
+      "name": "Render /advance without bounce or blank screen",
+      "expected": "Renders /advance cleanly",
+      "actual": "hash=#/advance, textLen=1242, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_RM1-_resignation",
+      "suite": "Role Navigation (RM)",
+      "name": "Render /resignation without bounce or blank screen",
+      "expected": "Renders /resignation cleanly",
+      "actual": "hash=#/resignation, textLen=1114, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_RM1-_statement",
+      "suite": "Role Navigation (RM)",
+      "name": "Render /statement without bounce or blank screen",
+      "expected": "Renders /statement cleanly",
+      "actual": "hash=#/statement, textLen=1131, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "NAV-QA_RM1-_settings",
+      "suite": "Role Navigation (RM)",
+      "name": "Render /settings without bounce or blank screen",
+      "expected": "Renders /settings cleanly",
+      "actual": "hash=#/settings, textLen=919, overflow=0px",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-BUG-002",
+      "suite": "Settings UI",
+      "name": "SettingsPage displays inline DOB/Address errors & keeps password masked on Edit",
+      "expected": "Password masked & inline error shown",
+      "actual": "pwVisibleOnEdit=false, dobErrShown=true",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-BUG-003",
+      "suite": "Statement Analyzer",
+      "name": "Descending CSV statement computes latest date Closing Balance (50,000 not 10,000)",
+      "expected": "Contains 50,000",
+      "actual": "CLOSING BALANCE ₹50,000.00",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-BUG-004",
+      "suite": "Telecalling UI",
+      "name": "RM logCall in Telecalling completes without 403 error on PUT /api/customers/:id",
+      "expected": "No 403 error",
+      "actual": "rm403Call=false",
+      "status": "PASS"
+    },
+    {
+      "id": "RESP-001",
+      "suite": "Responsive UI",
+      "name": "Dashboard mobile viewport (390x844) zero horizontal overflow",
+      "expected": "overflowPx <= 0",
+      "actual": "overflowPx=0",
+      "status": "PASS"
+    },
+    {
+      "id": "RESP-002",
+      "suite": "Responsive UI",
+      "name": "Dashboard tablet viewport (768x1024) zero horizontal overflow",
+      "expected": "overflowPx <= 0",
+      "actual": "overflowPx=0",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-BUG-005",
+      "suite": "Global Modals",
+      "name": "Ops opening OK & Field Visits / Lifecycle triggers zero 403 errors",
+      "expected": "Zero 403 responses",
+      "actual": "ops403Calls=false",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-BUG-006",
+      "suite": "ActiveCallModal",
+      "name": "ActiveCallModal with prior calls opens without ReferenceError: formatDate is not defined",
+      "expected": "Zero formatDate crash",
+      "actual": "activeCallCrash=false",
+      "status": "PASS"
+    }
+  ],
+  "consoleIssues": [],
+  "networkErrors": [],
+  "perfMetrics": [
+    {
+      "role": "Admin",
+      "route": "/dashboard",
+      "loadMs": 366,
+      "overflowPx": 0
+    },
+    {
+      "role": "Admin",
+      "route": "/notifications",
+      "loadMs": 369,
+      "overflowPx": 0
+    },
+    {
+      "role": "Admin",
+      "route": "/ok-field-visits",
+      "loadMs": 368,
+      "overflowPx": 0
+    },
+    {
+      "role": "Admin",
+      "route": "/customers",
+      "loadMs": 359,
+      "overflowPx": 0
+    },
+    {
+      "role": "Admin",
+      "route": "/database",
+      "loadMs": 395,
+      "overflowPx": 0
+    },
+    {
+      "role": "Admin",
+      "route": "/performance",
+      "loadMs": 384,
+      "overflowPx": 0
+    },
+    {
+      "role": "Admin",
+      "route": "/resignation",
+      "loadMs": 422,
+      "overflowPx": 0
+    },
+    {
+      "role": "Admin",
+      "route": "/advance-requests",
+      "loadMs": 369,
+      "overflowPx": 0
+    },
+    {
+      "role": "Admin",
+      "route": "/approve-leaves",
+      "loadMs": 372,
+      "overflowPx": 0
+    },
+    {
+      "role": "Admin",
+      "route": "/users",
+      "loadMs": 385,
+      "overflowPx": 0
+    },
+    {
+      "role": "Admin",
+      "route": "/statement",
+      "loadMs": 390,
+      "overflowPx": 0
+    },
+    {
+      "role": "Admin",
+      "route": "/settings",
+      "loadMs": 374,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/dashboard",
+      "loadMs": 381,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/notifications",
+      "loadMs": 389,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/telecalling",
+      "loadMs": 388,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/assigned-leads",
+      "loadMs": 386,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/customers",
+      "loadMs": 374,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/database",
+      "loadMs": 386,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/bank-logins",
+      "loadMs": 387,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/daily-activities",
+      "loadMs": 398,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/attendance",
+      "loadMs": 385,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/approve-leaves",
+      "loadMs": 383,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/advance",
+      "loadMs": 385,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/advance-requests",
+      "loadMs": 427,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/resignation",
+      "loadMs": 625,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/users",
+      "loadMs": 386,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/statement",
+      "loadMs": 409,
+      "overflowPx": 0
+    },
+    {
+      "role": "Manager",
+      "route": "/settings",
+      "loadMs": 422,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/dashboard",
+      "loadMs": 362,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/notifications",
+      "loadMs": 422,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/ok-field-visits",
+      "loadMs": 472,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/customers",
+      "loadMs": 382,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/database",
+      "loadMs": 373,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/bank-logins",
+      "loadMs": 399,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/performance",
+      "loadMs": 370,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/attendance",
+      "loadMs": 398,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/advance",
+      "loadMs": 371,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/resignation",
+      "loadMs": 388,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/users",
+      "loadMs": 392,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/statement",
+      "loadMs": 415,
+      "overflowPx": 0
+    },
+    {
+      "role": "Ops",
+      "route": "/settings",
+      "loadMs": 374,
+      "overflowPx": 0
+    },
+    {
+      "role": "Sales Manager",
+      "route": "/dashboard",
+      "loadMs": 370,
+      "overflowPx": 0
+    },
+    {
+      "role": "Sales Manager",
+      "route": "/notifications",
+      "loadMs": 372,
+      "overflowPx": 0
+    },
+    {
+      "role": "Sales Manager",
+      "route": "/daily-activities",
+      "loadMs": 373,
+      "overflowPx": 0
+    },
+    {
+      "role": "Sales Manager",
+      "route": "/assigned-leads",
+      "loadMs": 370,
+      "overflowPx": 0
+    },
+    {
+      "role": "Sales Manager",
+      "route": "/bank-logins",
+      "loadMs": 405,
+      "overflowPx": 0
+    },
+    {
+      "role": "Sales Manager",
+      "route": "/attendance",
+      "loadMs": 371,
+      "overflowPx": 0
+    },
+    {
+      "role": "Sales Manager",
+      "route": "/advance",
+      "loadMs": 384,
+      "overflowPx": 0
+    },
+    {
+      "role": "Sales Manager",
+      "route": "/resignation",
+      "loadMs": 383,
+      "overflowPx": 0
+    },
+    {
+      "role": "Sales Manager",
+      "route": "/statement",
+      "loadMs": 371,
+      "overflowPx": 0
+    },
+    {
+      "role": "Sales Manager",
+      "route": "/settings",
+      "loadMs": 372,
+      "overflowPx": 0
+    },
+    {
+      "role": "RM",
+      "route": "/dashboard",
+      "loadMs": 372,
+      "overflowPx": 0
+    },
+    {
+      "role": "RM",
+      "route": "/notifications",
+      "loadMs": 371,
+      "overflowPx": 0
+    },
+    {
+      "role": "RM",
+      "route": "/telecalling",
+      "loadMs": 387,
+      "overflowPx": 0
+    },
+    {
+      "role": "RM",
+      "route": "/assigned-leads",
+      "loadMs": 361,
+      "overflowPx": 0
+    },
+    {
+      "role": "RM",
+      "route": "/bank-logins",
+      "loadMs": 381,
+      "overflowPx": 0
+    },
+    {
+      "role": "RM",
+      "route": "/attendance",
+      "loadMs": 374,
+      "overflowPx": 0
+    },
+    {
+      "role": "RM",
+      "route": "/advance",
+      "loadMs": 386,
+      "overflowPx": 0
+    },
+    {
+      "role": "RM",
+      "route": "/resignation",
+      "loadMs": 385,
+      "overflowPx": 0
+    },
+    {
+      "role": "RM",
+      "route": "/statement",
+      "loadMs": 385,
+      "overflowPx": 0
+    },
+    {
+      "role": "RM",
+      "route": "/settings",
+      "loadMs": 385,
+      "overflowPx": 0
+    }
+  ]
+}

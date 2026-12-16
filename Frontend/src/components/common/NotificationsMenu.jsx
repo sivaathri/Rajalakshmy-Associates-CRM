@@ -113,18 +113,25 @@ export const NotificationsMenu = () => {
     setActiveFilter('all');
   }, [isOpen]);
 
-  // Close when clicking outside or pressing Escape
+  // Close when clicking outside or pressing Escape (pause outside-close while Clear Confirm modal is open)
   useEffect(() => {
     const handleClickOutside = (e) => {
+      if (showClearConfirmModal) return;
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setIsOpen(false);
       }
     };
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setIsOpen(false);
+      if (e.key === 'Escape') {
+        if (showClearConfirmModal) {
+          setShowClearConfirmModal(false);
+        } else {
+          setIsOpen(false);
+        }
+      }
     };
 
-    if (isOpen) {
+    if (isOpen || showClearConfirmModal) {
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('keydown', handleKeyDown);
     }
@@ -132,7 +139,7 @@ export const NotificationsMenu = () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, showClearConfirmModal]);
 
   const filteredNotifications = useMemo(() => {
     if (activeFilter === 'unread') {

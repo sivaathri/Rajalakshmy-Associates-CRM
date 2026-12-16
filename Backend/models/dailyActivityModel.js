@@ -1,5 +1,5 @@
 const { query } = require('../config/db');
-const { getNextDatabaseId, clean10Digits } = require('../utils/idGenerator');
+const { getNextDatabaseId, clean10Digits, withIdLock } = require('../utils/idGenerator');
 
 const dailyActivityModel = {
   // Query records directly from new_database table
@@ -32,50 +32,43 @@ const dailyActivityModel = {
       }
     }
 
-    const id = await getNextDatabaseId();
-    const now = new Date();
-    const w = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-    const istToday = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
-    const dateStr = act.submissionDate || act.date || istToday;
-    const timeStr = act.submissionTime || act.submittedAt || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    const id = await withIdLock('DB', async () => {
+      const nextId = await getNextDatabaseId();
+      const now = new Date();
+      const w = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+      const istToday = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+      const dateStr = act.submissionDate || act.date || istToday;
+      const timeStr = act.submissionTime || act.submittedAt || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
-    const custType = (act.customerType === 'unknown') ? 'unknown' : 'known';
-    const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
-    const customerName = act.customerName || act.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer');
+      const custType = (act.customerType === 'unknown') ? 'unknown' : 'known';
+      const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
+      const customerName = act.customerName || act.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer');
 
-    await query(
-      `INSERT INTO new_database (
-        id, name, mobile, mobile10, business, customerType, contactType,
-        source, referenceFrom, location,
-        submittedBy, submittedByName, submissionDate, submissionTime
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON DUPLICATE KEY UPDATE
-        name = VALUES(name),
-        mobile10 = COALESCE(VALUES(mobile10), mobile10),
-        business = VALUES(business),
-        customerType = VALUES(customerType),
-        contactType = VALUES(contactType),
-        source = VALUES(source),
-        referenceFrom = VALUES(referenceFrom),
-        location = VALUES(location),
-        updatedAt = CURRENT_TIMESTAMP`,
-      [
-        id,
-        customerName,
-        act.mobile || '',
-        clean10Digits(act.mobile) || null,
-        act.business || null,
-        custType,
-        contactTypeLabel,
-        act.source || 'Activities',
-        act.referenceFrom || null,
-        act.location || act.city || null,
-        act.submittedBy || 'admin',
-        act.submittedByName || 'Admin',
-        dateStr,
-        timeStr
-      ]
-    );
+      await query(
+        `INSERT INTO new_database (
+          id, name, mobile, mobile10, business, customerType, contactType,
+          source, referenceFrom, location,
+          submittedBy, submittedByName, submissionDate, submissionTime
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          nextId,
+          customerName,
+          act.mobile || '',
+          clean10Digits(act.mobile) || null,
+          act.business || null,
+          custType,
+          contactTypeLabel,
+          act.source || 'Activities',
+          act.referenceFrom || null,
+          act.location || act.city || null,
+          act.submittedBy || 'admin',
+          act.submittedByName || 'Admin',
+          dateStr,
+          timeStr
+        ]
+      );
+      return nextId;
+    });
 
     const rows = await query(`
       SELECT *, 

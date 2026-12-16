@@ -17,10 +17,31 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { useCRM } from '../../context/CRMContext';
+import { useAuth } from '../../context/AuthContext';
 import { formatDate, formatMobileNumber } from '../../utils/formatters';
 import { api } from '../../services/api';
 
 const clean10 = (val) => String(val || '').replace(/\D/g, '').slice(-10);
+
+const parseLifecycleTimestamp = (raw) => {
+  if (!raw) return 0;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+  const s = String(raw).trim();
+  const dmMatch = s.match(/^(\d{2})-(\d{2})-(\d{4})(?:[\sT](\d{2}:\d{2}(?::\d{2})?))?/);
+  if (dmMatch) {
+    const timePart = dmMatch[4] || '00:00:00';
+    const ms = Date.parse(`${dmMatch[3]}-${dmMatch[2]}-${dmMatch[1]}T${timePart}`);
+    return Number.isNaN(ms) ? 0 : ms;
+  }
+  const ymdMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[\sT](\d{2}:\d{2}(?::\d{2})?))?/);
+  if (ymdMatch) {
+    const timePart = ymdMatch[4] || '00:00:00';
+    const ms = Date.parse(`${ymdMatch[1]}-${ymdMatch[2]}-${ymdMatch[3]}T${timePart}`);
+    return Number.isNaN(ms) ? 0 : ms;
+  }
+  const ms = Date.parse(s);
+  return Number.isNaN(ms) ? 0 : ms;
+};
 
 const getStageBadge = (stage = '') => {
   const s = stage.toLowerCase();
@@ -81,6 +102,7 @@ const getStageBadge = (stage = '') => {
 };
 
 export const NumberLifecycleModal = ({ target, onClose }) => {
+  const { currentUser } = useAuth();
   const {
     customers = [],
     activities = [],
@@ -104,8 +126,11 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
       return;
     }
     let cancelled = false;
+    const canReadTelecalling = ['admin', 'manager', 'rm'].includes(
+      String(currentUser?.role || '').trim().toLowerCase()
+    );
     Promise.all([
-      api.telecalling.getAllCalls().catch(() => null),
+      canReadTelecalling ? api.telecalling.getAllCalls().catch(() => null) : Promise.resolve(null),
       api.leads.getAll().catch(() => null),
       api.dailyActivities.getAll().catch(() => null),
       api.bankLogins.getAll().catch(() => null)
@@ -119,7 +144,7 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
     return () => {
       cancelled = true;
     };
-  }, [target]);
+  }, [target, currentUser?.role]);
 
   const effectiveCalls = freshCalls ?? calls;
   const effectiveLeads = freshLeads ?? leads;
@@ -272,7 +297,7 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
           id: `fb-login-${bl.id || idx}`,
           date: bl.loginDate || '',
           time: '',
-          timestamp: bl.createdAt || `${bl.loginDate || '1970-01-01'}T00:03:${String(idx).padStart(2, '0')}`,
+          timestamp: `${bl.loginDate || '1970-01-01'}T00:03:${String(idx).padStart(2, '0')}`,
           stage: 'Bank Login',
           action: `Logged In (${bl.bankName})`,
           toStatus: 'In Progress',
@@ -322,8 +347,8 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
     });
 
     const combined = [...recordedEvents, ...fallbackEvents].sort((a, b) => {
-      const tA = new Date(a.timestamp || a.date || 0).getTime();
-      const tB = new Date(b.timestamp || b.date || 0).getTime();
+      const tA = parseLifecycleTimestamp(a.timestamp || a.date);
+      const tB = parseLifecycleTimestamp(b.timestamp || b.date);
       return tA - tB;
     });
 

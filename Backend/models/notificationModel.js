@@ -142,6 +142,7 @@ const notificationModel = {
   async createForRoles(roles = [], payload, { excludeUserIds = [] } = {}) {
     if (!Array.isArray(roles) || roles.length === 0) return [];
     const normalized = roles.map(r => String(r || '').trim().toLowerCase()).filter(Boolean);
+    if (normalized.length === 0) return [];
     const placeholders = normalized.map(() => '?').join(', ');
     const users = await query(
       `SELECT id, role FROM users WHERE LOWER(TRIM(role)) IN (${placeholders}) AND (status IS NULL OR LOWER(status) != 'inactive')`,
@@ -207,7 +208,7 @@ const notificationModel = {
 
   async getForUser(userId, limit = 250) {
     if (!userId) return [];
-    const safeLimit = Math.max(1, Math.min(500, Number(limit) || 250));
+    const safeLimit = Math.max(1, Math.min(500, parseInt(limit, 10) || 250));
     const rows = await query(
       `SELECT * FROM notifications WHERE userId = ? AND (isDismissed IS NULL OR isDismissed = 0) ORDER BY createdAt DESC LIMIT ${safeLimit}`,
       [userId]

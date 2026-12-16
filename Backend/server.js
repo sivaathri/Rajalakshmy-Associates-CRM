@@ -74,13 +74,24 @@ app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 // JWT Authentication & User Session Middleware
 const authMiddleware = require('./middleware/authMiddleware');
 const { requireAuth } = authMiddleware;
-app.use(authMiddleware);
 
+// Route-scoped Authentication & Public Endpoint Exemption
 const PUBLIC_API_EXACT = new Set(['/api/health', '/api/auth/login', '/api/auth/logout']);
 app.use('/api', (req, res, next) => {
-  const pathOnly = (req.originalUrl || req.url || '').split('?')[0];
-  if (PUBLIC_API_EXACT.has(pathOnly)) return next();
-  return requireAuth(req, res, next);
+  const pathOnly = ((req.originalUrl || req.url || '').split('?')[0]).replace(/\/+$/, '') || '/';
+  if (pathOnly === '/api/health' || pathOnly === '/api/auth/login') {
+    return next();
+  }
+  if (pathOnly === '/api/auth/logout') {
+    // Allow logout to clean up active session if Bearer token is valid, without failing on stale tokens
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) return next();
+    return authMiddleware.optionalAuth(req, res, next);
+  }
+  return authMiddleware(req, res, (err) => {
+    if (err) return next(err);
+    return requireAuth(req, res, next);
+  });
 });
 
 // Detailed API Request & Response Logger Middleware
@@ -180,7 +191,9 @@ app.use((err, req, res, next) => {
   if (err.stack) {
     console.error(`\x1b[31mStack Trace:\x1b[0m\n${err.stack}`);
   }
-  const status = err.status || 500;
+  let status = err.status || 500;
+  if (err.code === 'LIMIT_FILE_SIZE') status = 413;
+  else if (err.name === 'MulterError') status = 400;
   const clientMessage = status >= 500 ? 'Internal Server Error' : (err.message || 'Request failed');
   res.status(status).json({ success: false, message: clientMessage });
 });

@@ -62,10 +62,15 @@ export const useServerPagination = (
       });
       if (seq !== requestSeqRef.current) return;
       if (res && res.success && Array.isArray(res.data)) {
+        const total = typeof res.total === 'number' ? res.total : res.data.length;
+        if (res.data.length === 0 && targetPage > 1 && total > 0) {
+          setCurrentPage(Math.max(1, Math.ceil(total / pageSize)));
+          return;
+        }
         const transformer = transformRef.current;
         const nextRows = typeof transformer === 'function' ? transformer(res.data) : res.data;
         setRows(nextRows);
-        setTotalItems(typeof res.total === 'number' ? res.total : nextRows.length);
+        setTotalItems(total);
       }
       if (seq === requestSeqRef.current) {
         setLoading(false);

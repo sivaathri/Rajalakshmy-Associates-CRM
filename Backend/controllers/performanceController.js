@@ -67,8 +67,19 @@ const performanceController = {
       if (String(existing.employeeId) === String(req.user?.id)) {
         return res.status(403).json({ success: false, message: 'You cannot approve or reject your own performance case.' });
       }
-      const { status, actionedBy, approvalDate, remarks } = req.body;
-      const item = await performanceModel.updateStatus(req.params.id, { status, actionedBy, approvalDate, remarks });
+      if (existing.status && existing.status !== 'Pending Approval') {
+        return res.status(400).json({ success: false, message: `Performance case has already been ${existing.status}.` });
+      }
+      const { status, actionedBy, approvalDate, remarks } = req.body || {};
+      if (!['Approved', 'Rejected'].includes(status)) {
+        return res.status(400).json({ success: false, message: 'Status must be Approved or Rejected.' });
+      }
+      const item = await performanceModel.updateStatus(req.params.id, {
+        status,
+        actionedBy: req.user?.name || actionedBy || 'Admin',
+        approvalDate,
+        remarks
+      });
       emitEvent('performance:status_updated', item);
       await notificationModel.deleteByKey(`notif-case-${item.id}`);
       const isAppr = status === 'Approved';

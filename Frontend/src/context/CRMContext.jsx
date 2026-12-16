@@ -620,9 +620,12 @@ export const CRMProvider = ({ children }) => {
           setAdvanceAmounts(res.data);
         }
       } else if (path.startsWith('/users') || path.startsWith('/user-management')) {
+        const canReadTelecalling = ['admin', 'manager', 'rm'].includes(
+          String(currentUser?.role || '').trim().toLowerCase()
+        );
         const [usersRes, callsRes, actRes, loginsRes, attRes, advRes, levRes, regRes] = await Promise.all([
           api.users.getAll().catch(() => null),
-          api.telecalling.getAllCalls().catch(() => null),
+          canReadTelecalling ? api.telecalling.getAllCalls().catch(() => null) : Promise.resolve(null),
           api.dailyActivities.getAll().catch(() => null),
           api.bankLogins.getAll().catch(() => null),
           api.attendance.getAll().catch(() => null),
@@ -1008,7 +1011,7 @@ export const CRMProvider = ({ children }) => {
       });
       socket.on('call:logged', (item) => {
         if (!item) return;
-        setCalls(prev => [item, ...(prev || [])]);
+        setCalls(prev => [item, ...(prev || []).filter(x => x && x.id !== item.id)]);
         const mob10 = getClean10Digits(item.mobile);
         const targetIds = new Set([item.customerId, item.databaseId].filter(Boolean));
         if (targetIds.size > 0 || mob10.length === 10) {
@@ -1033,8 +1036,11 @@ export const CRMProvider = ({ children }) => {
         }
       });
       socket.on('activity:created', (item) => {
-        if (!item) return;
-        setActivities(prev => [item, ...(prev || [])]);
+        if (!item || item.bulkCount !== undefined || !item.id) return;
+        setActivities(prev => [item, ...(prev || []).filter(x => x && x.id !== item.id)]);
+      });
+      socket.on('activities:bulk_created', () => {
+        refreshMenuData('/daily-activities');
       });
       socket.on('attendance:punched', (item) => {
         if (!item || !item.employeeId) return;
@@ -1984,7 +1990,22 @@ export const CRMProvider = ({ children }) => {
       if (callRes && callRes.success && callRes.data) {
         setCalls(prev => [callRes.data, ...prev.filter(x => x.id !== tempCallId && x.id !== callRes.data.id)]);
       }
-      await api.customers.update(customer.id, customerUpdates);
+      const dbCustomerPayload = {
+        callingStatus: customerUpdates.callingStatus,
+        lastCallDate: customerUpdates.lastCallDate,
+        lastActionedBy: customerUpdates.lastActionedBy,
+        lastActionedByName: customerUpdates.lastActionedByName,
+        assignedTo: customerUpdates.assignedTo,
+        assignedName: customerUpdates.assignedName,
+        actionedBy: customerUpdates.actionedBy,
+        actionedByName: customerUpdates.actionedByName,
+        reminderDate: customerUpdates.reminderDate,
+        reminderRemark: customerUpdates.reminderRemark
+      };
+      if (customerUpdates.docCollectionStatus !== undefined) {
+        dbCustomerPayload.docCollectionStatus = customerUpdates.docCollectionStatus;
+      }
+      await api.customers.update(customer.id, dbCustomerPayload);
     } catch (err) {
       console.warn('[CRM Context] Failed to persist telecalling action to MySQL:', err.message);
     }

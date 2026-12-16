@@ -189,9 +189,7 @@ export const AddDatabaseRecordModal = ({
 
     if (!saved) return;
 
-    showToast(`Record added to ${databaseType.toUpperCase()} Database (${customerType})!`, 'success');
-
-    // Reset & close
+    // Reset & close (CRMContext.addCustomer already displays confirmation toast)
     handleClose();
   };
 
@@ -205,7 +203,9 @@ export const AddDatabaseRecordModal = ({
               <Database className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] uppercase tracking-wider font-bold text-gold-300 block">New Database Lead</span>
+              <span className="text-[10px] uppercase tracking-wider font-bold text-gold-300 block">
+                {databaseType === 'old' ? 'Old Database Lead' : 'New Database Lead'}
+              </span>
               <h3 className="text-base font-bold text-white">Add Database Record</h3>
             </div>
           </div>

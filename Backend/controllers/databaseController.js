@@ -1,6 +1,6 @@
 const { query } = require('../config/db');
 const customerModel = require('../models/customerModel');
-const { getNextDatabaseId, clean10Digits } = require('../utils/idGenerator');
+const { getNextDatabaseId, clean10Digits, withIdLock } = require('../utils/idGenerator');
 const { emitEvent } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
@@ -73,17 +73,27 @@ const databaseController = {
     }
   },
 
-  // Get all records from old_database table
+  // Get all records from old_database table (role-scoped for non-privileged roles)
   async getOldDatabase(req, res) {
     try {
+      const user = req.user;
+      const roleLower = String(user?.role || '').toLowerCase().trim();
+      const isGlobal = !user || ['admin', 'ops', 'operations', 'manager'].includes(roleLower);
       const records = await query(`SELECT *, id AS databaseId FROM old_database ORDER BY createdAt DESC`);
-      const normalized = records.map(r => ({
+      let normalized = records.map(r => ({
         ...r,
         databaseId: r.databaseId || r.id,
         databaseType: 'old',
         customerId: (r.isCustomer && String(r.customerId || '').startsWith('RA-CUST-')) ? r.customerId : null,
         isCustomer: Boolean(r.isCustomer) && String(r.customerId || '').startsWith('RA-CUST-')
       }));
+      if (!isGlobal) {
+        normalized = normalized.filter(r => {
+          if (r.assignedTo === user.id || r.submittedBy === user.id || r.actionedBy === user.id) return true;
+          const st = String(r.callingStatus || 'Pending').trim();
+          return !r.assignedTo || st === 'Not Attend' || st === 'No Need';
+        });
+      }
       const filtered = filterDatabaseRows(normalized, req.query || {});
       return res.json(paginateRows(filtered, parsePagination(req)));
     } catch (error) {
@@ -96,53 +106,51 @@ const databaseController = {
   async createNewRecord(req, res) {
     try {
       const data = req.body;
-      const id = await getNextDatabaseId();
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        return res.status(400).json({ success: false, message: 'Invalid request body' });
+      }
       const now = new Date();
-      const dateStr = data.submissionDate || now.toISOString().split('T')[0];
-      const timeStr = data.submissionTime || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+      const istToday = `${istNow.getUTCFullYear()}-${String(istNow.getUTCMonth() + 1).padStart(2, '0')}-${String(istNow.getUTCDate()).padStart(2, '0')}`;
+      const dateStr = data.submissionDate || istToday;
+      const timeStr = data.submissionTime || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
       const custType = (data.customerType === 'unknown') ? 'unknown' : 'known';
       const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
 
-      await query(
-        `INSERT INTO new_database (
-          id, name, mobile, mobile10, business, customerType, contactType,
-          source, referenceFrom, location,
-          submittedBy, submittedByName, submissionDate, submissionTime
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE
-          name = VALUES(name),
-          mobile10 = COALESCE(VALUES(mobile10), mobile10),
-          business = VALUES(business),
-          customerType = VALUES(customerType),
-          contactType = VALUES(contactType),
-          source = VALUES(source),
-          referenceFrom = VALUES(referenceFrom),
-          location = VALUES(location),
-          updatedAt = CURRENT_TIMESTAMP`,
-        [
-          id,
-          data.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer'),
-          data.mobile || '',
-          clean10Digits(data.mobile) || null,
-          data.business || null,
-          custType,
-          contactTypeLabel,
-          data.source || 'Activities',
-          data.referenceFrom || null,
-          data.location || data.city || null,
-          ['admin', 'ops', 'operations', 'manager'].includes(String(req.user?.role || '').toLowerCase()) ? (data.submittedBy || req.user?.id || 'admin') : (req.user?.id || 'admin'),
-          ['admin', 'ops', 'operations', 'manager'].includes(String(req.user?.role || '').toLowerCase()) ? (data.submittedByName || req.user?.name || 'Admin') : (req.user?.name || 'Admin'),
-          dateStr,
-          timeStr
-        ]
-      );
+      const id = await withIdLock('DB', async () => {
+        const nextId = await getNextDatabaseId();
+        await query(
+          `INSERT INTO new_database (
+            id, name, mobile, mobile10, business, customerType, contactType,
+            source, referenceFrom, location,
+            submittedBy, submittedByName, submissionDate, submissionTime
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            nextId,
+            data.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer'),
+            data.mobile || '',
+            clean10Digits(data.mobile) || null,
+            data.business || null,
+            custType,
+            contactTypeLabel,
+            data.source || 'Activities',
+            data.referenceFrom || null,
+            data.location || data.city || null,
+            ['admin', 'ops', 'operations', 'manager'].includes(String(req.user?.role || '').toLowerCase()) ? (data.submittedBy || req.user?.id || 'admin') : (req.user?.id || 'admin'),
+            ['admin', 'ops', 'operations', 'manager'].includes(String(req.user?.role || '').toLowerCase()) ? (data.submittedByName || req.user?.name || 'Admin') : (req.user?.name || 'Admin'),
+            dateStr,
+            timeStr
+          ]
+        );
+        return nextId;
+      });
 
       const rows = await query(`SELECT *, id AS databaseId, NULL AS customerId, FALSE AS isCustomer FROM new_database WHERE id = ?`, [id]);
       emitEvent('database:new_created', rows[0]);
       return res.status(201).json({ success: true, message: 'Saved to New Database', data: rows[0] });
     } catch (error) {
       console.error('[Create New Database Error]', error);
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.statusCode || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -150,69 +158,68 @@ const databaseController = {
   async createOldRecord(req, res) {
     try {
       const data = req.body;
-      const id = await getNextDatabaseId();
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        return res.status(400).json({ success: false, message: 'Invalid request body' });
+      }
       const now = new Date();
-      const dateStr = data.submissionDate || now.toISOString().split('T')[0];
-      const timeStr = data.submissionTime || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+      const istToday = `${istNow.getUTCFullYear()}-${String(istNow.getUTCMonth() + 1).padStart(2, '0')}-${String(istNow.getUTCDate()).padStart(2, '0')}`;
+      const dateStr = data.submissionDate || istToday;
+      const timeStr = data.submissionTime || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
       const custType = (data.customerType === 'unknown') ? 'unknown' : 'known';
       const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
 
-      await query(
-        `INSERT INTO old_database (
-          id, customerId, isCustomer, name, mobile, mobile10, altMobile, dob, panNumber, business,
-          city, state, address, customerType, contactType, databaseType, source, referenceFrom,
-          location, submittedBy, submittedByName, submissionDate, submissionTime, assignedTo,
-          assignedName, callingStatus, lastCallDate, nextCallDate, remarks, reminderRemark,
-          reminderDate, reminderTime
-        ) VALUES (?, NULL, FALSE, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'old', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE
-          name = VALUES(name),
-          mobile10 = COALESCE(VALUES(mobile10), mobile10),
-          business = VALUES(business),
-          customerType = VALUES(customerType),
-          contactType = VALUES(contactType),
-          source = VALUES(source),
-          referenceFrom = VALUES(referenceFrom),
-          updatedAt = CURRENT_TIMESTAMP`,
-        [
-          id,
-          data.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer'),
-          data.mobile || '',
-          clean10Digits(data.mobile) || null,
-          data.altMobile || null,
-          data.dob || null,
-          data.panNumber || null,
-          data.business || 'General Business',
-          data.city || data.location || null,
-          data.state || 'Tamil Nadu',
-          data.address || null,
-          custType,
-          contactTypeLabel,
-          data.source || 'Database',
-          data.referenceFrom || null,
-          data.location || data.city || null,
-          ['admin', 'ops', 'operations', 'manager'].includes(String(req.user?.role || '').toLowerCase()) ? (data.submittedBy || req.user?.id || null) : (req.user?.id || null),
-          ['admin', 'ops', 'operations', 'manager'].includes(String(req.user?.role || '').toLowerCase()) ? (data.submittedByName || req.user?.name || null) : (req.user?.name || null),
-          dateStr,
-          timeStr,
-          data.assignedTo || null,
-          data.assignedName || null,
-          data.callingStatus || 'Pending',
-          data.lastCallDate || null,
-          data.nextCallDate || null,
-          data.remarks || null,
-          data.reminderRemark || null,
-          data.reminderDate || null,
-          data.reminderTime || null
-        ]
-      );
+      const id = await withIdLock('DB', async () => {
+        const nextId = await getNextDatabaseId();
+        await query(
+          `INSERT INTO old_database (
+            id, customerId, isCustomer, name, mobile, mobile10, altMobile, dob, panNumber, business,
+            city, state, address, customerType, contactType, databaseType, source, referenceFrom,
+            location, submittedBy, submittedByName, submissionDate, submissionTime, assignedTo,
+            assignedName, callingStatus, lastCallDate, nextCallDate, remarks, reminderRemark,
+            reminderDate, reminderTime
+          ) VALUES (?, NULL, FALSE, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'old', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            nextId,
+            data.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer'),
+            data.mobile || '',
+            clean10Digits(data.mobile) || null,
+            data.altMobile || null,
+            data.dob || null,
+            data.panNumber || null,
+            data.business || 'General Business',
+            data.city || data.location || null,
+            data.state || 'Tamil Nadu',
+            data.address || null,
+            custType,
+            contactTypeLabel,
+            data.source || 'Database',
+            data.referenceFrom || null,
+            data.location || data.city || null,
+            ['admin', 'ops', 'operations', 'manager'].includes(String(req.user?.role || '').toLowerCase()) ? (data.submittedBy || req.user?.id || null) : (req.user?.id || null),
+            ['admin', 'ops', 'operations', 'manager'].includes(String(req.user?.role || '').toLowerCase()) ? (data.submittedByName || req.user?.name || null) : (req.user?.name || null),
+            dateStr,
+            timeStr,
+            data.assignedTo || null,
+            data.assignedName || null,
+            data.callingStatus || 'Pending',
+            data.lastCallDate || null,
+            data.nextCallDate || null,
+            data.remarks || null,
+            data.reminderRemark || null,
+            data.reminderDate || null,
+            data.reminderTime || null
+          ]
+        );
+        return nextId;
+      });
 
       const rows = await query(`SELECT *, id AS databaseId FROM old_database WHERE id = ?`, [id]);
       emitEvent('database:old_created', rows[0]);
       return res.status(201).json({ success: true, message: 'Saved to Old Database', data: rows[0] });
     } catch (error) {
       console.error('[Create Old Database Error]', error);
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.statusCode || 500).json({ success: false, message: error.message });
     }
   }
 };

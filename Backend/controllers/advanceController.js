@@ -94,7 +94,13 @@ const advanceController = {
       if (existing.employeeId === req.user?.id) {
         return res.status(403).json({ success: false, message: 'You cannot approve or reject your own advance request.' });
       }
-      const { status, actionedBy, actionRemarks, approvalType, approvedAmount } = req.body;
+      if (existing.status && existing.status !== 'Pending Approval') {
+        return res.status(400).json({ success: false, message: `Advance request has already been ${existing.status}.` });
+      }
+      const { status, actionedBy, actionRemarks, approvalType, approvedAmount } = req.body || {};
+      if (!['Approved', 'Rejected'].includes(status)) {
+        return res.status(400).json({ success: false, message: 'Status must be Approved or Rejected.' });
+      }
       if (status === 'Approved' && approvalType === 'Partial') {
         const rawStr = String(approvedAmount ?? '').trim();
         if (!/^\d+(\.\d{1,2})?$/.test(rawStr)) {
@@ -113,7 +119,7 @@ const advanceController = {
       }
       const item = await advanceModel.updateStatus(req.params.id, {
         status,
-        actionedBy,
+        actionedBy: req.user?.name || actionedBy || 'Admin',
         actionRemarks,
         approvalType,
         approvedAmount
@@ -161,13 +167,13 @@ const advanceController = {
       }
       return res.json({ success: true, message: `Advance request marked as ${status}`, data: item });
     } catch (error) {
-      return res.status(400).json({ success: false, message: error.message });
+      return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });
     }
   },
 
   async recordPayout(req, res) {
     try {
-      const { paymentMode, paymentReference, paymentRemarks } = req.body;
+      const { paymentMode, paymentReference, paymentRemarks } = req.body || {};
       if (!String(paymentMode || '').trim()) {
         return res.status(400).json({ success: false, message: 'Payment mode is required' });
       }
@@ -177,6 +183,12 @@ const advanceController = {
       }
       if (req.user?.id && String(existing.employeeId) === String(req.user.id)) {
         return res.status(403).json({ success: false, message: 'You cannot record a payout on your own advance request.' });
+      }
+      if (existing.status !== 'Approved') {
+        return res.status(400).json({ success: false, message: 'Only Approved advance requests can be paid out.' });
+      }
+      if (existing.paymentStatus === 'Paid') {
+        return res.status(400).json({ success: false, message: 'Advance payout has already been recorded.' });
       }
       const paidBy = req.user ? `${req.user.name || 'Ops'} (${req.user.role || 'Ops'})` : (req.body.paidBy || 'Ops');
       const item = await advanceModel.recordPayout(req.params.id, {
@@ -220,7 +232,7 @@ const advanceController = {
 
       return res.json({ success: true, message: `Advance payout recorded via ${item.paymentMode}`, data: item });
     } catch (error) {
-      return res.status(400).json({ success: false, message: error.message });
+      return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });
     }
   },
 

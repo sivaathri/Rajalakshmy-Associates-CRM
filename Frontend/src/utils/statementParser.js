@@ -862,7 +862,10 @@ export const analyzeStatementData = ({ rawLines = [], accountHeader = null, colu
   let statementCreditTotal = null;
   let computedDebitTotal = 0;
   let computedCreditTotal = 0;
+  let firstTxnBalance = null;
   let lastTxnBalance = null;
+  let firstTxnDate = '';
+  let lastTxnDate = '';
   let transactionCount = 0;
 
   structuredRows.forEach(r => {
@@ -935,8 +938,17 @@ export const analyzeStatementData = ({ rawLines = [], accountHeader = null, colu
           computedDebitTotal += Math.abs(amtVal);
         }
       }
+      if (r.date) {
+        const isoD = /^\d{2}-\d{2}-\d{4}/.test(String(r.date))
+          ? `${String(r.date).slice(6, 10)}-${String(r.date).slice(3, 5)}-${String(r.date).slice(0, 2)}`
+          : String(r.date).slice(0, 10);
+        if (!firstTxnDate) firstTxnDate = isoD;
+        lastTxnDate = isoD;
+      }
       if (balanceColIdx >= 0 && isMoneyLikeCell(r.cells[balanceColIdx] || '')) {
-        lastTxnBalance = parseBalanceAmount(r.cells[balanceColIdx]);
+        const bVal = parseBalanceAmount(r.cells[balanceColIdx]);
+        if (firstTxnBalance === null) firstTxnBalance = bVal;
+        lastTxnBalance = bVal;
       }
     }
   });
@@ -1051,8 +1063,9 @@ export const analyzeStatementData = ({ rawLines = [], accountHeader = null, colu
     });
   }
 
-  if (closingBalance === null && lastTxnBalance !== null) {
-    closingBalance = lastTxnBalance;
+  const isDescStatement = Boolean(firstTxnDate && lastTxnDate && firstTxnDate > lastTxnDate);
+  if (closingBalance === null) {
+    closingBalance = isDescStatement ? (firstTxnBalance ?? lastTxnBalance) : (lastTxnBalance ?? firstTxnBalance);
   }
 
   const hasAmtCols = debitColIdx >= 0 || creditColIdx >= 0 || amountColIdx >= 0;

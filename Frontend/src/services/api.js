@@ -36,7 +36,7 @@ async function request(endpoint, options = {}) {
     const res = await fetch(url, { ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (res.status === 401 && !endpoint.startsWith('/auth/login')) {
+      if (res.status === 401 && !endpoint.startsWith('/auth/login') && !endpoint.startsWith('/auth/logout')) {
         const reason = data.message || 'Session expired. Please log in again.';
         try {
           sessionStorage.removeItem('rajalakshmy_token');

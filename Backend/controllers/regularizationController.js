@@ -116,9 +116,16 @@ const regularizationController = {
       if (String(existing.employeeId) === String(req.user?.id)) {
         return res.status(403).json({ success: false, message: 'You cannot approve or reject your own regularization request.' });
       }
-      const { status, actionedBy, actionRemarks } = req.body;
+      if (existing.status && existing.status !== 'Pending Approval') {
+        return res.status(400).json({ success: false, message: `Regularization request has already been ${existing.status}.` });
+      }
+      const { status, actionedBy, actionRemarks } = req.body || {};
+      if (!['Approved', 'Rejected'].includes(status)) {
+        return res.status(400).json({ success: false, message: 'Status must be Approved or Rejected.' });
+      }
+      const resolvedActor = req.user?.name || actionedBy || 'Admin';
       const cleanRemarks = actionRemarks ? String(actionRemarks).trim() : '';
-      const item = await regularizationModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks: cleanRemarks || null });
+      const item = await regularizationModel.updateStatus(req.params.id, { status, actionedBy: resolvedActor, actionRemarks: cleanRemarks || null });
       emitEvent('regularization:status_updated', item);
       await notificationModel.deleteByKey(`notif-reg-${item.id}`);
       if (status === 'Approved') {

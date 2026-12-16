@@ -197,15 +197,12 @@ export const SettingsPage = () => {
 
   const handleStartEdit = async () => {
     setIsEditing(true);
-    setShowPassword(true);
+    setShowPassword(false);
     if (currentUser?.id) {
       try {
-        const res = await api.users.getById(currentUser.id);
-        if (res?.success && res?.data?.password !== undefined) {
-          setProfileForm(prev => ({ ...prev, password: res.data.password || '' }));
-        }
+        await api.users.getById(currentUser.id);
       } catch {
-        // Keep current form password if fetch fails
+        // Keep current form state if fetch fails
       }
     }
   };
@@ -392,12 +389,20 @@ export const SettingsPage = () => {
               readOnly={!isEditing}
               disabled={!isEditing}
               value={profileForm.dob}
-              onChange={(e) => setProfileForm(prev => ({ ...prev, dob: e.target.value }))}
+              onChange={(e) => {
+                clearFieldError('dob');
+                setProfileForm(prev => ({ ...prev, dob: e.target.value }));
+              }}
               className={`w-full text-xs rounded-xl border py-2.5 px-3 focus:outline-none text-slate-900 transition ${isEditing
-                  ? 'border-slate-300 bg-white focus:border-burgundy-800'
+                  ? formErrors.dob
+                    ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                    : 'border-slate-300 bg-white focus:border-burgundy-800'
                   : 'border-slate-200 bg-slate-50/90 text-slate-700 cursor-default'
                 }`}
             />
+            {isEditing && formErrors.dob && (
+              <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.dob}</p>
+            )}
           </div>
 
           <div>
@@ -478,12 +483,20 @@ export const SettingsPage = () => {
               disabled={!isEditing}
               placeholder={isEditing ? 'Enter residential or branch address' : 'Not set'}
               value={profileForm.address}
-              onChange={(e) => setProfileForm(prev => ({ ...prev, address: e.target.value }))}
+              onChange={(e) => {
+                clearFieldError('address');
+                setProfileForm(prev => ({ ...prev, address: e.target.value }));
+              }}
               className={`w-full text-xs rounded-xl border p-3 focus:outline-none text-slate-900 transition ${isEditing
-                  ? 'border-slate-300 bg-white focus:border-burgundy-800'
+                  ? formErrors.address
+                    ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:border-rose-500'
+                    : 'border-slate-300 bg-white focus:border-burgundy-800'
                   : 'border-slate-200 bg-slate-50/90 text-slate-700 cursor-default'
                 }`}
             />
+            {isEditing && formErrors.address && (
+              <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.address}</p>
+            )}
           </div>
         </div>
 

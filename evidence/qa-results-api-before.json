@@ -1,0 +1,368 @@
+{
+  "timestamp": "2026-12-16T06:23:36.131Z",
+  "total": 36,
+  "passed": 20,
+  "failed": 16,
+  "results": [
+    {
+      "id": "API-001",
+      "suite": "Health & Auth",
+      "name": "GET /api/health",
+      "expected": "200 OK",
+      "actual": "200 OK",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 7
+    },
+    {
+      "id": "API-002",
+      "suite": "Health & Auth",
+      "name": "GET /api/customers without token",
+      "expected": "401 Unauthorized",
+      "actual": "401",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 17
+    },
+    {
+      "id": "API-003",
+      "suite": "Auth Policy",
+      "name": "Reject login with Email address",
+      "expected": "400/401 rejected",
+      "actual": "400 Only Employee ID and password are allowed to log in.",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 42
+    },
+    {
+      "id": "API-004",
+      "suite": "Auth Policy",
+      "name": "Reject login with Display Name/Username",
+      "expected": "400/401 rejected",
+      "actual": "400 Only Employee ID and password are allowed to log in.",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 5
+    },
+    {
+      "id": "API-005",
+      "suite": "Auth Policy",
+      "name": "Reject wrong password",
+      "expected": "401",
+      "actual": "401",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 443
+    },
+    {
+      "id": "API-006",
+      "suite": "Auth Policy",
+      "name": "Reject Inactive employee login",
+      "expected": "403",
+      "actual": "403",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 122
+    },
+    {
+      "id": "API-LOGIN-QA_ADMIN",
+      "suite": "Auth Policy",
+      "name": "Login valid Employee ID QA_ADMIN",
+      "expected": "200 + JWT",
+      "actual": "200 token=true",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 259
+    },
+    {
+      "id": "API-LOGIN-QA_MANAGER",
+      "suite": "Auth Policy",
+      "name": "Login valid Employee ID QA_MANAGER",
+      "expected": "200 + JWT",
+      "actual": "200 token=true",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 136
+    },
+    {
+      "id": "API-LOGIN-QA_OPS",
+      "suite": "Auth Policy",
+      "name": "Login valid Employee ID QA_OPS",
+      "expected": "200 + JWT",
+      "actual": "200 token=true",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 114
+    },
+    {
+      "id": "API-LOGIN-QA_SM",
+      "suite": "Auth Policy",
+      "name": "Login valid Employee ID QA_SM",
+      "expected": "200 + JWT",
+      "actual": "200 token=true",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 105
+    },
+    {
+      "id": "API-LOGIN-QA_RM1",
+      "suite": "Auth Policy",
+      "name": "Login valid Employee ID QA_RM1",
+      "expected": "200 + JWT",
+      "actual": "200 token=true",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 120
+    },
+    {
+      "id": "API-LOGIN-QA_RM2",
+      "suite": "Auth Policy",
+      "name": "Login valid Employee ID QA_RM2",
+      "expected": "200 + JWT",
+      "actual": "200 token=true",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 125
+    },
+    {
+      "id": "SEC-001",
+      "suite": "Session Security",
+      "name": "Superseded JWT rejected immediately after new login",
+      "expected": "401",
+      "actual": "401",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 5
+    },
+    {
+      "id": "SEC-002",
+      "suite": "Session Security",
+      "name": "Deleted user JWT rejected on subsequent requests",
+      "expected": "401/403 rejected",
+      "actual": "404 (create=201)",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: Deleted user JWT accepted because authMiddleware skips empty user lookup",
+      "durationMs": 10
+    },
+    {
+      "id": "SEC-003",
+      "suite": "Auth Middleware",
+      "name": "POST /api/auth/login succeeds even if client sends stale Bearer token",
+      "expected": "200 OK",
+      "actual": "401 Logged out: Your account was signed in from another browser or device.",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: Global authMiddleware runs before PUBLIC_API_EXACT",
+      "durationMs": 15
+    },
+    {
+      "id": "SEC-004",
+      "suite": "Upload & XSS Security",
+      "name": "Reject SVG active-content avatar upload",
+      "expected": "400/415 rejected",
+      "actual": "upload=200, crossUserFetch=200 CT=image/svg+xml",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: SVG with <script> accepted and served inline with image/svg+xml to other users",
+      "durationMs": 20
+    },
+    {
+      "id": "SEC-005",
+      "suite": "Upload & XSS Security",
+      "name": "Reject spoofed PDF whose bytes do not start with %PDF-",
+      "expected": "400/415 rejected",
+      "actual": "201 Document saved successfully",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: uploadValidation falls back to declared mimeType when magicMime is null",
+      "durationMs": 25
+    },
+    {
+      "id": "RBAC-001",
+      "suite": "RBAC & IDOR",
+      "name": "Old Database GET filters/blocks appropriately for RM",
+      "expected": "Scoped or Restricted",
+      "actual": "200, rows=2",
+      "status": "PASS",
+      "details": "Returned 2 unscoped rows (note RM has no sidebar access to /database)",
+      "durationMs": 23
+    },
+    {
+      "id": "RBAC-002",
+      "suite": "RBAC & IDOR",
+      "name": "UI vs Backend parity: Ops performance approval permission",
+      "expected": "Consistent UI & Backend policy (Ops either blocked on UI or allowed on backend)",
+      "actual": "POST=201, PUT status=403",
+      "status": "FAIL",
+      "details": "CONFIRMED MISMATCH: PerformancePage allows Ops in UI, backend performanceRoutes denies Ops (403)",
+      "durationMs": 4
+    },
+    {
+      "id": "RBAC-003",
+      "suite": "RBAC & IDOR",
+      "name": "Manager self-approval blocked on Performance Case",
+      "expected": "403 Forbidden",
+      "actual": "403",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 5
+    },
+    {
+      "id": "RBAC-004",
+      "suite": "RBAC & IDOR",
+      "name": "Block RM2 from adding service onto RM1-owned customer QA-CUST-1",
+      "expected": "403 Forbidden",
+      "actual": "201",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: customerController.addService lacks canAccessCustomerRecord check & allows createdBy spoofing",
+      "durationMs": 13
+    },
+    {
+      "id": "API-BUG-001",
+      "suite": "Workflow Integrity",
+      "name": "RM logCall customer update (actionedBy/callingStatus) permitted on own call",
+      "expected": "200 OK",
+      "actual": "403 Forbidden: only Admin, Manager, or Ops roles can edit customer profile details.",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: CRMContext.logCall sends actionedBy/status which fails RM telecallingAllowed check with 403",
+      "durationMs": 13
+    },
+    {
+      "id": "SEC-006",
+      "suite": "Actor Spoofing",
+      "name": "BankLogin create ignores client-supplied createdBy/submittedBy",
+      "expected": "createdBy === QA_RM1",
+      "actual": "status=201, createdBy=QA_ADMIN",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: bankLoginController.create allows createdBy/submittedBy spoofing",
+      "durationMs": 75
+    },
+    {
+      "id": "API-BUG-002",
+      "suite": "Validation & SQL",
+      "name": "GET /api/notifications?limit=5.5 sanitizes float LIMIT cleanly",
+      "expected": "200 OK",
+      "actual": "200 ",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 50
+    },
+    {
+      "id": "API-BUG-003",
+      "suite": "Pagination",
+      "name": "Out-of-bounds ?page=999 returns empty data array",
+      "expected": "data.length === 0",
+      "actual": "data.length=6, page=1",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: paginateRows clamps page=999 to lastPage instead of returning empty array",
+      "durationMs": 22
+    },
+    {
+      "id": "API-BUG-004",
+      "suite": "HTTP Status & Error Handling",
+      "name": "Duplicate mobile on POST /api/daily-activities returns 409 Conflict",
+      "expected": "409 Conflict",
+      "actual": "500 Internal Server Error",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: dailyActivityController.create ignores err.statusCode=409 and returns 500",
+      "durationMs": 21
+    },
+    {
+      "id": "SEC-007",
+      "suite": "SQL Injection",
+      "name": "Search query parameterized safely against SQL injection",
+      "expected": "200 OK empty/normal match",
+      "actual": "200 rows=0",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 21
+    },
+    {
+      "id": "SEC-008",
+      "suite": "CORS Policy",
+      "name": "CORS header check for Origin: null",
+      "expected": "Documented behavior (should not allow Origin: null with credentials in prod)",
+      "actual": "ACAO=null",
+      "status": "PASS",
+      "details": "cors.js allows Origin: null + credentials=true (null)",
+      "durationMs": 2
+    },
+    {
+      "id": "API-BUG-005",
+      "suite": "HTTP Status & Error Handling",
+      "name": "PUT /api/customers/:id on non-existent ID returns 404",
+      "expected": "404 Not Found",
+      "actual": "200",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: Returns 200 OK { data: null } instead of 404",
+      "durationMs": 27
+    },
+    {
+      "id": "SEC-009",
+      "suite": "Business Logic Security",
+      "name": "Prevent employee from forging backdated attendance punch-in",
+      "expected": "400 Rejected (must use today IST / regularization)",
+      "actual": "201",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: POST /api/attendance/punch-in accepts arbitrary past date from client",
+      "durationMs": 19
+    },
+    {
+      "id": "WF-001",
+      "suite": "HR Workflow",
+      "name": "Leave apply (RM) -> approve (Manager)",
+      "expected": "201 then 200 Approved",
+      "actual": "apply=201, approve=200 (Approved)",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 54
+    },
+    {
+      "id": "API-BUG-006",
+      "suite": "State Transitions",
+      "name": "Reject invalid status & re-transitioning already Approved leave",
+      "expected": "400 Rejected",
+      "actual": "200 (HackedStatus)",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: updateStatus accepts arbitrary status strings and overwrites Approved records",
+      "durationMs": 32
+    },
+    {
+      "id": "SOCK-001",
+      "suite": "Socket.io",
+      "name": "Socket connection test to /api namespace (matching Frontend/.env VITE_SOCKET_URL)",
+      "expected": "Connected (if configured properly) / Fails with Invalid namespace (proving .env bug)",
+      "actual": "Failed: Invalid namespace",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: Frontend/.env sets VITE_SOCKET_URL=.../api which causes Invalid namespace against default / backend",
+      "durationMs": 0
+    },
+    {
+      "id": "SOCK-002",
+      "suite": "Socket.io",
+      "name": "Real-time notification:new delivered to Admin within 1s of Bank Login create",
+      "expected": "notification:new received on Admin room",
+      "actual": "Received \"Document Upload Required: QA Socket Client\"",
+      "status": "PASS",
+      "details": "",
+      "durationMs": 0
+    },
+    {
+      "id": "SOCK-003",
+      "suite": "Socket.io Security",
+      "name": "Prevent another socket from releasing RM call:lock by spoofing userId/sessionId",
+      "expected": "spoofAck.ok === false",
+      "actual": "rmAck={\"ok\":true}, spoofLockAfterSpoofRelease={\"ok\":true}",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: socketHandler call:release trusts payload.userId/sessionId allowing lock hijacking",
+      "durationMs": 0
+    },
+    {
+      "id": "CONC-001",
+      "suite": "Concurrency",
+      "name": "Parallel POST /api/database/new creates two distinct non-colliding IDs",
+      "expected": "Distinct IDs & both rows persisted",
+      "actual": "s1=201 id1=DB-2, s2=201 id2=DB-2",
+      "status": "FAIL",
+      "details": "CONFIRMED BUG: Concurrent requests generated colliding ID and ON DUPLICATE KEY UPDATE overwrote first record!",
+      "durationMs": 0
+    }
+  ]
+}

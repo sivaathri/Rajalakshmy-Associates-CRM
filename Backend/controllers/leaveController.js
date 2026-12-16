@@ -134,8 +134,15 @@ const leaveController = {
       if (String(existing.employeeId) === String(req.user?.id)) {
         return res.status(403).json({ success: false, message: 'You cannot approve or reject your own leave request.' });
       }
-      const { status, actionedBy, actionRemarks } = req.body;
-      const leave = await leaveModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
+      if (existing.status && existing.status !== 'Pending Approval') {
+        return res.status(400).json({ success: false, message: `Leave request has already been ${existing.status}.` });
+      }
+      const { status, actionedBy, actionRemarks } = req.body || {};
+      if (!['Approved', 'Rejected'].includes(status)) {
+        return res.status(400).json({ success: false, message: 'Status must be Approved or Rejected.' });
+      }
+      const resolvedActor = req.user?.name || actionedBy || 'Admin';
+      const leave = await leaveModel.updateStatus(req.params.id, { status, actionedBy: resolvedActor, actionRemarks });
       emitEvent('leave:status_updated', leave);
       await notificationModel.deleteByKey(`notif-leave-${leave.id}`);
       const isAppr = status === 'Approved';

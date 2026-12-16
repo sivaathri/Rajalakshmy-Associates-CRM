@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
-import { formatMobileNumber, getISTDateISO } from '../../utils/formatters';
+import { formatMobileNumber, getISTDateISO, formatDate } from '../../utils/formatters';
 import {
   FileText,
   User,
@@ -417,7 +417,7 @@ export const ActiveCallModal = () => {
                 {customerPastCalls.slice(0, 3).map(c => (
                   <div key={c.id} className="flex items-center justify-between text-xs bg-slate-50 p-2 rounded-lg border border-slate-200">
                     <div>
-                      <span className="font-semibold text-slate-800">{formatDate(c.callDate)} ({c.callTime})</span>
+                      <span className="font-semibold text-slate-800">{formatDate(c.callDate)}{c.callTime ? ` (${c.callTime})` : ''}</span>
                       <span className="text-slate-600 ml-2 font-medium">
                         by {c.employeeName || 'User'}{c.employeeId ? ` (${c.employeeId})` : ''}
                       </span>

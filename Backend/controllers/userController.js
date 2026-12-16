@@ -48,9 +48,6 @@ const userController = {
       const user = await userModel.getById(req.params.id);
       if (!user) return res.status(404).json({ success: false, message: 'User not found' });
       const { password, active_session_id: _, ...userSafe } = user;
-      if (req.user?.id && String(req.user.id).toLowerCase() === String(user.id).toLowerCase()) {
-        userSafe.password = password || '';
-      }
       return res.json({ success: true, data: userSafe });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
@@ -64,19 +61,28 @@ const userController = {
         return res.status(404).json({ success: false, message: 'No avatar found for user' });
       }
 
+      const { validateAvatarDataUrl } = require('../utils/uploadValidation');
+
       if (user.avatar_data) {
-        res.setHeader('Content-Type', user.avatar_mimetype || 'image/jpeg');
+        const mime = String(user.avatar_mimetype || 'image/jpeg').toLowerCase();
+        if (mime.includes('svg') || mime.includes('html') || mime.includes('xml')) {
+          return res.status(403).json({ success: false, message: 'Unsupported avatar content type' });
+        }
+        res.setHeader('Content-Type', mime);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
         res.setHeader('Cache-Control', 'public, max-age=86400');
         return res.send(user.avatar_data);
       }
 
       if (typeof user.avatar === 'string' && user.avatar.startsWith('data:image/')) {
-        const match = user.avatar.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
-        if (match) {
-          const buf = Buffer.from(match[2], 'base64');
-          res.setHeader('Content-Type', match[1]);
+        const parsed = validateAvatarDataUrl(user.avatar);
+        if (parsed.ok && parsed.buffer) {
+          res.setHeader('Content-Type', parsed.mimeType);
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
           res.setHeader('Cache-Control', 'public, max-age=86400');
-          return res.send(buf);
+          return res.send(parsed.buffer);
         }
       }
 
@@ -89,21 +95,25 @@ const userController = {
   async uploadAvatar(req, res) {
     try {
       const { id } = req.params;
-      const { avatar } = req.body;
-      let buffer = null;
-      let mimetype = 'image/jpeg';
-      let dataUrl = avatar || '';
+      const { avatar } = req.body || {};
+      const { validateAvatarDataUrl } = require('../utils/uploadValidation');
 
-      if (avatar && typeof avatar === 'string' && avatar.startsWith('data:image/')) {
-        const match = avatar.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
-        if (match) {
-          mimetype = match[1];
-          buffer = Buffer.from(match[2], 'base64');
+      if (avatar === undefined) {
+        return res.status(400).json({ success: false, message: 'avatar payload is required.' });
+      }
+
+      let buffer = null;
+      let mimetype = null;
+      let dataUrl = null;
+
+      if (avatar !== '' && avatar !== null) {
+        const parsed = validateAvatarDataUrl(avatar);
+        if (!parsed.ok) {
+          return res.status(400).json({ success: false, message: parsed.message });
         }
-      } else if (avatar === '' || avatar === null) {
-        buffer = null;
-        mimetype = null;
-        dataUrl = null;
+        buffer = parsed.buffer;
+        mimetype = parsed.mimeType;
+        dataUrl = parsed.dataUrl;
       }
 
       const updatedUser = await userModel.updateAvatar(id, buffer, mimetype, dataUrl);

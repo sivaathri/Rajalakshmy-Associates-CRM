@@ -9,7 +9,7 @@ const resignationController = {
     try {
       const user = req.user;
       let records;
-      if (user && !['Admin', 'Manager'].includes(user.role)) {
+      if (user && !['admin', 'manager'].includes(String(user.role || '').trim().toLowerCase())) {
         records = await resignationModel.getByEmployee(user.id);
       } else {
         records = await resignationModel.getAll();
@@ -85,8 +85,18 @@ const resignationController = {
       if (String(existing.employeeId) === String(req.user?.id)) {
         return res.status(403).json({ success: false, message: 'You cannot approve or reject your own resignation notice.' });
       }
-      const { status, actionedBy, actionRemarks } = req.body;
-      const item = await resignationModel.updateStatus(req.params.id, { status, actionedBy, actionRemarks });
+      if (existing.status && existing.status !== 'Pending Approval') {
+        return res.status(400).json({ success: false, message: `Resignation notice has already been ${existing.status}.` });
+      }
+      const { status, actionedBy, actionRemarks } = req.body || {};
+      if (!['Approved', 'Rejected'].includes(status)) {
+        return res.status(400).json({ success: false, message: 'Status must be Approved or Rejected.' });
+      }
+      const item = await resignationModel.updateStatus(req.params.id, {
+        status,
+        actionedBy: req.user?.name || actionedBy || 'Admin',
+        actionRemarks
+      });
       emitEvent('resignation:status_updated', item);
       await notificationModel.deleteByKey(`notif-res-${item.id}`);
       const isAppr = status === 'Approved';

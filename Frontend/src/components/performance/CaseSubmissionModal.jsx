@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
-import { formatMobileNumber, sanitizeMobileInput, getISTDateISO } from '../../utils/formatters';
+import { formatMobileNumber, sanitizeMobileInput, getISTDateISO, isValidIndianMobile } from '../../utils/formatters';
 import { X, Award, IndianRupee, Calendar, User, Phone, FileText } from 'lucide-react';
 
 export const CaseSubmissionModal = ({ isOpen, onClose }) => {
@@ -12,8 +12,18 @@ export const CaseSubmissionModal = ({ isOpen, onClose }) => {
   const [customerName, setCustomerName] = useState('');
   const [mobile, setMobile] = useState('');
   const [caseAmount, setCaseAmount] = useState('');
-  const [caseDate, setCaseDate] = useState(new Date().toISOString().split('T')[0]);
+  const [caseDate, setCaseDate] = useState(() => getISTDateISO());
   const [details, setDetails] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setCustomerName('');
+      setMobile('');
+      setCaseAmount('');
+      setCaseDate(getISTDateISO());
+      setDetails('');
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -22,7 +32,7 @@ export const CaseSubmissionModal = ({ isOpen, onClose }) => {
     const found = customers.find(c => c.id === custId);
     if (found) {
       setCustomerName(found.name);
-      setMobile(formatMobileNumber(found.mobile));
+      setMobile(sanitizeMobileInput(found.mobile));
     }
   };
 
@@ -32,9 +42,8 @@ export const CaseSubmissionModal = ({ isOpen, onClose }) => {
       showToast('Please fill all required fields', 'error');
       return;
     }
-    const cleanMob = mobile.replace(/\D/g, '');
-    if (cleanMob.length !== 10) {
-      showToast('Please enter a valid 10-digit mobile number', 'error');
+    if (!isValidIndianMobile(mobile)) {
+      showToast('Please enter a valid 10-digit Indian mobile number (starting with 6-9)', 'error');
       return;
     }
     const amt = Number(caseAmount);

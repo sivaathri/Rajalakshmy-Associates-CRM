@@ -104,6 +104,10 @@ export const FollowUpReminderModal = () => {
     return (customers || []).filter(c => {
       if (c.callingStatus !== 'Reminder') return false;
       if (respondedIds.includes(c.id)) return false;
+      const remDateStr = c.reminderDate ? String(c.reminderDate).slice(0, 10) : '';
+      if (remDateStr && /^\d{4}-\d{2}-\d{2}$/.test(remDateStr) && remDateStr > todayIsoStr) {
+        return false;
+      }
 
       if (currentUser.role === 'RM') {
         return c.assignedTo === currentUser.id || c.actionedBy === currentUser.id;
@@ -120,7 +124,7 @@ export const FollowUpReminderModal = () => {
       }
       return true;
     });
-  }, [customers, currentUser, respondedIds]);
+  }, [customers, currentUser, respondedIds, todayIsoStr]);
 
   // Filter 2-day due Bank Login customer follow-ups for RM & Sales Manager roles
   const myDueBankLogins = useMemo(() => {
@@ -351,7 +355,7 @@ export const FollowUpReminderModal = () => {
     }));
   };
 
-  const handleSaveLoginAction = (login) => {
+  const handleSaveLoginAction = async (login) => {
     const actionType = selectedLoginActions[login.id];
     const form = loginForms[login.id] || {};
     if (!actionType) return;
@@ -361,7 +365,7 @@ export const FollowUpReminderModal = () => {
         showToast("Please enter today's update / bank progress note", 'error');
         return;
       }
-      addLoginUpdate(login.id, form.updateNote.trim());
+      await addLoginUpdate(login.id, form.updateNote.trim());
     } else if (actionType === 'disburse') {
       const cleanAmt = String(form.loanAmount || '').replace(/,/g, '').trim();
       const numericAmt = Number(cleanAmt);
@@ -373,7 +377,7 @@ export const FollowUpReminderModal = () => {
         showToast('Please enter a valid positive Disbursed Amount (numbers only, max 10 digits)', 'error');
         return;
       }
-      disburseLogin(login.id, {
+      await disburseLogin(login.id, {
         bankName: form.bankName.trim(),
         loanAmount: cleanAmt,
         loanType: form.loanType.trim(),
@@ -386,7 +390,7 @@ export const FollowUpReminderModal = () => {
         showToast('Please enter rejection remarks / reason', 'error');
         return;
       }
-      rejectLogin(login.id, {
+      await rejectLogin(login.id, {
         remarks: form.rejectionRemarks.trim()
       });
     }

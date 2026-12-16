@@ -11,35 +11,42 @@ const authMiddleware = async (req, res, next) => {
     token = authHeader.split(' ')[1];
   }
 
-  const secret = getJwtSecret();
-
   if (token) {
     try {
+      const secret = getJwtSecret();
       const decoded = jwt.verify(token, secret);
 
-      // Verify session is still active (invalidated on logout or superseded by a newer login token)
-      if (decoded.jti && decoded.id) {
-        const rows = await query(
-          `SELECT active_session_id, status FROM users WHERE id = ? LIMIT 1`,
-          [decoded.id]
-        ).catch(() => null);
-        if (rows && rows[0]) {
-          if (rows[0].status === 'Inactive') {
-            return res.status(401).json({ success: false, message: 'Account is Inactive. Please contact Admin.' });
-          }
-          if (rows[0].active_session_id && rows[0].active_session_id !== decoded.jti) {
-            return res.status(401).json({
-              success: false,
-              message: 'Logged out: Your account was signed in from another browser or device.'
-            });
-          }
-          if (!rows[0].active_session_id) {
-            return res.status(401).json({ success: false, message: 'Session expired. Please log in again.' });
-          }
-        }
+      // Verify user still exists, is active, and session is still valid (fail closed on missing row or DB error)
+      if (!decoded.jti || !decoded.id) {
+        return res.status(401).json({ success: false, message: 'Invalid session token. Please log in again.' });
+      }
+      const rows = await query(
+        `SELECT id, name, role, active_session_id, status FROM users WHERE id = ? LIMIT 1`,
+        [decoded.id]
+      );
+      if (!rows || !rows[0]) {
+        return res.status(401).json({ success: false, message: 'Account no longer exists or session invalidated.' });
+      }
+      if (rows[0].status === 'Inactive') {
+        return res.status(401).json({ success: false, message: 'Account is Inactive. Please contact Admin.' });
+      }
+      if (rows[0].active_session_id && rows[0].active_session_id !== decoded.jti) {
+        return res.status(401).json({
+          success: false,
+          message: 'Logged out: Your account was signed in from another browser or device.'
+        });
+      }
+      if (!rows[0].active_session_id) {
+        return res.status(401).json({ success: false, message: 'Session expired. Please log in again.' });
       }
 
-      req.user = decoded; // { id, name, role, jti }
+      // Bind live identity & role from DB so role changes/demotions take effect immediately
+      req.user = {
+        ...decoded,
+        id: rows[0].id,
+        name: rows[0].name,
+        role: rows[0].role
+      };
       return next();
     } catch (err) {
       console.warn('[JWT Auth Middleware] Token invalid or expired:', err.message);
@@ -48,6 +55,20 @@ const authMiddleware = async (req, res, next) => {
   }
 
   req.user = null;
+  return next();
+};
+
+authMiddleware.optionalAuth = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    try {
+      const token = authHeader.split(' ')[1];
+      const decoded = jwt.verify(token, getJwtSecret());
+      req.user = decoded;
+    } catch {
+      req.user = null;
+    }
+  }
   return next();
 };
 

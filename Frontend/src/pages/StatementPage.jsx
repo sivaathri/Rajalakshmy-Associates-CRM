@@ -330,11 +330,15 @@ export const StatementPage = () => {
         return /\b\d[\d,]*(?:\.\d+)?\s*dr\.?$/i.test(String(raw || '').trim()) && val > 0 ? -val : val;
       };
 
-      const datedTxnRows = (extracted.tableRows || []).filter(r => !r.isBalanceBanner && !r.isFullWidthRow && r.date);
+      const toCmpDate = (d) => {
+        const s = String(d || '').trim().slice(0, 10);
+        return /^\d{2}-\d{2}-\d{4}$/.test(s) ? `${s.slice(6, 10)}-${s.slice(3, 5)}-${s.slice(0, 2)}` : s;
+      };
+      const datedTxnRows = (activeStatement.tableRows || []).filter(r => !r.isBalanceBanner && !r.isFullWidthRow && r.date);
       let isDescending = false;
       if (datedTxnRows.length >= 2) {
-        const firstDate = String(datedTxnRows[0].date).slice(0, 10);
-        const lastDate = String(datedTxnRows[datedTxnRows.length - 1].date).slice(0, 10);
+        const firstDate = toCmpDate(datedTxnRows[0].date);
+        const lastDate = toCmpDate(datedTxnRows[datedTxnRows.length - 1].date);
         if (firstDate > lastDate) {
           isDescending = true;
         }

@@ -785,11 +785,18 @@ const customerModel = {
     ];
     const updates = [];
     const values = [];
+    const oldUpdates = [];
+    const oldValues = [];
 
     for (const key of Object.keys(normalizedFields)) {
       if (allowed.includes(key)) {
         updates.push(`${key} = ?`);
         values.push(normalizedFields[key]);
+        // old_database has no databaseId column
+        if (key !== 'databaseId') {
+          oldUpdates.push(`${key} = ?`);
+          oldValues.push(normalizedFields[key]);
+        }
       }
     }
 
@@ -799,10 +806,12 @@ const customerModel = {
         [...values, id, id, id]
       ).catch(() => {});
 
-      await query(
-        `UPDATE old_database SET ${updates.join(', ')} WHERE id = ? OR customerId = ?`,
-        [...values, id, id]
-      ).catch(() => {});
+      if (oldUpdates.length > 0) {
+        await query(
+          `UPDATE old_database SET ${oldUpdates.join(', ')} WHERE id = ? OR customerId = ?`,
+          [...oldValues, id, id]
+        ).catch(() => {});
+      }
     }
 
     const newDbFields = { ...normalizedFields };
@@ -972,7 +981,10 @@ const customerModel = {
       );
     }
 
-    const rows = await query(`SELECT * FROM customer_services WHERE id = ?`, [serviceId]);
+    const rows = await query(
+      `SELECT * FROM customer_services WHERE id = ? AND (customerId = ? OR databaseId = ?)`,
+      [serviceId, customerId, customerId]
+    );
     return rows[0] || null;
   },
 

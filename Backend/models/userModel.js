@@ -66,16 +66,19 @@ const userModel = {
   },
 
   async create(user) {
+    const { validateAvatarDataUrl } = require('../utils/uploadValidation');
     let avatarBuffer = null;
     let avatarMime = 'image/jpeg';
-    let avatarDataUrl = user.avatar || null;
+    let avatarDataUrl = null;
 
-    if (avatarDataUrl && typeof avatarDataUrl === 'string' && avatarDataUrl.startsWith('data:image/')) {
-      const match = avatarDataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
-      if (match) {
-        avatarMime = match[1];
-        avatarBuffer = Buffer.from(match[2], 'base64');
+    if (user.avatar) {
+      const parsed = validateAvatarDataUrl(user.avatar);
+      if (!parsed.ok) {
+        throw new Error(parsed.message);
       }
+      avatarMime = parsed.mimeType;
+      avatarBuffer = parsed.buffer;
+      avatarDataUrl = parsed.dataUrl;
     }
 
     const hashedPassword = await hashPassword(user.password);
@@ -137,27 +140,24 @@ const userModel = {
 
     // Handle avatar image update into MySQL binary BLOB & data URL
     if (fields.avatar !== undefined) {
+      const { validateAvatarDataUrl } = require('../utils/uploadValidation');
       const avatarVal = fields.avatar;
-      if (typeof avatarVal === 'string' && avatarVal.startsWith('data:image/')) {
-        const match = avatarVal.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
-        if (match) {
-          const mime = match[1];
-          const buffer = Buffer.from(match[2], 'base64');
-          updates.push('avatar = ?');
-          values.push(avatarVal);
-          updates.push('avatar_data = ?');
-          values.push(buffer);
-          updates.push('avatar_mimetype = ?');
-          values.push(mime);
-        } else {
-          updates.push('avatar = ?');
-          values.push(avatarVal);
-        }
-      } else if (!avatarVal) {
+      if (!avatarVal) {
         // Clearing avatar
         updates.push('avatar = NULL');
         updates.push('avatar_data = NULL');
         updates.push('avatar_mimetype = NULL');
+      } else {
+        const parsed = validateAvatarDataUrl(avatarVal);
+        if (!parsed.ok) {
+          throw new Error(parsed.message);
+        }
+        updates.push('avatar = ?');
+        values.push(parsed.dataUrl);
+        updates.push('avatar_data = ?');
+        values.push(parsed.buffer);
+        updates.push('avatar_mimetype = ?');
+        values.push(parsed.mimeType);
       }
     }
 

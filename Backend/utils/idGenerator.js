@@ -1,5 +1,20 @@
 const { query } = require('../config/db');
 
+const idQueues = new Map();
+
+function withIdLock(key, fn) {
+  const k = String(key || 'default');
+  const prev = idQueues.get(k) || Promise.resolve();
+  const next = prev.catch(() => {}).then(() => fn());
+  idQueues.set(k, next);
+  next.finally(() => {
+    if (idQueues.get(k) === next) {
+      idQueues.delete(k);
+    }
+  });
+  return next;
+}
+
 /**
  * Generates sequential IDs starting from 1 (e.g., CALL-1, DB-1, RA-CUST-1, LOGIN-1)
  * using numeric CAST so IDs scale cleanly past 1,00,000+ records without collisions.
@@ -58,6 +73,7 @@ function clean10Digits(val) {
 }
 
 module.exports = {
+  withIdLock,
   getNextSequentialId,
   getNextDatabaseId,
   getNextCustomerId,

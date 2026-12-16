@@ -50,7 +50,7 @@ const dailyActivityController = {
 
       return res.json(paginateRows(activities, parsePagination(req)));
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -65,7 +65,7 @@ const dailyActivityController = {
       emitEvent('activity:created', activity);
       return res.status(201).json({ success: true, message: 'Daily activity submitted successfully', data: activity });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -79,7 +79,7 @@ const dailyActivityController = {
         submittedBy: req.user?.id || 'admin',
         submittedByName: req.user?.name || 'Admin'
       });
-      emitEvent('activity:created', { bulkCount: inserted.length });
+      emitEvent('activities:bulk_created', { bulkCount: inserted.length });
       return res.status(201).json({
         success: true,
         message: `Saved ${inserted.length} records to New Database`,
@@ -87,7 +87,7 @@ const dailyActivityController = {
         insertedCount: inserted.length
       });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -97,7 +97,7 @@ const dailyActivityController = {
       const duplicateMobiles = await dailyActivityModel.findExistingMobiles(mobiles);
       return res.json({ success: true, duplicateMobiles });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });
     }
   }
 };

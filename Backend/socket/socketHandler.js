@@ -59,22 +59,29 @@ const initSocket = (httpServer) => {
       }
 
       const decoded = jwt.verify(token, getJwtSecret());
-      if (decoded.jti && decoded.id) {
-        const rows = await query(
-          `SELECT active_session_id, status FROM users WHERE id = ? LIMIT 1`,
-          [decoded.id]
-        ).catch(() => null);
-        if (rows && rows[0]) {
-          if (rows[0].status === 'Inactive') {
-            return next(new Error('Unauthorized: account is inactive'));
-          }
-          if (!rows[0].active_session_id || rows[0].active_session_id !== decoded.jti) {
-            return next(new Error('Unauthorized: session expired or superseded'));
-          }
-        }
+      if (!decoded.jti || !decoded.id) {
+        return next(new Error('Unauthorized: invalid session token'));
+      }
+      const rows = await query(
+        `SELECT id, name, role, active_session_id, status FROM users WHERE id = ? LIMIT 1`,
+        [decoded.id]
+      );
+      if (!rows || !rows[0]) {
+        return next(new Error('Unauthorized: account no longer exists'));
+      }
+      if (rows[0].status === 'Inactive') {
+        return next(new Error('Unauthorized: account is inactive'));
+      }
+      if (!rows[0].active_session_id || rows[0].active_session_id !== decoded.jti) {
+        return next(new Error('Unauthorized: session expired or superseded'));
       }
 
-      socket.user = decoded;
+      socket.user = {
+        ...decoded,
+        id: rows[0].id,
+        name: rows[0].name,
+        role: rows[0].role
+      };
       return next();
     } catch (err) {
       return next(new Error('Unauthorized: invalid or expired token'));
@@ -129,9 +136,11 @@ const initSocket = (httpServer) => {
     });
 
     socket.on('call:lock', (payload = {}, ack) => {
-      const { customerId, userId, userName, sessionId } = payload;
+      const { customerId, sessionId } = payload || {};
+      const userId = socket.user?.id;
+      const userName = socket.user?.name || userId || 'RM';
       if (!customerId || !userId) {
-        if (typeof ack === 'function') ack({ ok: true });
+        if (typeof ack === 'function') ack({ ok: false, message: 'customerId is required' });
         return;
       }
 
@@ -145,9 +154,9 @@ const initSocket = (httpServer) => {
         return;
       }
 
-      // Release any previous lock held by this socket/session before locking the new contact
+      // Release any previous lock held by this socket before locking the new contact
       for (const [custId, lock] of activeCallLocks.entries()) {
-        if (custId !== customerId && (lock.socketId === socket.id || (sessionId && lock.sessionId === sessionId))) {
+        if (custId !== customerId && (lock.socketId === socket.id || (lock.userId === userId && sessionId && lock.sessionId === sessionId))) {
           activeCallLocks.delete(custId);
         }
       }
@@ -155,7 +164,7 @@ const initSocket = (httpServer) => {
       activeCallLocks.set(customerId, {
         customerId,
         userId,
-        userName: userName || 'RM',
+        userName,
         sessionId: sessionId || socket.id,
         socketId: socket.id,
         lockedAt: Date.now()
@@ -166,27 +175,29 @@ const initSocket = (httpServer) => {
     });
 
     socket.on('call:heartbeat', (payload = {}) => {
-      const { customerId, userId, sessionId } = payload;
+      const { customerId } = payload || {};
+      const userId = socket.user?.id;
       const lock = customerId ? activeCallLocks.get(customerId) : null;
-      if (lock && (lock.socketId === socket.id || lock.userId === userId || (sessionId && lock.sessionId === sessionId))) {
+      if (lock && (lock.socketId === socket.id || (userId && lock.userId === userId))) {
         lock.lockedAt = Date.now();
         lock.socketId = socket.id;
       }
     });
 
     socket.on('call:release', (payload = {}) => {
-      const { customerId, userId, sessionId } = payload || {};
+      const { customerId } = payload || {};
+      const userId = socket.user?.id;
       let changed = pruneExpiredCallLocks();
 
       if (customerId) {
         const lock = activeCallLocks.get(customerId);
-        if (lock && (lock.socketId === socket.id || (sessionId && lock.sessionId === sessionId) || (userId && lock.userId === userId))) {
+        if (lock && (lock.socketId === socket.id || (userId && lock.userId === userId))) {
           activeCallLocks.delete(customerId);
           changed = true;
         }
       } else {
         for (const [custId, lock] of activeCallLocks.entries()) {
-          if (lock.socketId === socket.id || (sessionId && lock.sessionId === sessionId) || (userId && lock.userId === userId)) {
+          if (lock.socketId === socket.id || (userId && lock.userId === userId)) {
             activeCallLocks.delete(custId);
             changed = true;
           }

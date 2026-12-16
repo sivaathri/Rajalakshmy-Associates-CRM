@@ -239,7 +239,7 @@ const customerController = {
         const telecallingAllowed = new Set([
           'callingStatus', 'reminderDate', 'reminderRemark', 'lastCallDate', 'lastCalledDate',
           'nextCallDate', 'remarks', 'assignedTo', 'assignedName',
-          'lastActionedBy', 'lastActionedByName', 'docCollectionStatus'
+          'actionedBy', 'actionedByName', 'lastActionedBy', 'lastActionedByName', 'docCollectionStatus'
         ]);
         const disallowedKeys = Object.keys(body).filter(k => !telecallingAllowed.has(k));
         if (disallowedKeys.length > 0) {
@@ -255,7 +255,10 @@ const customerController = {
         return res.status(400).json({ success: false, message: 'Invalid PAN Card Number format (expected e.g. ABCDE1234F).' });
       }
       const customer = await customerModel.update(req.params.id, req.body);
-      if (customer && customer.id) {
+      if (!customer) {
+        return res.status(404).json({ success: false, message: 'Customer not found' });
+      }
+      if (customer.id) {
         emitEvent('customer:updated', customer);
       }
       return res.json({ success: true, message: 'Customer updated successfully', data: customer });
@@ -346,7 +349,24 @@ const customerController = {
 
   async addService(req, res) {
     try {
-      const service = await customerModel.addService(req.params.id, req.body);
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
+      const existingCust = await customerModel.getById(req.params.id);
+      if (!existingCust) {
+        return res.status(404).json({ success: false, message: 'Customer not found' });
+      }
+      if (!isGlobalRole) {
+        const allowed = await canAccessCustomerRecord(req.user, existingCust);
+        if (!allowed) {
+          return res.status(403).json({ success: false, message: 'Forbidden: you do not have access to this customer record.' });
+        }
+      }
+      const servicePayload = {
+        ...(req.body || {}),
+        createdBy: req.user?.id || '',
+        createdByName: req.user?.name || ''
+      };
+      const service = await customerModel.addService(req.params.id, servicePayload);
       emitEvent('customer:service_added', { customerId: req.params.id, service });
       return res.status(201).json({ success: true, message: 'Service added successfully', data: service });
     } catch (error) {

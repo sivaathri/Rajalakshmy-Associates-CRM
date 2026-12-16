@@ -117,6 +117,14 @@ export const BankLoginPage = () => {
       if (location.state.executiveFilter !== undefined) {
         setExecutiveFilter(location.state.executiveFilter);
       }
+      if (location.state.mobile) {
+        const digits = clean10Digits(location.state.mobile);
+        if (digits.length === 10) {
+          setIsAddModalOpen(true);
+          setCustomerMobile(`+91 ${digits}`);
+          handleCheckDetails(digits);
+        }
+      }
     }
   }, [location.state]);
 

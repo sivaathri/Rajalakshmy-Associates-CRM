@@ -2,7 +2,9 @@ import { io } from 'socket.io-client';
 
 const getSocketUrl = () => {
   const envUrl = import.meta.env.VITE_SOCKET_URL;
-  if (envUrl !== undefined && envUrl !== '') return envUrl;
+  if (envUrl !== undefined && envUrl !== '') {
+    return String(envUrl).trim().replace(/\/api\/?$/i, '');
+  }
   return undefined; // Connects to same-origin host via Vite proxy (zero CORS / zero OPTIONS)
 };
 

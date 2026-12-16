@@ -12,6 +12,49 @@ const parseJsonSafe = (val, fallback) => {
   return fallback;
 };
 
+const ALLOWED_BANK_LOGIN_STATUSES = new Set(['In Progress', 'Disbursed', 'Rejected']);
+
+const validateLoanAmount = (rawVal, fieldLabel = 'Loan Amount') => {
+  if (rawVal === undefined || rawVal === null || String(rawVal).trim() === '') {
+    return { ok: false, message: `${fieldLabel} is required and must be a positive number (max 12 digits).` };
+  }
+  const s = String(rawVal).replace(/,/g, '').trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) {
+    return { ok: false, message: `${fieldLabel} must be a valid positive number.` };
+  }
+  const intPart = s.split('.')[0].replace(/^0+(?=\d)/, '');
+  if (intPart.length > 12) {
+    return { ok: false, message: `${fieldLabel} cannot exceed 12 digits.` };
+  }
+  const num = Number(s);
+  if (!Number.isFinite(num) || num <= 0) {
+    return { ok: false, message: `${fieldLabel} must be greater than 0.` };
+  }
+  const normalized = s.includes('.') ? `${intPart}.${s.split('.')[1]}` : intPart;
+  return { ok: true, value: normalized };
+};
+
+const parseDisbursementDetails = (rawDetails) => {
+  if (rawDetails === undefined || rawDetails === null || rawDetails === '') {
+    return { ok: true, value: null };
+  }
+  if (typeof rawDetails === 'string') {
+    try {
+      const parsed = JSON.parse(rawDetails);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { ok: false, message: 'Invalid disbursementDetails format.' };
+      }
+      return { ok: true, value: parsed };
+    } catch {
+      return { ok: false, message: 'disbursementDetails must be valid JSON.' };
+    }
+  }
+  if (typeof rawDetails === 'object' && !Array.isArray(rawDetails)) {
+    return { ok: true, value: { ...rawDetails } };
+  }
+  return { ok: false, message: 'Invalid disbursementDetails format.' };
+};
+
 const bankLoginController = {
   async getAll(req, res) {
     try {
@@ -153,13 +196,55 @@ const bankLoginController = {
 
   async create(req, res) {
     try {
+      const body = req.body || {};
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return res.status(400).json({ success: false, message: 'Invalid request body.' });
+      }
+
+      const amtCheck = validateLoanAmount(body.loanAmount, 'Loan Amount');
+      if (!amtCheck.ok) {
+        return res.status(400).json({ success: false, message: amtCheck.message });
+      }
+
+      let normalizedStatus = 'In Progress';
+      if (body.status !== undefined && body.status !== null && String(body.status).trim() !== '') {
+        normalizedStatus = String(body.status).trim();
+        if (!ALLOWED_BANK_LOGIN_STATUSES.has(normalizedStatus)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Status must be In Progress, Disbursed, or Rejected.'
+          });
+        }
+      }
+
+      const disbParse = parseDisbursementDetails(body.disbursementDetails);
+      if (!disbParse.ok) {
+        return res.status(400).json({ success: false, message: disbParse.message });
+      }
+      let normalizedDisbursement = disbParse.value;
+      if (normalizedDisbursement && (normalizedDisbursement.loanAmount !== undefined || normalizedStatus === 'Disbursed')) {
+        const disbAmtCheck = validateLoanAmount(normalizedDisbursement.loanAmount, 'Disbursed Loan Amount');
+        if (!disbAmtCheck.ok) {
+          return res.status(400).json({ success: false, message: disbAmtCheck.message });
+        }
+        normalizedDisbursement = { ...normalizedDisbursement, loanAmount: disbAmtCheck.value };
+      } else if (normalizedStatus === 'Disbursed') {
+        return res.status(400).json({
+          success: false,
+          message: 'Disbursed Loan Amount in disbursementDetails is required when status is Disbursed.'
+        });
+      }
+
       const payload = {
-        ...req.body,
-        createdBy: req.body.createdBy || req.user?.id,
-        createdByName: req.body.createdByName || req.user?.name,
-        createdByRole: req.body.createdByRole || req.user?.role,
-        submittedBy: req.body.submittedBy || req.user?.id,
-        submittedByName: req.body.submittedByName || req.user?.name
+        ...body,
+        loanAmount: amtCheck.value,
+        status: normalizedStatus,
+        ...(body.disbursementDetails !== undefined ? { disbursementDetails: normalizedDisbursement } : {}),
+        createdBy: req.user?.id || '',
+        createdByName: req.user?.name || '',
+        createdByRole: req.user?.role || '',
+        submittedBy: req.user?.id || '',
+        submittedByName: req.user?.name || ''
       };
       const result = await bankLoginModel.create(payload);
       const { mappedCustomer, ...item } = result;
@@ -238,20 +323,79 @@ const bankLoginController = {
 
   async update(req, res) {
     try {
+      const body = req.body || {};
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return res.status(400).json({ success: false, message: 'Invalid request body.' });
+      }
+
+      const existing = await bankLoginModel.getById(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Bank login record not found.' });
+      }
+
       const callerRole = String(req.user?.role || '').trim().toLowerCase();
       const isGlobalRole = ['admin', 'ops', 'operations', 'manager', 'managing director'].includes(callerRole);
       if (!isGlobalRole) {
-        const existing = await bankLoginModel.getById(req.params.id);
-        if (!existing) {
-          return res.status(404).json({ success: false, message: 'Bank login record not found.' });
-        }
         const uid = req.user?.id;
         const isOwner = uid && (existing.assignedRMId === uid || existing.createdBy === uid || existing.submittedBy === uid);
         if (!isOwner) {
           return res.status(403).json({ success: false, message: 'Forbidden: you can only update your own or assigned bank logins.' });
         }
       }
-      const item = await bankLoginModel.update(req.params.id, req.body);
+
+      const sanitizedUpdates = { ...body };
+      if (body.status !== undefined) {
+        const nextStatus = String(body.status ?? '').trim();
+        if (!ALLOWED_BANK_LOGIN_STATUSES.has(nextStatus)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Status must be In Progress, Disbursed, or Rejected.'
+          });
+        }
+        sanitizedUpdates.status = nextStatus;
+      }
+
+      if (body.loanAmount !== undefined) {
+        const amtCheck = validateLoanAmount(body.loanAmount, 'Loan Amount');
+        if (!amtCheck.ok) {
+          return res.status(400).json({ success: false, message: amtCheck.message });
+        }
+        sanitizedUpdates.loanAmount = amtCheck.value;
+      }
+
+      if (body.disbursementDetails !== undefined) {
+        const disbParse = parseDisbursementDetails(body.disbursementDetails);
+        if (!disbParse.ok) {
+          return res.status(400).json({ success: false, message: disbParse.message });
+        }
+        if (disbParse.value) {
+          if (disbParse.value.loanAmount !== undefined || sanitizedUpdates.status === 'Disbursed') {
+            const disbAmtCheck = validateLoanAmount(disbParse.value.loanAmount, 'Disbursed Loan Amount');
+            if (!disbAmtCheck.ok) {
+              return res.status(400).json({ success: false, message: disbAmtCheck.message });
+            }
+            sanitizedUpdates.disbursementDetails = { ...disbParse.value, loanAmount: disbAmtCheck.value };
+          } else {
+            sanitizedUpdates.disbursementDetails = disbParse.value;
+          }
+        } else {
+          if (sanitizedUpdates.status === 'Disbursed') {
+            return res.status(400).json({
+              success: false,
+              message: 'Disbursed Loan Amount in disbursementDetails is required when status is Disbursed.'
+            });
+          }
+          sanitizedUpdates.disbursementDetails = null;
+        }
+      } else if (sanitizedUpdates.status === 'Disbursed') {
+        const existingDisbAmt = existing.disbursementDetails?.loanAmount;
+        const disbAmtCheck = validateLoanAmount(existingDisbAmt, 'Disbursed Loan Amount');
+        if (!disbAmtCheck.ok) {
+          return res.status(400).json({ success: false, message: disbAmtCheck.message });
+        }
+      }
+
+      const item = await bankLoginModel.update(req.params.id, sanitizedUpdates);
       if (item && item.id) {
         emitEvent('bankLogin:updated', item);
         if (['Disbursed', 'Rejected'].includes(item.status)) {

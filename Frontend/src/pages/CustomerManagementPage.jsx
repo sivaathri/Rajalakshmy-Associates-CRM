@@ -567,15 +567,7 @@ export const CustomerManagementPage = () => {
                           </button>
                           {canEditOrDelete && (
                             <>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenEditModal(c)}
-                                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100 transition"
-                                title="Edit Customer Details (Admin & Ops)"
-                              >
-                                <Edit3 className="w-3 h-3" />
-                                <span>Edit</span>
-                              </button>
+                             
                               <button
                                 type="button"
                                 onClick={() => handleDeleteCustomer(c)}

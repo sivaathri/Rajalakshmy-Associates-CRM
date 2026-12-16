@@ -80,7 +80,18 @@ const attendanceController = {
       }
 
       const nowMs = Date.now();
-      const targetDate = date || getISTDateDDMMYYYY(nowMs);
+      const todayFormatted = getISTDateDDMMYYYY(nowMs);
+      const [td, tm, ty] = todayFormatted.split('-');
+      const todayIso = `${ty}-${tm}-${td}`;
+
+      const requestedDate = date ? String(date).trim() : todayFormatted;
+      if (requestedDate !== todayFormatted && requestedDate !== todayIso) {
+        return res.status(400).json({
+          success: false,
+          message: 'Punch In is only permitted for today (IST). Please submit a Regularization request for past dates.'
+        });
+      }
+      const targetDate = todayFormatted;
 
       // Check if Sunday (Sundays are always holidays) using explicit calendar day
       let isSunday = false;

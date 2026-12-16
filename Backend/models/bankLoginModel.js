@@ -134,7 +134,7 @@ const bankLoginModel = {
 
   async update(id, fields) {
     const allowed = [
-      'customerName', 'dob', 'mobile', 'business', 'city', 'loanType', 'loanAmount',
+      'customerName', 'dob', 'mobile', 'business', 'city', 'address', 'loanType', 'loanAmount',
       'bankName', 'bankId', 'interestRate', 'branch', 'status', 'remarks',
       'nextFollowUpDate', 'lastUpdateDate', 'loginDate', 'assignedRMId', 'assignedRMName',
       'assignedToRole', 'rejectionRemarks', 'rejectedById', 'rejectedByName', 'rejectedByRole',
