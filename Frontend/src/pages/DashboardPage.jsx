@@ -511,29 +511,35 @@ export const DashboardPage = () => {
     };
   });
 
-  // Actual monthly total customers & disbursement data for Ops (12 months / custom range)
+  // Actual monthly bank logins & disbursement data for Ops (12 months / custom range)
   const actualMonthlyOpsData = activeMonthKeys.map(mKey => {
     const [, monthNum] = mKey.split('-').map(Number);
     const monthLabel = monthNames[monthNum - 1] || mKey;
 
-    const customersInMonth = customers.filter(c => {
-      const dateVal = c.submissionDate || c.dateAdded || c.createdAt;
+    const loggedInMonth = (bankLogins || []).filter(b => {
+      const dateVal = b.loginDate || b.createdAt;
       if (getRecordMonthKey(dateVal) !== mKey) return false;
-      return dateFilter === 'custom' ? isDateInRange(dateVal) : true;
+      return dateFilter === 'all' || isDateInRange(dateVal);
     }).length;
 
     const disbursedInMonth = (bankLogins || []).filter(b => {
       if (b.status !== 'Disbursed') return false;
       const dateVal = b.disbursementDetails?.disbursementDate || b.lastUpdateDate || b.loginDate || b.createdAt;
       if (getRecordMonthKey(dateVal) !== mKey) return false;
-      return dateFilter === 'custom' ? isDateInRange(dateVal) : true;
-    }).length;
+      return dateFilter === 'all' || isDateInRange(dateVal);
+    });
+
+    const disbursedAmountInMonth = disbursedInMonth.reduce(
+      (sum, b) => sum + getDisbursedAmount(b),
+      0
+    );
 
     return {
       month: monthLabel,
       monthKey: mKey,
-      totalCustomers: customersInMonth,
-      disbursed: disbursedInMonth
+      bankLogins: loggedInMonth,
+      disbursed: disbursedInMonth.length,
+      amountLakhs: Math.round(disbursedAmountInMonth / 100000)
     };
   });
 
@@ -567,6 +573,8 @@ export const DashboardPage = () => {
     ? actualMonthlyRMData
     : isSalesManager
     ? actualMonthlySMData
+    : isOps
+    ? actualMonthlyOpsData
     : actualMonthlyOrgData;
 
   // Known vs Unknown Donut Chart Data
@@ -1280,6 +1288,11 @@ export const DashboardPage = () => {
                 ) : isSalesManager ? (
                   <>
                     <Area type="monotone" dataKey="contactsAdded" name="Contacts Added" stroke="#79091D" strokeWidth={2} fillOpacity={1} fill="url(#colorApproved)" />
+                    <Area type="monotone" dataKey="disbursed" name="Disbursed Cases" stroke="#10B981" strokeWidth={2} fillOpacity={1} fill="url(#colorDisbursed)" />
+                  </>
+                ) : isOps ? (
+                  <>
+                    <Area type="monotone" dataKey="bankLogins" name="Bank Logins" stroke="#79091D" strokeWidth={2} fillOpacity={1} fill="url(#colorApproved)" />
                     <Area type="monotone" dataKey="disbursed" name="Disbursed Cases" stroke="#10B981" strokeWidth={2} fillOpacity={1} fill="url(#colorDisbursed)" />
                   </>
                 ) : (
