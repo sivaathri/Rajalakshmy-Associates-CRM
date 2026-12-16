@@ -80,7 +80,7 @@ const groupLoginsByCustomer = (logins = []) => {
 
 export const BankLoginPage = () => {
   const location = useLocation();
-  const { bankLogins, addBankLogin, addLoginUpdate, disburseLogin, rejectLogin, deleteBankLogin, customers, activities = [], leads = [], employees = [] } = useCRM();
+  const { bankLogins, addBankLogin, addLoginUpdate, disburseLogin, rejectLogin, deleteBankLogin, customers, activities = [], leads = [], employees = [], refreshMenuData } = useCRM();
   const { currentUser, showToast, canEditOrDelete } = useAuth();
 
   // Filters
