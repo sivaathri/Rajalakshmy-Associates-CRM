@@ -253,11 +253,11 @@ export const NotificationsPage = () => {
         </div>
 
         {/* Search Input */}
-        <div className="relative w-full sm:w-64">
+        <div className="relative w-full sm:w-72">
           <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
           <input
             type="text"
-            placeholder="Search alerts..."
+            placeholder="Search by title, message, or category..."
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
