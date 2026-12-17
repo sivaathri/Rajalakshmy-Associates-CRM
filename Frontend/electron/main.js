@@ -31,6 +31,7 @@ function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 700,
+    show: false,
     title: 'Rajalakshmy Associates - CRM',
     icon: iconPath,
     backgroundColor: '#FAF6EF',
@@ -40,6 +41,12 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: false
+    }
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
     }
   });
 

@@ -11,7 +11,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
   </head>
   <body class="bg-[#FAF6EF] text-[#1F242D] antialiased selection:bg-[#79091D] selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#FAF6EF;font-family:Inter,system-ui,sans-serif;gap:14px;">
+        <div style="width:40px;height:40px;border:3.5px solid #E5D5C5;border-top-color:#79091D;border-radius:50%;animation:ra-spin 0.8s linear infinite;"></div>
+        <div style="font-size:13px;font-weight:700;color:#5C0617;letter-spacing:0.02em;">Loading Rajalakshmy Associates CRM...</div>
+        <style>@keyframes ra-spin{to{transform:rotate(360deg)}}</style>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

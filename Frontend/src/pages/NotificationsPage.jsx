@@ -233,33 +233,7 @@ export const NotificationsPage = () => {
         <div className="flex items-center gap-1.5 flex-wrap text-xs">
           {[
             { id: 'all', label: `All (${allNotifications.length})` },
-            { id: 'unread', label: `Unread (${unreadCount})` },
-            ...(['admin', 'ops', 'operations'].includes(String(currentUser?.role || '').toLowerCase())
-              ? [
-                  { id: 'New Login', label: 'New Logins' },
-                  { id: 'Missing Documents', label: 'Missing Documents' }
-                ]
-              : []),
-            { id: 'Advance Request', label: 'Advance Requests' },
-            { id: 'Performance', label: 'Performance' },
-            { id: 'Resignation', label: 'Resignations' },
-            ...(!['ops', 'operations', 'sales manager'].includes(String(currentUser?.role || '').toLowerCase())
-              ? [{ id: 'Telecalling', label: 'Call Reminders' }]
-              : []),
-            ...(String(currentUser?.role || '').toLowerCase() !== 'admin'
-              ? [{ id: 'Assign Lead', label: 'Assign Leads' }]
-              : []),
-            { id: 'Bank File', label: 'Bank 2-Day Due' },
-            ...(!(
-              String(currentUser?.role || '').toLowerCase().includes('admin') ||
-              String(currentUser?.title || currentUser?.designation || '').toLowerCase().includes('admin')
-            )
-              ? [{ id: 'Attendance', label: 'Attendance' }]
-              : []),
-            { id: 'Attendance Regularization', label: 'Regularizations' },
-            { id: 'Leave Application', label: 'Leaves' },
-            { id: 'Company Holiday', label: 'Company Holidays' },
-            ...(currentUser?.role === 'Admin' || currentUser?.role === 'Manager' ? [{ id: 'Leave Approval', label: 'Approvals' }] : [])
+            { id: 'unread', label: `Unread (${unreadCount})` }
           ].map(btn => (
             <button
               key={btn.id}
