@@ -296,6 +296,86 @@ const userController = {
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }
+  },
+
+  async getDocuments(req, res) {
+    try {
+      const target = await userModel.getById(req.params.id);
+      if (!target) {
+        return res.status(404).json({ success: false, message: 'User not found' });
+      }
+      const docs = await userModel.getDocuments(req.params.id);
+      return res.json({ success: true, data: docs });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async uploadDocument(req, res) {
+    try {
+      const target = await userModel.getById(req.params.id);
+      if (!target) {
+        return res.status(404).json({ success: false, message: 'User not found' });
+      }
+      const docName = String(req.body?.docName || '').trim();
+      if (!docName || !/[A-Za-z0-9]/.test(docName)) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid document name.' });
+      }
+      if (!req.file || !req.file.buffer || req.file.buffer.length === 0) {
+        return res.status(400).json({ success: false, message: 'Please select a document file to upload.' });
+      }
+      const { validateDocumentPayload } = require('../utils/uploadValidation');
+      const check = validateDocumentPayload({
+        mimeType: req.file.mimetype,
+        fileName: req.file.originalname
+      });
+      if (!check.ok) {
+        return res.status(400).json({ success: false, message: check.message });
+      }
+      const saved = await userModel.addDocument(
+        req.params.id,
+        {
+          docName,
+          uploadedBy: req.user?.id || '',
+          uploadedByName: req.user?.name || ''
+        },
+        req.file
+      );
+      return res.status(201).json({ success: true, message: 'Employee document uploaded', data: saved });
+    } catch (error) {
+      return res.status(error.status || 500).json({ success: false, message: error.message });
+    }
+  },
+
+  async getDocumentFile(req, res) {
+    try {
+      const doc = await userModel.getDocumentFile(req.params.id, req.params.docId);
+      if (!doc || !doc.fileData) {
+        return res.status(404).json({ success: false, message: 'Document file not found' });
+      }
+      const { SAFE_INLINE_MIMES } = require('../utils/uploadValidation');
+      const mime = String(doc.mimeType || 'application/octet-stream').toLowerCase();
+      const safeName = String(doc.fileName || doc.docName || 'document').replace(/["\r\n]/g, '_');
+      const disposition = SAFE_INLINE_MIMES.has(mime) ? 'inline' : 'attachment';
+      res.setHeader('Content-Type', mime);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
+      return res.send(doc.fileData);
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  },
+
+  async deleteDocument(req, res) {
+    try {
+      const deleted = await userModel.deleteDocument(req.params.id, req.params.docId);
+      if (!deleted) {
+        return res.status(404).json({ success: false, message: 'Document not found' });
+      }
+      return res.json({ success: true, message: 'Document deleted' });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
   }
 };
 

@@ -232,6 +232,29 @@ export const api = {
     update: (id, data) => request(`/users/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     updateAvatar: (id, avatar) => request(`/users/${id}/avatar`, { method: 'PUT', body: JSON.stringify({ avatar }) }),
     getAvatarUrl: (id) => `${API_BASE_URL}/users/${encodeURIComponent(id)}/avatar`,
+    getDocuments: (id) => request(`/users/${encodeURIComponent(id)}/documents`),
+    uploadDocument: (id, { docName, file }) => {
+      const fd = new FormData();
+      fd.append('docName', docName);
+      fd.append('file', file, file?.name || 'document');
+      return request(`/users/${encodeURIComponent(id)}/documents`, { method: 'POST', body: fd });
+    },
+    fetchDocumentBlob: async (id, docId) => {
+      const token = sessionStorage.getItem('rajalakshmy_token');
+      const res = await fetch(
+        `${API_BASE_URL}/users/${encodeURIComponent(id)}/documents/${encodeURIComponent(docId)}/file`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      );
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.message || `Failed to fetch document (${res.status})`);
+      }
+      return {
+        blob: await res.blob(),
+        contentType: res.headers.get('content-type') || 'application/octet-stream'
+      };
+    },
+    deleteDocument: (id, docId) => request(`/users/${encodeURIComponent(id)}/documents/${encodeURIComponent(docId)}`, { method: 'DELETE' }),
     delete: (id) => request(`/users/${id}`, { method: 'DELETE' })
   }
 };

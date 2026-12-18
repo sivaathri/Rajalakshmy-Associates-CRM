@@ -216,6 +216,23 @@ async function init() {
       ) ENGINE=InnoDB;
     `);
 
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS user_documents (
+        id VARCHAR(50) PRIMARY KEY,
+        userId VARCHAR(50) NOT NULL,
+        docName VARCHAR(255) NOT NULL,
+        fileName VARCHAR(255) NOT NULL,
+        size VARCHAR(50),
+        mimeType VARCHAR(120),
+        uploadDate VARCHAR(50),
+        uploadedBy VARCHAR(50),
+        uploadedByName VARCHAR(150),
+        fileData LONGBLOB,
+        createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_user_docs (userId)
+      ) ENGINE=InnoDB;
+    `);
+
     // 4. Customer Services
     await pool.query(`
       CREATE TABLE IF NOT EXISTS customer_services (

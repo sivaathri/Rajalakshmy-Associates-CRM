@@ -3,7 +3,8 @@ import { useAuth } from '../context/AuthContext';
 import { useCRM } from '../context/CRMContext';
 import { Pagination } from '../components/common/Pagination';
 import { FadeArc } from '../components/common/FadeArc';
-import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency, sanitizeMobileInput, toIsoDateString, formatTimeNoSeconds, exportToCSV, isValidIndianMobile, hasAlphaChar, isStrongEnoughPassword } from '../utils/formatters';
+import { DocumentPreviewModal } from '../components/common/DocumentPreviewModal';
+import { formatMobileNumber, matchesMobileSearch, formatDate, formatCurrency, sanitizeMobileInput, toIsoDateString, formatTimeNoSeconds, exportToCSV, isValidIndianMobile, hasAlphaChar, hasAlphanumericChar, isStrongEnoughPassword } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 import {
@@ -38,7 +39,9 @@ import {
   Activity,
   FileText,
   BadgeCheck,
-  RefreshCw
+  RefreshCw,
+  Eye,
+  Upload
 } from 'lucide-react';
 
 export const UserManagementPage = () => {
@@ -69,6 +72,146 @@ export const UserManagementPage = () => {
   const isAdmin = roleLower === 'admin';
   const canInspectDossier = isAdmin || roleLower === 'manager';
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Employee Binary Documents Modal State
+  const [docModalUser, setDocModalUser] = useState(null);
+  const [userDocs, setUserDocs] = useState([]);
+  const [loadingUserDocs, setLoadingUserDocs] = useState(false);
+  const [docNameInput, setDocNameInput] = useState('');
+  const [docFileInput, setDocFileInput] = useState(null);
+  const [uploadingUserDoc, setUploadingUserDoc] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  // Queued Documents during "Register New Employee Account"
+  const [registerDocName, setRegisterDocName] = useState('');
+  const [registerDocFile, setRegisterDocFile] = useState(null);
+  const [registerDocDrafts, setRegisterDocDrafts] = useState([]);
+
+  const handleAddRegisterDoc = () => {
+    const trimmedName = registerDocName.trim();
+    if (!trimmedName || !hasAlphanumericChar(trimmedName)) {
+      showToast('Please enter a valid Document Name before clicking Add.', 'error');
+      return;
+    }
+    if (!registerDocFile) {
+      showToast('Please choose a file before clicking Add.', 'error');
+      return;
+    }
+    setRegisterDocDrafts(prev => [
+      ...prev,
+      { key: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, docName: trimmedName, file: registerDocFile }
+    ]);
+    setRegisterDocName('');
+    setRegisterDocFile(null);
+  };
+
+  const handleOpenDocsModal = async (emp) => {
+    if (!emp?.id) return;
+    setDocModalUser(emp);
+    setDocNameInput('');
+    setDocFileInput(null);
+    setUserDocs([]);
+    setLoadingUserDocs(true);
+    try {
+      const res = await api.users.getDocuments(emp.id);
+      if (res && res.success && Array.isArray(res.data)) {
+        setUserDocs(res.data);
+      }
+    } catch (err) {
+      showToast(err?.message || 'Failed to load employee documents', 'error');
+    } finally {
+      setLoadingUserDocs(false);
+    }
+  };
+
+  const handleClosePreview = () => {
+    if (previewDoc?.objectUrl) URL.revokeObjectURL(previewDoc.objectUrl);
+    setPreviewDoc(null);
+  };
+
+  const handleUploadUserDoc = async (e) => {
+    e.preventDefault();
+    if (!docModalUser?.id || uploadingUserDoc) return;
+    const trimmedName = docNameInput.trim();
+    if (!trimmedName || !hasAlphanumericChar(trimmedName)) {
+      showToast('Please enter a valid Document Name.', 'error');
+      return;
+    }
+    if (!docFileInput) {
+      showToast('Please select a file to upload.', 'error');
+      return;
+    }
+    setUploadingUserDoc(true);
+    try {
+      const res = await api.users.uploadDocument(docModalUser.id, {
+        docName: trimmedName,
+        file: docFileInput
+      });
+      if (res && res.success && res.data) {
+        setUserDocs(prev => [res.data, ...(prev || [])]);
+        setDocNameInput('');
+        setDocFileInput(null);
+        e.target.reset();
+        showToast('Document saved to database', 'success');
+      }
+    } catch (err) {
+      showToast(err?.message || 'Failed to upload document', 'error');
+    } finally {
+      setUploadingUserDoc(false);
+    }
+  };
+
+  const handleViewUserDoc = async (doc) => {
+    if (!docModalUser?.id || !doc?.id) return;
+    setPreviewLoading(true);
+    try {
+      const { blob, contentType } = await api.users.fetchDocumentBlob(docModalUser.id, doc.id);
+      const objectUrl = URL.createObjectURL(blob);
+      setPreviewDoc({
+        id: doc.id,
+        name: doc.docName || doc.fileName || 'Document',
+        fileName: doc.fileName || doc.docName || 'document',
+        mimeType: contentType || doc.mimeType || 'application/octet-stream',
+        objectUrl,
+        url: objectUrl,
+        blob
+      });
+    } catch (err) {
+      showToast(err?.message || 'Failed to load document preview', 'error');
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const handleDownloadUserDoc = async (doc) => {
+    if (!docModalUser?.id || !doc?.id) return;
+    try {
+      const { blob } = await api.users.fetchDocumentBlob(docModalUser.id, doc.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = doc.fileName || doc.docName || 'document';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showToast(err?.message || 'Failed to download document', 'error');
+    }
+  };
+
+  const handleDeleteUserDoc = async (doc) => {
+    if (!isAdmin || !docModalUser?.id || !doc?.id) return;
+    if (!window.confirm(`Delete "${doc.docName || doc.fileName}"?`)) return;
+    try {
+      await api.users.deleteDocument(docModalUser.id, doc.id);
+      setUserDocs(prev => (prev || []).filter(d => d.id !== doc.id));
+      showToast('Document deleted', 'info');
+    } catch (err) {
+      showToast(err?.message || 'Failed to delete document', 'error');
+    }
+  };
 
   // Sub-tabs for Admin: 'accounts' (Directory & Create Users) vs 'activities' (Employee Work Dossier)
   const [activeAdminTab, setActiveAdminTab] = useState('accounts');
@@ -474,6 +617,9 @@ export const UserManagementPage = () => {
       email: '',
       password: ''
     });
+    setRegisterDocName('');
+    setRegisterDocFile(null);
+    setRegisterDocDrafts([]);
     setIsModalOpen(true);
   };
 
@@ -588,8 +734,9 @@ export const UserManagementPage = () => {
         setIsModalOpen(false);
       }
     } else {
+      const newUserId = formData.id.trim().toUpperCase();
       const res = await addEmployee({
-        id: formData.id.trim().toUpperCase(),
+        id: newUserId,
         name: formData.name.trim(),
         role: formData.role,
         title: formData.title.trim() || `${formData.role} Specialist`,
@@ -601,6 +748,28 @@ export const UserManagementPage = () => {
         status: formData.status
       });
       if (res?.success) {
+        const docsToUpload = [...registerDocDrafts];
+        if (registerDocName.trim() && hasAlphanumericChar(registerDocName.trim()) && registerDocFile) {
+          docsToUpload.push({ docName: registerDocName.trim(), file: registerDocFile });
+        }
+        let uploadedCount = 0;
+        for (const d of docsToUpload) {
+          try {
+            const upRes = await api.users.uploadDocument(res?.data?.id || newUserId, {
+              docName: d.docName,
+              file: d.file
+            });
+            if (upRes?.success) uploadedCount += 1;
+          } catch (upErr) {
+            showToast(upErr?.message || `Failed to upload ${d.docName}`, 'error');
+          }
+        }
+        if (uploadedCount > 0) {
+          showToast(`Saved ${uploadedCount} employee document${uploadedCount > 1 ? 's' : ''} to database`, 'success');
+        }
+        setRegisterDocName('');
+        setRegisterDocFile(null);
+        setRegisterDocDrafts([]);
         setIsModalOpen(false);
       }
     }
@@ -1507,6 +1676,17 @@ export const UserManagementPage = () => {
                           {canInspectDossier && (
                             <td className="px-4 py-3 text-right">
                               <div className="flex items-center justify-end gap-1.5">
+                                {/* Add / View Employee Documents Button */}
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenDocsModal(emp)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-burgundy-200 bg-burgundy-50 hover:bg-burgundy-100 text-burgundy-900 text-[11px] font-bold transition cursor-pointer"
+                                  title="Add & View Employee Documents"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  <span>Add</span>
+                                </button>
+
                                 {/* Inspect Work Button */}
                                 <button
                                   type="button"
@@ -1804,6 +1984,80 @@ export const UserManagementPage = () => {
                 </div>
               </div>
 
+              {/* Employee Documents Upload (Register New Employee Account) */}
+              {!editingUserId && (
+                <div className="rounded-xl border border-slate-200 bg-[#FAF6EF]/60 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <FileText className="w-4 h-4 text-burgundy-800" />
+                      <span>Employee Documents (Optional)</span>
+                    </span>
+                    {registerDocDrafts.length > 0 && (
+                      <span className="text-[11px] font-bold text-burgundy-900 bg-burgundy-50 border border-burgundy-200 px-2 py-0.5 rounded-full">
+                        {registerDocDrafts.length} queued
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                    <div className="sm:col-span-5">
+                      <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                        Document Name
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Aadhaar Card, PAN, Offer Letter"
+                        value={registerDocName}
+                        onChange={(e) => setRegisterDocName(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:border-burgundy-800"
+                      />
+                    </div>
+                    <div className="sm:col-span-5">
+                      <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                        Upload File
+                      </label>
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv"
+                        onChange={(e) => setRegisterDocFile(e.target.files?.[0] || null)}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-burgundy-50 file:px-2.5 file:py-1 file:text-[11px] file:font-bold file:text-burgundy-900 hover:file:bg-burgundy-100 cursor-pointer"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <button
+                        type="button"
+                        onClick={handleAddRegisterDoc}
+                        className="w-full inline-flex items-center justify-center gap-1 rounded-xl border border-burgundy-300 bg-burgundy-50 hover:bg-burgundy-100 px-3 py-2 text-xs font-bold text-burgundy-900 transition cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {registerDocDrafts.length > 0 && (
+                    <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white overflow-hidden">
+                      {registerDocDrafts.map((d) => (
+                        <div key={d.key} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                          <div className="min-w-0">
+                            <span className="font-bold text-slate-900">{d.docName}</span>
+                            <span className="text-[11px] text-slate-500 ml-2 truncate">({d.file?.name})</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setRegisterDocDrafts(prev => prev.filter(x => x.key !== d.key))}
+                            className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                            title="Remove document"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Modal Buttons */}
               <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
                 <button
@@ -1825,6 +2079,141 @@ export const UserManagementPage = () => {
           </div>
         </div>
       )}
+      {/* Employee Documents Modal (Binary DB Upload & View) */}
+      {docModalUser && (
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="relative my-auto w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="bg-gradient-to-r from-burgundy-900 to-burgundy-950 px-6 py-4 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gold-400/20 border border-gold-300/30 text-gold-300">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-white font-corporate">
+                    Employee Documents — {docModalUser.name} ({docModalUser.id})
+                  </h3>
+                  <p className="text-[11px] text-white/75">
+                    Upload and view employee documents stored securely as binary in the database
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDocModalUser(null)}
+                className="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 overflow-y-auto text-xs">
+              <form onSubmit={handleUploadUserDoc} className="rounded-xl border border-slate-200 bg-[#FAF6EF]/60 p-4 space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                      Document Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Aadhaar Card, PAN, Offer Letter"
+                      value={docNameInput}
+                      onChange={(e) => setDocNameInput(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:border-burgundy-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                      Select File <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="file"
+                      required
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv"
+                      onChange={(e) => setDocFileInput(e.target.files?.[0] || null)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-burgundy-50 file:px-2.5 file:py-1 file:text-[11px] file:font-bold file:text-burgundy-900 hover:file:bg-burgundy-100 cursor-pointer"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={uploadingUserDoc}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 px-4 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:opacity-60"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-gold-300" />
+                    <span>{uploadingUserDoc ? 'Uploading...' : 'Upload Document'}</span>
+                  </button>
+                </div>
+              </form>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                    Saved Documents ({userDocs.length})
+                  </h4>
+                </div>
+                {loadingUserDocs ? (
+                  <div className="py-8 text-center text-slate-500">Loading saved documents...</div>
+                ) : userDocs.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-300 py-8 text-center text-slate-400 italic">
+                    No documents uploaded for this employee yet.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white overflow-hidden">
+                    {userDocs.map((doc) => (
+                      <div key={doc.id} className="p-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate">{doc.docName || doc.fileName}</div>
+                          <div className="text-[11px] text-slate-500 truncate">
+                            {doc.fileName} • {doc.size || '—'} • {doc.uploadDate ? formatDate(doc.uploadDate) : '—'}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleViewUserDoc(doc)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-burgundy-200 bg-burgundy-50 hover:bg-burgundy-100 px-2.5 py-1.5 text-[11px] font-bold text-burgundy-900 transition cursor-pointer"
+                            title="View Document"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadUserDoc(doc)}
+                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition cursor-pointer"
+                            title="Download Document"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteUserDoc(doc)}
+                              className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition cursor-pointer"
+                              title="Delete Document (Admin Only)"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <DocumentPreviewModal
+        previewDoc={previewDoc}
+        loading={previewLoading}
+        onClose={handleClosePreview}
+        onDownload={() => previewDoc && handleDownloadUserDoc(previewDoc)}
+      />
     </div>
   );
 };

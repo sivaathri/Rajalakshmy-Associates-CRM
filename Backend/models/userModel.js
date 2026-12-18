@@ -1,5 +1,28 @@
 const bcrypt = require('bcryptjs');
 const { query } = require('../config/db');
+const { getNextSequentialId } = require('../utils/idGenerator');
+
+let userDocsTableReady = false;
+const ensureUserDocsTable = async () => {
+  if (userDocsTableReady) return;
+  await query(`
+    CREATE TABLE IF NOT EXISTS user_documents (
+      id VARCHAR(50) PRIMARY KEY,
+      userId VARCHAR(50) NOT NULL,
+      docName VARCHAR(255) NOT NULL,
+      fileName VARCHAR(255) NOT NULL,
+      size VARCHAR(50),
+      mimeType VARCHAR(120),
+      uploadDate VARCHAR(50),
+      uploadedBy VARCHAR(50),
+      uploadedByName VARCHAR(150),
+      fileData LONGBLOB,
+      createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_user_docs (userId)
+    ) ENGINE=InnoDB
+  `);
+  userDocsTableReady = true;
+};
 
 const BCRYPT_HASH_RE = /^\$2[aby]\$\d{2}\$.{53}$/;
 const hashPassword = async (plain) => {
@@ -171,6 +194,73 @@ const userModel = {
   async delete(id) {
     await query(`DELETE FROM users WHERE id = ?`, [id]);
     return true;
+  },
+
+  async getDocuments(userId) {
+    await ensureUserDocsTable();
+    const rows = await query(
+      `SELECT id, userId, docName, fileName, size, mimeType, uploadDate, uploadedBy, uploadedByName, createdAt,
+              (fileData IS NOT NULL AND OCTET_LENGTH(fileData) > 0) AS hasFile
+       FROM user_documents
+       WHERE userId = ?
+       ORDER BY createdAt DESC`,
+      [userId]
+    );
+    return (rows || []).map(r => ({ ...r, hasFile: Boolean(r.hasFile) }));
+  },
+
+  async addDocument(userId, meta = {}, file = null) {
+    await ensureUserDocsTable();
+    const docId = await getNextSequentialId('user_documents', 'UDOC');
+    const now = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const uploadDate = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(now.getUTCDate()).padStart(2, '0')}`;
+    const bytes = file?.size || (file?.buffer ? file.buffer.length : 0);
+    const sizeLabel = bytes >= 1024 * 1024
+      ? `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+      : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+    await query(
+      `INSERT INTO user_documents (id, userId, docName, fileName, size, mimeType, uploadDate, uploadedBy, uploadedByName, fileData)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        docId,
+        userId,
+        String(meta.docName || file?.originalname || 'Document').trim(),
+        String(file?.originalname || meta.fileName || 'document').trim(),
+        sizeLabel,
+        file?.mimetype || 'application/octet-stream',
+        uploadDate,
+        meta.uploadedBy || null,
+        meta.uploadedByName || null,
+        file?.buffer || null
+      ]
+    );
+
+    const rows = await query(
+      `SELECT id, userId, docName, fileName, size, mimeType, uploadDate, uploadedBy, uploadedByName, createdAt,
+              (fileData IS NOT NULL AND OCTET_LENGTH(fileData) > 0) AS hasFile
+       FROM user_documents
+       WHERE id = ? LIMIT 1`,
+      [docId]
+    );
+    return rows[0] ? { ...rows[0], hasFile: Boolean(rows[0].hasFile) } : null;
+  },
+
+  async getDocumentFile(userId, docId) {
+    await ensureUserDocsTable();
+    const rows = await query(
+      `SELECT id, userId, docName, fileName, mimeType, fileData
+       FROM user_documents
+       WHERE id = ? AND userId = ? LIMIT 1`,
+      [docId, userId]
+    );
+    return rows[0] || null;
+  },
+
+  async deleteDocument(userId, docId) {
+    await ensureUserDocsTable();
+    const res = await query(`DELETE FROM user_documents WHERE id = ? AND userId = ?`, [docId, userId]);
+    return Boolean(res && res.affectedRows > 0);
   },
 
   async ensureDefaultAdmin() {
