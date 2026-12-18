@@ -1060,24 +1060,8 @@ export const AttendancePage = ({ initialTab }) => {
           )}
         </div>
 
-        {/* Action Buttons: Company Holidays, Declare Holiday (Admin), Regularize, Request Leave */}
+        {/* Action Buttons: Declare Holiday (Admin / Manager) */}
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Company Holidays Button (Visible to all users) */}
-          <button
-            type="button"
-            onClick={() => setShowHolidayModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-bold shadow-2xs transition active:scale-98 cursor-pointer"
-            title="View Company Holidays Calendar"
-          >
-            <Calendar className="w-4 h-4 text-burgundy-800" />
-            <span>Company Holidays</span>
-            {upcomingHolidays.length > 0 && (
-              <span className="ml-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-extrabold text-white shadow-sm">
-                {upcomingHolidays.length}
-              </span>
-            )}
-          </button>
-
           {/* Declare Holiday Button (Admin / Manager only) */}
           {isAdmin && (
             <button
