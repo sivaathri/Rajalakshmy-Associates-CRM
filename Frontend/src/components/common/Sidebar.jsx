@@ -446,7 +446,7 @@ const NavContent = ({
           >
             <div className="flex items-center gap-3 truncate">
               <CalendarCheck className="w-4 h-4 shrink-0 text-amber-400" />
-              {isExpanded && <span>Approve leaves</span>}
+              {isExpanded && <span>{isAdmin ? 'Employee Attendance' : 'Approve leaves'}</span>}
             </div>
             {isExpanded && (pendingLeavesAdminCount + pendingRegAdminCount > 0) && (
               <span
