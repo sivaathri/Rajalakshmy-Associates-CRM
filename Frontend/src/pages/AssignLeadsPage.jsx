@@ -14,9 +14,11 @@ import {
   History,
   Clock,
   X,
-  XCircle
+  XCircle,
+  Filter,
+  RotateCcw
 } from 'lucide-react';
-import { formatDate, formatMobileNumber, matchesMobileSearch } from '../utils/formatters';
+import { formatDate, formatMobileNumber, matchesMobileSearch, hasAlphanumericChar } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
@@ -53,12 +55,14 @@ export const AssignLeadsPage = () => {
     leads = [],
     customers = [],
     bankLogins = [],
-    markAssignedDocsCompleted
+    markAssignedDocsCompleted,
+    rejectAssignedLead
   } = useCRM();
   const { currentUser, showToast } = useAuth();
   const navigate = useNavigate();
 
-  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'collect_docs' | 'transfer_case'
+  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'transfer_case'
+  const [workflowStatusFilter, setWorkflowStatusFilter] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [copiedId, setCopiedId] = useState(null);
 
@@ -67,12 +71,14 @@ export const AssignLeadsPage = () => {
     totalItems: serverTotalLeads,
     currentPage,
     setCurrentPage,
-    itemsPerPage
+    itemsPerPage,
+    reload
   } = useServerPagination(api.leads.getAll, {
     pageSize: 15,
     params: {
       onlyMyLeads: '1',
       assignmentType: filterMode !== 'all' ? filterMode : undefined,
+      workflowStatus: workflowStatusFilter !== 'All' ? workflowStatusFilter : undefined,
       search: searchTerm.trim() || undefined
     },
     syncKey: `${leads.length}:${customers.length}:${bankLogins.length}`,
@@ -87,6 +93,37 @@ export const AssignLeadsPage = () => {
 
   // Track Full Lifecycle Modal
   const [trackingLead, setTrackingLead] = useState(null);
+
+  // Reject Assigned Lead Modal State
+  const [rejectingLead, setRejectingLead] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [isRejecting, setIsRejecting] = useState(false);
+
+  const handleOpenRejectModal = (lead) => {
+    setRejectingLead(lead);
+    setRejectReason('');
+  };
+
+  const handleConfirmRejectLead = async (e) => {
+    e.preventDefault();
+    if (!rejectingLead || isRejecting) return;
+    const trimmed = rejectReason.trim();
+    if (!trimmed || trimmed.length < 3 || !hasAlphanumericChar(trimmed)) {
+      showToast('Please enter a valid rejection reason (at least 3 characters with letters or numbers).', 'error');
+      return;
+    }
+    setIsRejecting(true);
+    try {
+      const ok = await rejectAssignedLead?.(rejectingLead.id, trimmed);
+      if (ok) {
+        setRejectingLead(null);
+        setRejectReason('');
+        reload();
+      }
+    } finally {
+      setIsRejecting(false);
+    }
+  };
 
   // Leads assigned to the currently logged-in user (Option 1: Collect Docs OR Option 2: Case Transfer)
   const assignedToMeLeads = useMemo(() => {
@@ -180,7 +217,6 @@ export const AssignLeadsPage = () => {
         <div className="flex items-center gap-2 flex-wrap">
           {[
             { id: 'all', label: `All Assigned (${assignedToMeLeads.length})` },
-            { id: 'collect_docs', label: `Collect Only Doc (${docCount})` },
             { id: 'transfer_case', label: `Case Transfer / For Bank Login (${caseCount})` }
           ].map(tab => (
             <button
@@ -201,18 +237,58 @@ export const AssignLeadsPage = () => {
           ))}
         </div>
 
-        <div className="relative w-full md:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search name, mobile, business, RM..."
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="w-full text-xs rounded-xl border border-slate-300 py-2 pl-9 pr-3 focus:outline-none focus:border-burgundy-800"
-          />
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full md:w-auto">
+          <div className="relative sm:w-52 shrink-0">
+            <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+            <select
+              aria-label="Filter by workflow status"
+              value={workflowStatusFilter}
+              onChange={(e) => {
+                setWorkflowStatusFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full text-xs font-semibold text-slate-700 rounded-xl border border-slate-300 py-2 pl-8 pr-3 bg-white focus:outline-none focus:border-burgundy-800 cursor-pointer"
+            >
+              <option value="All">All Workflow Statuses</option>
+              <option value="Pending Bank Login">Pending Bank Login</option>
+              <option value="In Progress">Bank Login: In Progress</option>
+              <option value="Disbursed">Bank Login: Disbursed</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Pending Collection">Pending Collection</option>
+              <option value="Documents Collected">Documents Collected</option>
+              <option value="Not Collected">Not Collected</option>
+            </select>
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search name, mobile, business, RM..."
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full text-xs rounded-xl border border-slate-300 py-2 pl-9 pr-3 focus:outline-none focus:border-burgundy-800"
+            />
+          </div>
+
+          {(searchTerm || workflowStatusFilter !== 'All' || filterMode !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setFilterMode('all');
+                setWorkflowStatusFilter('All');
+                setSearchTerm('');
+                setCurrentPage(1);
+              }}
+              className="flex items-center justify-center gap-1 rounded-xl border border-rose-700 bg-rose-600 hover:bg-rose-700 px-3 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -229,7 +305,7 @@ export const AssignLeadsPage = () => {
                 <th className="px-4 py-3">Assign Option &amp; RM</th>
                 <th className="px-4 py-3">Docs collection Location</th>
                 <th className="px-4 py-3">Workflow Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -355,6 +431,11 @@ export const AssignLeadsPage = () => {
                             )}
                             <span>{item.docCollectionStatus || 'Pending Collection'}</span>
                           </span>
+                        ) : item.status === 'Rejected' ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-800 border border-rose-200 whitespace-nowrap">
+                            <XCircle className="w-3 h-3" />
+                            <span>Rejected</span>
+                          </span>
                         ) : latestLogin ? (
                           <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${
                             latestLogin.status === 'Disbursed'
@@ -375,8 +456,8 @@ export const AssignLeadsPage = () => {
                       </td>
 
                       {/* Actions */}
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5 flex-nowrap">
+                      <td className="px-4 py-3 text-center">
+                        <div className="inline-flex items-center justify-center gap-1.5 flex-nowrap">
                           {isDocOnly ? (
                             <button
                               type="button"
@@ -388,26 +469,39 @@ export const AssignLeadsPage = () => {
                             </button>
                           ) : (
                             <>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  await handleCopyNumber(
-                                    item,
-                                    `Copied ${clean10(item.mobile) || item.mobile} — paste it in Add New Bank File Login`
-                                  );
-                                  navigate('/bank-logins', {
-                                    state: {
-                                      leadId: item.id,
-                                      mobile: clean10(item.mobile) || item.mobile
-                                    }
-                                  });
-                                }}
-                                className="inline-flex items-center gap-1 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 text-white px-2.5 py-1.5 text-[11px] font-bold shadow-2xs transition whitespace-nowrap"
-                                title="Copy mobile number & go to Add Bank Login"
-                              >
-                                <Copy className="w-3 h-3 text-gold-300" />
-                                <span>Add Bank Login</span>
-                              </button>
+                              {item.status !== 'Rejected' && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await handleCopyNumber(
+                                      item,
+                                      `Copied ${clean10(item.mobile) || item.mobile} — paste it in Add New Bank File Login`
+                                    );
+                                    navigate('/bank-logins', {
+                                      state: {
+                                        leadId: item.id,
+                                        mobile: clean10(item.mobile) || item.mobile
+                                      }
+                                    });
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 text-white px-2.5 py-1.5 text-[11px] font-bold shadow-2xs transition whitespace-nowrap"
+                                  title="Copy mobile number & go to Bank Login"
+                                >
+                                  <Copy className="w-3 h-3 text-gold-300" />
+                                  <span>Login</span>
+                                </button>
+                              )}
+                              {item.status !== 'Rejected' && !latestLogin && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenRejectModal(item)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1.5 text-[11px] font-bold transition whitespace-nowrap cursor-pointer"
+                                  title="Reject assigned lead (will not be added as a customer)"
+                                >
+                                  <XCircle className="w-3.5 h-3.5" />
+                                  <span>Reject</span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => setTrackingLead(item)}
@@ -521,6 +615,69 @@ export const AssignLeadsPage = () => {
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 text-gold-300" />
                   <span>Save Response</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Assigned Lead Modal */}
+      {rejectingLead && (
+        <div className="fixed inset-0 !mt-0 z-[9999] flex items-start sm:items-center justify-center overflow-y-auto bg-black/65 backdrop-blur-sm p-3 sm:p-4 animate-fade-in">
+          <div className="relative my-auto w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-gradient-to-r from-rose-800 to-rose-950 px-6 py-4 text-white flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-200 block">
+                  Reject Assigned Lead
+                </span>
+                <h3 className="text-base font-bold text-white">
+                  {rejectingLead.customerName} ({formatMobileNumber(rejectingLead.mobile)})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRejectingLead(null)}
+                className="text-white/75 hover:text-white p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmRejectLead} className="p-6 space-y-4 text-xs">
+              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-rose-900">
+                This lead will be marked as <strong>Rejected</strong> and will <strong>not</strong> be added as a customer.
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Rejection Reason <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  placeholder="Enter reason for rejecting this lead (e.g. Low CIBIL, incomplete income proof, client not interested)..."
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white text-xs focus:outline-none focus:border-rose-700"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setRejectingLead(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isRejecting}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 px-4 py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-60 cursor-pointer"
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  <span>{isRejecting ? 'Rejecting...' : 'Confirm Reject'}</span>
                 </button>
               </div>
             </form>

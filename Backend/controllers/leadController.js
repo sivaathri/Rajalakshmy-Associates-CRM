@@ -19,7 +19,7 @@ const leadController = {
         leads = await leadModel.getAll();
       }
 
-      const { search, status, role, onlyMyLeads, assignedByMe, assignmentType, tab, databaseType, customerType, startDate, endDate } = req.query || {};
+      const { search, status, workflowStatus, role, onlyMyLeads, assignedByMe, assignmentType, tab, databaseType, customerType, startDate, endDate } = req.query || {};
       if (tab === 'collect_docs') {
         leads = leads.filter(l => l.assignmentType === 'collect_docs');
       } else if (tab === 'transfer_case') {
@@ -60,6 +60,40 @@ const leadController = {
           return true;
         });
       }
+      if (workflowStatus && workflowStatus !== 'All') {
+        const clean10 = (val) => String(val || '').replace(/\D/g, '').slice(-10);
+        const allLogins = await query(
+          `SELECT customerId, mobile, mobile10, status FROM bank_logins ORDER BY createdAt DESC`
+        ).catch(() => []);
+        const loginByCustId = new Map();
+        const loginByMob = new Map();
+        for (const b of allLogins) {
+          if (b.customerId && !loginByCustId.has(b.customerId)) {
+            loginByCustId.set(b.customerId, b);
+          }
+          const m = b.mobile10 || clean10(b.mobile);
+          if (m && m.length === 10 && !loginByMob.has(m)) {
+            loginByMob.set(m, b);
+          }
+        }
+        const getWorkflowStatus = (l) => {
+          if (l.assignmentType === 'collect_docs') {
+            if (l.docCollectionStatus === 'Documents Collected') return 'Documents Collected';
+            if (l.docCollectionStatus === 'Not Collected') return 'Not Collected';
+            return 'Pending Collection';
+          }
+          if (l.status === 'Rejected') return 'Rejected';
+          const m = l.mobile10 || clean10(l.mobile);
+          const latestLogin =
+            (l.customerId ? loginByCustId.get(l.customerId) : null) ||
+            (m && m.length === 10 ? loginByMob.get(m) : null) ||
+            null;
+          if (latestLogin) return latestLogin.status || 'In Progress';
+          return 'Pending Bank Login';
+        };
+        leads = leads.filter(l => getWorkflowStatus(l) === workflowStatus);
+      }
+
       if (search) {
         leads = leads.filter(l =>
           matchesTextQuery(l, search, ['id', 'customerId', 'customerName', 'mobile', 'business', 'city', 'assignedToName', 'assignedByName', 'requiredService'])
@@ -185,8 +219,29 @@ const leadController = {
         sanitizedBody.docCollectedById = req.user.id;
         sanitizedBody.docCollectedBy = req.user.name || sanitizedBody.docCollectedBy || '';
       }
+      if (sanitizedBody.status === 'Rejected' && req.user?.id) {
+        sanitizedBody.actionedBy = req.user.id;
+        sanitizedBody.actionedByName = req.user.name || sanitizedBody.actionedByName || '';
+      }
       const lead = await leadModel.update(req.params.id, sanitizedBody);
       emitEvent('lead:updated', lead);
+      if (lead && sanitizedBody.status === 'Rejected') {
+        const notifyTargetId = lead.assignedById || lead.originalRmId;
+        if (notifyTargetId && notifyTargetId !== req.user?.id) {
+          await notificationModel.upsertForUser(notifyTargetId, {
+            notifKey: `notif-lead-rejected-${lead.id}`,
+            type: 'rejected',
+            category: 'Assign Lead',
+            title: `Assigned Lead Rejected: ${lead.customerName}`,
+            message: `${req.user?.name || 'Assignee'} rejected ${lead.mobile} (${lead.remarks || 'No reason provided'})`,
+            link: '/telecalling',
+            priority: 'medium',
+            entityType: 'lead',
+            entityId: lead.id,
+            createdAt: new Date().toISOString()
+          });
+        }
+      }
       if (lead && lead.assignedToId && req.body.assignedToId) {
         const isCollectDocs = lead.assignmentType === 'collect_docs';
         await notificationModel.upsertForUser(lead.assignedToId, {

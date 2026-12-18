@@ -4014,6 +4014,69 @@ export const CRMProvider = ({ children }) => {
     }
   };
 
+  // Reject an assigned lead with reason (marks lead Rejected, NOT converted to Customer)
+  const rejectAssignedLead = async (leadId, reason = '') => {
+    const existingLead = leads.find(l => l.id === leadId);
+    if (!existingLead) return false;
+
+    const trimmedReason = String(reason || '').trim();
+    if (!trimmedReason) {
+      showToast('Please enter a rejection reason.', 'error');
+      return false;
+    }
+
+    const todayStr = getISTDateISO();
+    const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+    const actorName = currentUser?.name || 'Staff';
+    const actorId = currentUser?.id || '';
+    const updatedRemarks = existingLead.remarks
+      ? `${existingLead.remarks} | Rejected (${actorName}): ${trimmedReason}`
+      : `Rejected (${actorName}): ${trimmedReason}`;
+
+    const prevLeadSnapshot = { ...existingLead };
+    setLeads(prev => prev.map(l => l.id === leadId ? {
+      ...l,
+      status: 'Rejected',
+      remarks: updatedRemarks,
+      actionedBy: actorId,
+      actionedByName: actorName
+    } : l));
+
+    try {
+      const res = await api.leads.update(leadId, {
+        status: 'Rejected',
+        remarks: updatedRemarks,
+        actionedBy: actorId,
+        actionedByName: actorName
+      });
+      if (res && res.success && res.data) {
+        setLeads(prev => prev.map(l => (l.id === leadId ? { ...l, ...res.data } : l)));
+      }
+      recordLifecycleEvent({
+        mobile: existingLead.mobile,
+        customerId: existingLead.customerId || '',
+        leadId: existingLead.id,
+        customerName: existingLead.customerName,
+        stage: 'Lead Rejected',
+        action: 'Assigned Lead Rejected',
+        fromStatus: existingLead.status || 'Assigned',
+        toStatus: 'Rejected',
+        date: todayStr,
+        time: timeStr,
+        actorId,
+        actorName,
+        actorRole: currentUser?.role || '',
+        details: trimmedReason
+      });
+      showToast(`Lead rejected: ${existingLead.customerName || existingLead.id}`, 'info');
+      return true;
+    } catch (err) {
+      setLeads(prev => prev.map(l => (l.id === leadId ? prevLeadSnapshot : l)));
+      showToast(err?.message || 'Failed to reject assigned lead', 'error');
+      return false;
+    }
+  };
+
   // Add 2-Day Update / Note (Req 4: remind every 2 days for do next or wt today update)
   const addLoginUpdate = async (loginId, updateNote) => {
     const todayStr = getISTDateISO();
@@ -4368,6 +4431,7 @@ export const CRMProvider = ({ children }) => {
         deleteLead,
         collectAssignedLeadDocument,
         markAssignedDocsCompleted,
+        rejectAssignedLead,
         convertLeadToLogin,
         addBankLogin,
         addLoginUpdate,
