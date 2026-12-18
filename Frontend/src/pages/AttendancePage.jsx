@@ -1509,86 +1509,105 @@ export const AttendancePage = ({ initialTab }) => {
               })}
             </div>
 
-            {/* Selected Calendar Date -> Regularization or Leave Action Bar */}
+            {/* Selected Calendar Date -> Popup Modal */}
             {selectedCalendarDate && !isStrictAdmin && (() => {
               const picked = attendanceCalendar.days.find(d => d.iso === selectedCalendarDate);
               if (!picked || (!picked.isMissed && !picked.isFutureWorking)) return null;
 
-              if (picked.isFutureWorking) {
-                const existingLeaveStatus = picked.leaveRec?.status;
-                return (
-                  <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="text-xs text-emerald-950">
-                      <span className="font-extrabold">Selected Date: {formatDate(selectedCalendarDate)}</span>
-                      <span className="block text-[11px] text-emerald-800 mt-0.5">
-                        {existingLeaveStatus
-                          ? `You already have a ${existingLeaveStatus} leave covering this date.`
-                          : 'Working day — click Request Leave to apply for Full Day or Half Day leave on this date.'}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
+              const isFuture = picked.isFutureWorking;
+              const existingLeaveStatus = picked.leaveRec?.status;
+              const hasPendingReg = picked.regRec?.status === 'Pending Approval';
+
+              return createPortal(
+                <div
+                  className="fixed inset-0 !mt-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in"
+                  onClick={() => setSelectedCalendarDate(null)}
+                >
+                  <div
+                    className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className={`px-5 py-4 text-white flex items-center justify-between ${
+                      isFuture
+                        ? 'bg-gradient-to-r from-emerald-700 to-emerald-900'
+                        : 'bg-gradient-to-r from-burgundy-900 to-burgundy-950'
+                    }`}>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-white/80 block">
+                          {isFuture ? 'Working Day • Leave Option' : 'Missed Attendance Date'}
+                        </span>
+                        <h3 className="text-base font-extrabold text-white">
+                          {formatDate(selectedCalendarDate)}
+                        </h3>
+                      </div>
                       <button
                         type="button"
                         onClick={() => setSelectedCalendarDate(null)}
-                        className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                        className="p-1 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer"
                       >
-                        Close
+                        <X className="w-5 h-5" />
                       </button>
-                      {!existingLeaveStatus && (
+                    </div>
+
+                    <div className="p-5 space-y-4 text-xs">
+                      <div className={`rounded-xl border p-3.5 ${
+                        isFuture
+                          ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950'
+                          : 'border-amber-200 bg-amber-50/80 text-amber-950'
+                      }`}>
+                        {isFuture ? (
+                          existingLeaveStatus
+                            ? `You already have a ${existingLeaveStatus} leave covering this date.`
+                            : 'Select Request Leave to apply for Full Day or Half Day leave on this working day.'
+                        ) : (
+                          hasPendingReg
+                            ? 'A regularization request is already Pending Approval for this date.'
+                            : 'No punch-in recorded on this working day. Submit an attendance regularization request.'
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                         <button
                           type="button"
-                          onClick={() => {
-                            setLeaveStartDate(selectedCalendarDate);
-                            setLeaveEndDate(selectedCalendarDate);
-                            setShowRequestModal(true);
-                            setSelectedCalendarDate(null);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+                          onClick={() => setSelectedCalendarDate(null)}
+                          className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
                         >
-                          <CalendarCheck className="w-3.5 h-3.5" />
-                          <span>Request Leave</span>
+                          Cancel
                         </button>
-                      )}
+                        {isFuture && !existingLeaveStatus && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLeaveStartDate(selectedCalendarDate);
+                              setLeaveEndDate(selectedCalendarDate);
+                              setShowRequestModal(true);
+                              setSelectedCalendarDate(null);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+                          >
+                            <CalendarCheck className="w-4 h-4" />
+                            <span>Request Leave</span>
+                          </button>
+                        )}
+                        {!isFuture && !hasPendingReg && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRegMissedDate(selectedCalendarDate);
+                              setShowRegularizeModal(true);
+                              setSelectedCalendarDate(null);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-burgundy-900 hover:bg-burgundy-800 px-4 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+                          >
+                            <Zap className="w-4 h-4 text-gold-300" />
+                            <span>Request Regularization</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
-                );
-              }
-
-              const hasPendingReg = picked.regRec?.status === 'Pending Approval';
-              return (
-                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="text-xs text-amber-950">
-                    <span className="font-extrabold">Selected Missed Date: {formatDate(selectedCalendarDate)}</span>
-                    <span className="block text-[11px] text-amber-800 mt-0.5">
-                      {hasPendingReg
-                        ? 'A regularization request is already Pending Approval for this date.'
-                        : 'No punch-in recorded on this working day. Submit an attendance regularization request.'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCalendarDate(null)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
-                    >
-                      Close
-                    </button>
-                    {!hasPendingReg && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRegMissedDate(selectedCalendarDate);
-                          setShowRegularizeModal(true);
-                          setSelectedCalendarDate(null);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition cursor-pointer"
-                      >
-                        <Zap className="w-3.5 h-3.5 text-gold-300" />
-                        <span>Request Regularization</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
+                </div>,
+                document.body
               );
             })()}
           </div>
