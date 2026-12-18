@@ -25,6 +25,7 @@ TRUNCATE TABLE `advance_amounts`;
 TRUNCATE TABLE `resignations`;
 TRUNCATE TABLE `performance_cases`;
 TRUNCATE TABLE `holidays`;
+TRUNCATE TABLE `user_documents`;
 
 -- System Notifications
 TRUNCATE TABLE `notifications`;

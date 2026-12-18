@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `mobile` varchar(30) DEFAULT NULL,
   `location` varchar(100) DEFAULT NULL,
   `status` varchar(30) DEFAULT 'Active',
+  `resignationDate` varchar(50) DEFAULT NULL,
   `avatar` longtext DEFAULT NULL,
   `password` varchar(255) DEFAULT 'password123',
   `createdAt` datetime DEFAULT current_timestamp(),
