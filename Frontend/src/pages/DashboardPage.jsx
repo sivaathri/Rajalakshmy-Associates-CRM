@@ -790,14 +790,14 @@ export const DashboardPage = () => {
           color: 'bg-amber-50/50 border-amber-200'
         },
         {
-          title: 'Total Telecalls',
+          title: 'Total Tele calls',
           value: totalCalls,
           sub: 'Lifetime calling entries logged',
           icon: <PhoneCall className="w-5 h-5 text-blue-700" />,
           color: 'bg-blue-50/50 border-blue-200'
         },
         {
-          title: "Today's Calls",
+          title: "Today's Telle Calls",
           value: todayCalls,
           sub: 'Active telecalling sessions today',
           icon: <Clock className="w-5 h-5 text-indigo-700" />,
@@ -832,20 +832,49 @@ export const DashboardPage = () => {
           icon: <CalendarCheck className="w-5 h-5 text-amber-600" />,
           color: 'bg-amber-50 border-amber-300 ring-1 ring-amber-400/30'
         },
+        ...(isAdmin
+          ? [
+              {
+                title: 'Total Bank Login',
+                value: totalBankLogins,
+                sub: 'All bank file logins submitted',
+                icon: <Layers className="w-5 h-5 text-blue-700" />,
+                color: 'bg-blue-50/50 border-blue-200',
+                link: '/bank-logins',
+                state: { routineTab: 'all', statusFilter: 'All', dateRangeType: dateFilter, customStartDate, customEndDate }
+              }
+            ]
+          : []),
         {
-          title: 'Total Cases Filed',
-          value: totalCases,
-          sub: 'Submitted case dispositions',
-          icon: <Award className="w-5 h-5 text-purple-700" />,
-          color: 'bg-purple-50/50 border-purple-200'
-        },
-        {
-          title: 'Approved Cases',
-          value: `${approvedCases} (${formatCurrency(approvedVolume)})`,
-          sub: 'Sanctioned advisory portfolio',
+          title: isAdmin ? 'Disbursement' : 'Approved Cases',
+          value: isAdmin ? totalDisbursedCount : `${approvedCases} (${formatCurrency(approvedVolume)})`,
+          sub: isAdmin ? 'Disbursed bank files' : 'Sanctioned advisory portfolio',
           icon: <CheckCircle className="w-5 h-5 text-emerald-700" />,
-          color: 'bg-emerald-50/50 border-emerald-300'
-        }
+          color: 'bg-emerald-50/50 border-emerald-300',
+          ...(isAdmin ? { link: '/bank-logins', state: { routineTab: 'disbursed', statusFilter: 'Disbursed', dateRangeType: dateFilter, customStartDate, customEndDate } } : {})
+        },
+        ...(isAdmin
+          ? [
+              {
+                title: 'Bank Login Pending',
+                value: totalInProgressCount,
+                sub: 'In-progress / pending bank files',
+                icon: <Clock className="w-5 h-5 text-amber-700" />,
+                color: 'bg-amber-50/50 border-amber-200',
+                link: '/bank-logins',
+                state: { routineTab: 'in_progress', statusFilter: 'In Progress', dateRangeType: dateFilter, customStartDate, customEndDate }
+              },
+              {
+                title: 'Bank Login Rejected',
+                value: totalRejectedCount,
+                sub: 'Declined bank file submissions',
+                icon: <XCircle className="w-5 h-5 text-rose-700" />,
+                color: 'bg-rose-50/50 border-rose-200',
+                link: '/bank-logins',
+                state: { routineTab: 'rejected', statusFilter: 'Rejected', dateRangeType: dateFilter, customStartDate, customEndDate }
+              }
+            ]
+          : [])
       ];
 
   return (
