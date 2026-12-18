@@ -1006,34 +1006,103 @@ export const DashboardPage = () => {
         </div>
       </div>
 
-      {/* 10 Required Dashboard KPI Cards */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-        
-        </div>
-
-        <div className={`grid grid-cols-2 ${(isRM || isSalesManager) ? 'lg:grid-cols-4' : isOps ? 'sm:grid-cols-3 lg:grid-cols-3' : 'sm:grid-cols-3 lg:grid-cols-4'} gap-3`}>
-          {statCards.map((card, idx) => (
-            <div
-              key={idx}
-              onClick={() => {
-                if (card.onClick) card.onClick();
-                else if (card.link) navigate(card.link, { state: card.state });
-              }}
-              className={`rounded-2xl p-4 border transition hover:shadow-md ${card.color} ${card.onClick || card.link ? 'cursor-pointer hover:scale-[1.02]' : ''}`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-slate-600 truncate">{card.title}</span>
-                <div className="p-1.5 rounded-xl bg-white shadow-sm shrink-0">{card.icon}</div>
+      {/* Dashboard KPI Cards */}
+      {isAdmin ? (
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+          {[
+            {
+              heading: 'Database & Customers',
+              dot: 'bg-burgundy-800',
+              cards: statCards.slice(0, 4).map((c, i) => ({
+                ...c,
+                accent: ['border-l-burgundy-800', 'border-l-rose-700', 'border-l-amber-500', 'border-l-slate-700'][i],
+                iconBg: ['bg-burgundy-50', 'bg-rose-50', 'bg-amber-50', 'bg-slate-100'][i]
+              }))
+            },
+            {
+              heading: 'Telecalling & Follow-ups',
+              dot: 'bg-emerald-600',
+              cards: statCards.slice(4, 8).map((c, i) => ({
+                ...c,
+                accent: ['border-l-blue-600', 'border-l-emerald-600', 'border-l-purple-600', 'border-l-amber-600'][i],
+                iconBg: ['bg-blue-50', 'bg-emerald-50', 'bg-purple-50', 'bg-amber-50'][i]
+              }))
+            },
+            {
+              heading: 'Bank Logins & Disbursements',
+              dot: 'bg-blue-700',
+              cards: statCards.slice(8, 12).map((c, i) => ({
+                ...c,
+                accent: ['border-l-blue-700', 'border-l-emerald-700', 'border-l-amber-600', 'border-l-rose-600'][i],
+                iconBg: ['bg-blue-50', 'bg-emerald-50', 'bg-amber-50', 'bg-rose-50'][i]
+              }))
+            }
+          ].map((group) => (
+            <div key={group.heading} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col">
+              <div className="flex items-center gap-2 pb-3 mb-3 border-b border-slate-100">
+                <span className={`w-2 h-2 rounded-full ${group.dot}`} />
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                  {group.heading}
+                </h3>
               </div>
-              <div className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
-                {card.value}
+              <div className="grid grid-cols-2 gap-2.5 flex-1">
+                {group.cards.map((card, idx) => (
+                  <div
+                    key={idx}
+                    onClick={() => {
+                      if (card.onClick) card.onClick();
+                      else if (card.link) navigate(card.link, { state: card.state });
+                    }}
+                    title={card.sub}
+                    className={`group rounded-xl bg-slate-50/70 hover:bg-white p-3 border border-slate-200/80 border-l-4 ${card.accent} transition hover:shadow-sm ${
+                      card.onClick || card.link ? 'cursor-pointer hover:-translate-y-0.5' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                      <span className="text-[11px] font-bold text-slate-600 truncate">{card.title}</span>
+                      <div className={`p-1 rounded-lg ${card.iconBg} shrink-0`}>{card.icon}</div>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-1">
+                      <div className="text-2xl font-black text-slate-900 tracking-tight tabular-nums">{card.value}</div>
+                      {(card.onClick || card.link) && (
+                        <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-burgundy-800 transition shrink-0" />
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
-              <p className="text-[10px] text-slate-500 truncate mt-1">{card.sub}</p>
             </div>
           ))}
         </div>
-      </div>
+      ) : (
+        <div>
+          <div className="flex items-center justify-between mb-3">
+
+          </div>
+
+          <div className={`grid grid-cols-2 ${(isRM || isSalesManager) ? 'lg:grid-cols-4' : isOps ? 'sm:grid-cols-3 lg:grid-cols-3' : 'sm:grid-cols-3 lg:grid-cols-4'} gap-3`}>
+            {statCards.map((card, idx) => (
+              <div
+                key={idx}
+                onClick={() => {
+                  if (card.onClick) card.onClick();
+                  else if (card.link) navigate(card.link, { state: card.state });
+                }}
+                className={`rounded-2xl p-4 border transition hover:shadow-md ${card.color} ${card.onClick || card.link ? 'cursor-pointer hover:scale-[1.02]' : ''}`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-semibold text-slate-600 truncate">{card.title}</span>
+                  <div className="p-1.5 rounded-xl bg-white shadow-sm shrink-0">{card.icon}</div>
+                </div>
+                <div className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
+                  {card.value}
+                </div>
+                <p className="text-[10px] text-slate-500 truncate mt-1">{card.sub}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Charts Section: 3 Comprehensive Visualizations */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -1079,7 +1148,7 @@ export const DashboardPage = () => {
                   axisLine={false}
                   tickLine={false}
                 />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <Tooltip
                   formatter={(val, name) => [val, name]}
                   contentStyle={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #E2E8F0', fontSize: '12px' }}
@@ -1126,7 +1195,7 @@ export const DashboardPage = () => {
                   ? (smPieMode === 'source' ? 'Contacts added by lead source in daily activities' : 'Contacts added in daily activities (Known vs Unknown)')
                   : isRM && rmPieMode === 'actionCalls'
                   ? 'Partition & classification performance'
-                  : 'Old vs New Database (Known vs Unknown)'}
+                  : 'Master Database (Known vs Unknown)'}
               </p>
             </div>
             {isRM && (
@@ -1202,7 +1271,11 @@ export const DashboardPage = () => {
                     formatter={(val, name) => [`${val} ${isSalesManager ? 'Contacts Added' : (rmPieMode === 'actionCalls' ? 'Calls' : 'Contacts')}`, name]}
                     contentStyle={{ backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '12px' }}
                   />
-                  <Legend iconType="circle" wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }} />
+                  <Legend
+                    iconType="circle"
+                    formatter={(val) => <span className="text-slate-600 font-medium ml-1 mr-3">{val}</span>}
+                    wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             )}
@@ -1271,7 +1344,7 @@ export const DashboardPage = () => {
               <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                 {(isRM || isSalesManager || isOps)
                   ? `Total Disbursed: ${totalDisbursedAmount >= 10000000 ? `₹${(totalDisbursedAmount / 10000000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} Cr` : `₹${Math.round(totalDisbursedAmount / 100000).toLocaleString('en-IN')} Lakhs`} (${totalDisbursedCount} Cases)`
-                  : `Portfolio: ${formatCurrency(approvedVolume)}`}
+                  : `Total Disbursed: ${formatCurrency(totalDisbursedAmount + approvedVolume)} (${totalDisbursedCount} Disbursed)`}
               </span>
             </div>
           </div>
@@ -1295,7 +1368,7 @@ export const DashboardPage = () => {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F1ECE1" vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
                 <Tooltip
                   formatter={(val, name) => [name.includes('Lakhs') ? `₹${val} Lakhs` : val, name]}
                   contentStyle={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #E2E8F0', fontSize: '12px' }}
@@ -1317,7 +1390,7 @@ export const DashboardPage = () => {
                     <Area type="monotone" dataKey="disbursed" name="Disbursed Cases" stroke="#10B981" strokeWidth={2} fillOpacity={1} fill="url(#colorDisbursed)" />
                   </>
                 ) : (
-                  <Area type="monotone" dataKey="approved" name="Approved Cases" stroke="#79091D" strokeWidth={2} fillOpacity={1} fill="url(#colorApproved)" />
+                  <Area type="monotone" dataKey="approved" name={isAdmin ? 'Disbursements' : 'Approved Cases'} stroke="#79091D" strokeWidth={2} fillOpacity={1} fill="url(#colorApproved)" />
                 )}
               </AreaChart>
             </ResponsiveContainer>
