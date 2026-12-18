@@ -249,7 +249,7 @@ export const LoginPage = () => {
             <img
               src="./login-illustration.png"
               alt="Heritage Architecture"
-              className="w-full h-auto object-cover object-bottom block scale-[1.02] origin-bottom"
+              className="w-full h-auto object-cover object-bottom block scale-[1.08] origin-top"
               onError={(e) => {
                 if (!e.target.src.includes('/login-illustration.png')) {
                   e.target.src = '/login-illustration.png';
