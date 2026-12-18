@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -42,12 +42,13 @@ export const CustomerManagementPage = () => {
   const { customers, bankLogins = [], leads = [], updateCustomer, deleteCustomer, addCustomerDocument, deleteCustomerDocument, refreshMenuData } = useCRM();
   const { currentUser, canEditOrDelete, showToast } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
 
   const isSalesManager = currentUser?.role === 'Sales Manager';
 
   // State
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState(() => location.state?.statusFilter || 'All');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -97,6 +98,14 @@ export const CustomerManagementPage = () => {
       setIsRefreshing(false);
     }
   };
+
+  useEffect(() => {
+    const incomingStatus = location.state?.statusFilter;
+    if (incomingStatus) {
+      setStatusFilter(incomingStatus);
+      setCurrentPage(1);
+    }
+  }, [location.state?.statusFilter, setCurrentPage]);
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);

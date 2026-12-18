@@ -840,8 +840,8 @@ export const DashboardPage = () => {
                 sub: 'All bank file logins submitted',
                 icon: <Layers className="w-5 h-5 text-blue-700" />,
                 color: 'bg-blue-50/50 border-blue-200',
-                link: '/bank-logins',
-                state: { routineTab: 'all', statusFilter: 'All', dateRangeType: dateFilter, customStartDate, customEndDate }
+                link: '/customers',
+                state: { statusFilter: 'All' }
               }
             ]
           : []),
@@ -851,7 +851,7 @@ export const DashboardPage = () => {
           sub: isAdmin ? 'Disbursed bank files' : 'Sanctioned advisory portfolio',
           icon: <CheckCircle className="w-5 h-5 text-emerald-700" />,
           color: 'bg-emerald-50/50 border-emerald-300',
-          ...(isAdmin ? { link: '/bank-logins', state: { routineTab: 'disbursed', statusFilter: 'Disbursed', dateRangeType: dateFilter, customStartDate, customEndDate } } : {})
+          ...(isAdmin ? { link: '/customers', state: { statusFilter: 'Disbursed' } } : {})
         },
         ...(isAdmin
           ? [
@@ -861,8 +861,8 @@ export const DashboardPage = () => {
                 sub: 'In-progress / pending bank files',
                 icon: <Clock className="w-5 h-5 text-amber-700" />,
                 color: 'bg-amber-50/50 border-amber-200',
-                link: '/bank-logins',
-                state: { routineTab: 'in_progress', statusFilter: 'In Progress', dateRangeType: dateFilter, customStartDate, customEndDate }
+                link: '/customers',
+                state: { statusFilter: 'Bank Login (In Progress)' }
               },
               {
                 title: 'Bank Login Rejected',
@@ -870,8 +870,8 @@ export const DashboardPage = () => {
                 sub: 'Declined bank file submissions',
                 icon: <XCircle className="w-5 h-5 text-rose-700" />,
                 color: 'bg-rose-50/50 border-rose-200',
-                link: '/bank-logins',
-                state: { routineTab: 'rejected', statusFilter: 'Rejected', dateRangeType: dateFilter, customStartDate, customEndDate }
+                link: '/customers',
+                state: { statusFilter: 'Rejected' }
               }
             ]
           : [])
