@@ -233,11 +233,6 @@ const NavContent = ({
               <UserCheck className="w-4 h-4 shrink-0 text-gold-300" />
               {isExpanded && <span>Assign Lead</span>}
             </div>
-            {isExpanded && pendingAssignedLeadsCount > 0 && (
-              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-gold-400 px-1.5 text-[10px] font-extrabold text-amber-950 shadow-sm">
-                {pendingAssignedLeadsCount}
-              </span>
-            )}
           </NavLink>
         )}
 

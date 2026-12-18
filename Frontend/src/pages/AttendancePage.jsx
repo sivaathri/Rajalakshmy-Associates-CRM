@@ -1033,7 +1033,8 @@ export const AttendancePage = ({ initialTab }) => {
           </button>
           )}
 
-          {/* Tab 2: Leave Management & Approvals */}
+          {/* Tab 2: Leave Management & Approvals (Hidden for RM, Sales Manager, and Manager on /attendance) */}
+          {!['rm', 'sales manager', 'manager'].includes(String(currentUser?.role || '').trim().toLowerCase()) && (
           <button
             type="button"
             onClick={() => setActiveTab('leaves')}
@@ -1056,6 +1057,7 @@ export const AttendancePage = ({ initialTab }) => {
               </span>
             )}
           </button>
+          )}
         </div>
 
         {/* Action Buttons: Company Holidays, Declare Holiday (Admin), Regularize, Request Leave */}
