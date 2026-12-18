@@ -27,7 +27,9 @@ import {
   Trash2,
   Zap,
   Briefcase,
-  Eye
+  Eye,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import {
   formatDateDDMMYYYY,
@@ -754,6 +756,68 @@ export const AttendancePage = ({ initialTab }) => {
     return regularizations.filter(r => r.employeeId === currentUser.id);
   }, [regularizations, currentUser]);
 
+  const [calendarMonth, setCalendarMonth] = useState(() => todayIso.slice(0, 7));
+  const [selectedMissedDate, setSelectedMissedDate] = useState(null);
+
+  const shiftCalendarMonth = (delta) => {
+    const [y, m] = calendarMonth.split('-').map(Number);
+    if (!y || !m) return;
+    const d = new Date(y, m - 1 + delta, 1);
+    setCalendarMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    setSelectedMissedDate(null);
+  };
+
+  const attendanceCalendar = useMemo(() => {
+    const [y, m] = calendarMonth.split('-').map(Number);
+    if (!y || !m) return { label: '', firstWeekday: 0, days: [] };
+    const monthLabel = new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const firstWeekday = new Date(y, m - 1, 1).getDay();
+
+    const attByIso = new Map();
+    if (currentUser?.id) {
+      (attendance || []).forEach(a => {
+        if (a.employeeId === currentUser.id) {
+          const iso = toIsoDateString(a.date);
+          if (iso) attByIso.set(iso, a);
+        }
+      });
+    }
+
+    const regByIso = new Map();
+    (myRegularizations || []).forEach(r => {
+      const iso = toIsoDateString(r.missedDate);
+      if (!iso) return;
+      const prev = regByIso.get(iso);
+      if (!prev || prev.status === 'Rejected') regByIso.set(iso, r);
+    });
+
+    const days = [];
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const weekday = new Date(y, m - 1, day).getDay();
+      const isSunday = weekday === 0;
+      const holidayObj = getHolidayForDate(iso, holidays);
+      const punchRec = attByIso.get(iso) || null;
+      const regRec = regByIso.get(iso) || null;
+      const isToday = iso === todayIso;
+      const isPast = iso < todayIso;
+      const isMissed = isPast && !isSunday && !holidayObj && !punchRec;
+      days.push({
+        day,
+        iso,
+        isSunday,
+        holidayObj,
+        punchRec,
+        regRec,
+        isToday,
+        isPast,
+        isMissed
+      });
+    }
+    return { label: monthLabel, firstWeekday, days };
+  }, [calendarMonth, attendance, holidays, myRegularizations, currentUser?.id, todayIso]);
+
   const [myRegStatusFilter, setMyRegStatusFilter] = useState('All');
   const [myRegSearch, setMyRegSearch] = useState('');
 
@@ -1253,6 +1317,205 @@ export const AttendancePage = ({ initialTab }) => {
               </div>
             </div>
           )}
+
+          {/* Interactive Monthly Attendance Calendar */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-lg bg-burgundy-50 text-burgundy-900">
+                  <Calendar className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 font-corporate">
+                    Monthly Attendance Calendar
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Click any missed working day to submit an attendance regularization request
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => shiftCalendarMonth(-1)}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer"
+                  title="Previous Month"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="min-w-[140px] text-center text-xs font-extrabold text-slate-900">
+                  {attendanceCalendar.label}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => shiftCalendarMonth(1)}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer"
+                  title="Next Month"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                {calendarMonth !== todayIso.slice(0, 7) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCalendarMonth(todayIso.slice(0, 7));
+                      setSelectedMissedDate(null);
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-burgundy-200 bg-burgundy-50 hover:bg-burgundy-100 text-[11px] font-bold text-burgundy-900 transition cursor-pointer"
+                  >
+                    Current Month
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Color Legend */}
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded bg-emerald-400 border border-emerald-600 inline-block" />
+                Punched / Present
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded bg-rose-400 border border-rose-600 inline-block" />
+                Sunday (Weekly Off)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded bg-orange-400 border border-orange-600 inline-block" />
+                Company Holiday
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded bg-amber-100 border border-amber-400 inline-block" />
+                Missed Punch (Click to Regularize)
+              </span>
+            </div>
+
+            {/* Weekday Header + 7-col Calendar Grid */}
+            <div className="grid grid-cols-7 gap-1.5 text-center">
+              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, idx) => (
+                <div
+                  key={d}
+                  className={`py-1.5 text-[11px] font-extrabold uppercase tracking-wider rounded-lg ${
+                    idx === 0 ? 'text-rose-700 bg-rose-50/70' : 'text-slate-600 bg-slate-50'
+                  }`}
+                >
+                  {d}
+                </div>
+              ))}
+
+              {Array.from({ length: attendanceCalendar.firstWeekday }).map((_, i) => (
+                <div key={`empty-${i}`} className="min-h-[68px] rounded-xl bg-slate-50/40" />
+              ))}
+
+              {attendanceCalendar.days.map((cell) => {
+                const isSelected = selectedMissedDate === cell.iso;
+                let tileStyle = 'bg-slate-50 border-slate-200 text-slate-400';
+                let statusText = cell.isToday ? 'Not Punched' : '';
+
+                if (cell.isSunday) {
+                  tileStyle = 'bg-rose-100 border-rose-300 text-rose-800';
+                  statusText = 'Sunday';
+                } else if (cell.holidayObj) {
+                  tileStyle = 'bg-orange-100 border-orange-400 text-orange-900';
+                  statusText = cell.holidayObj.title || 'Holiday';
+                } else if (cell.punchRec) {
+                  tileStyle = 'bg-emerald-100 border-emerald-400 text-emerald-900';
+                  statusText = formatTimeNoSeconds(cell.punchRec.inTime) || 'Present';
+                } else if (cell.isMissed) {
+                  tileStyle = isSelected
+                    ? 'bg-amber-200 border-burgundy-800 text-burgundy-950 ring-2 ring-burgundy-800/30 cursor-pointer'
+                    : 'bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100 cursor-pointer';
+                  statusText = cell.regRec?.status === 'Pending Approval'
+                    ? 'Reg. Pending'
+                    : 'Missed';
+                } else if (cell.isToday) {
+                  tileStyle = 'bg-burgundy-50 border-burgundy-300 text-burgundy-900';
+                }
+
+                const clickable = cell.isMissed && !isStrictAdmin;
+
+                return (
+                  <button
+                    key={cell.iso}
+                    type="button"
+                    disabled={!clickable}
+                    onClick={() => {
+                      if (!clickable) return;
+                      setSelectedMissedDate(prev => (prev === cell.iso ? null : cell.iso));
+                    }}
+                    title={
+                      cell.holidayObj
+                        ? `Company Holiday: ${cell.holidayObj.title || 'Holiday'}`
+                        : cell.punchRec
+                        ? `Punched In at ${formatTimeNoSeconds(cell.punchRec.inTime)}`
+                        : clickable
+                        ? `Missed punch on ${formatDate(cell.iso)} — click to request regularization`
+                        : formatDate(cell.iso)
+                    }
+                    className={`min-h-[68px] rounded-xl border p-1.5 flex flex-col justify-between text-left transition disabled:cursor-default ${tileStyle} ${
+                      cell.isToday ? 'ring-2 ring-burgundy-600/30' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between w-full">
+                      <span className="text-xs font-extrabold">{cell.day}</span>
+                      {cell.isToday && (
+                        <span className="text-[9px] font-bold px-1 rounded bg-burgundy-900 text-white">
+                          Today
+                        </span>
+                      )}
+                    </div>
+                    {statusText && (
+                      <span className="text-[10px] font-bold leading-tight truncate w-full">
+                        {statusText}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Selected Missed Date -> Regularization Action Bar */}
+            {selectedMissedDate && !isStrictAdmin && (() => {
+              const picked = attendanceCalendar.days.find(d => d.iso === selectedMissedDate);
+              if (!picked || !picked.isMissed) return null;
+              const hasPendingReg = picked.regRec?.status === 'Pending Approval';
+              return (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs text-amber-950">
+                    <span className="font-extrabold">Selected Missed Date: {formatDate(selectedMissedDate)}</span>
+                    <span className="block text-[11px] text-amber-800 mt-0.5">
+                      {hasPendingReg
+                        ? 'A regularization request is already Pending Approval for this date.'
+                        : 'No punch-in recorded on this working day. Submit an attendance regularization request.'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMissedDate(null)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                    >
+                      Close
+                    </button>
+                    {!hasPendingReg && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRegMissedDate(selectedMissedDate);
+                          setShowRegularizeModal(true);
+                          setSelectedMissedDate(null);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+                      >
+                        <Zap className="w-3.5 h-3.5 text-gold-300" />
+                        <span>Request Regularization</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
 
           {/* Personal Attendance History Table Section */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
