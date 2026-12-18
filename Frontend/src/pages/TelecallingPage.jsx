@@ -151,10 +151,7 @@ export const TelecallingPage = () => {
     return Object.entries(groups);
   }, [employees, currentUser?.id]);
 
-  // 2-Step Telecalling Partition Filter:
-  // Step 1: Select Old Database or New Database
-  // Step 2: Select Known or Unknown
-  const [selectedDb, setSelectedDb] = useState(null); // 'old' | 'new' | null
+  // Telecalling Classification Filter ('known' | 'unknown' | null)
   const [selectedType, setSelectedType] = useState(null); // 'known' | 'unknown' | null
 
   // Helper: check if a customer is available in Focused Calling Queue
@@ -194,46 +191,30 @@ export const TelecallingPage = () => {
     });
   }, [customers, currentUser, callLocks]);
 
-  // Fresh number counts for Step 1 and Step 2 selections
-  const oldKnownFreshCount = useMemo(() => 
-    customers.filter(c => c.databaseType === 'old' && c.customerType === 'known' && isFreshNumber(c)).length,
+  // Fresh number counts for Classification selections
+  const knownFreshCount = useMemo(() =>
+    customers.filter(c => c.customerType === 'known' && isFreshNumber(c)).length,
     [customers, currentUser, callLocks]
   );
-  const oldUnknownFreshCount = useMemo(() => 
-    customers.filter(c => c.databaseType === 'old' && c.customerType === 'unknown' && isFreshNumber(c)).length,
+  const unknownFreshCount = useMemo(() =>
+    customers.filter(c => c.customerType === 'unknown' && isFreshNumber(c)).length,
     [customers, currentUser, callLocks]
   );
-  const newKnownFreshCount = useMemo(() => 
-    customers.filter(c => c.databaseType === 'new' && c.customerType === 'known' && isFreshNumber(c)).length,
-    [customers, currentUser, callLocks]
-  );
-  const newUnknownFreshCount = useMemo(() => 
-    customers.filter(c => c.databaseType === 'new' && c.customerType === 'unknown' && isFreshNumber(c)).length,
-    [customers, currentUser, callLocks]
-  );
-
-  const oldTotalCount = oldKnownFreshCount + oldUnknownFreshCount;
-  const newTotalCount = newKnownFreshCount + newUnknownFreshCount;
-  const oldKnownCount = oldKnownFreshCount;
-  const oldUnknownCount = oldUnknownFreshCount;
-  const newKnownCount = newKnownFreshCount;
-  const newUnknownCount = newUnknownFreshCount;
 
   // Filter assigned contacts:
-  // For Assigned Queue: show all baseCustomers if no partition is selected; filter if user selects Database and/or Classification
+  // For Assigned Queue: show all baseCustomers if no classification is selected; filter if user selects Classification
   const assignedCustomers = useMemo(() => {
     return baseCustomers.filter(c => {
-      if (selectedDb && c.databaseType !== selectedDb) return false;
       if (selectedType && c.customerType !== selectedType) return false;
       return true;
     });
-  }, [baseCustomers, selectedDb, selectedType]);
+  }, [baseCustomers, selectedType]);
 
-  // For Focused Mode: strictly requires both Step 1 (Database) and Step 2 (Classification)
+  // For Focused Mode: requires Classification (Known / Unknown)
   const focusedCustomers = useMemo(() => {
-    if (!selectedDb || !selectedType) return [];
-    return baseCustomers.filter(c => c.databaseType === selectedDb && c.customerType === selectedType);
-  }, [baseCustomers, selectedDb, selectedType]);
+    if (!selectedType) return [];
+    return baseCustomers.filter(c => c.customerType === selectedType);
+  }, [baseCustomers, selectedType]);
 
   const isContactActedByCurrentUser = (c) => {
     if (isAdminOrOps) return true;
@@ -358,7 +339,6 @@ export const TelecallingPage = () => {
           l.docCollectionAssignedById === currentUser.id;
         if (!sentByMe) return false;
 
-        if (selectedDb && l.databaseType && l.databaseType !== selectedDb) return false;
         if (selectedType && l.customerType && l.customerType !== selectedType) return false;
 
         if (searchQueue.trim()) {
@@ -371,7 +351,7 @@ export const TelecallingPage = () => {
         return true;
       })
       .map(enrichAssignedFlowRow);
-  }, [leads, currentUser?.id, selectedDb, selectedType, searchQueue, enrichAssignedFlowRow]);
+  }, [leads, currentUser?.id, selectedType, searchQueue, enrichAssignedFlowRow]);
 
   // Per-user deterministic hash so each RM sees Queue Leads in a distinct mingled order
   // and concurrent RMs don't dial the same contacts in the same sequence
@@ -489,16 +469,9 @@ export const TelecallingPage = () => {
     };
   }, []);
 
-  // Enforce sequence: Classification cannot be selected without selecting Database first
-  useEffect(() => {
-    if (!selectedDb && selectedType) {
-      setSelectedType(null);
-    }
-  }, [selectedDb, selectedType]);
-
   const pendingCallContactRef = React.useRef(null);
 
-  // Release selection if user switches accounts, leaves Focused tab, or changes DB/classification
+  // Release selection if user switches accounts, leaves Focused tab, or changes classification
   useEffect(() => {
     if (pendingCallContactRef.current) {
       const target = pendingCallContactRef.current;
@@ -508,7 +481,7 @@ export const TelecallingPage = () => {
     }
     setSelectedContactId(null);
     releaseCallLock();
-  }, [currentUser?.id, selectedDb, selectedType]);
+  }, [currentUser?.id, selectedType]);
 
   useEffect(() => {
     if (activeTab !== 'focused' && selectedContactId) {
@@ -659,7 +632,7 @@ export const TelecallingPage = () => {
       ? {
           assignedByMe: '1',
           tab: 'assigned_flow',
-          databaseType: selectedDb || 'all',
+          databaseType: 'all',
           customerType: selectedType || 'all',
           search: searchQueue.trim() || undefined
         }
@@ -672,7 +645,7 @@ export const TelecallingPage = () => {
               : queueFilter === 'field-visit'
                 ? 'Field Visit'
                 : 'actioned',
-          databaseType: selectedDb || 'all',
+          databaseType: 'all',
           customerType: selectedType || 'all',
           search: searchQueue.trim() || undefined
         },
@@ -710,11 +683,10 @@ export const TelecallingPage = () => {
         ? (c.submittedBy === currentUser.id || (!c.submittedBy && currentUser?.name && c.submittedByName === currentUser.name))
         : Boolean(currentUser?.name && c.submittedByName === currentUser.name);
       if (!isMine) return false;
-      if (selectedDb && c.databaseType !== selectedDb) return false;
       if (selectedType && c.customerType !== selectedType) return false;
       return true;
     });
-  }, [customers, currentUser, selectedDb, selectedType]);
+  }, [customers, currentUser, selectedType]);
 
   const myAddedCount = myAddedCustomers.length;
 
@@ -731,7 +703,7 @@ export const TelecallingPage = () => {
     enabled: activeTab === 'my-numbers',
     params: {
       submittedBy: currentUser?.id,
-      databaseType: selectedDb || 'all',
+      databaseType: 'all',
       customerType: selectedType || 'all',
       search: searchMyNumbers.trim() || undefined
     },
@@ -799,10 +771,9 @@ export const TelecallingPage = () => {
            
           </div>
 
-          {(selectedDb || selectedType) && (
+          {selectedType && (
             <button
               onClick={() => {
-                setSelectedDb(null);
                 setSelectedType(null);
                 clearSelectedContact();
                 refreshMenuData?.('/telecalling-customers');
@@ -814,175 +785,69 @@ export const TelecallingPage = () => {
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* STEP 1: Select Old or New Database */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-burgundy-900 text-white text-[11px] font-bold">1</span>
-                <span>Select Database</span>
-                {activeTab === 'focused' && <span className="text-rose-500">*</span>}
-              </label>
-              {selectedDb ? (
-                <span className="text-[11px] font-bold text-emerald-700">
-                  Selected: {selectedDb === 'old' ? 'Old Database' : 'New Database'}
-                </span>
-              ) : (
-                (activeTab === 'queue' || activeTab === 'my-numbers') && (
-                  <span className="text-[10px] text-slate-400 font-semibold">(All Databases)</span>
-                )
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  const nextDb = selectedDb === 'old' ? null : 'old';
-                  setSelectedDb(nextDb);
-                  if (!nextDb) setSelectedType(null);
-                  clearSelectedContact();
-                  refreshMenuData?.('/telecalling-customers');
-                }}
-                className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
-                  selectedDb === 'old'
-                    ? 'border-burgundy-900 bg-burgundy-50/90 text-burgundy-950 ring-2 ring-burgundy-900/20 shadow-sm'
-                    : 'border-slate-200 hover:border-burgundy-300 hover:bg-slate-50 text-slate-700'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Database className={`w-4 h-4 shrink-0 ${selectedDb === 'old' ? 'text-burgundy-900' : 'text-slate-400'}`} />
-                  <span className="text-xs font-extrabold">Old Database</span>
-                </div>
-                <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 inline-block self-start">
-                  {oldTotalCount} Fresh Numbers
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const nextDb = selectedDb === 'new' ? null : 'new';
-                  setSelectedDb(nextDb);
-                  if (!nextDb) setSelectedType(null);
-                  clearSelectedContact();
-                  refreshMenuData?.('/telecalling-customers');
-                }}
-                className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
-                  selectedDb === 'new'
-                    ? 'border-burgundy-900 bg-burgundy-50/90 text-burgundy-950 ring-2 ring-burgundy-900/20 shadow-sm'
-                    : 'border-slate-200 hover:border-burgundy-300 hover:bg-slate-50 text-slate-700'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Layers className={`w-4 h-4 shrink-0 ${selectedDb === 'new' ? 'text-burgundy-900' : 'text-slate-400'}`} />
-                  <span className="text-xs font-extrabold">New Database</span>
-                </div>
-                <div className="text-[10px] text-slate-500 mt-1">Field Sales & Inquiries</div>
-                <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 inline-block self-start">
-                  {newTotalCount} Fresh Numbers
-                </span>
-              </button>
-            </div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+                selectedType ? 'bg-gold-500 text-amber-950' : 'bg-burgundy-900 text-white'
+              }`}>1</span>
+              <span className="text-slate-800">Select Classification</span>
+              {activeTab === 'focused' && <span className="text-rose-500">*</span>}
+            </label>
+            {selectedType ? (
+              <span className="text-[11px] font-bold text-emerald-700">
+                Selected: {selectedType === 'known' ? 'Known Customers' : 'Unknown Leads'}
+              </span>
+            ) : (
+              <span className="text-[10px] text-slate-500 font-semibold">(Pick Known or Unknown)</span>
+            )}
           </div>
 
-          {/* STEP 2: Select Known or Unknown */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-                  selectedType
-                    ? 'bg-gold-500 text-amber-950'
-                    : selectedDb
-                    ? 'bg-slate-300 text-slate-600'
-                    : 'bg-slate-200 text-slate-400'
-                }`}>2</span>
-                <span className={!selectedDb ? 'text-slate-400' : 'text-slate-800'}>Select Classification</span>
-                {activeTab === 'focused' && <span className="text-rose-500">*</span>}
-              </label>
-              {selectedType ? (
-                <span className="text-[11px] font-bold text-emerald-700">
-                  Selected: {selectedType === 'known' ? 'Known' : 'Unknown'}
-                </span>
-              ) : !selectedDb ? (
-                <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded font-semibold">
-                  Select Database First
-                </span>
-              ) : (
-                <span className="text-[10px] text-slate-500 font-semibold">(Pick Known or Unknown)</span>
-              )}
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedType(selectedType === 'known' ? null : 'known');
+                clearSelectedContact();
+                refreshMenuData?.('/telecalling-customers');
+              }}
+              className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between cursor-pointer ${
+                selectedType === 'known'
+                  ? 'border-gold-600 bg-gold-50/90 text-amber-950 ring-2 ring-gold-600/20 shadow-sm'
+                  : 'border-slate-200 hover:border-gold-400 hover:bg-slate-50 text-slate-700'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <User className={`w-4 h-4 shrink-0 ${selectedType === 'known' ? 'text-amber-800' : 'text-slate-400'}`} />
+                <span className="text-xs font-extrabold">Known Customers</span>
+              </div>
+              <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 inline-block self-start">
+                {knownFreshCount} Fresh Numbers
+              </span>
+            </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                disabled={!selectedDb}
-                onClick={() => {
-                  if (!selectedDb) {
-                    showToast('Please select a Database first.', 'info');
-                    return;
-                  }
-                  setSelectedType(selectedType === 'known' ? null : 'known');
-                  clearSelectedContact();
-                  refreshMenuData?.('/telecalling-customers');
-                }}
-                className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
-                  !selectedDb
-                    ? 'border-slate-200 bg-slate-50/70 text-slate-400 opacity-60 cursor-not-allowed select-none'
-                    : selectedType === 'known'
-                    ? 'border-gold-600 bg-gold-50/90 text-amber-950 ring-2 ring-gold-600/20 shadow-sm cursor-pointer'
-                    : 'border-slate-200 hover:border-gold-400 hover:bg-slate-50 text-slate-700 cursor-pointer'
-                }`}
-                title={!selectedDb ? 'Select Database (Step 1) before choosing Classification' : ''}
-              >
-                <div className="flex items-center gap-2">
-                  <User className={`w-4 h-4 shrink-0 ${!selectedDb ? 'text-slate-300' : selectedType === 'known' ? 'text-amber-800' : 'text-slate-400'}`} />
-                  <span className="text-xs font-extrabold">Known Customers</span>
-                </div>
-                <span className={`mt-2 text-[10px] font-bold px-2 py-0.5 rounded border inline-block self-start ${
-                  !selectedDb
-                    ? 'bg-slate-100 border-slate-200 text-slate-400'
-                    : 'bg-white border-slate-200 text-slate-700'
-                }`}>
-                  {selectedDb ? (selectedDb === 'old' ? `${oldKnownCount} Fresh Numbers` : `${newKnownCount} Fresh Numbers`) : 'Select DB First'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                disabled={!selectedDb}
-                onClick={() => {
-                  if (!selectedDb) {
-                    showToast('Please select a Database first.', 'info');
-                    return;
-                  }
-                  setSelectedType(selectedType === 'unknown' ? null : 'unknown');
-                  clearSelectedContact();
-                  refreshMenuData?.('/telecalling-customers');
-                }}
-                className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
-                  !selectedDb
-                    ? 'border-slate-200 bg-slate-50/70 text-slate-400 opacity-60 cursor-not-allowed select-none'
-                    : selectedType === 'unknown'
-                    ? 'border-gold-600 bg-gold-50/90 text-amber-950 ring-2 ring-gold-600/20 shadow-sm cursor-pointer'
-                    : 'border-slate-200 hover:border-gold-400 hover:bg-slate-50 text-slate-700 cursor-pointer'
-                }`}
-                title={!selectedDb ? 'Select Database (Step 1) before choosing Classification' : ''}
-              >
-                <div className="flex items-center gap-2">
-                  <UserCheck className={`w-4 h-4 shrink-0 ${!selectedDb ? 'text-slate-300' : selectedType === 'unknown' ? 'text-amber-800' : 'text-slate-400'}`} />
-                  <span className="text-xs font-extrabold">Unknown Leads</span>
-                </div>
-                <div className="text-[10px] text-slate-500 mt-1">Field Direct Mobile Contacts</div>
-                <span className={`mt-2 text-[10px] font-bold px-2 py-0.5 rounded border inline-block self-start ${
-                  !selectedDb
-                    ? 'bg-slate-100 border-slate-200 text-slate-400'
-                    : 'bg-white border-slate-200 text-slate-700'
-                }`}>
-                  {selectedDb ? (selectedDb === 'old' ? `${oldUnknownCount} Fresh Numbers` : `${newUnknownCount} Fresh Numbers`) : 'Select DB First'}
-                </span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedType(selectedType === 'unknown' ? null : 'unknown');
+                clearSelectedContact();
+                refreshMenuData?.('/telecalling-customers');
+              }}
+              className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between cursor-pointer ${
+                selectedType === 'unknown'
+                  ? 'border-gold-600 bg-gold-50/90 text-amber-950 ring-2 ring-gold-600/20 shadow-sm'
+                  : 'border-slate-200 hover:border-gold-400 hover:bg-slate-50 text-slate-700'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <UserCheck className={`w-4 h-4 shrink-0 ${selectedType === 'unknown' ? 'text-amber-800' : 'text-slate-400'}`} />
+                <span className="text-xs font-extrabold">Unknown Leads</span>
+              </div>
+              <div className="text-[10px] text-slate-500 mt-1">Direct &amp; Field Mobile Contacts</div>
+              <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 inline-block self-start">
+                {unknownFreshCount} Fresh Numbers
+              </span>
+            </button>
           </div>
         </div>
       </div>
@@ -1001,7 +866,7 @@ export const TelecallingPage = () => {
           }`}
         >
           <FileText className="w-4 h-4 text-burgundy-800" />
-          <span>Focused Telecalling Mode {selectedDb && selectedType && `(${displayQueue.length})`}</span>
+          <span>Focused Telecalling Mode {selectedType && `(${displayQueue.length})`}</span>
         </button>
 
         <button
@@ -1076,21 +941,17 @@ export const TelecallingPage = () => {
         </button>
       </div>
 
-      {/* If neither or only one is selected and on focused tab, show selection guidance */}
-      {(!selectedDb || !selectedType) && activeTab === 'focused' ? (
+      {/* If no classification is selected and on focused tab, show selection guidance */}
+      {!selectedType && activeTab === 'focused' ? (
         <div className="rounded-2xl border-2 border-dashed border-burgundy-200 bg-white p-12 text-center shadow-sm">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-burgundy-50 text-burgundy-900 border border-burgundy-200 mb-4 shadow-sm">
             <PhoneCall className="w-8 h-8 text-burgundy-900" />
           </div>
           <h3 className="text-lg font-bold text-slate-800 font-corporate">
-            {!selectedDb
-              ? "Step 1: Select Old Database or New Database Above"
-              : "Step 2: Select Known Customers or Unknown Leads Above"}
+            Select Known Customers or Unknown Leads Above
           </h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto mt-1.5 leading-relaxed">
-            {!selectedDb
-              ? "Choose whether you want to telecall leads from the Old Database or the New Database to proceed."
-              : `You selected ${selectedDb === 'old' ? 'Old Database' : 'New Database'}. Now choose Known Customers or Unknown Leads above to display the customer phone numbers.`}
+            Choose Known Customers or Unknown Leads above to display the customer phone numbers from the Master Database.
           </p>
         </div>
       ) : (
@@ -2138,7 +1999,6 @@ export const TelecallingPage = () => {
                             <button
                               onClick={() => {
                                 pendingCallContactRef.current = item;
-                                setSelectedDb(item.databaseType || 'new');
                                 setSelectedType(item.customerType || 'known');
                                 setActiveTab('focused');
                                 selectContactForCall(item);
@@ -2432,7 +2292,7 @@ export const TelecallingPage = () => {
       <AddDatabaseRecordModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
-        defaultDatabase={selectedDb || 'new'}
+        defaultDatabase="new"
         defaultType={selectedType || 'known'}
       />
 

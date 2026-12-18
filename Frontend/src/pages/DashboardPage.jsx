@@ -310,10 +310,8 @@ export const DashboardPage = () => {
   const officialCustomersCount = filteredCustomers.filter(
     c => c.isCustomer || (c.services && c.services.length > 0)
   ).length;
-  const oldKnown = filteredCustomers.filter(c => c.databaseType === 'old' && (c.customerType === 'known' || c.customerType !== 'unknown')).length;
-  const oldUnknown = filteredCustomers.filter(c => c.databaseType === 'old' && c.customerType === 'unknown').length;
-  const newKnown = filteredCustomers.filter(c => c.databaseType !== 'old' && (c.customerType === 'known' || c.customerType !== 'unknown')).length;
-  const newUnknown = filteredCustomers.filter(c => c.databaseType !== 'old' && c.customerType === 'unknown').length;
+  const knownCount = filteredCustomers.filter(c => c.customerType !== 'unknown').length;
+  const unknownCount = filteredCustomers.filter(c => c.customerType === 'unknown').length;
 
   const totalCalls = filteredCalls.length;
   const todayStr = getISTDateISO();
@@ -582,18 +580,14 @@ export const DashboardPage = () => {
 
   // Known vs Unknown Donut Chart Data
   const knownUnknownData = [
-    { name: 'Old Known', value: oldKnown, color: '#79091D' },
-    { name: 'Old Unknown', value: oldUnknown, color: '#A8203D' },
-    { name: 'New Known', value: newKnown, color: '#D9A52E' },
-    { name: 'New Unknown', value: newUnknown, color: '#F3CF7A' }
+    { name: 'Known Contacts', value: knownCount, color: '#79091D' },
+    { name: 'Unknown Leads', value: unknownCount, color: '#D9A52E' }
   ];
 
-  // RM Action Calls Donut Chart Data (mutually exclusive DB x Type slices = 100%)
+  // RM Action Calls Donut Chart Data (Known vs Unknown)
   const rmActionCallsData = [
-    { name: 'Old DB • Known', value: actionCallsOldKnown, color: '#79091D' },
-    { name: 'Old DB • Unknown', value: actionCallsOldUnknown, color: '#A8203D' },
-    { name: 'New DB • Known', value: actionCallsNewKnown, color: '#D9A52E' },
-    { name: 'New DB • Unknown', value: actionCallsNewUnknown, color: '#8B5CF6' }
+    { name: 'Known Calls', value: actionCallsKnown, color: '#79091D' },
+    { name: 'Unknown Calls', value: actionCallsUnknown, color: '#D9A52E' }
   ];
 
   // Sales Manager Activities Added Contacts Donut Chart Data
@@ -782,32 +776,18 @@ export const DashboardPage = () => {
           ...(isAdmin ? { link: '/customers' } : {})
         },
         {
-          title: 'Old Known',
-          value: oldKnown,
-          sub: 'Established verified clients',
+          title: 'Known Contacts',
+          value: knownCount,
+          sub: 'Established & field-verified contacts',
           icon: <Database className="w-5 h-5 text-burgundy-800" />,
           color: 'bg-burgundy-50/50 border-burgundy-200'
         },
         {
-          title: 'Old Unknown',
-          value: oldUnknown,
-          sub: 'Legacy prospects to verify',
+          title: 'Unknown Leads',
+          value: unknownCount,
+          sub: 'Raw & open-source prospects to verify',
           icon: <Database className="w-5 h-5 text-amber-700" />,
           color: 'bg-amber-50/50 border-amber-200'
-        },
-        {
-          title: 'New Known',
-          value: newKnown,
-          sub: 'Fresh field verified leads',
-          icon: <Database className="w-5 h-5 text-gold-700" />,
-          color: 'bg-gold-50/50 border-gold-200'
-        },
-        {
-          title: 'New Unknown',
-          value: newUnknown,
-          sub: 'New open source / bill leads',
-          icon: <Database className="w-5 h-5 text-slate-700" />,
-          color: 'bg-slate-50 border-slate-200'
         },
         {
           title: 'Total Telecalls',
@@ -1211,23 +1191,23 @@ export const DashboardPage = () => {
           ) : isRM && rmPieMode === 'actionCalls' ? (
             <div className="grid grid-cols-2 gap-2 text-center text-xs pt-2 border-t border-slate-100">
               <div className="p-2 rounded-xl bg-burgundy-50">
-                <span className="text-[10px] text-burgundy-800 font-bold block uppercase">Old DB Calls</span>
-                <span className="font-extrabold text-sm text-burgundy-950">{actionCallsOld} Calls</span>
+                <span className="text-[10px] text-burgundy-800 font-bold block uppercase">Known Calls</span>
+                <span className="font-extrabold text-sm text-burgundy-950">{actionCallsKnown} Calls</span>
               </div>
               <div className="p-2 rounded-xl bg-gold-50">
-                <span className="text-[10px] text-amber-800 font-bold block uppercase">New DB Calls</span>
-                <span className="font-extrabold text-sm text-amber-950">{actionCallsNew} Calls</span>
+                <span className="text-[10px] text-amber-800 font-bold block uppercase">Unknown Calls</span>
+                <span className="font-extrabold text-sm text-amber-950">{actionCallsUnknown} Calls</span>
               </div>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2 text-center text-xs pt-2 border-t border-slate-100">
               <div className="p-2 rounded-xl bg-burgundy-50">
-                <span className="text-[10px] text-burgundy-800 font-bold block uppercase">Total Old Database</span>
-                <span className="font-extrabold text-sm text-burgundy-950">{oldKnown + oldUnknown} Contacts</span>
+                <span className="text-[10px] text-burgundy-800 font-bold block uppercase">Known Contacts</span>
+                <span className="font-extrabold text-sm text-burgundy-950">{knownCount} Contacts</span>
               </div>
               <div className="p-2 rounded-xl bg-gold-50">
-                <span className="text-[10px] text-amber-800 font-bold block uppercase">Total New Database</span>
-                <span className="font-extrabold text-sm text-amber-950">{newKnown + newUnknown} Contacts</span>
+                <span className="text-[10px] text-amber-800 font-bold block uppercase">Unknown Leads</span>
+                <span className="font-extrabold text-sm text-amber-950">{unknownCount} Leads</span>
               </div>
             </div>
           )}

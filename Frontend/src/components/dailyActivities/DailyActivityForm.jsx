@@ -198,7 +198,7 @@ export const DailyActivityForm = () => {
         const res = await api.customers.checkMobile(cleanEnteredMobile, controller.signal);
         if (res && res.exists) {
           setRemoteDuplicateMatch({
-            location: res.location || `${res.databaseType ? res.databaseType.toUpperCase() + ' ' : ''}Database`,
+            location: res.location || 'Master Database',
             name: res.name || 'Unknown',
             mobile: res.mobile || cleanEnteredMobile
           });
@@ -226,7 +226,7 @@ export const DailyActivityForm = () => {
     );
     if (existingCust) {
       return {
-        location: `${existingCust.databaseType ? existingCust.databaseType.toUpperCase() + ' ' : ''}Database`,
+        location: 'Master Database',
         name: existingCust.name || 'Unknown',
         mobile: existingCust.mobile || existingCust.altMobile
       };

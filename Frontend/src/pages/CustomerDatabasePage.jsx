@@ -151,28 +151,13 @@ export const CustomerDatabasePage = () => {
     }
   };
 
-  // 1. Step 1: Database selection (null | 'old' | 'new')
-  const [selectedDb, setSelectedDb] = useState(() => {
-    if (routeDb && (routeDb.toLowerCase() === 'old' || routeDb.toLowerCase() === 'new')) {
-      return routeDb.toLowerCase();
-    }
-    return null;
-  });
-
-  // 2. Step 2: Classification selection (null | 'known' | 'unknown')
+  // 1. Step 1: Classification selection ('all' | 'known' | 'unknown')
   const [selectedType, setSelectedType] = useState(() => {
     if (routeType && (routeType.toLowerCase() === 'known' || routeType.toLowerCase() === 'unknown')) {
       return routeType.toLowerCase();
     }
-    return null;
+    return 'all';
   });
-
-  // Enforce rule: Classification cannot be selected without selecting Database first
-  useEffect(() => {
-    if (!selectedDb && selectedType) {
-      setSelectedType(null);
-    }
-  }, [selectedDb, selectedType]);
 
   // 3. Step 3: Date Range Filter
   const [datePreset, setDatePreset] = useState('all'); // 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'last30' | 'custom'
@@ -218,7 +203,7 @@ export const CustomerDatabasePage = () => {
 
   const fetchDatabasePage = api.customers.getAll;
 
-  const hasSelection = Boolean(selectedDb && selectedType);
+  const hasSelection = true;
 
   const {
     rows: paginatedData,
@@ -232,16 +217,16 @@ export const CustomerDatabasePage = () => {
     pageSize: 15,
     enabled: hasSelection,
     params: {
-      databaseType: selectedDb || 'all',
-      customerType: selectedType || 'all',
+      databaseType: 'all',
+      customerType: selectedType && selectedType !== 'all' ? selectedType : 'all',
       startDate: startDate || undefined,
       endDate: endDate || undefined,
       search: searchTerm.trim() || undefined,
       state: selectedState !== 'All' ? selectedState : undefined,
-      callingStatus: selectedCallingStatus !== 'All' && selectedDb !== 'new' ? selectedCallingStatus : undefined,
+      callingStatus: selectedCallingStatus !== 'All' ? selectedCallingStatus : undefined,
       source: selectedSource !== 'All' ? selectedSource : undefined
     },
-    syncKey: `${selectedDb || 'all'}:${selectedType || 'all'}:${customers.length}`,
+    syncKey: `all:${selectedType || 'all'}:${customers.length}`,
     domains: ['customers']
   });
 
@@ -261,25 +246,16 @@ export const CustomerDatabasePage = () => {
     };
   }, [isAnyModalOpen]);
 
-  // Partition Counts
-  const oldKnownCount = useMemo(() => customers.filter(c => c.databaseType === 'old' && c.customerType === 'known').length, [customers]);
-  const oldUnknownCount = useMemo(() => customers.filter(c => c.databaseType === 'old' && c.customerType === 'unknown').length, [customers]);
-  const newKnownCount = useMemo(() => customers.filter(c => c.databaseType === 'new' && c.customerType === 'known').length, [customers]);
-  const newUnknownCount = useMemo(() => customers.filter(c => c.databaseType === 'new' && c.customerType === 'unknown').length, [customers]);
-
-  const oldTotalCount = oldKnownCount + oldUnknownCount;
-  const newTotalCount = newKnownCount + newUnknownCount;
+  // Classification Counts (Unified Master Database)
+  const knownCount = useMemo(() => customers.filter(c => c.customerType === 'known').length, [customers]);
+  const unknownCount = useMemo(() => customers.filter(c => c.customerType === 'unknown').length, [customers]);
+  const totalDbCount = customers.length;
 
   // Filtered dataset
   const filteredCustomers = useMemo(() => {
     return customers.filter(c => {
-      // 1. Database Partition filter
-      if (selectedDb && c.databaseType !== selectedDb) {
-        return false;
-      }
-
-      // 2. Classification filter
-      if (selectedType && c.customerType !== selectedType) {
+      // 1. Classification filter
+      if (selectedType && selectedType !== 'all' && c.customerType !== selectedType) {
         return false;
       }
 
@@ -333,12 +309,12 @@ export const CustomerDatabasePage = () => {
 
       // 6. Sub-filters
       if (selectedState !== 'All' && c.state !== selectedState) return false;
-      if (selectedCallingStatus !== 'All' && c.databaseType !== 'new' && c.callingStatus !== selectedCallingStatus) return false;
+      if (selectedCallingStatus !== 'All' && c.callingStatus !== selectedCallingStatus) return false;
       if (selectedSource !== 'All' && c.source !== selectedSource) return false;
 
       return true;
     });
-  }, [customers, selectedDb, selectedType, startDate, endDate, currentUser, searchTerm, selectedState, selectedCallingStatus, selectedSource]);
+  }, [customers, selectedType, startDate, endDate, currentUser, searchTerm, selectedState, selectedCallingStatus, selectedSource]);
 
   // Generate standardized export payload based on Classification (Known vs Unknown)
   const getExportData = () => {
@@ -362,7 +338,7 @@ export const CustomerDatabasePage = () => {
   const buildExportFilename = (ext) => {
     const dateTag = startDate && endDate ? `${startDate}_to_${endDate}` : 'all_dates';
     const currentDate = getISTDateDDMMYYYY();
-    return `Rajalakshmy_Database_${selectedDb || 'all'}_${selectedType || 'all'}_${dateTag}_${currentDate}.${ext}`;
+    return `Rajalakshmy_Database_${selectedType || 'all'}_${dateTag}_${currentDate}.${ext}`;
   };
 
   // Export 1: Native Excel (.xlsx)
@@ -420,7 +396,6 @@ export const CustomerDatabasePage = () => {
     }
 
     try {
-      const dbLabel = selectedDb === 'old' ? 'Old Database' : selectedDb === 'new' ? 'New Database (Field Sales & Inquiries)' : 'All Databases';
       const typeLabel = selectedType === 'known' ? 'Known Customers' : selectedType === 'unknown' ? 'Unknown Leads' : 'All Classifications';
       const dateRangeLabel = startDate && endDate
         ? `${formatDateDDMMYYYY(startDate)} to ${formatDateDDMMYYYY(endDate)}`
@@ -439,7 +414,7 @@ export const CustomerDatabasePage = () => {
       doc.setTextColor(71, 85, 105);
       doc.setFont('helvetica', 'normal');
       doc.text(
-        `Partition: ${dbLabel}  |  Classification: ${typeLabel}  |  Date: ${dateRangeLabel}  |  Total: ${exportData.length} Records`,
+        `Database: Master Database  |  Classification: ${typeLabel}  |  Date: ${dateRangeLabel}  |  Total: ${exportData.length} Records`,
         10,
         20,
         { maxWidth: 190 }
@@ -566,11 +541,10 @@ export const CustomerDatabasePage = () => {
             <Filter className="w-4 h-4 text-burgundy-900" />
             <span>Database Selection &amp; Calendar Date Range Filters</span>
           </span>
-          {(selectedDb || selectedType || startDate || endDate || searchTerm.trim() || selectedState !== 'All' || selectedCallingStatus !== 'All' || selectedSource !== 'All') && (
+          {(selectedType !== 'all' || startDate || endDate || searchTerm.trim() || selectedState !== 'All' || selectedCallingStatus !== 'All' || selectedSource !== 'All') && (
             <button
               onClick={() => {
-                setSelectedDb(null);
-                setSelectedType(null);
+                setSelectedType('all');
                 applyDatePreset('all');
                 setSearchTerm('');
                 setSelectedState('All');
@@ -586,173 +560,82 @@ export const CustomerDatabasePage = () => {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* STEP 1: Select Database Partition (4 cols) */}
-          <div className="lg:col-span-4 space-y-2">
+          {/* STEP 1: Select Classification (6 cols) */}
+          <div className="lg:col-span-6 space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-                  selectedDb ? 'bg-burgundy-900 text-white' : 'bg-slate-300 text-slate-600'
-                }`}>1</span>
-                <span>Select Database *</span>
+                <span className="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold bg-burgundy-900 text-white">1</span>
+                <span className="text-slate-800">Select Classification</span>
               </label>
-              {selectedDb ? (
-                <span className="text-[11px] font-bold text-emerald-700">
-                  {selectedDb === 'old' ? 'Old Database' : 'New Database'}
-                </span>
-              ) : (
-                <span className="text-[10px] text-slate-400 font-semibold">(Pick Partition)</span>
-              )}
+              <span className="text-[11px] font-bold text-emerald-700">
+                {selectedType === 'known' ? 'Known Customers' : selectedType === 'unknown' ? 'Unknown Leads' : 'All Database Records'}
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button
                 type="button"
-                onClick={() => {
-                  const nextDb = selectedDb === 'old' ? null : 'old';
-                  setSelectedDb(nextDb);
-                  if (!nextDb) setSelectedType(null);
-                }}
+                onClick={() => setSelectedType('all')}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between cursor-pointer ${
-                  selectedDb === 'old'
+                  selectedType === 'all'
                     ? 'border-burgundy-900 bg-burgundy-50/90 text-burgundy-950 ring-2 ring-burgundy-900/20 shadow-sm'
                     : 'border-slate-200 hover:border-burgundy-300 hover:bg-slate-50 text-slate-700'
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <Database className={`w-4 h-4 shrink-0 ${selectedDb === 'old' ? 'text-burgundy-900' : 'text-slate-400'}`} />
-                  <span className="text-xs font-extrabold">Old Database</span>
+                  <Database className={`w-4 h-4 shrink-0 ${selectedType === 'all' ? 'text-burgundy-900' : 'text-slate-400'}`} />
+                  <span className="text-xs font-extrabold">All Records</span>
                 </div>
                 <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 inline-block self-start">
-                  {oldTotalCount} Numbers
+                  {totalDbCount} Numbers
                 </span>
               </button>
 
               <button
                 type="button"
-                onClick={() => {
-                  const nextDb = selectedDb === 'new' ? null : 'new';
-                  setSelectedDb(nextDb);
-                  if (!nextDb) setSelectedType(null);
-                }}
+                onClick={() => setSelectedType(selectedType === 'known' ? 'all' : 'known')}
                 className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between cursor-pointer ${
-                  selectedDb === 'new'
-                    ? 'border-burgundy-900 bg-burgundy-50/90 text-burgundy-950 ring-2 ring-burgundy-900/20 shadow-sm'
-                    : 'border-slate-200 hover:border-burgundy-300 hover:bg-slate-50 text-slate-700'
+                  selectedType === 'known'
+                    ? 'border-gold-600 bg-gold-50/90 text-amber-950 ring-2 ring-gold-600/20 shadow-sm'
+                    : 'border-slate-200 hover:border-gold-400 hover:bg-slate-50 text-slate-700'
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <Layers className={`w-4 h-4 shrink-0 ${selectedDb === 'new' ? 'text-burgundy-900' : 'text-slate-400'}`} />
-                  <span className="text-xs font-extrabold">New Database</span>
-                </div>
-                <div className="text-[10px] text-slate-500 mt-1">Field Sales &amp; Inquiries</div>
-                <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 inline-block self-start">
-                  {newTotalCount} Numbers
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* STEP 2: Select Classification (4 cols) */}
-          <div className="lg:col-span-4 space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-                  selectedType
-                    ? 'bg-gold-500 text-amber-950'
-                    : selectedDb
-                    ? 'bg-slate-300 text-slate-600'
-                    : 'bg-slate-200 text-slate-400'
-                }`}>2</span>
-                <span className={!selectedDb ? 'text-slate-400' : 'text-slate-800'}>Select Classification *</span>
-              </label>
-              {selectedType ? (
-                <span className="text-[11px] font-bold text-emerald-700">
-                  {selectedType === 'known' ? 'Known Customers' : 'Unknown Leads'}
-                </span>
-              ) : !selectedDb ? (
-                <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded font-semibold">
-                  Select Database First
-                </span>
-              ) : (
-                <span className="text-[10px] text-slate-500 font-semibold">(Pick Classification)</span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                disabled={!selectedDb}
-                onClick={() => {
-                  if (!selectedDb) {
-                    showToast('Please select a Database partition first.', 'info');
-                    return;
-                  }
-                  setSelectedType(selectedType === 'known' ? null : 'known');
-                }}
-                className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
-                  !selectedDb
-                    ? 'border-slate-200 bg-slate-50/70 text-slate-400 opacity-60 cursor-not-allowed select-none'
-                    : selectedType === 'known'
-                    ? 'border-gold-600 bg-gold-50/90 text-amber-950 ring-2 ring-gold-600/20 shadow-sm cursor-pointer'
-                    : 'border-slate-200 hover:border-gold-400 hover:bg-slate-50 text-slate-700 cursor-pointer'
-                }`}
-                title={!selectedDb ? 'Please select a Database partition first' : ''}
-              >
-                <div className="flex items-center gap-2">
-                  <User className={`w-4 h-4 shrink-0 ${!selectedDb ? 'text-slate-300' : selectedType === 'known' ? 'text-amber-800' : 'text-slate-400'}`} />
+                  <User className={`w-4 h-4 shrink-0 ${selectedType === 'known' ? 'text-amber-800' : 'text-slate-400'}`} />
                   <span className="text-xs font-extrabold">Known</span>
                 </div>
-                <span className={`mt-2 text-[10px] font-bold px-2 py-0.5 rounded border inline-block self-start ${
-                  !selectedDb
-                    ? 'bg-slate-100 border-slate-200 text-slate-400'
-                    : 'bg-white border-slate-200 text-slate-700'
-                }`}>
-                  {selectedDb ? (selectedDb === 'old' ? `${oldKnownCount} Records` : `${newKnownCount} Records`) : 'Select DB First'}
+                <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 inline-block self-start">
+                  {knownCount} Records
                 </span>
               </button>
 
               <button
                 type="button"
-                disabled={!selectedDb}
-                onClick={() => {
-                  if (!selectedDb) {
-                    showToast('Please select a Database partition first.', 'info');
-                    return;
-                  }
-                  setSelectedType(selectedType === 'unknown' ? null : 'unknown');
-                }}
-                className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between ${
-                  !selectedDb
-                    ? 'border-slate-200 bg-slate-50/70 text-slate-400 opacity-60 cursor-not-allowed select-none'
-                    : selectedType === 'unknown'
-                    ? 'border-gold-600 bg-gold-50/90 text-amber-950 ring-2 ring-gold-600/20 shadow-sm cursor-pointer'
-                    : 'border-slate-200 hover:border-gold-400 hover:bg-slate-50 text-slate-700 cursor-pointer'
+                onClick={() => setSelectedType(selectedType === 'unknown' ? 'all' : 'unknown')}
+                className={`p-3 rounded-xl border-2 transition text-left flex flex-col justify-between cursor-pointer ${
+                  selectedType === 'unknown'
+                    ? 'border-gold-600 bg-gold-50/90 text-amber-950 ring-2 ring-gold-600/20 shadow-sm'
+                    : 'border-slate-200 hover:border-gold-400 hover:bg-slate-50 text-slate-700'
                 }`}
-                title={!selectedDb ? 'Please select a Database partition first' : ''}
               >
                 <div className="flex items-center gap-2">
-                  <UserCheck className={`w-4 h-4 shrink-0 ${!selectedDb ? 'text-slate-300' : selectedType === 'unknown' ? 'text-amber-800' : 'text-slate-400'}`} />
+                  <UserCheck className={`w-4 h-4 shrink-0 ${selectedType === 'unknown' ? 'text-amber-800' : 'text-slate-400'}`} />
                   <span className="text-xs font-extrabold">Unknown</span>
                 </div>
-                <div className="text-[10px] text-slate-500 mt-1">Direct Field Contacts</div>
-                <span className={`mt-2 text-[10px] font-bold px-2 py-0.5 rounded border inline-block self-start ${
-                  !selectedDb
-                    ? 'bg-slate-100 border-slate-200 text-slate-400'
-                    : 'bg-white border-slate-200 text-slate-700'
-                }`}>
-                  {selectedDb ? (selectedDb === 'old' ? `${oldUnknownCount} Records` : `${newUnknownCount} Records`) : 'Select DB First'}
+                <span className="mt-2 text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 inline-block self-start">
+                  {unknownCount} Records
                 </span>
               </button>
             </div>
           </div>
 
-          {/* STEP 3: Select Date Range in Calendar (4 cols) */}
-          <div className="lg:col-span-4 space-y-2">
+          {/* STEP 2: Select Date Range in Calendar (6 cols) */}
+          <div className="lg:col-span-6 space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                 <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
                   startDate || endDate ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-600'
-                }`}>3</span>
+                }`}>2</span>
                 <span>Calendar Date Range</span>
               </label>
               {startDate && endDate ? (
@@ -859,24 +742,22 @@ export const CustomerDatabasePage = () => {
             />
           </div>
 
-          {/* Calling Status Filter (Only applicable for Old DB / Master view) */}
-          {selectedDb !== 'new' && (
-            <div>
-              <select
-                value={selectedCallingStatus}
-                onChange={(e) => setSelectedCallingStatus(e.target.value)}
-                className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 bg-white"
-              >
-                <option value="All">All Calling Statuses</option>
-                <option value="Pending">Pending (Fresh)</option>
-                <option value="OK">OK (Positive Lead)</option>
-                <option value="Reminder">Reminder</option>
-                <option value="Field Visit">Field Visit</option>
-                <option value="Not Attend">Not Attend</option>
-                <option value="No Need">No Need</option>
-              </select>
-            </div>
-          )}
+          {/* Calling Status Filter */}
+          <div>
+            <select
+              value={selectedCallingStatus}
+              onChange={(e) => setSelectedCallingStatus(e.target.value)}
+              className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 bg-white"
+            >
+              <option value="All">All Calling Statuses</option>
+              <option value="Pending">Pending (Fresh)</option>
+              <option value="OK">OK (Positive Lead)</option>
+              <option value="Reminder">Reminder</option>
+              <option value="Field Visit">Field Visit</option>
+              <option value="Not Attend">Not Attend</option>
+              <option value="No Need">No Need</option>
+            </select>
+          </div>
 
           {/* Source Filter */}
           <div>
@@ -904,10 +785,10 @@ export const CustomerDatabasePage = () => {
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[11px] font-bold text-slate-500">Active Criteria:</span>
             <span className="px-2 py-0.5 rounded-lg bg-burgundy-50 text-burgundy-900 border border-burgundy-200 font-bold text-[11px]">
-              Partition: {selectedDb ? (selectedDb === 'old' ? 'Old Database' : 'New Database') : 'All'}
+              Database: Master Database
             </span>
             <span className="px-2 py-0.5 rounded-lg bg-gold-50 text-amber-900 border border-gold-300 font-bold text-[11px]">
-              Classification: {selectedType ? (selectedType === 'known' ? 'Known' : 'Unknown') : 'All'}
+              Classification: {selectedType === 'known' ? 'Known' : selectedType === 'unknown' ? 'Unknown' : 'All'}
             </span>
             {(startDate || endDate) && (
               <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-300 font-bold text-[11px]">
@@ -960,8 +841,8 @@ export const CustomerDatabasePage = () => {
                 <th className="px-4 py-3.5">Phone Number</th>
                 <th className="px-4 py-3.5">Business / Enterprise</th>
                 <th className="px-4 py-3.5">Location</th>
-                <th className="px-4 py-3.5">Partition &amp; Type</th>
-                {selectedDb !== 'new' && <th className="px-4 py-3.5">Calling Status</th>}
+                <th className="px-4 py-3.5">Classification</th>
+                <th className="px-4 py-3.5">Calling Status</th>
                 <th className="px-4 py-3.5">Date</th>
                 <th className="px-4 py-3.5 text-right">Action</th>
               </tr>
@@ -969,11 +850,11 @@ export const CustomerDatabasePage = () => {
             <tbody className="divide-y divide-slate-100">
               {paginatedData.length === 0 ? (
                 <tr>
-                  <td colSpan={selectedDb === 'new' ? 8 : 9} className="py-16 text-center text-slate-400">
+                  <td colSpan={9} className="py-16 text-center text-slate-400">
                     <Database className="w-10 h-10 mx-auto text-slate-300 mb-2" />
                     <p className="font-bold text-slate-700 text-sm">No Matching Database Records Found</p>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      Try selecting different database partitions, classifications, or calendar date range presets.
+                      Try selecting different classifications, search keywords, or calendar date range presets.
                     </p>
                   </td>
                 </tr>
@@ -1017,13 +898,6 @@ export const CustomerDatabasePage = () => {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1 flex-wrap">
                           <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                            cust.databaseType === 'new'
-                              ? 'bg-purple-50 text-purple-800 border border-purple-200'
-                              : 'bg-burgundy-50 text-burgundy-900 border border-burgundy-200'
-                          }`}>
-                            {cust.databaseType === 'new' ? 'New DB' : 'Old DB'}
-                          </span>
-                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
                             cust.customerType === 'unknown'
                               ? 'bg-amber-50 text-amber-800 border border-amber-200'
                               : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
@@ -1033,17 +907,11 @@ export const CustomerDatabasePage = () => {
                         </div>
                       </td>
 
-                      {selectedDb !== 'new' && (
-                        <td className="px-4 py-3">
-                          {cust.databaseType === 'new' ? (
-                            <span className="text-[10px] text-slate-400 font-mono italic">-</span>
-                          ) : (
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(cust.callingStatus)}`}>
-                              {cust.callingStatus || 'Pending'}
-                            </span>
-                          )}
-                        </td>
-                      )}
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadgeClass(cust.callingStatus)}`}>
+                          {cust.callingStatus || 'Pending'}
+                        </span>
+                      </td>
 
                       <td className="px-4 py-3 text-[11px] text-slate-600 font-mono">
                         {cust.createdAt ? formatDateDDMMYYYY(cust.createdAt) : (cust.lastCallDate ? formatDateDDMMYYYY(cust.lastCallDate) : '-')}
@@ -1123,8 +991,8 @@ export const CustomerDatabasePage = () => {
               {/* Summary Pill */}
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-700">Selected Partition:</span>
-                  <span className="font-bold text-burgundy-900">{selectedDb === 'old' ? 'Old Database' : selectedDb === 'new' ? 'New Database' : 'All Databases'}</span>
+                  <span className="font-bold text-slate-700">Database:</span>
+                  <span className="font-bold text-burgundy-900">Master Database</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-700">Classification:</span>
@@ -1231,8 +1099,8 @@ export const CustomerDatabasePage = () => {
       <AddDatabaseRecordModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
-        defaultDatabase={selectedDb || 'old'}
-        defaultType={selectedType || 'known'}
+        defaultDatabase="new"
+        defaultType={selectedType === 'unknown' ? 'unknown' : 'known'}
       />
 
       {/* Edit Database Record Popup Modal */}
@@ -1253,7 +1121,7 @@ export const CustomerDatabasePage = () => {
                 <div>
                   <h3 className="text-sm font-bold">Edit Database Record</h3>
                   <p className="text-[11px] text-gold-200">
-                    {editingRecord.databaseType === 'new' ? 'New Database' : 'Old Database'}
+                    {editingRecord.customerType === 'unknown' ? 'Unknown Lead' : 'Known Contact'}
                     {editingRecord.customerId ? ` • ${editingRecord.customerId}` : ''}
                   </p>
                 </div>

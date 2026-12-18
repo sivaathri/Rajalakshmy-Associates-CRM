@@ -75,7 +75,7 @@ export const DailyActivitiesPage = () => {
       return {
         ...a,
         customerName: a.customerName || a.name || (isKnown ? 'Customer' : 'Unknown / Lead'),
-        classifiedTo: a.classifiedTo || `New Database - ${a.customerType === 'unknown' ? 'Unknown' : 'Known'}`
+        classifiedTo: a.classifiedTo || `Master Database - ${a.customerType === 'unknown' ? 'Unknown' : 'Known'}`
       };
     });
   }, [activities, currentUser]);
@@ -458,7 +458,7 @@ export const DailyActivitiesPage = () => {
                                   : 'text-emerald-800 bg-emerald-50 border-emerald-200'
                               }`}
                             >
-                              {act.classifiedTo || `New Database - ${act.customerType === 'unknown' ? 'Unknown' : 'Known'}`}
+                              {act.classifiedTo || `Master Database - ${act.customerType === 'unknown' ? 'Unknown' : 'Known'}`}
                             </span>
                           </td>
                           <td className="px-4 py-3 text-center">

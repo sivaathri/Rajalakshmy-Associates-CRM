@@ -204,7 +204,7 @@ export const AddDatabaseRecordModal = ({
             </div>
             <div>
               <span className="text-[10px] uppercase tracking-wider font-bold text-gold-300 block">
-                {databaseType === 'old' ? 'Old Database Lead' : 'New Database Lead'}
+                Master Database Lead
               </span>
               <h3 className="text-base font-bold text-white">Add Database Record</h3>
             </div>
@@ -459,7 +459,7 @@ export const AddDatabaseRecordModal = ({
           </div>
 
           <div className="text-[11px] text-slate-500 italic bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-            ℹ️ Record saves as a prospect into the {databaseType.toUpperCase()} Database. No Customer ID is assigned because raw database entries are not yet converted customers.
+            ℹ️ Record saves as a prospect into the Master Database. No Customer ID is assigned because raw database entries are not yet converted customers.
           </div>
 
           {/* Footer Actions */}
