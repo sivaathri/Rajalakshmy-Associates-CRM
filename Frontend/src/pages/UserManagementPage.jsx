@@ -1730,16 +1730,6 @@ export const UserManagementPage = () => {
                           {canInspectDossier && (
                             <td className="px-4 py-3 text-right">
                               <div className="flex items-center justify-end gap-1.5">
-                                {/* View / Manage Employee Documents Button */}
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenDocsModal(emp)}
-                                  className="p-1.5 rounded-lg border border-burgundy-200 bg-burgundy-50 hover:bg-burgundy-100 text-burgundy-900 transition cursor-pointer"
-                                  title="View & Manage Employee Documents"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                </button>
-
                                 {/* Inspect Work Button */}
                                 <button
                                   type="button"
