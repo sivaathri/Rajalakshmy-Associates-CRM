@@ -307,6 +307,9 @@ export const DashboardPage = () => {
 
   // Compute Required Dashboard Metrics (From filtered database)
   const totalCustomers = filteredCustomers.length;
+  const officialCustomersCount = filteredCustomers.filter(
+    c => c.isCustomer || (c.services && c.services.length > 0)
+  ).length;
   const oldKnown = filteredCustomers.filter(c => c.databaseType === 'old' && (c.customerType === 'known' || c.customerType !== 'unknown')).length;
   const oldUnknown = filteredCustomers.filter(c => c.databaseType === 'old' && c.customerType === 'unknown').length;
   const newKnown = filteredCustomers.filter(c => c.databaseType !== 'old' && (c.customerType === 'known' || c.customerType !== 'unknown')).length;
@@ -772,10 +775,11 @@ export const DashboardPage = () => {
     : [
         {
           title: 'Total Customers',
-          value: totalCustomers,
-          sub: 'All active CRM database records',
+          value: isAdmin ? officialCustomersCount : totalCustomers,
+          sub: isAdmin ? 'Verified / converted CRM customers' : 'All active CRM database records',
           icon: <Users className="w-5 h-5 text-burgundy-900" />,
-          color: 'bg-white border-slate-200'
+          color: 'bg-white border-slate-200',
+          ...(isAdmin ? { link: '/customers' } : {})
         },
         {
           title: 'Old Known',
