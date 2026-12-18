@@ -793,19 +793,25 @@ export const DashboardPage = () => {
           link: '/database',
           state: { customerType: 'unknown' }
         },
+        ...(isAdmin
+          ? [
+              {
+                title: 'Total Contacts',
+                value: knownCount + unknownCount,
+                sub: 'All Known & Unknown database records',
+                icon: <Database className="w-5 h-5 text-slate-700" />,
+                color: 'bg-slate-50 border-slate-200',
+                link: '/database',
+                state: { customerType: 'all' }
+              }
+            ]
+          : []),
         {
           title: 'Total Tele calls',
           value: totalCalls,
           sub: 'Lifetime calling entries logged',
           icon: <PhoneCall className="w-5 h-5 text-blue-700" />,
           color: 'bg-blue-50/50 border-blue-200'
-        },
-        {
-          title: "Today's Telle Calls",
-          value: todayCalls,
-          sub: 'Active telecalling sessions today',
-          icon: <Clock className="w-5 h-5 text-indigo-700" />,
-          color: 'bg-indigo-50/50 border-indigo-200'
         },
         {
           title: 'OK Contacts',

@@ -166,7 +166,7 @@ export const CustomerDatabasePage = () => {
 
   useEffect(() => {
     const incoming = location.state?.customerType;
-    if (incoming && (incoming.toLowerCase() === 'known' || incoming.toLowerCase() === 'unknown')) {
+    if (incoming && ['all', 'known', 'unknown'].includes(incoming.toLowerCase())) {
       setSelectedType(incoming.toLowerCase());
     }
   }, [location.state?.customerType]);
