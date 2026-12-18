@@ -780,14 +780,18 @@ export const DashboardPage = () => {
           value: knownCount,
           sub: 'Established & field-verified contacts',
           icon: <Database className="w-5 h-5 text-burgundy-800" />,
-          color: 'bg-burgundy-50/50 border-burgundy-200'
+          color: 'bg-burgundy-50/50 border-burgundy-200',
+          link: '/database',
+          state: { customerType: 'known' }
         },
         {
           title: 'Unknown Leads',
           value: unknownCount,
           sub: 'Raw & open-source prospects to verify',
           icon: <Database className="w-5 h-5 text-amber-700" />,
-          color: 'bg-amber-50/50 border-amber-200'
+          color: 'bg-amber-50/50 border-amber-200',
+          link: '/database',
+          state: { customerType: 'unknown' }
         },
         {
           title: 'Total Tele calls',

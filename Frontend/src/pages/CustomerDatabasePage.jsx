@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useParams } from 'react-router-dom';
+import { useParams, useLocation } from 'react-router-dom';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
 import * as XLSX from 'xlsx';
@@ -43,6 +43,7 @@ import { useServerPagination } from '../hooks/useServerPagination';
 
 export const CustomerDatabasePage = () => {
   const { dbType: routeDb, custType: routeType } = useParams();
+  const location = useLocation();
   const { customers = [], updateCustomer, deleteCustomer, refreshMenuData } = useCRM();
   const { currentUser, showToast, canEditOrDelete } = useAuth();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -153,11 +154,22 @@ export const CustomerDatabasePage = () => {
 
   // 1. Step 1: Classification selection ('all' | 'known' | 'unknown')
   const [selectedType, setSelectedType] = useState(() => {
+    const incoming = location.state?.customerType;
+    if (incoming && (incoming.toLowerCase() === 'known' || incoming.toLowerCase() === 'unknown')) {
+      return incoming.toLowerCase();
+    }
     if (routeType && (routeType.toLowerCase() === 'known' || routeType.toLowerCase() === 'unknown')) {
       return routeType.toLowerCase();
     }
     return 'all';
   });
+
+  useEffect(() => {
+    const incoming = location.state?.customerType;
+    if (incoming && (incoming.toLowerCase() === 'known' || incoming.toLowerCase() === 'unknown')) {
+      setSelectedType(incoming.toLowerCase());
+    }
+  }, [location.state?.customerType]);
 
   // 3. Step 3: Date Range Filter
   const [datePreset, setDatePreset] = useState('all'); // 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'last30' | 'custom'
