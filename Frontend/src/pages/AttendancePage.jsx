@@ -546,6 +546,28 @@ export const AttendancePage = ({ initialTab }) => {
     return leaves.filter(l => l.employeeId === currentUser.id);
   }, [leaves, currentUser]);
 
+  const findLeaveCoveringDate = (iso) => {
+    if (!iso) return null;
+    return (myLeaves || []).find(l => {
+      if (!l || !['Pending Approval', 'Approved'].includes(l.status)) return false;
+      const s = String(l.startDate || '').slice(0, 10);
+      const e = String(l.endDate || l.startDate || '').slice(0, 10);
+      return s && e && iso >= s && iso <= e;
+    }) || null;
+  };
+
+  const overlappingLeave = useMemo(() => {
+    if (!leaveStartDate) return null;
+    const effEnd = isHalfDay ? leaveStartDate : (leaveEndDate || leaveStartDate);
+    return (myLeaves || []).find(l => {
+      if (!l || !['Pending Approval', 'Approved'].includes(l.status)) return false;
+      const exStart = String(l.startDate || '').slice(0, 10);
+      const exEnd = String(l.endDate || l.startDate || '').slice(0, 10);
+      if (!exStart || !exEnd) return false;
+      return leaveStartDate <= exEnd && effEnd >= exStart;
+    }) || null;
+  }, [myLeaves, leaveStartDate, leaveEndDate, isHalfDay]);
+
   // Personal leaves filtered by current month / date range, status, leave type, and search
   const filteredMyLeaves = useMemo(() => {
     if (!currentUser) return [];
@@ -2893,7 +2915,15 @@ export const AttendancePage = ({ initialTab }) => {
                       min={tomorrowIso}
                       max={getMaxFutureDateISO(1)}
                       value={leaveStartDate}
-                      onChange={(e) => setLeaveStartDate(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const hit = findLeaveCoveringDate(val);
+                        if (hit) {
+                          showToast(`Leave is already ${hit.status} on ${formatDate(val)}. Please choose another date.`, 'error');
+                          return;
+                        }
+                        setLeaveStartDate(val);
+                      }}
                       className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer font-mono text-xs"
                     />
                   </div>
@@ -2908,7 +2938,15 @@ export const AttendancePage = ({ initialTab }) => {
                       min={leaveStartDate && leaveStartDate >= tomorrowIso ? leaveStartDate : tomorrowIso}
                       max={getMaxFutureDateISO(1)}
                       value={leaveEndDate}
-                      onChange={(e) => setLeaveEndDate(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const hit = findLeaveCoveringDate(val);
+                        if (hit) {
+                          showToast(`Leave is already ${hit.status} on ${formatDate(val)}. Please choose another date.`, 'error');
+                          return;
+                        }
+                        setLeaveEndDate(val);
+                      }}
                       className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer font-mono text-xs"
                     />
                   </div>
@@ -2927,8 +2965,14 @@ export const AttendancePage = ({ initialTab }) => {
                       max={getMaxFutureDateISO(1)}
                       value={leaveStartDate}
                       onChange={(e) => {
-                        setLeaveStartDate(e.target.value);
-                        setLeaveEndDate(e.target.value);
+                        const val = e.target.value;
+                        const hit = findLeaveCoveringDate(val);
+                        if (hit) {
+                          showToast(`Leave is already ${hit.status} on ${formatDate(val)}. Please choose another date.`, 'error');
+                          return;
+                        }
+                        setLeaveStartDate(val);
+                        setLeaveEndDate(val);
                       }}
                       className="w-full rounded-xl border border-slate-300 p-2.5 focus:outline-none focus:border-burgundy-800 cursor-pointer font-mono text-xs"
                     />
@@ -2951,6 +2995,14 @@ export const AttendancePage = ({ initialTab }) => {
               )}
 
               {/* Row 3: Automatically Calculated & Displayed Total Leave Days */}
+              {overlappingLeave && (
+                <div className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>
+                    Selected range overlaps an existing <strong>{overlappingLeave.status}</strong> leave ({formatDate(overlappingLeave.startDate)} to {formatDate(overlappingLeave.endDate || overlappingLeave.startDate)}). Please choose non-overlapping dates.
+                  </span>
+                </div>
+              )}
               <div className="p-4 bg-gradient-to-r from-amber-50/60 via-[#FAF6EF] to-amber-50/40 rounded-xl border border-amber-200/80 flex items-center justify-between shadow-xs">
                 <div>
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
@@ -3001,7 +3053,8 @@ export const AttendancePage = ({ initialTab }) => {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-burgundy-900 hover:bg-burgundy-950 text-white font-bold transition shadow-sm cursor-pointer"
+                  disabled={Boolean(overlappingLeave) || leaveDaysCount <= 0}
+                  className="px-6 py-2.5 rounded-xl bg-burgundy-900 hover:bg-burgundy-950 text-white font-bold transition shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Submit Application
                 </button>
