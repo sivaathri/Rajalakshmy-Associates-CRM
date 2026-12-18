@@ -812,7 +812,7 @@ export const AttendancePage = ({ initialTab }) => {
       }) || null;
       const isToday = iso === todayIso;
       const isPast = iso < todayIso;
-      const isMissed = isPast && !isSunday && !holidayObj && !punchRec;
+      const isMissed = isPast && !isSunday && !holidayObj && !punchRec && leaveRec?.status !== 'Approved';
       const isFutureWorking = iso > todayIso && !isSunday && !holidayObj && iso <= maxLeaveIso;
       days.push({
         day,
@@ -1441,26 +1441,33 @@ export const AttendancePage = ({ initialTab }) => {
                   statusText = cell.holidayObj.title || 'Holiday';
                 } else if (cell.punchRec) {
                   tileStyle = 'bg-emerald-100 border-emerald-400 text-emerald-900';
-                  statusText = formatTimeNoSeconds(cell.punchRec.inTime) || 'Present';
+                  statusText = cell.regRec?.status === 'Approved'
+                    ? 'Reg. Approved'
+                    : (formatTimeNoSeconds(cell.punchRec.inTime) || 'Present');
+                } else if (cell.leaveRec) {
+                  const isLeaveApproved = cell.leaveRec.status === 'Approved';
+                  tileStyle = isSelected
+                    ? 'bg-purple-200 border-burgundy-800 text-purple-950 ring-2 ring-burgundy-800/30 cursor-pointer'
+                    : isLeaveApproved
+                    ? 'bg-purple-100 border-purple-400 text-purple-950'
+                    : 'bg-purple-50 border-purple-300 text-purple-900 hover:bg-purple-100 cursor-pointer';
+                  statusText = isLeaveApproved ? 'Leave Approved' : 'Leave Requested';
                 } else if (cell.isMissed) {
                   tileStyle = isSelected
                     ? 'bg-amber-200 border-burgundy-800 text-burgundy-950 ring-2 ring-burgundy-800/30 cursor-pointer'
                     : 'bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100 cursor-pointer';
                   statusText = cell.regRec?.status === 'Pending Approval'
-                    ? 'Reg. Pending'
+                    ? 'Reg. Requested'
+                    : cell.regRec?.status === 'Approved'
+                    ? 'Reg. Approved'
+                    : cell.regRec?.status === 'Rejected'
+                    ? 'Reg. Rejected'
                     : 'Missed';
                 } else if (cell.isFutureWorking) {
-                  if (cell.leaveRec) {
-                    tileStyle = isSelected
-                      ? 'bg-purple-200 border-burgundy-800 text-purple-950 ring-2 ring-burgundy-800/30 cursor-pointer'
-                      : 'bg-purple-50 border-purple-300 text-purple-900 hover:bg-purple-100 cursor-pointer';
-                    statusText = cell.leaveRec.status === 'Approved' ? 'Leave Appr.' : 'Leave Pend.';
-                  } else {
-                    tileStyle = isSelected
-                      ? 'bg-emerald-50 border-burgundy-800 text-burgundy-950 ring-2 ring-burgundy-800/30 cursor-pointer'
-                      : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-400 hover:bg-emerald-50/40 cursor-pointer';
-                    statusText = 'Leave';
-                  }
+                  tileStyle = isSelected
+                    ? 'bg-emerald-50 border-burgundy-800 text-burgundy-950 ring-2 ring-burgundy-800/30 cursor-pointer'
+                    : 'bg-white border-slate-200 text-slate-700 hover:border-emerald-400 hover:bg-emerald-50/40 cursor-pointer';
+                  statusText = 'Leave';
                 } else if (cell.isToday) {
                   tileStyle = 'bg-burgundy-50 border-burgundy-300 text-burgundy-900';
                 }
