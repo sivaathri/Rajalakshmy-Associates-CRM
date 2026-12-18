@@ -90,7 +90,7 @@ export const UserManagementPage = () => {
   const [registerDocFile, setRegisterDocFile] = useState(null);
   const [registerDocDrafts, setRegisterDocDrafts] = useState([]);
 
-  const handleAddRegisterDoc = () => {
+  const handleAddRegisterDoc = async () => {
     const trimmedName = registerDocName.trim();
     if (!trimmedName || !hasAlphanumericChar(trimmedName)) {
       showToast('Please enter a valid Document Name before clicking Add.', 'error');
@@ -98,6 +98,26 @@ export const UserManagementPage = () => {
     }
     if (!registerDocFile) {
       showToast('Please choose a file before clicking Add.', 'error');
+      return;
+    }
+    if (editingUserId) {
+      setUploadingUserDoc(true);
+      try {
+        const res = await api.users.uploadDocument(editingUserId, {
+          docName: trimmedName,
+          file: registerDocFile
+        });
+        if (res && res.success && res.data) {
+          setUserDocs(prev => [res.data, ...(prev || [])]);
+          setRegisterDocName('');
+          setRegisterDocFile(null);
+          showToast('Document saved to database', 'success');
+        }
+      } catch (err) {
+        showToast(err?.message || 'Failed to upload document', 'error');
+      } finally {
+        setUploadingUserDoc(false);
+      }
       return;
     }
     setRegisterDocDrafts(prev => [
@@ -164,14 +184,16 @@ export const UserManagementPage = () => {
     }
   };
 
-  const handleViewUserDoc = async (doc) => {
-    if (!docModalUser?.id || !doc?.id) return;
+  const handleViewUserDoc = async (doc, targetUserIdOverride = null) => {
+    const targetId = targetUserIdOverride || docModalUser?.id || editingUserId;
+    if (!targetId || !doc?.id) return;
     setPreviewLoading(true);
     try {
-      const { blob, contentType } = await api.users.fetchDocumentBlob(docModalUser.id, doc.id);
+      const { blob, contentType } = await api.users.fetchDocumentBlob(targetId, doc.id);
       const objectUrl = URL.createObjectURL(blob);
       setPreviewDoc({
         id: doc.id,
+        ownerUserId: targetId,
         name: doc.docName || doc.fileName || 'Document',
         fileName: doc.fileName || doc.docName || 'document',
         mimeType: contentType || doc.mimeType || 'application/octet-stream',
@@ -186,10 +208,11 @@ export const UserManagementPage = () => {
     }
   };
 
-  const handleDownloadUserDoc = async (doc) => {
-    if (!docModalUser?.id || !doc?.id) return;
+  const handleDownloadUserDoc = async (doc, targetUserIdOverride = null) => {
+    const targetId = targetUserIdOverride || doc?.ownerUserId || docModalUser?.id || editingUserId;
+    if (!targetId || !doc?.id) return;
     try {
-      const { blob } = await api.users.fetchDocumentBlob(docModalUser.id, doc.id);
+      const { blob } = await api.users.fetchDocumentBlob(targetId, doc.id);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -203,9 +226,10 @@ export const UserManagementPage = () => {
     }
   };
 
-  const handleDeleteUserDoc = (doc) => {
-    if (!isAdmin || !docModalUser?.id || !doc?.id) return;
-    setConfirmDeleteTarget({ type: 'doc', item: doc });
+  const handleDeleteUserDoc = (doc, targetUserIdOverride = null) => {
+    const targetId = targetUserIdOverride || docModalUser?.id || editingUserId;
+    if (!isAdmin || !targetId || !doc?.id) return;
+    setConfirmDeleteTarget({ type: 'doc', item: doc, ownerUserId: targetId });
   };
 
   const handleConfirmDelete = async () => {
@@ -214,10 +238,13 @@ export const UserManagementPage = () => {
     try {
       if (confirmDeleteTarget.type === 'user') {
         await deleteEmployee(confirmDeleteTarget.item.id);
-      } else if (confirmDeleteTarget.type === 'doc' && docModalUser?.id) {
-        await api.users.deleteDocument(docModalUser.id, confirmDeleteTarget.item.id);
-        setUserDocs(prev => (prev || []).filter(d => d.id !== confirmDeleteTarget.item.id));
-        showToast('Document deleted', 'info');
+      } else if (confirmDeleteTarget.type === 'doc') {
+        const ownerId = confirmDeleteTarget.ownerUserId || docModalUser?.id || editingUserId;
+        if (ownerId) {
+          await api.users.deleteDocument(ownerId, confirmDeleteTarget.item.id);
+          setUserDocs(prev => (prev || []).filter(d => d.id !== confirmDeleteTarget.item.id));
+          showToast('Document deleted', 'info');
+        }
       }
       setConfirmDeleteTarget(null);
     } catch (err) {
@@ -637,7 +664,7 @@ export const UserManagementPage = () => {
     setIsModalOpen(true);
   };
 
-  const handleOpenEditModal = (emp) => {
+  const handleOpenEditModal = async (emp) => {
     if (!canEditOrDelete) {
       showToast('Permission denied: Only Admin and Ops roles can edit staff profiles.', 'error');
       return;
@@ -656,7 +683,22 @@ export const UserManagementPage = () => {
       password: emp.password || '',
       status: emp.status || 'Active'
     });
+    setRegisterDocName('');
+    setRegisterDocFile(null);
+    setRegisterDocDrafts([]);
+    setUserDocs([]);
     setIsModalOpen(true);
+    setLoadingUserDocs(true);
+    try {
+      const res = await api.users.getDocuments(emp.id);
+      if (res && res.success && Array.isArray(res.data)) {
+        setUserDocs(res.data);
+      }
+    } catch {
+      // ignore if user has no docs yet
+    } finally {
+      setLoadingUserDocs(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -1995,79 +2037,130 @@ export const UserManagementPage = () => {
                 </div>
               </div>
 
-              {/* Employee Documents Upload (Register New Employee Account) */}
-              {!editingUserId && (
-                <div className="rounded-xl border border-slate-200 bg-[#FAF6EF]/60 p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                      <FileText className="w-4 h-4 text-burgundy-800" />
-                      <span>Employee Documents (Optional)</span>
+              {/* Employee Documents Upload & Saved List (Create & Edit Employee Account) */}
+              <div className="rounded-xl border border-slate-200 bg-[#FAF6EF]/60 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-burgundy-800" />
+                    <span>{editingUserId ? `Employee Documents (${userDocs.length})` : 'Employee Documents (Optional)'}</span>
+                  </span>
+                  {!editingUserId && registerDocDrafts.length > 0 && (
+                    <span className="text-[11px] font-bold text-burgundy-900 bg-burgundy-50 border border-burgundy-200 px-2 py-0.5 rounded-full">
+                      {registerDocDrafts.length} queued
                     </span>
-                    {registerDocDrafts.length > 0 && (
-                      <span className="text-[11px] font-bold text-burgundy-900 bg-burgundy-50 border border-burgundy-200 px-2 py-0.5 rounded-full">
-                        {registerDocDrafts.length} queued
-                      </span>
-                    )}
-                  </div>
+                  )}
+                </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                    <div className="sm:col-span-5">
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                        Document Name
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Aadhaar Card, PAN, Offer Letter"
-                        value={registerDocName}
-                        onChange={(e) => setRegisterDocName(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:border-burgundy-800"
-                      />
-                    </div>
-                    <div className="sm:col-span-5">
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                        Upload File
-                      </label>
-                      <input
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv"
-                        onChange={(e) => setRegisterDocFile(e.target.files?.[0] || null)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-burgundy-50 file:px-2.5 file:py-1 file:text-[11px] file:font-bold file:text-burgundy-900 hover:file:bg-burgundy-100 cursor-pointer"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <button
-                        type="button"
-                        onClick={handleAddRegisterDoc}
-                        className="w-full inline-flex items-center justify-center gap-1 rounded-xl border border-burgundy-300 bg-burgundy-50 hover:bg-burgundy-100 px-3 py-2 text-xs font-bold text-burgundy-900 transition cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add</span>
-                      </button>
-                    </div>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                  <div className="sm:col-span-5">
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                      Document Name
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Aadhaar Card, PAN, Offer Letter"
+                      value={registerDocName}
+                      onChange={(e) => setRegisterDocName(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:border-burgundy-800"
+                    />
                   </div>
+                  <div className="sm:col-span-5">
+                    <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                      Upload File
+                    </label>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv"
+                      onChange={(e) => setRegisterDocFile(e.target.files?.[0] || null)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-burgundy-50 file:px-2.5 file:py-1 file:text-[11px] file:font-bold file:text-burgundy-900 hover:file:bg-burgundy-100 cursor-pointer"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <button
+                      type="button"
+                      disabled={uploadingUserDoc}
+                      onClick={handleAddRegisterDoc}
+                      className="w-full inline-flex items-center justify-center gap-1 rounded-xl border border-burgundy-300 bg-burgundy-50 hover:bg-burgundy-100 px-3 py-2 text-xs font-bold text-burgundy-900 transition cursor-pointer disabled:opacity-60"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{uploadingUserDoc ? '...' : 'Add'}</span>
+                    </button>
+                  </div>
+                </div>
 
-                  {registerDocDrafts.length > 0 && (
-                    <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white overflow-hidden">
-                      {registerDocDrafts.map((d) => (
-                        <div key={d.key} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                {!editingUserId && registerDocDrafts.length > 0 && (
+                  <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white overflow-hidden">
+                    {registerDocDrafts.map((d) => (
+                      <div key={d.key} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <span className="font-bold text-slate-900">{d.docName}</span>
+                          <span className="text-[11px] text-slate-500 ml-2 truncate">({d.file?.name})</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setRegisterDocDrafts(prev => prev.filter(x => x.key !== d.key))}
+                          className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                          title="Remove document"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {editingUserId && (
+                  loadingUserDocs ? (
+                    <div className="py-3 text-center text-xs text-slate-500">Loading saved documents...</div>
+                  ) : userDocs.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-300 py-3 text-center text-[11px] text-slate-400 italic">
+                      No documents uploaded for this employee yet.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white overflow-hidden">
+                      {userDocs.map((doc) => (
+                        <div key={doc.id} className="px-3 py-2 flex items-center justify-between gap-2 text-xs hover:bg-slate-50/80 transition">
                           <div className="min-w-0">
-                            <span className="font-bold text-slate-900">{d.docName}</span>
-                            <span className="text-[11px] text-slate-500 ml-2 truncate">({d.file?.name})</span>
+                            <div className="font-bold text-slate-900 truncate">{doc.docName || doc.fileName}</div>
+                            <div className="text-[10px] text-slate-500 truncate">
+                              {doc.fileName} • {doc.size || '—'} • {doc.uploadDate ? formatDate(doc.uploadDate) : '—'}
+                            </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setRegisterDocDrafts(prev => prev.filter(x => x.key !== d.key))}
-                            className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                            title="Remove document"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleViewUserDoc(doc, editingUserId)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-burgundy-200 bg-burgundy-50 hover:bg-burgundy-100 px-2 py-1 text-[11px] font-bold text-burgundy-900 transition cursor-pointer"
+                              title="View Document"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>View</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadUserDoc(doc, editingUserId)}
+                              className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition cursor-pointer"
+                              title="Download Document"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteUserDoc(doc, editingUserId)}
+                                className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition cursor-pointer"
+                                title="Delete Document (Admin Only)"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
-                  )}
-                </div>
-              )}
+                  )
+                )}
+              </div>
 
               {/* Modal Buttons */}
               <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
