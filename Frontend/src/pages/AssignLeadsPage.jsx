@@ -61,7 +61,7 @@ export const AssignLeadsPage = () => {
   const { currentUser, showToast } = useAuth();
   const navigate = useNavigate();
 
-  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'transfer_case'
+  const [filterMode, setFilterMode] = useState('all'); // 'all' | 'transfer_case' | 'rejected'
   const [workflowStatusFilter, setWorkflowStatusFilter] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [copiedId, setCopiedId] = useState(null);
@@ -77,8 +77,11 @@ export const AssignLeadsPage = () => {
     pageSize: 15,
     params: {
       onlyMyLeads: '1',
-      assignmentType: filterMode !== 'all' ? filterMode : undefined,
-      workflowStatus: workflowStatusFilter !== 'All' ? workflowStatusFilter : undefined,
+      assignmentType: filterMode === 'transfer_case' ? 'transfer_case' : undefined,
+      workflowStatus:
+        filterMode === 'rejected'
+          ? 'Rejected'
+          : (workflowStatusFilter !== 'All' ? workflowStatusFilter : undefined),
       search: searchTerm.trim() || undefined
     },
     syncKey: `${leads.length}:${customers.length}:${bankLogins.length}`,
@@ -143,6 +146,9 @@ export const AssignLeadsPage = () => {
 
   const docCount = assignedToMeLeads.filter(l => l.assignmentType === 'collect_docs').length;
   const caseCount = assignedToMeLeads.filter(l => l.assignmentType === 'transfer_case').length;
+  const rejectedCount = assignedToMeLeads.filter(
+    l => l.status === 'Rejected' || l.linkedLogins?.[0]?.status === 'Rejected'
+  ).length;
 
   const handleCopyNumber = async (lead, afterCopyToast) => {
     const clean = clean10(lead.mobile) || String(lead.mobile || '').trim();
@@ -217,18 +223,24 @@ export const AssignLeadsPage = () => {
         <div className="flex items-center gap-2 flex-wrap">
           {[
             { id: 'all', label: `All Assigned (${assignedToMeLeads.length})` },
-            { id: 'transfer_case', label: `Case Transfer / For Bank Login (${caseCount})` }
+            { id: 'transfer_case', label: `Case Transfer / For Bank Login (${caseCount})` },
+            { id: 'rejected', label: `Rejected (${rejectedCount})` }
           ].map(tab => (
             <button
               key={tab.id}
               type="button"
               onClick={() => {
                 setFilterMode(tab.id);
+                if (tab.id === 'rejected') setWorkflowStatusFilter('All');
                 setCurrentPage(1);
               }}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
                 filterMode === tab.id
-                  ? 'bg-burgundy-900 text-white border-burgundy-900 shadow-xs'
+                  ? tab.id === 'rejected'
+                    ? 'bg-rose-700 text-white border-rose-700 shadow-xs'
+                    : 'bg-burgundy-900 text-white border-burgundy-900 shadow-xs'
+                  : tab.id === 'rejected'
+                  ? 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
                   : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
               }`}
             >
