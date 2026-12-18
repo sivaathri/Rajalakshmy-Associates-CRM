@@ -484,9 +484,8 @@ export const DailyActivityForm = () => {
             >
               <option value="" className="text-slate-400">Select</option>
               <option value="Bills" className="text-slate-800">1. Bills</option>
-              <option value="Open Source" className="text-slate-800">2. Open Source</option>
-              <option value="Reference" className="text-slate-800">3. Reference</option>
-              <option value="Activities" className="text-slate-800">4. Activities</option>
+              <option value="Reference" className="text-slate-800">2. Reference</option>
+              <option value="Activities" className="text-slate-800">3. Activities</option>
             </select>
           </div>
 

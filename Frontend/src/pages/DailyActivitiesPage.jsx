@@ -16,14 +16,13 @@ import {
   ChevronLeft,
   ChevronRight,
   History,
-  RefreshCw,
-  Download
+  RefreshCw
 } from 'lucide-react';
 import { DailyActivityForm } from '../components/dailyActivities/DailyActivityForm';
 import { Pagination } from '../components/common/Pagination';
 import { FadeArc } from '../components/common/FadeArc';
 import { NumberLifecycleModal } from '../components/common/NumberLifecycleModal';
-import { formatDate, exportToCSV, formatMobileNumber, getISTDateISO } from '../utils/formatters';
+import { formatDate, formatMobileNumber, getISTDateISO } from '../utils/formatters';
 import { api } from '../services/api';
 import { useServerPagination } from '../hooks/useServerPagination';
 
@@ -191,31 +190,6 @@ export const DailyActivitiesPage = () => {
         </button>
 
         <div className="ml-auto my-1.5 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              const rowsToExport = filteredActivities.map((act, idx) => ({
-                'Sl No': idx + 1,
-                'Customer Name': act.customerName || '',
-                'Mobile': formatMobileNumber(act.mobile),
-                'Business': act.business || '',
-                'Source': act.source || '',
-                'Reference / Location': act.referenceFrom || act.location || '',
-                'Submitted By': act.submittedByName || act.submittedBy || '',
-                'Date': formatDate(act.submissionDate),
-                'Time': act.submissionTime || '',
-                'Database Target': act.classifiedTo || ''
-              }));
-              exportToCSV(rowsToExport, `Daily_Activities_${getISTDateISO()}.csv`);
-            }}
-            disabled={filteredActivities.length === 0}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition cursor-pointer disabled:opacity-50"
-            title="Export filtered activities to CSV"
-          >
-            <Download className="w-3.5 h-3.5 text-burgundy-800" />
-            <span>Export CSV</span>
-          </button>
-
           <button
             type="button"
             onClick={async () => {
