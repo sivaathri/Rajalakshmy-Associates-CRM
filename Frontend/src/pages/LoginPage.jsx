@@ -113,7 +113,7 @@ export const LoginPage = () => {
 
       {/* Floating Interactive White Login Card */}
       <div className="relative z-20 w-full max-w-[420px]">
-        <div className="rounded-2xl sm:rounded-[32px] bg-white shadow-[0_30px_70px_rgba(0,0,0,0.5)] border border-white/40 px-5 sm:px-8 pt-6 sm:pt-8 pb-0 overflow-hidden">
+        <div className="rounded-2xl sm:rounded-[32px] bg-white shadow-[0_30px_70px_rgba(0,0,0,0.5)] px-5 sm:px-8 pt-6 sm:pt-8 pb-0 overflow-hidden">
           {/* Logo & Branding */}
           <div className="text-center">
             <img
@@ -245,11 +245,11 @@ export const LoginPage = () => {
           </form>
 
           {/* Bottom Heritage Skyline Illustration */}
-          <div className="mt-5 -mx-8 overflow-hidden rounded-b-[32px] pointer-events-none select-none">
+          <div className="mt-5 -mx-8 overflow-hidden pointer-events-none select-none">
             <img
               src="./login-illustration.png"
               alt="Heritage Architecture"
-              className="w-full h-auto object-cover object-bottom block"
+              className="w-full h-auto object-cover object-bottom block scale-[1.02] origin-bottom"
               onError={(e) => {
                 if (!e.target.src.includes('/login-illustration.png')) {
                   e.target.src = '/login-illustration.png';
