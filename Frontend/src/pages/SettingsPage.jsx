@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useCRM } from '../context/CRMContext';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { formatMobileNumber, sanitizeMobileInput, isValidIndianMobile, hasAlphanumericChar, isStrongEnoughPassword, getISTDateISO } from '../utils/formatters';
+import { DocumentPreviewModal } from '../components/common/DocumentPreviewModal';
+import { formatDate, formatMobileNumber, sanitizeMobileInput, isValidIndianMobile, hasAlphanumericChar, isStrongEnoughPassword, getISTDateISO } from '../utils/formatters';
 import {
   User,
   CheckCircle,
@@ -16,7 +17,9 @@ import {
   X,
   Lock,
   Eye,
-  EyeOff
+  EyeOff,
+  FileText,
+  Download
 } from 'lucide-react';
 
 // Resize uploaded profile image cleanly into high-quality base64 for binary DB storage
@@ -104,6 +107,79 @@ export const SettingsPage = () => {
     setShowPassword(false);
     setFormErrors({});
   }, [currentUser?.id]);
+
+  // Load employee's own uploaded documents from DB
+  const [myDocs, setMyDocs] = useState([]);
+  const [loadingMyDocs, setLoadingMyDocs] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const loadDocs = async () => {
+      if (!currentUser?.id) {
+        setMyDocs([]);
+        return;
+      }
+      setLoadingMyDocs(true);
+      try {
+        const res = await api.users.getDocuments(currentUser.id);
+        if (active && res?.success && Array.isArray(res.data)) {
+          setMyDocs(res.data);
+        }
+      } catch {
+        if (active) setMyDocs([]);
+      } finally {
+        if (active) setLoadingMyDocs(false);
+      }
+    };
+    loadDocs();
+    return () => { active = false; };
+  }, [currentUser?.id]);
+
+  const handleClosePreview = () => {
+    if (previewDoc?.objectUrl) URL.revokeObjectURL(previewDoc.objectUrl);
+    setPreviewDoc(null);
+  };
+
+  const handleViewMyDoc = async (doc) => {
+    if (!currentUser?.id || !doc?.id) return;
+    setPreviewLoading(true);
+    try {
+      const { blob, contentType } = await api.users.fetchDocumentBlob(currentUser.id, doc.id);
+      const objectUrl = URL.createObjectURL(blob);
+      setPreviewDoc({
+        id: doc.id,
+        name: doc.docName || doc.fileName || 'Document',
+        fileName: doc.fileName || doc.docName || 'document',
+        mimeType: contentType || doc.mimeType || 'application/octet-stream',
+        objectUrl,
+        url: objectUrl,
+        blob
+      });
+    } catch (err) {
+      showToast(err?.message || 'Failed to load document preview', 'error');
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const handleDownloadMyDoc = async (doc) => {
+    if (!currentUser?.id || !doc?.id) return;
+    try {
+      const { blob } = await api.users.fetchDocumentBlob(currentUser.id, doc.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = doc.fileName || doc.docName || 'document';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showToast(err?.message || 'Failed to download document', 'error');
+    }
+  };
 
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -540,6 +616,72 @@ export const SettingsPage = () => {
           )}
         </div>
       </form>
+
+      {/* Employee Documents Card (Read-Only for Self) */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2.5">
+            <span className="p-2 rounded-xl bg-burgundy-50 text-burgundy-900 border border-burgundy-200">
+              <FileText className="w-4 h-4" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 font-corporate">
+                My Documents ({myDocs.length})
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Documents uploaded to your employee profile by Admin
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {loadingMyDocs ? (
+          <div className="py-6 text-center text-xs text-slate-500">Loading your documents...</div>
+        ) : myDocs.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 italic">
+            No documents have been uploaded to your profile yet.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
+            {myDocs.map((doc) => (
+              <div key={doc.id} className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900 truncate">{doc.docName || doc.fileName}</div>
+                  <div className="text-[11px] text-slate-500 truncate">
+                    {doc.fileName} • {doc.size || '—'} • {doc.uploadDate ? formatDate(doc.uploadDate) : '—'}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleViewMyDoc(doc)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-burgundy-200 bg-burgundy-50 hover:bg-burgundy-100 px-2.5 py-1.5 text-[11px] font-bold text-burgundy-900 transition cursor-pointer"
+                    title="View Document"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>View</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadMyDoc(doc)}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 transition cursor-pointer"
+                    title="Download Document"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <DocumentPreviewModal
+        previewDoc={previewDoc}
+        loading={previewLoading}
+        onClose={handleClosePreview}
+        onDownload={() => previewDoc && handleDownloadMyDoc(previewDoc)}
+      />
     </div>
   );
 };
