@@ -610,7 +610,8 @@ export const UserManagementPage = () => {
     email: '',
     mobile: '',
     password: '',
-    status: 'Active'
+    status: 'Active',
+    resignationDate: ''
   };
 
   const [formData, setFormData] = useState(initialForm);
@@ -681,7 +682,8 @@ export const UserManagementPage = () => {
       email: emp.email || '',
       mobile: emp.mobile ? sanitizeMobileInput(emp.mobile) : '',
       password: emp.password || '',
-      status: emp.status || 'Active'
+      status: emp.status || 'Active',
+      resignationDate: emp.resignationDate ? String(emp.resignationDate).slice(0, 10) : ''
     });
     setRegisterDocName('');
     setRegisterDocFile(null);
@@ -740,6 +742,9 @@ export const UserManagementPage = () => {
       }
     }
     if (!formData.status) errors.status = 'Account Status is required';
+    if (isAdmin && formData.status === 'Inactive' && !String(formData.resignationDate || '').trim()) {
+      errors.resignationDate = 'Resignation Date is required when status is Inactive';
+    }
     const trimmedPassword = String(formData.password || '').trim();
     if (!editingUserId) {
       if (!trimmedPassword) {
@@ -761,6 +766,7 @@ export const UserManagementPage = () => {
         errors.department ||
         errors.mobile ||
         errors.status ||
+        errors.resignationDate ||
         errors.password ||
         'Please fill in all mandatory fields',
         'error'
@@ -780,7 +786,8 @@ export const UserManagementPage = () => {
         location: formData.location.trim(),
         email: formData.email.trim(),
         mobile: formattedMobile,
-        status: formData.status
+        status: formData.status,
+        resignationDate: formData.status === 'Inactive' ? (formData.resignationDate || null) : null
       };
       if (formData.password && formData.password.trim()) {
         updatePayload.password = formData.password.trim();
@@ -801,7 +808,8 @@ export const UserManagementPage = () => {
         email: formData.email.trim() || buildEmailFromName(formData.name),
         mobile: formattedMobile,
         password: formData.password.trim(),
-        status: formData.status
+        status: formData.status,
+        resignationDate: formData.status === 'Inactive' ? (formData.resignationDate || null) : null
       });
       if (res?.success) {
         const docsToUpload = [...registerDocDrafts];
@@ -1698,32 +1706,39 @@ export const UserManagementPage = () => {
 
                           {/* Status */}
                           <td className="px-4 py-3">
-                            {isAdmin ? (
-                              <button
-                                type="button"
-                                onClick={() => toggleEmployeeStatus(emp.id)}
-                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold transition cursor-pointer ${
-                                  emp.status === 'Active'
-                                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
-                                    : 'bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100'
-                                }`}
-                                title="Toggle Active/Inactive status"
-                              >
-                                {emp.status === 'Active' ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-rose-600" />}
-                                <span>{emp.status || 'Active'}</span>
-                              </button>
-                            ) : (
-                              <span
-                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                                  emp.status === 'Active'
-                                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                                    : 'bg-rose-50 text-rose-800 border border-rose-200'
-                                }`}
-                              >
-                                {emp.status === 'Active' ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-rose-600" />}
-                                <span>{emp.status || 'Active'}</span>
-                              </span>
-                            )}
+                            <div className="flex flex-col items-start gap-1">
+                              {isAdmin ? (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleEmployeeStatus(emp.id)}
+                                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold transition cursor-pointer ${
+                                    emp.status === 'Active'
+                                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+                                      : 'bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100'
+                                  }`}
+                                  title="Toggle Active/Inactive status"
+                                >
+                                  {emp.status === 'Active' ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-rose-600" />}
+                                  <span>{emp.status || 'Active'}</span>
+                                </button>
+                              ) : (
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                    emp.status === 'Active'
+                                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                      : 'bg-rose-50 text-rose-800 border border-rose-200'
+                                  }`}
+                                >
+                                  {emp.status === 'Active' ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <XCircle className="w-3 h-3 text-rose-600" />}
+                                  <span>{emp.status || 'Active'}</span>
+                                </span>
+                              )}
+                              {emp.status === 'Inactive' && emp.resignationDate && (
+                                <span className="text-[10px] font-medium text-slate-500">
+                                  Resigned: {formatDate(emp.resignationDate)}
+                                </span>
+                              )}
+                            </div>
                           </td>
 
                           {/* Actions (Admin & Manager Only) */}
@@ -1990,7 +2005,13 @@ export const UserManagementPage = () => {
                     value={formData.status}
                     onChange={(e) => {
                       clearFieldError('status');
-                      setFormData({ ...formData, status: e.target.value });
+                      clearFieldError('resignationDate');
+                      const nextStatus = e.target.value;
+                      setFormData({
+                        ...formData,
+                        status: nextStatus,
+                        resignationDate: nextStatus === 'Inactive' ? formData.resignationDate : ''
+                      });
                     }}
                     className={`w-full px-3 py-2 rounded-xl border bg-white font-bold text-xs focus:outline-none focus:ring-2 ${
                       formErrors.status ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
@@ -1999,6 +2020,29 @@ export const UserManagementPage = () => {
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
                   </select>
+                  {formErrors.status && <p className="text-[11px] font-semibold text-rose-600 mt-1">{formErrors.status}</p>}
+                  {isAdmin && formData.status === 'Inactive' && (
+                    <div className="mt-2.5">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Resignation Date <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={formData.resignationDate || ''}
+                        onChange={(e) => {
+                          clearFieldError('resignationDate');
+                          setFormData({ ...formData, resignationDate: e.target.value });
+                        }}
+                        className={`w-full px-3 py-2 rounded-xl border bg-white font-semibold text-xs focus:outline-none focus:ring-2 ${
+                          formErrors.resignationDate ? 'border-rose-500 ring-1 ring-rose-500 bg-rose-50/40 focus:ring-rose-500' : 'border-slate-200 focus:ring-burgundy-800'
+                        }`}
+                      />
+                      {formErrors.resignationDate && (
+                        <p className="text-[11px] font-semibold text-rose-600 mt-1">{formErrors.resignationDate}</p>
+                      )}
+                    </div>
+                  )}
                   {formErrors.status && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.status}</p>}
                 </div>
 

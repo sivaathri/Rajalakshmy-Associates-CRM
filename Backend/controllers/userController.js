@@ -182,13 +182,13 @@ const userController = {
       const isAdminCaller = callerRole === 'admin';
       const body = req.body || {};
 
-      const privilegedFields = ['role', 'status', 'title', 'department', 'email', 'location'];
+      const privilegedFields = ['role', 'status', 'resignationDate', 'title', 'department', 'email', 'location'];
       if (!isAdminCaller) {
         const attemptedPrivileged = privilegedFields.filter(f => body[f] !== undefined);
         if (attemptedPrivileged.length > 0) {
           return res.status(403).json({
             success: false,
-            message: 'Forbidden: only Admin can modify role, status, title, department, email, or location.'
+            message: 'Forbidden: only Admin can modify role, status, resignationDate, title, department, email, or location.'
           });
         }
       }

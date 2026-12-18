@@ -76,6 +76,7 @@ async function init() {
         mobile VARCHAR(30),
         location VARCHAR(100),
         status VARCHAR(30) DEFAULT 'Active',
+        resignationDate VARCHAR(50) NULL,
         avatar LONGTEXT,
         avatar_data LONGBLOB,
         avatar_mimetype VARCHAR(100) DEFAULT 'image/jpeg',

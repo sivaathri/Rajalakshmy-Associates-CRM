@@ -505,6 +505,25 @@ CREATE TABLE IF NOT EXISTS `notifications` (
   KEY `idx_notif_user_read` (`userId`,`isRead`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- --------------------------------------------------------
+-- Table structure for `user_documents`
+-- --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `user_documents` (
+  `id` varchar(50) NOT NULL,
+  `userId` varchar(50) NOT NULL,
+  `docName` varchar(255) NOT NULL,
+  `fileName` varchar(255) NOT NULL,
+  `size` varchar(50) DEFAULT NULL,
+  `mimeType` varchar(120) DEFAULT NULL,
+  `uploadDate` varchar(50) DEFAULT NULL,
+  `uploadedBy` varchar(50) DEFAULT NULL,
+  `uploadedByName` varchar(150) DEFAULT NULL,
+  `fileData` longblob DEFAULT NULL,
+  `createdAt` datetime DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_user_docs` (`userId`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Default Admin Account (no mock data)
 INSERT IGNORE INTO `users` (`id`, `name`, `role`, `title`, `department`, `email`, `mobile`, `location`, `status`, `password`)
 VALUES ('admin', 'Admin', 'Admin', 'System Administrator', 'Administration', 'admin@rajalakshmy.com', '+91 9840111001', '', 'Active', 'admin123');

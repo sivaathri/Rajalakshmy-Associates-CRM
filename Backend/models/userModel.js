@@ -3,6 +3,17 @@ const { query } = require('../config/db');
 const { getNextSequentialId } = require('../utils/idGenerator');
 
 let userDocsTableReady = false;
+let usersResignationColReady = false;
+
+const ensureUsersResignationColumn = async () => {
+  if (usersResignationColReady) return;
+  const cols = await query(`SHOW COLUMNS FROM users LIKE 'resignationDate'`);
+  if (!cols || cols.length === 0) {
+    await query(`ALTER TABLE users ADD COLUMN resignationDate VARCHAR(50) NULL AFTER status`);
+  }
+  usersResignationColReady = true;
+};
+
 const ensureUserDocsTable = async () => {
   if (userDocsTableReady) return;
   await query(`
@@ -46,8 +57,9 @@ const normalizeUserAvatar = (row) => {
 
 const userModel = {
   async getAll() {
+    await ensureUsersResignationColumn();
     const rows = await query(`
-      SELECT id, name, role, title, department, email, mobile, location, dob, address, status, avatar, avatar_mimetype,
+      SELECT id, name, role, title, department, email, mobile, location, dob, address, status, resignationDate, avatar, avatar_mimetype,
              IF(avatar_data IS NOT NULL, 1, 0) as has_binary_avatar,
              createdAt, updatedAt
       FROM users
@@ -57,8 +69,9 @@ const userModel = {
   },
 
   async getById(id) {
+    await ensureUsersResignationColumn();
     const rows = await query(`
-      SELECT id, name, role, title, department, email, mobile, location, dob, address, status, avatar, avatar_mimetype,
+      SELECT id, name, role, title, department, email, mobile, location, dob, address, status, resignationDate, avatar, avatar_mimetype,
              IF(avatar_data IS NOT NULL, 1, 0) as has_binary_avatar,
              createdAt, updatedAt
       FROM users
@@ -89,6 +102,7 @@ const userModel = {
   },
 
   async create(user) {
+    await ensureUsersResignationColumn();
     const { validateAvatarDataUrl } = require('../utils/uploadValidation');
     let avatarBuffer = null;
     let avatarMime = 'image/jpeg';
@@ -109,9 +123,14 @@ const userModel = {
       throw new Error('Password is required.');
     }
 
+    const statusVal = user.status || 'Active';
+    const resignationDateVal = statusVal === 'Inactive' && user.resignationDate
+      ? String(user.resignationDate).trim()
+      : null;
+
     const sql = `
-      INSERT INTO users (id, name, role, title, department, email, mobile, location, status, avatar, avatar_data, avatar_mimetype, password)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO users (id, name, role, title, department, email, mobile, location, status, resignationDate, avatar, avatar_data, avatar_mimetype, password)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
     await query(sql, [
       user.id,
@@ -122,7 +141,8 @@ const userModel = {
       user.email || null,
       user.mobile || null,
       user.location || null,
-      user.status || 'Active',
+      statusVal,
+      resignationDateVal,
       avatarDataUrl,
       avatarBuffer,
       avatarBuffer ? avatarMime : null,
@@ -140,8 +160,9 @@ const userModel = {
   },
 
   async update(id, fields, { allowPrivileged = false } = {}) {
+    await ensureUsersResignationColumn();
     const selfAllowed = ['name', 'mobile', 'dob', 'address', 'password'];
-    const adminAllowed = ['role', 'title', 'department', 'email', 'location', 'status'];
+    const adminAllowed = ['role', 'title', 'department', 'email', 'location', 'status', 'resignationDate'];
     const allowed = allowPrivileged ? [...selfAllowed, ...adminAllowed] : selfAllowed;
     const updates = [];
     const values = [];
@@ -157,8 +178,19 @@ const userModel = {
         values.push(hashed);
         continue;
       }
+      if (key === 'resignationDate') {
+        const cleanDate = fields.status === 'Active'
+          ? null
+          : (fields.resignationDate ? String(fields.resignationDate).trim() : null);
+        updates.push('resignationDate = ?');
+        values.push(cleanDate);
+        continue;
+      }
       updates.push(`${key} = ?`);
       values.push(fields[key]);
+    }
+    if (allowPrivileged && fields.status === 'Active' && fields.resignationDate === undefined) {
+      updates.push('resignationDate = NULL');
     }
 
     // Handle avatar image update into MySQL binary BLOB & data URL
