@@ -768,7 +768,7 @@ export const DashboardPage = () => {
       ]
     : [
         {
-          title: 'Total Customers',
+          title: isAdmin ? 'Customers' : 'Total Customers',
           value: isAdmin ? officialCustomersCount : totalCustomers,
           sub: isAdmin ? 'Verified / converted CRM customers' : 'All active CRM database records',
           icon: <Users className="w-5 h-5 text-burgundy-900" />,
@@ -796,7 +796,7 @@ export const DashboardPage = () => {
         ...(isAdmin
           ? [
               {
-                title: 'Total Contacts',
+                title: 'Contacts',
                 value: knownCount + unknownCount,
                 sub: 'All Known & Unknown database records',
                 icon: <Database className="w-5 h-5 text-slate-700" />,
@@ -807,7 +807,7 @@ export const DashboardPage = () => {
             ]
           : []),
         {
-          title: 'Total Tele calls',
+          title: isAdmin ? 'Tele calls' : 'Total Tele calls',
           value: totalCalls,
           sub: 'Lifetime calling entries logged',
           icon: <PhoneCall className="w-5 h-5 text-blue-700" />,
@@ -845,7 +845,7 @@ export const DashboardPage = () => {
         ...(isAdmin
           ? [
               {
-                title: 'Total Bank Login',
+                title: 'Bank Login',
                 value: totalBankLogins,
                 sub: 'All bank file logins submitted',
                 icon: <Layers className="w-5 h-5 text-blue-700" />,
