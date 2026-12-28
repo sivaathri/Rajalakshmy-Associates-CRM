@@ -1,5 +1,10 @@
 const { query } = require('../config/db');
-const { getNextSequentialId } = require('../utils/idGenerator');
+const { getNextSequentialId, withIdLock } = require('../utils/idGenerator');
+
+const getISTToday = () => {
+  const w = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  return `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+};
 
 const normalizeLeave = (row) => {
   if (!row) return row;
@@ -27,30 +32,33 @@ const leaveModel = {
   },
 
   async create(leave) {
-    const id = await getNextSequentialId('leaves', 'LV');
     const isHalfDay = Boolean(leave.isHalfDay);
     const daysCount = isHalfDay ? 0.5 : (Number.isFinite(Number(leave.daysCount)) ? Number(leave.daysCount) : 1);
     const requestedAt = leave.requestedAt || new Date().toISOString();
-    await query(
-      `INSERT INTO leaves (id, employeeId, employeeName, employeeRole, leaveType, startDate, endDate, daysCount, isHalfDay, halfDaySession, duration, reason, status, appliedOn, requestedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending Approval', ?, ?)`,
-      [
-        id,
-        leave.employeeId,
-        leave.employeeName,
-        leave.employeeRole || null,
-        leave.leaveType,
-        leave.startDate,
-        leave.endDate || leave.startDate,
-        daysCount,
-        isHalfDay ? 1 : 0,
-        leave.halfDaySession || null,
-        leave.duration || (isHalfDay ? '0.5 Day' : `${daysCount} Day${daysCount > 1 ? 's' : ''}`),
-        leave.reason || null,
-        leave.appliedOn || new Date().toISOString().split('T')[0],
-        requestedAt
-      ]
-    );
+    const id = await withIdLock('LV', async () => {
+      const nextId = await getNextSequentialId('leaves', 'LV');
+      await query(
+        `INSERT INTO leaves (id, employeeId, employeeName, employeeRole, leaveType, startDate, endDate, daysCount, isHalfDay, halfDaySession, duration, reason, status, appliedOn, requestedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending Approval', ?, ?)`,
+        [
+          nextId,
+          leave.employeeId,
+          leave.employeeName,
+          leave.employeeRole || null,
+          leave.leaveType,
+          leave.startDate,
+          leave.endDate || leave.startDate,
+          daysCount,
+          isHalfDay ? 1 : 0,
+          leave.halfDaySession || null,
+          leave.duration || (isHalfDay ? '0.5 Day' : `${daysCount} Day${daysCount > 1 ? 's' : ''}`),
+          leave.reason || null,
+          leave.appliedOn || getISTToday(),
+          requestedAt
+        ]
+      );
+      return nextId;
+    });
     return this.getById(id);
   },
 

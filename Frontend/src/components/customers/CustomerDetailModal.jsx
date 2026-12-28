@@ -119,6 +119,14 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
     setIsEditingProfile(false);
     setEditingBankLoginId(null);
     setEditingServiceId(null);
+    setShowAddService(false);
+    setConfirmDeleteDoc(null);
+    setConfirmDeleteService(null);
+    setDocUploadRows([createDocUploadRow(getNextKycNumber(customer?.documents, []))]);
+    setPreviewDoc(prev => {
+      if (prev?.objectUrl) URL.revokeObjectURL(prev.objectUrl);
+      return null;
+    });
   }, [customer?.id, customer?.panNumber, customer?.pan]);
 
   // Multi-row Document upload state
@@ -146,6 +154,12 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
   const [previewDoc, setPreviewDoc] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (previewDoc?.objectUrl) URL.revokeObjectURL(previewDoc.objectUrl);
+    };
+  }, [previewDoc?.objectUrl]);
 
   const handleClosePreview = () => {
     if (previewDoc?.objectUrl) URL.revokeObjectURL(previewDoc.objectUrl);
@@ -298,26 +312,45 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
 
     setIsUploadingDocs(true);
     let uploadedCount = 0;
+    const failedRows = [];
     try {
-      for (const payload of preparedPayloads) {
-        const res = await addCustomerDocument(customer.id, payload);
-        if (res) uploadedCount += 1;
+      for (let i = 0; i < preparedPayloads.length; i += 1) {
+        const res = await addCustomerDocument(customer.id, preparedPayloads[i]);
+        if (res) {
+          uploadedCount += 1;
+        } else {
+          failedRows.push(docUploadRows[i]);
+        }
       }
-      if (preparedPayloads.length > 1 && uploadedCount > 0) {
-        showToast(`${uploadedCount} KYC document${uploadedCount > 1 ? 's' : ''} uploaded successfully.`, 'success');
+      if (failedRows.length > 0) {
+        showToast(
+          uploadedCount > 0
+            ? `${uploadedCount} uploaded, ${failedRows.length} failed. Please review remaining row(s).`
+            : 'Document upload failed. Please try again.',
+          'error'
+        );
+        setDocUploadRows(failedRows);
+      } else {
+        if (preparedPayloads.length > 1 && uploadedCount > 0) {
+          showToast(`${uploadedCount} KYC document${uploadedCount > 1 ? 's' : ''} uploaded successfully.`, 'success');
+        }
+        const nextAfterUpload = getNextKycNumber(
+          [...(customer?.documents || []), ...preparedPayloads],
+          []
+        );
+        setDocUploadRows([createDocUploadRow(nextAfterUpload)]);
+        e.target.reset();
       }
-      const nextAfterUpload = getNextKycNumber(
-        [...(customer?.documents || []), ...preparedPayloads],
-        []
-      );
-      setDocUploadRows([createDocUploadRow(nextAfterUpload)]);
-      e.target.reset();
     } finally {
       setIsUploadingDocs(false);
     }
   };
 
-  const normalizeServiceDate = (val) => (val ? String(val).slice(0, 10) : new Date().toISOString().split('T')[0]);
+  const normalizeServiceDate = (val) => (
+    val
+      ? String(val).slice(0, 10)
+      : new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  );
 
   const hasDuplicateService = (targetName, targetDate, excludeId = null) => {
     const normName = String(targetName || '').trim().toLowerCase();
@@ -512,7 +545,9 @@ export const CustomerDetailModal = ({ customer: initialCustomer, onClose }) => {
             b.bankId || '—',
             b.loanType || '—',
             b.loanAmount ? `Rs. ${Number(b.loanAmount).toLocaleString('en-IN')}` : '—',
-            b.interestRate ? `${b.interestRate}%` : '—',
+            b.interestRate
+              ? (String(b.interestRate).includes('%') ? String(b.interestRate) : `${b.interestRate}%`)
+              : '—',
             b.loginDate ? formatDate(b.loginDate) : '—',
             b.status || 'In Progress',
             [b.assignedRMName, b.remarks].filter(Boolean).join(' • ') || '—'

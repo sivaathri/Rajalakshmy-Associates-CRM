@@ -140,7 +140,7 @@ export const StatementPage = () => {
   }, [searchText, fromDate, toDate, activeStatement?.id, viewMode]);
 
   const saveParsedStatement = (parsed, meta, rawFile = null) => {
-    const todayIso = new Date().toISOString().split('T')[0];
+    const todayIso = getISTDateISO();
     const id = `STMT-${Date.now().toString(36)}`;
     const defaultLabel =
       parsed.accountHeader?.leftLines?.[0] ||
@@ -362,6 +362,8 @@ export const StatementPage = () => {
           const amtVal = parseNumericAmount(r.cells[amountIdx]);
           const typeSignal = `${typeIdx >= 0 ? (r.cells[typeIdx] || '') : ''} ${r.cells[amountIdx] || ''}`;
           if (/\bcr\b|\(cr\)|credit/i.test(typeSignal)) {
+            totalCredit += Math.abs(amtVal);
+          } else if (typeIdx === -1 && amtVal > 0 && !/\bdr\b|\(dr\)|debit/i.test(typeSignal)) {
             totalCredit += Math.abs(amtVal);
           } else {
             totalDebit += Math.abs(amtVal);
@@ -807,6 +809,22 @@ export const StatementPage = () => {
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleCopyFilteredText}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 transition cursor-pointer"
+                  title="Copy filtered statement text"
+                >
+                  <span>{copiedFull ? '✓ Copied' : 'Copy'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportFiltered}
+                  className="inline-flex items-center gap-1 rounded-lg border border-burgundy-200 bg-burgundy-50 hover:bg-burgundy-100 px-2.5 py-1.5 text-xs font-bold text-burgundy-900 transition cursor-pointer"
+                  title="Export filtered rows to CSV"
+                >
+                  <span>Export CSV</span>
+                </button>
                 <div className="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-bold">
                   <button
                     type="button"

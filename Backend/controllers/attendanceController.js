@@ -1,7 +1,7 @@
 const attendanceModel = require('../models/attendanceModel');
 const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent } = require('../socket/socketHandler');
+const { emitScoped } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -130,7 +130,7 @@ const attendanceController = {
       });
 
       await notificationModel.deleteByKeyForUser(employeeId, `notif-att-${targetDate}`);
-      emitEvent('attendance:punched', record);
+      emitScoped({ roles: ['admin', 'manager', 'ops', 'operations'], userIds: [employeeId] }, 'attendance:punched', record);
       return res.status(record.alreadyPunched ? 200 : 201).json({
         success: true,
         alreadyPunched: Boolean(record.alreadyPunched),
@@ -148,7 +148,7 @@ const attendanceController = {
   async delete(req, res) {
     try {
       await attendanceModel.delete(req.params.id);
-      emitEvent('attendance:deleted', { id: req.params.id });
+      emitScoped({ roles: ['admin', 'manager', 'ops', 'operations'] }, 'attendance:deleted', { id: req.params.id });
       return res.json({ success: true, message: 'Attendance record deleted' });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

@@ -252,21 +252,27 @@ export const formatTimeNoSeconds = (timeStr) => {
     .replace(/^(\d{1,2}:\d{2}):\d{2}(\s*[AP]M)?$/i, (_, hm, ampm) => `${hm}${ampm ? ampm.toUpperCase() : ''}`);
 };
 
-// CSV Export Utility
+// CSV Export Utility (neutralizes CSV formula injection)
+const sanitizeCsvCell = (rawVal) => {
+  let val = rawVal;
+  if (val === null || val === undefined) val = '';
+  else if (typeof val === 'object') val = JSON.stringify(val);
+  let str = String(val);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replace(/"/g, '""')}"`;
+};
+
 export const exportToCSV = (data, filename = 'export.csv') => {
   if (!data || !data.length) return;
   const headers = Object.keys(data[0]);
+  const headerLine = headers.map(h => sanitizeCsvCell(h)).join(',');
   const rows = data.map(obj =>
-    headers.map(header => {
-      let val = obj[header];
-      if (val === null || val === undefined) val = '';
-      if (typeof val === 'object') val = JSON.stringify(val);
-      val = String(val).replace(/"/g, '""');
-      return `"${val}"`;
-    }).join(',')
+    headers.map(header => sanitizeCsvCell(obj[header])).join(',')
   );
 
-  const csvString = [headers.join(','), ...rows].join('\n');
+  const csvString = [headerLine, ...rows].join('\n');
   const blob = new Blob(['\uFEFF' + csvString], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

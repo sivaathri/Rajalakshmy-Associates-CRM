@@ -171,27 +171,10 @@ export const AuthProvider = ({ children }) => {
 
   const loginAsRole = () => null;
 
-  const switchUser = async (userObj) => {
-    if (userObj) {
-      const normalized = normalizeUserContact(userObj);
-      setCurrentUser(normalized);
-      setLoginSessionNonce(n => n + 1);
-      try {
-        const res = await api.auth.login(normalized.id, normalized.password || '');
-        if (res && res.token) {
-          sessionStorage.setItem('rajalakshmy_token', res.token);
-        }
-      } catch (e) {}
-      if (['RM', 'Sales Manager', 'Ops'].includes(normalized.role)) {
-        setShowFollowUpModal(true);
-      }
-      showToast(`Switched session to ${normalized.name} (${normalized.id} • ${normalized.role})`, 'info');
-    }
-  };
-
   const updateCurrentUser = async (updatedFields, { skipApiSync = false } = {}) => {
     if (!updatedFields || typeof updatedFields !== 'object') return;
-    const normalized = normalizeUserContact(updatedFields);
+    const { password: _omitPwd, ...safeFields } = updatedFields;
+    const normalized = normalizeUserContact(safeFields);
     setCurrentUser(prev => {
       if (!prev) return prev;
       const updated = { ...prev, ...normalized };
@@ -296,7 +279,6 @@ export const AuthProvider = ({ children }) => {
         currentUser,
         login,
         loginAsRole,
-        switchUser,
         updateCurrentUser,
         logout,
         confirmAndLogout,

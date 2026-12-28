@@ -1,6 +1,6 @@
 const zlib = require('zlib');
 const { query, pool } = require('../config/db');
-const { getNextSequentialId, getNextDatabaseId, getNextCustomerId, clean10Digits } = require('../utils/idGenerator');
+const { getNextSequentialId, getNextDatabaseId, getNextCustomerId, clean10Digits, withIdLock } = require('../utils/idGenerator');
 const { validateDocumentPayload } = require('../utils/uploadValidation');
 
 const DOC_META_SELECT = `id, customerId, databaseId, category, name, docTitle, size, mimeType, compression, uploadDate, url, createdAt, (fileData IS NOT NULL AND OCTET_LENGTH(fileData) > 0) AS hasFile`;
@@ -401,7 +401,9 @@ const customerModel = {
     const custType = data.customerType === 'unknown' ? 'unknown' : 'known';
     const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
     const now = new Date();
-    const dateStr = data.submissionDate || now.toISOString().split('T')[0];
+    const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const istToday = `${istNow.getUTCFullYear()}-${String(istNow.getUTCMonth() + 1).padStart(2, '0')}-${String(istNow.getUTCDate()).padStart(2, '0')}`;
+    const dateStr = data.submissionDate || istToday;
     const timeStr = data.submissionTime || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
     if (targetDbType === 'old') {
@@ -659,7 +661,9 @@ const customerModel = {
       : await getNextDatabaseId();
 
     const now = new Date();
-    const dateStr = c.submissionDate || now.toISOString().split('T')[0];
+    const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const istToday = `${istNow.getUTCFullYear()}-${String(istNow.getUTCMonth() + 1).padStart(2, '0')}-${String(istNow.getUTCDate()).padStart(2, '0')}`;
+    const dateStr = c.submissionDate || istToday;
     const timeStr = c.submissionTime || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
     if (isNewDb) {
@@ -804,13 +808,13 @@ const customerModel = {
       await query(
         `UPDATE customers SET ${updates.join(', ')} WHERE id = ? OR customerId = ? OR databaseId = ?`,
         [...values, id, id, id]
-      ).catch(() => {});
+      );
 
       if (oldUpdates.length > 0) {
         await query(
           `UPDATE old_database SET ${oldUpdates.join(', ')} WHERE id = ? OR customerId = ?`,
           [...oldValues, id, id]
-        ).catch(() => {});
+        );
       }
     }
 
@@ -833,28 +837,38 @@ const customerModel = {
         const cRows = await query(
           `SELECT databaseId FROM customers WHERE id = ? OR customerId = ? LIMIT 1`,
           [id, id]
-        ).catch(() => []);
+        );
         if (cRows[0]?.databaseId) newDbTargetId = cRows[0].databaseId;
       }
       await query(
         `UPDATE new_database SET ${newUpdates.join(', ')} WHERE id = ?`,
         [...newValues, newDbTargetId]
-      ).catch(() => {});
+      );
     }
     return this.getById(id);
   },
 
   async delete(id) {
-    await query(`DELETE FROM customer_documents WHERE customerId = ? OR databaseId = ?`, [id, id]);
-    await query(`DELETE FROM customer_services WHERE customerId = ? OR databaseId = ?`, [id, id]);
+    const custRows = await query(
+      `SELECT id, customerId, databaseId FROM customers WHERE id = ? OR customerId = ? OR databaseId = ? LIMIT 1`,
+      [id, id, id]
+    );
+    const linkedDbId = custRows[0]?.databaseId || null;
+    const linkedCustId = custRows[0]?.customerId || null;
+
+    await query(`DELETE FROM customer_documents WHERE customerId = ? OR databaseId = ?`, [id, linkedDbId || id]);
+    await query(`DELETE FROM customer_services WHERE customerId = ? OR databaseId = ?`, [id, linkedDbId || id]);
     await query(`DELETE FROM customers WHERE id = ? OR customerId = ? OR databaseId = ?`, [id, id, id]);
-    await query(`DELETE FROM new_database WHERE id = ?`, [id]).catch(() => {});
-    await query(`DELETE FROM old_database WHERE id = ? OR customerId = ?`, [id, id]).catch(() => {});
+    if (linkedDbId) {
+      await query(`DELETE FROM new_database WHERE id = ? OR id = ?`, [id, linkedDbId]);
+    } else {
+      await query(`DELETE FROM new_database WHERE id = ?`, [id]);
+    }
+    await query(`DELETE FROM old_database WHERE id = ? OR customerId = ? OR id = ?`, [id, linkedCustId || id, linkedDbId || id]);
     return true;
   },
 
   async addDocument(customerId, doc = {}, databaseId = null, uploadedFile = null) {
-    const docId = await getNextSequentialId('customer_documents', 'DOC');
     const { buffer, mimeType, sizeBytes, originalName } = extractBinaryFromDoc(doc, uploadedFile);
 
     let resolvedDbId = databaseId || doc.databaseId || (!String(customerId || '').startsWith('RA-CUST-') ? customerId : null);
@@ -881,36 +895,58 @@ const customerModel = {
       }
     }
 
-    const fileName = doc.name || originalName || 'document.pdf';
-    const docTitle = doc.docTitle || doc.name || originalName || 'Document';
+    const fileName = String(doc.name || originalName || 'document.pdf').trim();
+    const category = String(doc.category || 'KYC').trim();
+    const docTitle = String(doc.docTitle || doc.name || originalName || 'Document').trim();
     let sizeLabel = doc.size ? String(doc.size).split('→').pop().trim() : '—';
     if (sizeBytes) {
       sizeLabel = compression === 'gzip'
         ? formatFileSizeLabel(storedBuffer.length)
         : formatFileSizeLabel(sizeBytes);
     }
-    const storedUrl = storedBuffer
-      ? `/api/customers/${encodeURIComponent(customerId)}/documents/${encodeURIComponent(docId)}/file`
-      : (doc.url && !String(doc.url).startsWith('data:') ? doc.url : null);
 
-    await pool.query(
-      `INSERT INTO customer_documents (id, customerId, databaseId, category, name, docTitle, size, mimeType, compression, uploadDate, url, fileData)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        docId,
-        customerId,
-        resolvedDbId || null,
-        doc.category || 'KYC',
-        fileName,
-        docTitle,
-        sizeLabel,
-        mimeType || 'application/octet-stream',
-        compression,
-        doc.uploadDate || new Date().toISOString().split('T')[0],
-        storedUrl,
-        storedBuffer || null
-      ]
-    );
+    const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const istToday = `${istNow.getUTCFullYear()}-${String(istNow.getUTCMonth() + 1).padStart(2, '0')}-${String(istNow.getUTCDate()).padStart(2, '0')}`;
+
+    const docId = await withIdLock('customer_documents', async () => {
+      const dupRows = await query(
+        `SELECT id FROM customer_documents
+         WHERE (customerId = ? OR (? IS NOT NULL AND databaseId = ?))
+           AND (LOWER(name) = LOWER(?) OR (LOWER(category) = LOWER(?) AND LOWER(docTitle) = LOWER(?)))
+         LIMIT 1`,
+        [customerId, resolvedDbId, resolvedDbId, fileName, category, docTitle]
+      );
+      if (dupRows.length > 0) {
+        const err = new Error(`Duplicate document: "${fileName}" (${category} - ${docTitle}) already exists for this customer.`);
+        err.status = 409;
+        throw err;
+      }
+
+      const nextDocId = await getNextSequentialId('customer_documents', 'DOC');
+      const storedUrl = storedBuffer
+        ? `/api/customers/${encodeURIComponent(customerId)}/documents/${encodeURIComponent(nextDocId)}/file`
+        : (doc.url && !String(doc.url).startsWith('data:') ? doc.url : null);
+
+      await pool.query(
+        `INSERT INTO customer_documents (id, customerId, databaseId, category, name, docTitle, size, mimeType, compression, uploadDate, url, fileData)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          nextDocId,
+          customerId,
+          resolvedDbId || null,
+          category,
+          fileName,
+          docTitle,
+          sizeLabel,
+          mimeType || 'application/octet-stream',
+          compression,
+          doc.uploadDate || istToday,
+          storedUrl,
+          storedBuffer || null
+        ]
+      );
+      return nextDocId;
+    });
     const rows = await query(`SELECT ${DOC_META_SELECT} FROM customer_documents WHERE id = ?`, [docId]);
     return normalizeDocMeta(rows[0]);
   },
@@ -950,7 +986,7 @@ const customerModel = {
         databaseId || service.databaseId || (!String(customerId || '').startsWith('RA-CUST-') ? customerId : null),
         service.serviceName || service.name || 'Financial Service',
         service.status || 'In Review',
-        service.requestDate || new Date().toISOString().split('T')[0],
+        service.requestDate || (() => { const w = new Date(Date.now() + 5.5 * 60 * 60 * 1000); return `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`; })(),
         service.details || null,
         service.remarks || null,
         service.createdBy || null,
@@ -1187,20 +1223,19 @@ const customerModel = {
         alerts.push({
           type: 'follow',
           severity: 'danger',
-          message: `Alert: Another user (${followerName || followerId}) is following this customer (Status: ${matchedCustomer.callingStatus || 'Active'}${matchedCustomer.reminderDate ? `, Follow-up: ${matchedCustomer.reminderDate}` : ''}).`
+          message: 'Alert: This customer is currently being followed up by another executive.'
         });
       } else if (matchedLead && matchedLead.assignedToId && matchedLead.assignedToId !== currentUserId && !isTransferredToCurrentUser && !isLeadParticipant && !ownsAnyLogin) {
         alerts.push({
           type: 'follow',
           severity: 'danger',
-          message: `Alert: Another user (${matchedLead.assignedToName || matchedLead.assignedToId}) is following this customer in Leads (${matchedLead.status}).`
+          message: 'Alert: This customer is currently assigned to another executive in Leads.'
         });
       } else if (loginRows.length > 0 && !ownsAnyLogin && !isLeadParticipant && !isTransferredToCurrentUser && otherLoginOwner) {
-        const ownerLabel = otherLoginOwner.assignedRMName || otherLoginOwner.createdByName || otherLoginOwner.assignedRMId || otherLoginOwner.createdBy || 'another RM';
         alerts.push({
           type: 'follow',
           severity: 'danger',
-          message: `Alert: Another user (${ownerLabel}) already manages this customer's Bank Login(s).`
+          message: "Alert: Another executive already manages this customer's Bank Login(s)."
         });
       }
     }

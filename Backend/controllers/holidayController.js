@@ -30,7 +30,9 @@ const holidayController = {
       const item = await holidayModel.create({
         ...req.body,
         name: String(name).trim(),
-        date: String(date).trim()
+        date: String(date).trim(),
+        createdBy: req.user?.name || req.user?.id || 'Admin',
+        declaredBy: req.user?.name || req.user?.id || 'Admin'
       });
       emitEvent('holiday:published', item);
       await notificationModel.createForAllActiveUsers({
@@ -53,7 +55,10 @@ const holidayController = {
 
   async delete(req, res) {
     try {
-      await holidayModel.delete(req.params.id);
+      const deleted = await holidayModel.delete(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ success: false, message: 'Holiday not found' });
+      }
       await notificationModel.deleteByKey(`notif-holiday-${req.params.id}`);
       emitEvent('holiday:deleted', { id: req.params.id });
       return res.json({ success: true, message: 'Holiday deleted' });

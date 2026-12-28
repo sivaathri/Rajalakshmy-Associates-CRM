@@ -18,21 +18,13 @@ const authController = {
         return res.status(400).json({ success: false, message: 'Only Employee ID and password are allowed to log in.' });
       }
 
-      const user = await userModel.getByCredentials(cleanEmployeeId);
-      if (!user) {
-        return res.status(401).json({ success: false, message: 'Invalid Employee ID or credentials.' });
-      }
-
-      if (user.status === 'Inactive') {
-        return res.status(403).json({ success: false, message: `Account ${user.id} (${user.name}) is Inactive. Please contact Admin.` });
-      }
-
       if (typeof password !== 'string' || !password) {
         return res.status(400).json({ success: false, message: 'Password is required.' });
       }
 
-      if (!user.password) {
-        return res.status(401).json({ success: false, message: 'Incorrect password. Please try again.' });
+      const user = await userModel.getByCredentials(cleanEmployeeId);
+      if (!user || !user.password) {
+        return res.status(401).json({ success: false, message: 'Invalid Employee ID or password.' });
       }
 
       const isBcryptHash = /^\$2[aby]\$\d{2}\$.{53}$/.test(user.password);
@@ -41,7 +33,11 @@ const authController = {
         : password === user.password;
 
       if (!isPasswordValid) {
-        return res.status(401).json({ success: false, message: 'Incorrect password. Please try again.' });
+        return res.status(401).json({ success: false, message: 'Invalid Employee ID or password.' });
+      }
+
+      if (user.status === 'Inactive') {
+        return res.status(403).json({ success: false, message: 'This account is Inactive. Please contact Admin.' });
       }
 
       // Transparently migrate legacy plaintext passwords to bcrypt on successful login
@@ -115,8 +111,9 @@ const authController = {
   async logout(req, res) {
     try {
       const userId = req.user?.id;
-      if (userId) {
-        await query(`UPDATE users SET active_session_id = NULL WHERE id = ?`, [userId]).catch(() => {});
+      const jti = req.user?.jti;
+      if (userId && jti) {
+        await query(`UPDATE users SET active_session_id = NULL WHERE id = ? AND active_session_id = ?`, [userId, jti]).catch(() => {});
       }
       return res.json({ success: true, message: 'Logged out and session token invalidated.' });
     } catch (error) {

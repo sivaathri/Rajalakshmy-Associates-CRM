@@ -1,7 +1,7 @@
 const resignationModel = require('../models/resignationModel');
 const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent } = require('../socket/socketHandler');
+const { emitScoped } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const resignationController = {
@@ -32,9 +32,21 @@ const resignationController = {
       const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
       const w = new Date(Date.now() + IST_OFFSET_MS);
       const todayStr = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
-      const lwd = String(req.body?.lastWorkingDate || req.body?.expectedLastWorkingDate || '').slice(0, 10);
-      if (lwd && lwd < todayStr) {
-        return res.status(400).json({ success: false, message: 'Proposed Last Working Date cannot be in the past.' });
+      const reasonTrimmed = String(req.body?.reason || '').trim();
+      if (!reasonTrimmed) {
+        return res.status(400).json({ success: false, message: 'Resignation reason is required.' });
+      }
+      const rawLwd = String(req.body?.lastWorkingDate || req.body?.expectedLastWorkingDate || '').trim();
+      const lwd = rawLwd ? rawLwd.slice(0, 10) : '';
+      if (lwd) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(lwd);
+        const dt = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+        if (!m || !dt || dt.getUTCFullYear() !== +m[1] || dt.getUTCMonth() !== +m[2] - 1 || dt.getUTCDate() !== +m[3]) {
+          return res.status(400).json({ success: false, message: 'Proposed Last Working Date must be a valid YYYY-MM-DD date.' });
+        }
+        if (lwd < todayStr) {
+          return res.status(400).json({ success: false, message: 'Proposed Last Working Date cannot be in the past.' });
+        }
       }
       if (!req.user?.id) {
         return res.status(401).json({ success: false, message: 'Authentication required' });
@@ -57,7 +69,7 @@ const resignationController = {
         employeeName: req.user.name,
         employeeRole: req.user.role
       });
-      emitEvent('resignation:submitted', item);
+      emitScoped({ roles: ['admin', 'manager'], userIds: [item.employeeId] }, 'resignation:submitted', item);
       await notificationModel.createForRoles(['admin', 'manager'], {
         notifKey: `notif-res-${item.id}`,
         type: 'approval',
@@ -98,7 +110,7 @@ const resignationController = {
         actionedBy: actorName,
         actionRemarks
       });
-      emitEvent('resignation:status_updated', item);
+      emitScoped({ roles: ['admin', 'manager'], userIds: [item.employeeId] }, 'resignation:status_updated', item);
       await notificationModel.deleteByKey(`notif-res-${item.id}`);
       const isAppr = status === 'Approved';
       await notificationModel.upsertForUser(item.employeeId, {
@@ -124,7 +136,7 @@ const resignationController = {
   async delete(req, res) {
     try {
       await resignationModel.delete(req.params.id);
-      emitEvent('resignation:deleted', { id: req.params.id });
+      emitScoped({ roles: ['admin', 'manager'] }, 'resignation:deleted', { id: req.params.id });
       await notificationModel.deleteByEntity('resignation', req.params.id);
       return res.json({ success: true, message: 'Resignation record removed' });
     } catch (error) {

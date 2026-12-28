@@ -154,14 +154,15 @@ export const NumberLifecycleModal = ({ target, onClose }) => {
   const lifecycle = useMemo(() => {
     if (!target) return null;
 
+    const tid = String(target.id ?? '');
     const targetMobile = clean10(target.mobile);
     const targetCustId = (target.customerId && String(target.customerId).startsWith('RA-CUST-'))
-      ? target.customerId
-      : (target.id?.startsWith('RA-CUST-') ? target.id : '');
-    const targetDbId = target.databaseId || (!target.id?.startsWith('RA-CUST-') && !target.id?.startsWith('LEAD-') && !target.id?.startsWith('LOGIN-') && !target.id?.includes('-BL-') ? target.id : '');
-    const targetLeadId = target.leadId || (target.id?.startsWith('LEAD-') ? target.id : '');
-    const targetLoginId = target.loginId || ((target.id?.includes('-BL-') || target.id?.startsWith('LOGIN-')) ? target.id : '');
-    const targetSourceCustId = target.sourceCustomerId || targetDbId || (!target.id?.startsWith('LEAD-') ? target.id : '');
+      ? String(target.customerId)
+      : (tid.startsWith('RA-CUST-') ? tid : '');
+    const targetDbId = target.databaseId || (!tid.startsWith('RA-CUST-') && !tid.startsWith('LEAD-') && !tid.startsWith('LOGIN-') && !tid.includes('-BL-') ? tid : '');
+    const targetLeadId = target.leadId || (tid.startsWith('LEAD-') ? tid : '');
+    const targetLoginId = target.loginId || ((tid.includes('-BL-') || tid.startsWith('LOGIN-')) ? tid : '');
+    const targetSourceCustId = target.sourceCustomerId || targetDbId || (!tid.startsWith('LEAD-') ? tid : '');
 
     const matchesRecord = (rec) => {
       if (!rec) return false;

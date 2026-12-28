@@ -110,7 +110,9 @@ const requireSelfOrRole = (...allowedRoles) => (req, res, next) => {
       message: 'Authentication required. Please log in.'
     });
   }
-  const isSelf = req.params?.id && String(req.user.id) === String(req.params.id);
+  const isSelf =
+    Boolean(req.params?.id) &&
+    String(req.user.id || '').trim().toLowerCase() === String(req.params.id || '').trim().toLowerCase();
   if (!isSelf && !hasAllowedRole(req.user.role, allowedRoles)) {
     return res.status(403).json({
       success: false,

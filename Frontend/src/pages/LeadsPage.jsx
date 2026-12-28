@@ -32,7 +32,7 @@ import {
   Trash2,
   Download
 } from 'lucide-react';
-import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch, sanitizeMobileInput } from '../utils/formatters';
+import { formatCurrency, formatDate, formatMobileNumber, matchesMobileSearch, sanitizeMobileInput, isValidIndianMobile, getISTDateISO } from '../utils/formatters';
 import { MAX_KYC_FILE_BYTES, openOrDownloadDocument } from '../utils/documentUtils';
 import { DocumentPreviewModal } from '../components/common/DocumentPreviewModal';
 import { api } from '../services/api';
@@ -51,6 +51,12 @@ export const LeadsPage = () => {
     if (previewDoc?.objectUrl) URL.revokeObjectURL(previewDoc.objectUrl);
     setPreviewDoc(null);
   };
+
+  useEffect(() => {
+    return () => {
+      if (previewDoc?.objectUrl) URL.revokeObjectURL(previewDoc.objectUrl);
+    };
+  }, [previewDoc?.objectUrl]);
 
   const handlePreviewDoc = async (targetCustomerId, doc) => {
     setPreviewLoading(true);
@@ -72,12 +78,10 @@ export const LeadsPage = () => {
 
   // Compute explicit start/end dates for server query
   const serverDateBounds = useMemo(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getISTDateISO();
     if (dateRangeType === 'today') return { startDate: todayStr, endDate: todayStr };
     if (dateRangeType === 'week') {
-      const d = new Date();
-      d.setDate(d.getDate() - 7);
-      return { startDate: d.toISOString().split('T')[0], endDate: todayStr };
+      return { startDate: getISTDateISO(Date.now() - 7 * 86400000), endDate: todayStr };
     }
     if (dateRangeType === 'month') {
       return { startDate: `${todayStr.slice(0, 7)}-01`, endDate: todayStr };
@@ -123,8 +127,8 @@ export const LeadsPage = () => {
 
   const viewingLead = useMemo(() => {
     if (!viewingLeadId) return null;
-    return leads.find(l => l.id === viewingLeadId) || null;
-  }, [leads, viewingLeadId]);
+    return leads.find(l => l.id === viewingLeadId) || paginatedLeads.find(l => l.id === viewingLeadId) || null;
+  }, [leads, paginatedLeads, viewingLeadId]);
 
   // Edit / Add Lead Details Form State
   const [editLeadName, setEditLeadName] = useState('');
@@ -151,8 +155,9 @@ export const LeadsPage = () => {
   const [newLeadService, setNewLeadService] = useState('Working Capital (CC/OD)');
   const [newLeadAmount, setNewLeadAmount] = useState('2500000');
   const [newLeadSource, setNewLeadSource] = useState('Direct / Reference');
-  const [newLeadAssigneeId, setNewLeadAssigneeId] = useState(currentUser?.id || '');
+  const [newLeadAssigneeId, setNewLeadAssigneeId] = useState('');
   const [newLeadRemarks, setNewLeadRemarks] = useState('');
+  const [isCreatingLead, setIsCreatingLead] = useState(false);
 
   // Assign Modal State
   const [selectedAssigneeId, setSelectedAssigneeId] = useState('');
@@ -201,13 +206,11 @@ export const LeadsPage = () => {
 
       // Date Range filter on assignedAt
       const leadDate = lead.assignedAt || lead.createdDate || lead.date;
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = getISTDateISO();
       if (dateRangeType === 'today') {
         if (leadDate !== todayStr) return false;
       } else if (dateRangeType === 'week') {
-        const d = new Date();
-        d.setDate(d.getDate() - 7);
-        const sevenDaysAgoStr = d.toISOString().split('T')[0];
+        const sevenDaysAgoStr = getISTDateISO(Date.now() - 7 * 86400000);
         if (!leadDate || leadDate < sevenDaysAgoStr || leadDate > todayStr) return false;
       } else if (dateRangeType === 'month') {
         const currentMonthPrefix = todayStr.slice(0, 7);
@@ -238,45 +241,66 @@ export const LeadsPage = () => {
   const fieldVisitsCount = accessibleLeads.filter(l => l.status === 'Field Visit Scheduled').length;
   const readyForLoginCount = accessibleLeads.filter(l => l.status === 'Ready for Login').length;
 
-  const handleCreateLead = (e) => {
+  const handleCreateLead = async (e) => {
     e.preventDefault();
-    if (!newLeadMobile.trim() || newLeadMobile.replace(/\D/g, '').length < 10) {
-      showToast('Please enter a valid 10-digit mobile number', 'error');
+    if (isCreatingLead) return;
+    if (!isValidIndianMobile(newLeadMobile)) {
+      showToast('Please enter a valid 10-digit Indian mobile number (starting with 6-9)', 'error');
+      return;
+    }
+    const estAmt = Number(newLeadAmount);
+    if (!Number.isFinite(estAmt) || estAmt <= 0) {
+      showToast('Estimated loan amount must be greater than ₹0', 'error');
       return;
     }
 
-    const assignedEmp = employees.find(e => e.id === newLeadAssigneeId) || currentUser;
+    const firstAssignable = activeEmployeesByRole[0]?.[1]?.[0] || null;
+    const isSelfAssignable = currentUser && !['admin', 'ops', 'operations'].includes(String(currentUser.role || '').trim().toLowerCase());
+    const fallbackEmp = isSelfAssignable ? currentUser : firstAssignable;
+    const assignedEmp = employees.find(e => e.id === newLeadAssigneeId) || fallbackEmp;
+    if (!assignedEmp) {
+      showToast('Please select an executive to assign this lead to', 'error');
+      return;
+    }
     const formattedMobile = formatMobileNumber(newLeadMobile);
 
-    addLead({
-      customerName: newLeadName.trim() || 'Prospect Lead',
-      mobile: formattedMobile,
-      business: newLeadBusiness.trim() || 'General Business',
-      city: newLeadCity,
-      requiredService: newLeadService,
-      estimatedAmount: Number(newLeadAmount) || 1000000,
-      source: newLeadSource,
-      assignedToId: assignedEmp.id,
-      assignedToName: assignedEmp.name,
-      assignedToRole: assignedEmp.role,
-      remarks: newLeadRemarks.trim() || 'Direct lead creation'
-    });
+    setIsCreatingLead(true);
+    try {
+      const ok = await addLead({
+        customerName: newLeadName.trim() || 'Prospect Lead',
+        mobile: formattedMobile,
+        business: newLeadBusiness.trim() || 'General Business',
+        city: newLeadCity,
+        requiredService: newLeadService,
+        estimatedAmount: estAmt,
+        source: newLeadSource,
+        assignedToId: assignedEmp.id,
+        assignedToName: assignedEmp.name,
+        assignedToRole: assignedEmp.role,
+        remarks: newLeadRemarks.trim() || 'Direct lead creation'
+      });
 
-    // Reset
-    setIsAddLeadModalOpen(false);
-    setNewLeadName('');
-    setNewLeadMobile('');
-    setNewLeadBusiness('');
-    setNewLeadRemarks('');
+      if (ok !== false) {
+        setIsAddLeadModalOpen(false);
+        setNewLeadName('');
+        setNewLeadMobile('');
+        setNewLeadBusiness('');
+        setNewLeadRemarks('');
+      }
+    } finally {
+      setIsCreatingLead(false);
+    }
   };
 
-  const handleConfirmAssignment = () => {
+  const handleConfirmAssignment = async () => {
     if (!assigningLead || !selectedAssigneeId) return;
     const targetEmp = employees.find(e => e.id === selectedAssigneeId);
     if (!targetEmp) return;
 
-    assignLead(assigningLead.id, targetEmp.id, targetEmp.name, targetEmp.role);
-    setAssigningLead(null);
+    const ok = await assignLead(assigningLead.id, targetEmp.id, targetEmp.name, targetEmp.role);
+    if (ok !== false) {
+      setAssigningLead(null);
+    }
   };
 
   const handleOpenConvertModal = (lead) => {
@@ -423,7 +447,7 @@ export const LeadsPage = () => {
         docTitle: editDocName.trim() || fileName,
         size: fileSize,
         file: editDocFileObj || null,
-        uploadDate: new Date().toISOString().split('T')[0]
+        uploadDate: getISTDateISO()
       });
     }
 
@@ -622,7 +646,7 @@ export const LeadsPage = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    const today = new Date().toISOString().split('T')[0];
+                    const today = getISTDateISO();
                     setCustomStartDate(today);
                     setCustomEndDate(today);
                   }}
@@ -633,10 +657,8 @@ export const LeadsPage = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    const d = new Date();
-                    d.setDate(d.getDate() - 7);
-                    setCustomStartDate(d.toISOString().split('T')[0]);
-                    setCustomEndDate(new Date().toISOString().split('T')[0]);
+                    setCustomStartDate(getISTDateISO(Date.now() - 7 * 86400000));
+                    setCustomEndDate(getISTDateISO());
                   }}
                   className="px-2 py-1 text-[11px] font-semibold rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition"
                 >
@@ -645,7 +667,7 @@ export const LeadsPage = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    const today = new Date().toISOString().split('T')[0];
+                    const today = getISTDateISO();
                     const firstDay = `${today.slice(0, 7)}-01`;
                     setCustomStartDate(firstDay);
                     setCustomEndDate(today);
@@ -764,7 +786,7 @@ export const LeadsPage = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredLeads.length === 0 ? (
+              {paginatedLeads.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-400 italic">
                     No leads found matching current filter criteria.

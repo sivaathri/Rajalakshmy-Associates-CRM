@@ -28,6 +28,7 @@ import {
   getISTDateISO,
   getISTDateDDMMYYYY,
   isISTSunday,
+  isValidInterestRate,
   getNextISTMidnightMs,
   formatISTTime
 } from '../../utils/formatters';
@@ -245,7 +246,12 @@ export const FollowUpReminderModal = () => {
     });
   };
 
+  const [savingCallId, setSavingCallId] = useState(null);
+  const [savingLoginId, setSavingLoginId] = useState(null);
+  const [isPunchingIn, setIsPunchingIn] = useState(false);
+
   const handleSaveDisposition = async (customerId) => {
+    if (savingCallId === customerId) return;
     const outcome = selectedOutcomes[customerId];
     if (!outcome) return;
 
@@ -254,63 +260,76 @@ export const FollowUpReminderModal = () => {
 
     const cName = customer?.name || 'Customer';
 
-    if (outcome === 'Reminder') {
-      const remDate = rescheduleDates[customerId] || '';
-      if (!remDate) {
-        showToast('Please select a Follow-up Date for Reminder', 'error');
-        return;
+    setSavingCallId(customerId);
+    try {
+      if (outcome === 'Reminder') {
+        const remDate = rescheduleDates[customerId] || '';
+        if (!remDate) {
+          showToast('Please select a Follow-up Date for Reminder', 'error');
+          return;
+        }
+        if (remDate < todayIsoStr) {
+          showToast('Past dates are not allowed for Follow-up Date.', 'error');
+          return;
+        }
+        const remNote = remarksMap[customerId]?.trim() || customer.reminderRemark || 'Rescheduled follow-up call';
+
+        const ok = await logCall({
+          customerId,
+          outcome: 'Reminder',
+          duration: 'Manual Call',
+          remarks: remNote,
+          reminderDate: remDate,
+          silent: true
+        });
+        if (!ok) {
+          showToast('Failed to save follow-up reminder. Please try again.', 'error');
+          return;
+        }
+
+        showToast(`Follow-up rescheduled for ${cName} to ${formatDate(remDate)}`, 'info');
+      } else {
+        const plannedVisitDate = outcome === 'Field Visit' ? (rescheduleDates[customerId] || '') : '';
+        if (outcome === 'Field Visit' && plannedVisitDate && plannedVisitDate < todayIsoStr) {
+          showToast('Past dates are not allowed for Planned Visit Date.', 'error');
+          return;
+        }
+        const defaultNotes = {
+          'OK': 'Interested / Converted - Customer confirmed interest in advisory services',
+          'Not Attend': 'Not Attend - Ringing / Busy / Switched Off',
+          'No Need': 'No Need - Not Interested / DND requested',
+          'Field Visit': 'Field Visit - Customer requested direct / in-person meeting or site inspection'
+        };
+        const note = remarksMap[customerId]?.trim() || defaultNotes[outcome] || `Outcome: ${outcome}`;
+
+        const ok = await logCall({
+          customerId,
+          outcome,
+          duration: 'Manual Call',
+          remarks: note,
+          reminderDate: plannedVisitDate,
+          silent: true
+        });
+        if (!ok) {
+          showToast('Failed to save follow-up outcome. Please try again.', 'error');
+          return;
+        }
+
+        showToast(`Follow-up saved: ${cName} marked as ${outcome}`, 'success');
       }
-      if (remDate < todayIsoStr) {
-        showToast('Past dates are not allowed for Follow-up Date.', 'error');
-        return;
+
+      // Mark responded in current login flow so next step (Punch In) unlocks once all are answered
+      const updatedResponded = [...respondedIds, customerId];
+      setRespondedIds(updatedResponded);
+      handleCancelOutcome(customerId);
+
+      // If that was the last follow-up and Punch In is already satisfied (< 24h), auto-close smoothly
+      const remainingRemindersCount = myReminders.filter(r => r.id !== customerId).length;
+      if (remainingRemindersCount + myDueBankLogins.length === 0 && !isPunchDueForUser) {
+        setShowFollowUpModal(false);
       }
-      const remNote = remarksMap[customerId]?.trim() || customer.reminderRemark || 'Rescheduled follow-up call';
-
-      await logCall({
-        customerId,
-        outcome: 'Reminder',
-        duration: 'Manual Call',
-        remarks: remNote,
-        reminderDate: remDate,
-        silent: true
-      });
-
-      showToast(`Follow-up rescheduled for ${cName} to ${formatDate(remDate)}`, 'info');
-    } else {
-      const plannedVisitDate = outcome === 'Field Visit' ? (rescheduleDates[customerId] || '') : '';
-      if (outcome === 'Field Visit' && plannedVisitDate && plannedVisitDate < todayIsoStr) {
-        showToast('Past dates are not allowed for Planned Visit Date.', 'error');
-        return;
-      }
-      const defaultNotes = {
-        'OK': 'Interested / Converted - Customer confirmed interest in advisory services',
-        'Not Attend': 'Not Attend - Ringing / Busy / Switched Off',
-        'No Need': 'No Need - Not Interested / DND requested',
-        'Field Visit': 'Field Visit - Customer requested direct / in-person meeting or site inspection'
-      };
-      const note = remarksMap[customerId]?.trim() || defaultNotes[outcome] || `Outcome: ${outcome}`;
-
-      await logCall({
-        customerId,
-        outcome,
-        duration: 'Manual Call',
-        remarks: note,
-        reminderDate: plannedVisitDate,
-        silent: true
-      });
-
-      showToast(`Follow-up saved: ${cName} marked as ${outcome}`, 'success');
-    }
-
-    // Mark responded in current login flow so next step (Punch In) unlocks once all are answered
-    const updatedResponded = [...respondedIds, customerId];
-    setRespondedIds(updatedResponded);
-    handleCancelOutcome(customerId);
-
-    // If that was the last follow-up and Punch In is already satisfied (< 24h), auto-close smoothly
-    const remainingRemindersCount = myReminders.filter(r => r.id !== customerId).length;
-    if (remainingRemindersCount + myDueBankLogins.length === 0 && !isPunchDueForUser) {
-      setShowFollowUpModal(false);
+    } finally {
+      setSavingCallId(null);
     }
   };
 
@@ -351,59 +370,83 @@ export const FollowUpReminderModal = () => {
   };
 
   const handleSaveLoginAction = async (login) => {
+    if (savingLoginId === login.id) return;
     const actionType = selectedLoginActions[login.id];
     const form = loginForms[login.id] || {};
     if (!actionType) return;
 
-    if (actionType === 'update') {
-      if (!form.updateNote?.trim()) {
-        showToast("Please enter today's update / bank progress note", 'error');
-        return;
+    setSavingLoginId(login.id);
+    try {
+      let ok = false;
+      if (actionType === 'update') {
+        if (!form.updateNote?.trim()) {
+          showToast("Please enter today's update / bank progress note", 'error');
+          return;
+        }
+        ok = Boolean(await addLoginUpdate(login.id, form.updateNote.trim()));
+      } else if (actionType === 'disburse') {
+        const cleanAmt = String(form.loanAmount || '').replace(/,/g, '').trim();
+        const numericAmt = Number(cleanAmt);
+        if (!form.bankName?.trim() || !cleanAmt || !form.loanType?.trim()) {
+          showToast('Please enter Bank Name, Disbursed Amount, and Loan Type', 'error');
+          return;
+        }
+        if (!/^\d+$/.test(cleanAmt) || !Number.isFinite(numericAmt) || numericAmt <= 0 || cleanAmt.length > 10) {
+          showToast('Please enter a valid positive Disbursed Amount (numbers only, max 10 digits)', 'error');
+          return;
+        }
+        if (form.interestRate?.trim() && !isValidInterestRate(form.interestRate.trim())) {
+          showToast('Please enter a valid Rate of Interest (e.g. 9.25% p.a.)', 'error');
+          return;
+        }
+        const disbDate = form.disbursementDate || todayIsoStr;
+        if (disbDate > todayIsoStr) {
+          showToast('Disbursement Date cannot be in the future.', 'error');
+          return;
+        }
+        ok = Boolean(await disburseLogin(login.id, {
+          bankName: form.bankName.trim(),
+          loanAmount: cleanAmt,
+          loanType: form.loanType.trim(),
+          interestRate: (form.interestRate || '').trim(),
+          disbursementDate: disbDate,
+          remarks: (form.disburseRemarks || '').trim()
+        }));
+      } else if (actionType === 'reject') {
+        if (!form.rejectionRemarks?.trim()) {
+          showToast('Please enter rejection remarks / reason', 'error');
+          return;
+        }
+        ok = Boolean(await rejectLogin(login.id, {
+          remarks: form.rejectionRemarks.trim()
+        }));
       }
-      await addLoginUpdate(login.id, form.updateNote.trim());
-    } else if (actionType === 'disburse') {
-      const cleanAmt = String(form.loanAmount || '').replace(/,/g, '').trim();
-      const numericAmt = Number(cleanAmt);
-      if (!form.bankName?.trim() || !cleanAmt || !form.loanType?.trim()) {
-        showToast('Please enter Bank Name, Disbursed Amount, and Loan Type', 'error');
-        return;
-      }
-      if (!/^\d+$/.test(cleanAmt) || !Number.isFinite(numericAmt) || numericAmt <= 0 || cleanAmt.length > 10) {
-        showToast('Please enter a valid positive Disbursed Amount (numbers only, max 10 digits)', 'error');
-        return;
-      }
-      await disburseLogin(login.id, {
-        bankName: form.bankName.trim(),
-        loanAmount: cleanAmt,
-        loanType: form.loanType.trim(),
-        interestRate: (form.interestRate || '').trim(),
-        disbursementDate: form.disbursementDate || todayIsoStr,
-        remarks: (form.disburseRemarks || '').trim()
-      });
-    } else if (actionType === 'reject') {
-      if (!form.rejectionRemarks?.trim()) {
-        showToast('Please enter rejection remarks / reason', 'error');
-        return;
-      }
-      await rejectLogin(login.id, {
-        remarks: form.rejectionRemarks.trim()
-      });
-    }
 
-    setRespondedLoginIds(prev => [...prev, login.id]);
-    handleCancelLoginAction(login.id);
+      if (!ok) return;
 
-    const remainingLoginCount = myDueBankLogins.filter(b => b.id !== login.id).length;
-    if (myReminders.length + remainingLoginCount === 0 && !isPunchDueForUser) {
-      setShowFollowUpModal(false);
+      setRespondedLoginIds(prev => [...prev, login.id]);
+      handleCancelLoginAction(login.id);
+
+      const remainingLoginCount = myDueBankLogins.filter(b => b.id !== login.id).length;
+      if (myReminders.length + remainingLoginCount === 0 && !isPunchDueForUser) {
+        setShowFollowUpModal(false);
+      }
+    } finally {
+      setSavingLoginId(null);
     }
   };
 
   const handleMandatoryPunchIn = async () => {
-    const res = await punchIn();
-    if (res?.success || res?.alreadyPunched) {
-      setNowMs(Date.now());
-      setShowFollowUpModal(false);
+    if (isPunchingIn) return;
+    setIsPunchingIn(true);
+    try {
+      const res = await punchIn();
+      if (res?.success || res?.alreadyPunched) {
+        setNowMs(Date.now());
+        setShowFollowUpModal(false);
+      }
+    } finally {
+      setIsPunchingIn(false);
     }
   };
 
@@ -665,6 +708,7 @@ export const FollowUpReminderModal = () => {
                                     </label>
                                     <input
                                       type="date"
+                                      max={todayIsoStr}
                                       value={form.disbursementDate || todayIsoStr}
                                       onChange={(e) => updateLoginFormField(b.id, 'disbursementDate', e.target.value)}
                                       className="w-full text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 focus:outline-none focus:border-burgundy-800"
@@ -710,8 +754,9 @@ export const FollowUpReminderModal = () => {
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={savingLoginId === b.id}
                                   onClick={() => handleSaveLoginAction(b)}
-                                  className={`px-4 py-1.5 text-xs font-bold text-white rounded-lg shadow-sm transition ${
+                                  className={`px-4 py-1.5 text-xs font-bold text-white rounded-lg shadow-sm transition disabled:opacity-60 disabled:cursor-not-allowed ${
                                     activeLoginAction === 'disburse'
                                       ? 'bg-emerald-700 hover:bg-emerald-800'
                                       : activeLoginAction === 'reject'
@@ -949,8 +994,9 @@ export const FollowUpReminderModal = () => {
                               </button>
                               <button
                                 type="button"
+                                disabled={savingCallId === c.id}
                                 onClick={() => handleSaveDisposition(c.id)}
-                                className={`px-4 py-1.5 text-xs font-bold text-white rounded-lg shadow-sm transition ${
+                                className={`px-4 py-1.5 text-xs font-bold text-white rounded-lg shadow-sm transition disabled:opacity-60 disabled:cursor-not-allowed ${
                                   activeOutcome === 'OK'
                                     ? 'bg-emerald-700 hover:bg-emerald-800'
                                     : activeOutcome === 'Not Attend'
@@ -1044,11 +1090,12 @@ export const FollowUpReminderModal = () => {
                 <div className="pt-2">
                   <button
                     type="button"
+                    disabled={isPunchingIn}
                     onClick={handleMandatoryPunchIn}
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 hover:from-burgundy-800 hover:to-burgundy-900 px-8 py-3.5 text-sm font-extrabold text-white shadow-xl transition active:scale-95"
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-burgundy-900 via-[#79091D] to-burgundy-950 hover:from-burgundy-800 hover:to-burgundy-900 px-8 py-3.5 text-sm font-extrabold text-white shadow-xl transition active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <LogIn className="w-5 h-5 text-gold-300" />
-                    <span>Punch In Now</span>
+                    <span>{isPunchingIn ? 'Punching In...' : 'Punch In Now'}</span>
                   </button>
                 </div>
               </div>

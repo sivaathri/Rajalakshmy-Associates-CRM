@@ -145,26 +145,6 @@ export const AttendancePage = ({ initialTab }) => {
   const [dateRangeStart, setDateRangeStart] = useState(defaultMonthStart);
   const [dateRangeEnd, setDateRangeEnd] = useState(defaultMonthEnd);
 
-  // Server-side Pagination (15 items per page, calls API on page change)
-  const {
-    rows: paginatedRecords,
-    totalItems: serverTotalAttendance,
-    currentPage,
-    setCurrentPage,
-    itemsPerPage
-  } = useServerPagination(api.attendance.getAll, {
-    pageSize: 15,
-    params: {
-      employeeId: currentUser?.id,
-      startDate: dateRangeStart || undefined,
-      endDate: dateRangeEnd || undefined,
-      search: searchQuery.trim() || undefined
-    },
-    syncKey: `${currentUser?.id || ''}:${attendance.length}`,
-    domains: ['attendance'],
-    transform: (rows) => rows.filter(item => !isSundayDate(item.date) && !isHolidayDate(item.date, holidays))
-  });
-
   const isCurrentMonthActive = dateRangeStart === defaultMonthStart && dateRangeEnd === defaultMonthEnd;
 
   // Filtered Personal Attendance Dataset (STRICTLY logged-in user only; Sundays & company holidays excluded)
@@ -202,7 +182,7 @@ export const AttendancePage = ({ initialTab }) => {
         const matchesTime = item.inTime && item.inTime.toLowerCase().includes(q);
         const matchesDate = item.date && item.date.toLowerCase().includes(q);
         const matchesId = item.id && item.id.toLowerCase().includes(q);
-        const matchesMode = item.punchMode && item.punchMode.toLowerCase().includes(q);
+        const matchesMode = item.method && item.method.toLowerCase().includes(q);
         const matchesStatus = item.status && item.status.toLowerCase().includes(q);
         if (!matchesTime && !matchesDate && !matchesId && !matchesMode && !matchesStatus) {
           return false;
@@ -672,11 +652,9 @@ export const AttendancePage = ({ initialTab }) => {
     }
   }, [location?.key, location?.state]);
 
-  // Default missed date to yesterday
+  // Default missed date to yesterday (IST)
   const defaultMissedDate = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 1);
-    return d.toISOString().split('T')[0];
+    return getISTDateISO(Date.now() - 86400000);
   }, []);
 
   const resetRegularizeModalForm = () => {
@@ -971,7 +949,7 @@ export const AttendancePage = ({ initialTab }) => {
       'Role': a.employeeRole || a.role || currentUser?.role || '-',
       'In Time': formatTimeNoSeconds(a.inTime),
       'Status': a.status,
-      'Punch Mode': a.punchMode || 'Web In-Punch'
+      'Punch Mode': a.method || 'Manual Web Punch'
     }));
     exportToCSV(exportData, `My_Attendance_Report_${currentUser?.id}_${todayFormatted}.csv`);
   };
@@ -1434,7 +1412,7 @@ export const AttendancePage = ({ initialTab }) => {
                   statusText = 'Sunday';
                 } else if (cell.holidayObj) {
                   tileStyle = 'bg-orange-100 border-orange-400 text-orange-900';
-                  statusText = cell.holidayObj.title || 'Holiday';
+                  statusText = cell.holidayObj.name || cell.holidayObj.title || 'Holiday';
                 } else if (cell.punchRec) {
                   tileStyle = 'bg-emerald-100 border-emerald-400 text-emerald-900';
                   statusText = cell.regRec?.status === 'Approved'
@@ -1481,7 +1459,7 @@ export const AttendancePage = ({ initialTab }) => {
                     }}
                     title={
                       cell.holidayObj
-                        ? `Company Holiday: ${cell.holidayObj.title || 'Holiday'}`
+                        ? `Company Holiday: ${cell.holidayObj.name || cell.holidayObj.title || 'Holiday'}`
                         : cell.punchRec
                         ? `Punched In at ${formatTimeNoSeconds(cell.punchRec.inTime)}`
                         : cell.isMissed && clickable

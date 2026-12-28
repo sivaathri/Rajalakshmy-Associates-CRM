@@ -80,7 +80,7 @@ export const SettingsPage = () => {
     dateOfJoining: emp.dateOfJoining || emp.joiningDate || '',
     address: emp.address || emp.location || '',
     target: emp.target || '',
-    password: emp.password || ''
+    password: ''
   });
 
   const [profileForm, setProfileForm] = useState(() => buildFormFromEmployee(liveEmployee));
@@ -263,7 +263,9 @@ export const SettingsPage = () => {
       try {
         const saved = await updateEmployee(currentUser.id, updatedPayload);
         if (!saved) return;
-        await updateCurrentUser(updatedPayload, { skipApiSync: true });
+        const { password: _omitPwd, ...safeUserUpdate } = updatedPayload;
+        await updateCurrentUser(safeUserUpdate, { skipApiSync: true });
+        setProfileForm(prev => ({ ...prev, password: '' }));
         setIsEditing(false);
         setShowPassword(false);
         showToast('Profile image & settings saved to database successfully', 'success');

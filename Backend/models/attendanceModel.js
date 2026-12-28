@@ -32,12 +32,12 @@ const normalizeAttendance = (row) => {
 
 const attendanceModel = {
   async getAll() {
-    const rows = await query(`SELECT * FROM attendance ORDER BY date DESC, createdAt DESC`);
+    const rows = await query(`SELECT * FROM attendance ORDER BY STR_TO_DATE(date, '%d-%m-%Y') DESC, createdAt DESC`);
     return rows.map(normalizeAttendance);
   },
 
   async getByEmployee(employeeId) {
-    const rows = await query(`SELECT * FROM attendance WHERE employeeId = ? ORDER BY date DESC`, [employeeId]);
+    const rows = await query(`SELECT * FROM attendance WHERE employeeId = ? ORDER BY STR_TO_DATE(date, '%d-%m-%Y') DESC, createdAt DESC`, [employeeId]);
     return rows.map(normalizeAttendance);
   },
 
@@ -92,7 +92,7 @@ const attendanceModel = {
     );
 
     const punchInTime = '09:30 AM';
-    const punchTimestamp = (isoDate ? new Date(`${isoDate}T09:30:00`).getTime() : NaN) || Date.now();
+    const punchTimestamp = (isoDate ? new Date(`${isoDate}T09:30:00+05:30`).getTime() : NaN) || Date.now();
     const finalRemarks = `Regularized by ${actionedBy || 'Admin'}${remarks ? `: ${remarks}` : ''}`;
 
     if (existing.length > 0) {

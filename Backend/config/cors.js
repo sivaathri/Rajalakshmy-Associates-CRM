@@ -7,9 +7,12 @@ const buildAllowedOrigins = () => {
 };
 
 const isOriginAllowed = (origin) => {
-  // Allow same-origin / server-to-server / Electron file:// requests
-  if (!origin || origin === 'null' || String(origin).startsWith('file://')) {
+  // Allow server-to-server requests with no Origin header, or Electron file:// origins
+  if (!origin || String(origin).startsWith('file://')) {
     return true;
+  }
+  if (origin === 'null') {
+    return process.env.NODE_ENV !== 'production' || process.env.ALLOW_NULL_ORIGIN === 'true';
   }
 
   const allowedOrigins = buildAllowedOrigins();

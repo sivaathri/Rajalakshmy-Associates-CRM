@@ -1,7 +1,7 @@
 const leaveModel = require('../models/leaveModel');
 const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent } = require('../socket/socketHandler');
+const { emitScoped } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const leaveController = {
@@ -33,8 +33,21 @@ const leaveController = {
       const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
       const w = new Date(Date.now() + IST_OFFSET_MS);
       const todayStr = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+      const reasonTrimmed = String(req.body?.reason || '').trim();
+      if (!reasonTrimmed) {
+        return res.status(400).json({ success: false, message: 'Leave reason is required.' });
+      }
       const startIso = String(req.body?.startDate || '').slice(0, 10);
       const endIso = String(req.body?.endDate || req.body?.startDate || '').slice(0, 10);
+      const isValidYmd = (s) => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+        if (!m) return false;
+        const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+        return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+      };
+      if (!isValidYmd(startIso) || !isValidYmd(endIso)) {
+        return res.status(400).json({ success: false, message: 'Valid leave startDate and endDate (YYYY-MM-DD) are required.' });
+      }
       const isHalfDay = Boolean(req.body?.isHalfDay);
       const daysCount = isHalfDay ? 0.5 : Number(req.body?.daysCount);
 
@@ -111,7 +124,7 @@ const leaveController = {
         employeeName: req.user.name,
         employeeRole: req.user.role
       });
-      emitEvent('leave:applied', leave);
+      emitScoped({ roles: ['admin', 'manager'], userIds: [leave.employeeId] }, 'leave:applied', leave);
       const leavePeriodText = leave.startDate
         ? (leave.endDate && leave.endDate !== leave.startDate
             ? `${notificationModel.formatDateDDMMYYYY(leave.startDate)} to ${notificationModel.formatDateDDMMYYYY(leave.endDate)}`
@@ -153,7 +166,7 @@ const leaveController = {
       }
       const resolvedActor = req.user?.name || req.user?.id || 'Admin';
       const leave = await leaveModel.updateStatus(req.params.id, { status, actionedBy: resolvedActor, actionRemarks });
-      emitEvent('leave:status_updated', leave);
+      emitScoped({ roles: ['admin', 'manager'], userIds: [leave.employeeId] }, 'leave:status_updated', leave);
       await notificationModel.deleteByKey(`notif-leave-${leave.id}`);
       const isAppr = status === 'Approved';
       const nowIso = leave.actionedAt || new Date().toISOString();
@@ -195,7 +208,7 @@ const leaveController = {
   async delete(req, res) {
     try {
       await leaveModel.delete(req.params.id);
-      emitEvent('leave:deleted', { id: req.params.id });
+      emitScoped({ roles: ['admin', 'manager'] }, 'leave:deleted', { id: req.params.id });
       await notificationModel.deleteByEntity('leave', req.params.id);
       return res.json({ success: true, message: 'Leave record removed' });
     } catch (error) {

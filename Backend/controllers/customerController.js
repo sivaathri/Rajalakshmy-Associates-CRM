@@ -1,9 +1,15 @@
 const customerModel = require('../models/customerModel');
 const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent } = require('../socket/socketHandler');
+const { emitScoped } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 const { SAFE_INLINE_MIMES } = require('../utils/uploadValidation');
+
+const CUST_GLOBAL_ROLES = ['admin', 'ops', 'operations', 'manager'];
+const getCustomerScope = (cust) => ({
+  roles: CUST_GLOBAL_ROLES,
+  userIds: [cust?.submittedBy, cust?.assignedTo, cust?.actionedBy, cust?.lastActionedBy].filter(Boolean)
+});
 
 const canAccessCustomerRecord = async (user, customer) => {
   if (!user || !customer) return false;
@@ -293,6 +299,18 @@ const customerController = {
   async checkMobile(req, res) {
     try {
       const result = await customerModel.checkMobile(req.params.mobile);
+      if (!result?.exists) {
+        return res.json({ success: true, exists: false });
+      }
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
+      if (!isGlobalRole) {
+        const existing = result.id ? await customerModel.getById(result.id) : null;
+        const allowed = existing ? await canAccessCustomerRecord(req.user, existing) : false;
+        if (!allowed) {
+          return res.json({ success: true, exists: true });
+        }
+      }
       return res.json({ success: true, ...result });
     } catch (error) {
       return res.status(error.status || 500).json({ success: false, message: error.message });
@@ -314,6 +332,12 @@ const customerController = {
       if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
         return res.status(400).json({ success: false, message: 'Invalid PAN Card Number format (expected e.g. ABCDE1234F).' });
       }
+      if (req.body?.mobile !== undefined && String(req.body.mobile).trim() !== '') {
+        const m10 = String(req.body.mobile).replace(/\D/g, '').slice(-10);
+        if (!/^[6-9]\d{9}$/.test(m10)) {
+          return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit Indian mobile number (starting with 6-9).' });
+        }
+      }
       const callerRole = String(req.user?.role || '').trim().toLowerCase();
       const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
       const customerPayload = isGlobalRole
@@ -329,12 +353,23 @@ const customerController = {
             createdBy: req.user?.id || '',
             createdByName: req.user?.name || ''
           };
-      const customer = await customerModel.create(customerPayload);
-      emitEvent('customer:created', customer);
+      const { withIdLock } = require('../utils/idGenerator');
+      const customer = await withIdLock('customer_create', async () => {
+        if (customerPayload.mobile && !customerPayload.databaseId && !customerPayload.id) {
+          const dup = await customerModel.checkMobile(customerPayload.mobile);
+          if (dup?.exists) {
+            const err = new Error(`Mobile number already exists in ${dup.location || 'database'}.`);
+            err.status = 409;
+            throw err;
+          }
+        }
+        return customerModel.create(customerPayload);
+      });
+      emitScoped(getCustomerScope(customer), 'customer:created', customer);
       return res.status(201).json({ success: true, message: 'Customer created successfully', data: customer });
     } catch (error) {
       console.error('[Customer Create Error]', error);
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(error.status || 500).json({ success: false, message: error.message });
     }
   },
 
@@ -368,6 +403,15 @@ const customerController = {
               : 'Forbidden: only Admin, Manager, or Ops roles can edit customer profile details.'
           });
         }
+        if (callerRole === 'rm') {
+          const uid = String(req.user?.id || '');
+          if (body.assignedTo !== undefined && body.assignedTo !== '' && String(body.assignedTo) !== uid) {
+            return res.status(403).json({ success: false, message: 'Forbidden: RM cannot assign customer to another user.' });
+          }
+          if (body.actionedBy !== undefined && body.actionedBy !== '' && String(body.actionedBy) !== uid) {
+            return res.status(403).json({ success: false, message: 'Forbidden: RM cannot spoof actionedBy.' });
+          }
+        }
       } else if (body.mobile !== undefined) {
         const m10 = String(body.mobile || '').replace(/\D/g, '').slice(-10);
         if (!/^[6-9]\d{9}$/.test(m10)) {
@@ -394,7 +438,7 @@ const customerController = {
         return res.status(404).json({ success: false, message: 'Customer not found' });
       }
       if (customer.id) {
-        emitEvent('customer:updated', customer);
+        emitScoped(getCustomerScope(customer), 'customer:updated', customer);
       }
       return res.json({ success: true, message: 'Customer updated successfully', data: customer });
     } catch (error) {
@@ -413,7 +457,7 @@ const customerController = {
       const deletedByName = req.user?.name || 'Admin';
       const deletedAt = new Date().toISOString();
       console.info(`[Audit] Customer ${req.params.id} deleted by ${deletedBy} (${deletedByName}) at ${deletedAt}`);
-      emitEvent('customer:deleted', { id: req.params.id, deletedBy, deletedByName, deletedAt });
+      emitScoped(getCustomerScope(existing), 'customer:deleted', { id: req.params.id, deletedBy, deletedByName, deletedAt });
       return res.json({ success: true, message: 'Customer deleted successfully', deletedBy, deletedByName, deletedAt });
     } catch (error) {
       return res.status(error.status || 500).json({ success: false, message: error.message });
@@ -422,24 +466,25 @@ const customerController = {
 
   async addDocument(req, res) {
     try {
+      const existingCust = await customerModel.getById(req.params.id);
+      if (!existingCust) {
+        return res.status(404).json({ success: false, message: 'Customer not found' });
+      }
       const callerRole = String(req.user?.role || '').trim().toLowerCase();
       const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
       if (!isGlobalRole) {
-        const existingCust = await customerModel.getById(req.params.id);
-        if (!existingCust) {
-          return res.status(404).json({ success: false, message: 'Customer not found' });
-        }
         const allowed = await canAccessCustomerRecord(req.user, existingCust);
         if (!allowed) {
           return res.status(403).json({ success: false, message: 'Forbidden: you do not have access to this customer record.' });
         }
       }
-      const doc = await customerModel.addDocument(req.params.id, req.body || {}, req.body?.databaseId || null, req.file || null);
+      const resolvedDbId = existingCust.databaseId || (!String(existingCust.id || '').startsWith('RA-CUST-') ? existingCust.id : null);
+      const doc = await customerModel.addDocument(req.params.id, req.body || {}, resolvedDbId, req.file || null);
       await notificationModel.deleteByEntity('missing_docs', req.params.id);
       if (doc?.customerId && doc.customerId !== req.params.id) {
         await notificationModel.deleteByEntity('missing_docs', doc.customerId);
       }
-      emitEvent('customer:doc_added', { customerId: req.params.id, document: doc });
+      emitScoped(getCustomerScope(existingCust), 'customer:doc_added', { customerId: req.params.id, document: doc });
       return res.status(201).json({ success: true, message: 'Document saved successfully', data: doc });
     } catch (error) {
       return res.status(error.status || 500).json({ success: false, message: error.message });
@@ -483,7 +528,7 @@ const customerController = {
   async deleteDocument(req, res) {
     try {
       await customerModel.deleteDocument(req.params.id, req.params.docId);
-      emitEvent('customer:doc_deleted', { customerId: req.params.id, docId: req.params.docId });
+      emitScoped({ roles: CUST_GLOBAL_ROLES, userIds: [req.user?.id].filter(Boolean) }, 'customer:doc_deleted', { customerId: req.params.id, docId: req.params.docId });
       return res.json({ success: true, message: 'Document deleted successfully' });
     } catch (error) {
       return res.status(error.status || 500).json({ success: false, message: error.message });
@@ -511,7 +556,7 @@ const customerController = {
         createdByName: req.user?.name || ''
       };
       const service = await customerModel.addService(req.params.id, servicePayload, servicePayload.databaseId);
-      emitEvent('customer:service_added', { customerId: req.params.id, service });
+      emitScoped(getCustomerScope(existingCust), 'customer:service_added', { customerId: req.params.id, service });
       return res.status(201).json({ success: true, message: 'Service added successfully', data: service });
     } catch (error) {
       return res.status(error.status || 500).json({ success: false, message: error.message });
@@ -524,7 +569,7 @@ const customerController = {
       if (!service) {
         return res.status(404).json({ success: false, message: 'Service record not found' });
       }
-      emitEvent('customer:service_updated', { customerId: req.params.id, service });
+      emitScoped({ roles: CUST_GLOBAL_ROLES, userIds: [req.user?.id].filter(Boolean) }, 'customer:service_updated', { customerId: req.params.id, service });
       return res.json({ success: true, message: 'Service updated successfully', data: service });
     } catch (error) {
       return res.status(error.status || 500).json({ success: false, message: error.message });
@@ -534,7 +579,7 @@ const customerController = {
   async deleteService(req, res) {
     try {
       await customerModel.deleteService(req.params.id, req.params.serviceId);
-      emitEvent('customer:service_deleted', { customerId: req.params.id, serviceId: req.params.serviceId });
+      emitScoped({ roles: CUST_GLOBAL_ROLES, userIds: [req.user?.id].filter(Boolean) }, 'customer:service_deleted', { customerId: req.params.id, serviceId: req.params.serviceId });
       return res.json({ success: true, message: 'Service deleted successfully' });
     } catch (error) {
       return res.status(error.status || 500).json({ success: false, message: error.message });
@@ -542,4 +587,5 @@ const customerController = {
   }
 };
 
+customerController.canAccessCustomerRecord = canAccessCustomerRecord;
 module.exports = customerController;

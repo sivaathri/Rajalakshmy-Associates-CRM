@@ -1,7 +1,7 @@
 const regularizationModel = require('../models/regularizationModel');
 const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent } = require('../socket/socketHandler');
+const { emitScoped } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const regularizationController = {
@@ -36,9 +36,14 @@ const regularizationController = {
       const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
       const w = new Date(Date.now() + IST_OFFSET_MS);
       const todayStr = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+      const reasonTrimmed = String(req.body?.reason || '').trim();
+      if (!reasonTrimmed) {
+        return res.status(400).json({ success: false, message: 'Regularization reason is required.' });
+      }
       const missedIso = String(req.body?.missedDate || '').slice(0, 10);
-
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(missedIso)) {
+      const mMissed = /^(\d{4})-(\d{2})-(\d{2})$/.exec(missedIso);
+      const dUtcCheck = mMissed ? new Date(Date.UTC(+mMissed[1], +mMissed[2] - 1, +mMissed[3])) : null;
+      if (!mMissed || !dUtcCheck || dUtcCheck.getUTCFullYear() !== +mMissed[1] || dUtcCheck.getUTCMonth() !== +mMissed[2] - 1 || dUtcCheck.getUTCDate() !== +mMissed[3]) {
         return res.status(400).json({ success: false, message: 'Valid missed date (YYYY-MM-DD) is required.' });
       }
       if (missedIso >= todayStr) {
@@ -87,7 +92,7 @@ const regularizationController = {
         employeeName: req.user.name,
         employeeRole: req.user.role
       });
-      emitEvent('regularization:requested', item);
+      emitScoped({ roles: ['admin', 'manager'], userIds: [item.employeeId] }, 'regularization:requested', item);
       const regDateDisplay = item.formattedDate ? notificationModel.formatDateDDMMYYYY(item.formattedDate) : notificationModel.formatDateDDMMYYYY(item.missedDate);
       await notificationModel.createForRoles(['admin', 'manager'], {
         notifKey: `notif-reg-${item.id}`,
@@ -126,10 +131,10 @@ const regularizationController = {
       const resolvedActor = req.user?.name || req.user?.id || 'Admin';
       const cleanRemarks = actionRemarks ? String(actionRemarks).trim() : '';
       const item = await regularizationModel.updateStatus(req.params.id, { status, actionedBy: resolvedActor, actionRemarks: cleanRemarks || null });
-      emitEvent('regularization:status_updated', item);
+      emitScoped({ roles: ['admin', 'manager'], userIds: [item.employeeId] }, 'regularization:status_updated', item);
       await notificationModel.deleteByKey(`notif-reg-${item.id}`);
       if (status === 'Approved' && item?._attendanceRecord) {
-        emitEvent('attendance:punched', item._attendanceRecord);
+        emitScoped({ roles: ['admin', 'manager', 'ops', 'operations'], userIds: [item.employeeId] }, 'attendance:punched', item._attendanceRecord);
       }
       const isAppr = status === 'Approved';
       const nowIso = item.actionedAt || new Date().toISOString();
@@ -169,7 +174,7 @@ const regularizationController = {
   async delete(req, res) {
     try {
       await regularizationModel.delete(req.params.id);
-      emitEvent('regularization:deleted', { id: req.params.id });
+      emitScoped({ roles: ['admin', 'manager'] }, 'regularization:deleted', { id: req.params.id });
       await notificationModel.deleteByEntity('regularization', req.params.id);
       return res.json({ success: true, message: 'Regularization request removed' });
     } catch (error) {

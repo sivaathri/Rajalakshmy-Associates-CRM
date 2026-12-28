@@ -408,6 +408,9 @@ const notificationModel = {
           `SELECT * FROM leaves WHERE status IN ('Approved', 'Rejected') ORDER BY COALESCE(actionedAt, updatedAt, createdAt) DESC LIMIT 10`
         ).catch(() => []);
         for (const l of recentLeaveDecisions) {
+          if (l.actionedBy && (String(l.actionedBy).trim().toLowerCase() === String(userId).trim().toLowerCase() || (user.name && String(l.actionedBy).trim().toLowerCase() === String(user.name).trim().toLowerCase()))) {
+            continue;
+          }
           const isAppr = l.status === 'Approved';
           const durationText = l.startDate === l.endDate || !l.endDate
             ? (l.startDate ? formatDateDDMMYYYY(l.startDate) : l.duration || 'requested date')
@@ -446,6 +449,9 @@ const notificationModel = {
           `SELECT * FROM attendance_regularizations WHERE status IN ('Approved', 'Rejected') ORDER BY COALESCE(actionedAt, updatedAt, createdAt) DESC LIMIT 10`
         ).catch(() => []);
         for (const r of recentRegDecisions) {
+          if (r.actionedBy && (String(r.actionedBy).trim().toLowerCase() === String(userId).trim().toLowerCase() || (user.name && String(r.actionedBy).trim().toLowerCase() === String(user.name).trim().toLowerCase()))) {
+            continue;
+          }
           const isAppr = r.status === 'Approved';
           await insertQuiet({
             notifKey: `notif-admin-reg-${r.id}`,
@@ -501,7 +507,7 @@ const notificationModel = {
             category: 'Case Approval',
             title: `Case Approval: ${p.customerName}`,
             message: `₹${Number(p.caseAmount || 0).toLocaleString('en-IN')} submitted by ${p.submittedByName || p.employeeName || 'RM'}`,
-            link: '/performance',
+            link: '/dashboard',
             priority: 'medium',
             entityType: 'performance',
             entityId: p.id,
@@ -655,7 +661,7 @@ const notificationModel = {
           category: 'Performance',
           title: `Case Approved: ${p.customerName}`,
           message: `Your proposal for ₹${Number(p.caseAmount || 0).toLocaleString('en-IN')} was approved!`,
-          link: '/performance',
+          link: '/dashboard',
           priority: 'low',
           entityType: 'performance',
           entityId: p.id,

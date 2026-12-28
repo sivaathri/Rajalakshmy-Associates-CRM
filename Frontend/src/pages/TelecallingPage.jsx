@@ -507,7 +507,7 @@ export const TelecallingPage = () => {
           : ''
       );
       setRemarks(currentFocusedContact.reminderRemark || '');
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = getISTDateISO();
       const existingRem = currentFocusedContact.reminderDate ? String(currentFocusedContact.reminderDate).slice(0, 10) : '';
       setReminderDate(existingRem && existingRem >= todayStr ? existingRem : '');
       setAssignOption('none');
@@ -1998,10 +1998,15 @@ export const TelecallingPage = () => {
                           <td className="px-4 py-3 text-right">
                             <button
                               onClick={() => {
-                                pendingCallContactRef.current = item;
-                                setSelectedType(item.customerType || 'known');
+                                const nextType = item.customerType || 'known';
+                                if (selectedType !== nextType) {
+                                  pendingCallContactRef.current = item;
+                                  setSelectedType(nextType);
+                                } else {
+                                  pendingCallContactRef.current = null;
+                                  selectContactForCall(item);
+                                }
                                 setActiveTab('focused');
-                                selectContactForCall(item);
                               }}
                               className="inline-flex items-center gap-1.5 rounded-lg bg-burgundy-900 hover:bg-burgundy-800 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition"
                               title="Go to focused calling for this lead"

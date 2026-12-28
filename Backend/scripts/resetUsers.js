@@ -1,9 +1,16 @@
+const bcrypt = require('bcryptjs');
 const { query } = require('../config/db');
 
 async function resetUsers() {
+  if (process.env.NODE_ENV === 'production' && !process.argv.includes('--confirm-reset-users')) {
+    throw new Error('Refusing to reset users in production without --confirm-reset-users flag.');
+  }
   console.log('Resetting users table: removing all mock users...');
   await query('DELETE FROM users');
   console.log('All mock users deleted.');
+
+  const rawPassword = process.env.DEFAULT_ADMIN_PASSWORD || 'admin123';
+  const hashedPassword = await bcrypt.hash(rawPassword, 10);
 
   const defaultAdmin = {
     id: 'admin',
@@ -15,7 +22,7 @@ async function resetUsers() {
     mobile: '+91 9840111001',
     location: '',
     status: 'Active',
-    password: 'admin123'
+    password: hashedPassword
   };
 
   await query(
@@ -36,7 +43,7 @@ async function resetUsers() {
   );
 
   console.log('Default admin user auto-created:');
-  const rows = await query('SELECT id, name, role, email, status, password FROM users');
+  const rows = await query('SELECT id, name, role, email, status FROM users');
   console.table(rows);
 }
 

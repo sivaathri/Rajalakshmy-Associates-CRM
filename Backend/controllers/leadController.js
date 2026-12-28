@@ -1,8 +1,14 @@
 const leadModel = require('../models/leadModel');
 const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent } = require('../socket/socketHandler');
+const { emitScoped } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
+
+const LEAD_GLOBAL_ROLES = ['admin', 'ops', 'operations', 'manager'];
+const getLeadScope = (lead) => ({
+  roles: LEAD_GLOBAL_ROLES,
+  userIds: [lead?.assignedToId, lead?.docCollectionAssigneeId, lead?.assignedById, lead?.originalRmId].filter(Boolean)
+});
 
 const leadController = {
   async getAll(req, res) {
@@ -158,7 +164,7 @@ const leadController = {
               : {})
           };
       const lead = await leadModel.create(leadPayload);
-      emitEvent('lead:created', lead);
+      emitScoped(getLeadScope(lead), 'lead:created', lead);
       const targetUserId = lead.docCollectionAssigneeId || lead.assignedToId;
       if (targetUserId) {
         const isCollectDocs = lead.assignmentType === 'collect_docs';
@@ -224,7 +230,7 @@ const leadController = {
         sanitizedBody.actionedByName = req.user.name || sanitizedBody.actionedByName || '';
       }
       const lead = await leadModel.update(req.params.id, sanitizedBody);
-      emitEvent('lead:updated', lead);
+      emitScoped(getLeadScope(lead), 'lead:updated', lead);
       if (lead && sanitizedBody.status === 'Rejected') {
         const notifyTargetId = lead.assignedById || lead.originalRmId;
         if (notifyTargetId && notifyTargetId !== req.user?.id) {
@@ -290,7 +296,7 @@ const leadController = {
       const deletedByName = req.user?.name || 'Admin';
       const deletedAt = new Date().toISOString();
       console.info(`[Audit] Lead ${req.params.id} deleted by ${deletedBy} (${deletedByName}) at ${deletedAt}`);
-      emitEvent('lead:deleted', { id: req.params.id, deletedBy, deletedByName, deletedAt });
+      emitScoped(getLeadScope(existing), 'lead:deleted', { id: req.params.id, deletedBy, deletedByName, deletedAt });
       return res.json({ success: true, message: 'Lead deleted successfully', deletedBy, deletedByName, deletedAt });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

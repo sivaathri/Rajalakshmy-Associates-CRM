@@ -1,5 +1,22 @@
 const userModel = require('../models/userModel');
-const { emitEvent } = require('../socket/socketHandler');
+const { emitScoped } = require('../socket/socketHandler');
+
+const emitUserScoped = (eventName, userSafe) => {
+  if (!userSafe || !userSafe.id) return;
+  emitScoped({ roles: ['admin', 'manager'], userIds: [userSafe.id] }, eventName, userSafe);
+  emitScoped(
+    { roles: ['ops', 'operations', 'rm', 'sales manager'] },
+    eventName,
+    {
+      id: userSafe.id,
+      name: userSafe.name,
+      role: userSafe.role,
+      title: userSafe.title,
+      department: userSafe.department,
+      status: userSafe.status
+    }
+  );
+};
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const clean10Mobile = (val) => String(val || '').replace(/\D/g, '').slice(-10);
@@ -77,7 +94,7 @@ const userController = {
         res.setHeader('Content-Type', mime);
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.setHeader('Cache-Control', 'private, max-age=3600');
         return res.send(user.avatar_data);
       }
 
@@ -87,7 +104,7 @@ const userController = {
           res.setHeader('Content-Type', parsed.mimeType);
           res.setHeader('X-Content-Type-Options', 'nosniff');
           res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
-          res.setHeader('Cache-Control', 'public, max-age=86400');
+          res.setHeader('Cache-Control', 'private, max-age=3600');
           return res.send(parsed.buffer);
         }
       }
@@ -126,7 +143,7 @@ const userController = {
       if (!updatedUser) return res.status(404).json({ success: false, message: 'User not found' });
 
       const { password: _, ...userSafe } = updatedUser;
-      emitEvent('user:updated', userSafe);
+      emitUserScoped('user:updated', userSafe);
       return res.json({
         success: true,
         message: 'Profile image saved in database as binary successfully',
@@ -167,11 +184,14 @@ const userController = {
           });
         }
       }
-      const user = await userModel.create(req.body);
+      const user = await userModel.create({ ...req.body, id: cleanId });
       const { password: _, ...userSafe } = user;
-      emitEvent('user:created', userSafe);
+      emitUserScoped('user:created', userSafe);
       return res.status(201).json({ success: true, message: 'User account created', data: userSafe });
     } catch (error) {
+      if (error.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({ success: false, message: 'An employee with this ID already exists.' });
+      }
       return res.status(500).json({ success: false, message: error.message });
     }
   },
@@ -221,11 +241,14 @@ const userController = {
       if (password !== undefined && String(password) !== '' && /\s/.test(String(password))) {
         return res.status(400).json({ success: false, message: 'Password cannot contain spaces.' });
       }
+      const paramIdNorm = String(req.params.id || '').trim().toLowerCase();
       if (mobile !== undefined) {
         const mob10 = clean10Mobile(mobile);
         if (mob10.length === 10) {
           const existingUsers = await userModel.getAll();
-          const dup = existingUsers.find(u => u.id !== req.params.id && clean10Mobile(u.mobile) === mob10);
+          const dup = existingUsers.find(
+            u => String(u.id || '').trim().toLowerCase() !== paramIdNorm && clean10Mobile(u.mobile) === mob10
+          );
           if (dup) {
             return res.status(409).json({
               success: false,
@@ -239,7 +262,9 @@ const userController = {
         if (!target) {
           return res.status(404).json({ success: false, message: 'User not found' });
         }
-        const isSelfTarget = String(req.params.id) === String(req.user?.id);
+        const targetIdNorm = String(target.id || paramIdNorm).trim().toLowerCase();
+        const callerIdNorm = String(req.user?.id || '').trim().toLowerCase();
+        const isSelfTarget = targetIdNorm === callerIdNorm;
         const targetIsAdmin = String(target.role || '').trim().toLowerCase() === 'admin';
 
         if (isSelfTarget && filteredBody.status === 'Inactive') {
@@ -256,7 +281,7 @@ const userController = {
           const allUsers = await userModel.getAll();
           const otherActiveAdmins = allUsers.filter(
             u =>
-              u.id !== req.params.id &&
+              String(u.id || '').trim().toLowerCase() !== targetIdNorm &&
               String(u.role || '').trim().toLowerCase() === 'admin' &&
               String(u.status || 'Active').trim().toLowerCase() !== 'inactive'
           );
@@ -271,7 +296,7 @@ const userController = {
 
       const user = await userModel.update(req.params.id, filteredBody, { allowPrivileged: isAdminCaller });
       const { password: _, ...userSafe } = user;
-      emitEvent('user:updated', userSafe);
+      emitUserScoped('user:updated', userSafe);
       return res.json({ success: true, message: 'User updated successfully', data: userSafe });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
@@ -280,7 +305,9 @@ const userController = {
 
   async delete(req, res) {
     try {
-      if (String(req.params.id) === String(req.user?.id)) {
+      const targetIdNorm = String(req.params.id || '').trim().toLowerCase();
+      const callerIdNorm = String(req.user?.id || '').trim().toLowerCase();
+      if (targetIdNorm === callerIdNorm) {
         return res.status(400).json({ success: false, message: 'You cannot delete your own account.' });
       }
       const target = await userModel.getById(req.params.id);
@@ -291,7 +318,11 @@ const userController = {
         return res.status(403).json({ success: false, message: 'Admin accounts cannot be deleted.' });
       }
       await userModel.delete(req.params.id);
-      emitEvent('user:deleted', { id: req.params.id });
+      emitScoped(
+        { roles: ['admin', 'manager', 'ops', 'operations', 'rm', 'sales manager'] },
+        'user:deleted',
+        { id: req.params.id }
+      );
       return res.json({ success: true, message: 'User account deleted' });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
@@ -327,7 +358,8 @@ const userController = {
       const { validateDocumentPayload } = require('../utils/uploadValidation');
       const check = validateDocumentPayload({
         mimeType: req.file.mimetype,
-        fileName: req.file.originalname
+        fileName: req.file.originalname,
+        buffer: req.file.buffer
       });
       if (!check.ok) {
         return res.status(400).json({ success: false, message: check.message });
@@ -336,6 +368,7 @@ const userController = {
         req.params.id,
         {
           docName,
+          mimeType: check.mimeType,
           uploadedBy: req.user?.id || '',
           uploadedByName: req.user?.name || ''
         },
@@ -359,6 +392,8 @@ const userController = {
       const disposition = SAFE_INLINE_MIMES.has(mime) ? 'inline' : 'attachment';
       res.setHeader('Content-Type', mime);
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+      res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
       return res.send(doc.fileData);
     } catch (error) {

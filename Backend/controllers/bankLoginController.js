@@ -1,8 +1,14 @@
 const bankLoginModel = require('../models/bankLoginModel');
 const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent } = require('../socket/socketHandler');
+const { emitScoped } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
+
+const BANK_GLOBAL_ROLES = ['admin', 'ops', 'operations', 'manager', 'managing director'];
+const getBankLoginScope = (item) => ({
+  roles: BANK_GLOBAL_ROLES,
+  userIds: [item?.assignedRMId, item?.createdBy, item?.submittedBy].filter(Boolean)
+});
 
 const parseJsonSafe = (val, fallback) => {
   if (Array.isArray(val) || (val && typeof val === 'object')) return val;
@@ -262,10 +268,11 @@ const bankLoginController = {
       const result = await bankLoginModel.create(payload);
       const { mappedCustomer, ...item } = result;
 
-      emitEvent('bankLogin:created', item);
+      emitScoped(getBankLoginScope(item), 'bankLogin:created', item);
       if (mappedCustomer && mappedCustomer.id) {
-        emitEvent('customer:updated', mappedCustomer);
-        emitEvent('customer:mapped', {
+        const custUserIds = [mappedCustomer.submittedBy, mappedCustomer.assignedTo, mappedCustomer.actionedBy, mappedCustomer.lastActionedBy, ...getBankLoginScope(item).userIds].filter(Boolean);
+        emitScoped({ roles: BANK_GLOBAL_ROLES, userIds: custUserIds }, 'customer:updated', mappedCustomer);
+        emitScoped({ roles: BANK_GLOBAL_ROLES, userIds: custUserIds }, 'customer:mapped', {
           customerId: item.customerId,
           databaseId: item.databaseId,
           mobile: item.mobile,
@@ -358,6 +365,13 @@ const bankLoginController = {
       }
 
       const sanitizedUpdates = { ...body };
+      if (!isGlobalRole) {
+        delete sanitizedUpdates.assignedRMId;
+        delete sanitizedUpdates.assignedRMName;
+        delete sanitizedUpdates.assignedToRole;
+        delete sanitizedUpdates.createdBy;
+        delete sanitizedUpdates.submittedBy;
+      }
       if (body.status !== undefined) {
         const nextStatus = String(body.status ?? '').trim();
         if (!ALLOWED_BANK_LOGIN_STATUSES.has(nextStatus)) {
@@ -367,6 +381,14 @@ const bankLoginController = {
           });
         }
         sanitizedUpdates.status = nextStatus;
+        if (nextStatus === 'In Progress' || nextStatus === 'Disbursed') {
+          sanitizedUpdates.rejectionRemarks = null;
+          sanitizedUpdates.rejectedById = null;
+          sanitizedUpdates.rejectedByName = null;
+          sanitizedUpdates.rejectedByRole = null;
+          sanitizedUpdates.rejectedDate = null;
+          sanitizedUpdates.rejectedTime = null;
+        }
       }
 
       if (body.loanAmount !== undefined) {
@@ -414,7 +436,7 @@ const bankLoginController = {
 
       const item = await bankLoginModel.update(req.params.id, sanitizedUpdates);
       if (item && item.id) {
-        emitEvent('bankLogin:updated', item);
+        emitScoped(getBankLoginScope(item), 'bankLogin:updated', item);
         if (['Disbursed', 'Rejected'].includes(item.status)) {
           const isDisbursed = item.status === 'Disbursed';
           const cleanMob = String(item.mobile || '').replace(/\D/g, '').slice(-10);
@@ -485,7 +507,7 @@ const bankLoginController = {
       const deletedByName = req.user?.name || 'Admin';
       const deletedAt = new Date().toISOString();
       console.info(`[Audit] BankLogin ${req.params.id} deleted by ${deletedBy} (${deletedByName}) at ${deletedAt}`);
-      emitEvent('bankLogin:deleted', { id: req.params.id, deletedBy, deletedByName, deletedAt });
+      emitScoped(getBankLoginScope(existing), 'bankLogin:deleted', { id: req.params.id, deletedBy, deletedByName, deletedAt });
       return res.json({ success: true, message: 'Bank login deleted', deletedBy, deletedByName, deletedAt });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

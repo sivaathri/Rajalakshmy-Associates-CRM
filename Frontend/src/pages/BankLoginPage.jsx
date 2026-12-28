@@ -186,7 +186,7 @@ export const BankLoginPage = () => {
   const [customLoanType, setCustomLoanType] = useState('');
   const [loanAmount, setLoanAmount] = useState('');
   const [interestRate, setInterestRate] = useState('');
-  const [loginDate, setLoginDate] = useState(new Date().toISOString().split('T')[0]);
+  const [loginDate, setLoginDate] = useState(() => getISTDateISO());
   const [initialNotes, setInitialNotes] = useState('');
   const [showNumberSuggestions, setShowNumberSuggestions] = useState(false);
   const [isNumberConfirmed, setIsNumberConfirmed] = useState(false);
@@ -658,7 +658,7 @@ export const BankLoginPage = () => {
       const dmy = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
       if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
       const parsed = new Date(s);
-      return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
+      return Number.isNaN(parsed.getTime()) ? '' : getISTDateISO(parsed.getTime());
     };
 
     const nextIso = toIsoDateOnly(login.nextFollowUpDate);
@@ -707,9 +707,7 @@ export const BankLoginPage = () => {
       if (dateRangeType === 'today') {
         if (item.loginDate !== todayStr) return false;
       } else if (dateRangeType === 'week') {
-        const d = new Date();
-        d.setDate(d.getDate() - 7);
-        const sevenDaysAgoStr = d.toISOString().split('T')[0];
+        const sevenDaysAgoStr = getISTDateISO(Date.now() - 7 * 86400000);
         if (item.loginDate < sevenDaysAgoStr || item.loginDate > todayStr) return false;
       } else if (dateRangeType === 'month') {
         const currentMonthPrefix = todayStr.slice(0, 7);
@@ -752,9 +750,14 @@ export const BankLoginPage = () => {
   const disbursedLogins = scopedBankLogins.filter(b => b.status === 'Disbursed');
   const disbursedVolume = disbursedLogins.reduce((sum, b) => {
     const raw = b.disbursementDetails?.loanAmount ?? b.loanAmount ?? 0;
-    const num = typeof raw === 'number' ? raw : Number(String(raw).replace(/[^\d.-]/g, '')) || 0;
-    return sum + num;
+    const num = typeof raw === 'number' ? raw : Number(String(raw).replace(/[^\d.-]/g, ''));
+    return sum + (Number.isFinite(num) && num > 0 ? num : 0);
   }, 0);
+  const compactDisbursedVolume = disbursedVolume >= 10000000
+    ? `₹${(disbursedVolume / 10000000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} Cr`
+    : disbursedVolume >= 100000
+    ? `₹${(disbursedVolume / 100000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} L`
+    : formatCurrency(disbursedVolume);
   const rejectedCount = scopedBankLogins.filter(b => b.status === 'Rejected').length;
 
   // Group bank logins by customer so that an existing customer is ONE single record in the table
@@ -1106,7 +1109,7 @@ export const BankLoginPage = () => {
           title={`${formatCurrency(disbursedVolume)} — Click to view all disbursed cases`}
         >
           <span className="text-[10px] uppercase font-bold text-emerald-800 block">Disbursed Volume</span>
-          <span className="text-xl font-black text-emerald-900 block truncate">{formatCurrency(disbursedVolume)}</span>
+          <span className="text-xl font-black text-emerald-900 block whitespace-nowrap">{compactDisbursedVolume}</span>
           <span className="text-[10px] text-emerald-700 block mt-1 font-semibold">{disbursedLogins.length} files successfully funded</span>
         </div>
 
@@ -1275,9 +1278,7 @@ export const BankLoginPage = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    const d = new Date();
-                    d.setDate(d.getDate() - 7);
-                    setCustomStartDate(d.toISOString().split('T')[0]);
+                    setCustomStartDate(getISTDateISO(Date.now() - 7 * 86400000));
                     setCustomEndDate(todayStr);
                   }}
                   className="px-2 py-1 text-[11px] font-semibold rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition"
@@ -1849,13 +1850,13 @@ export const BankLoginPage = () => {
                   </div>
                   <button
                     type="button"
-                    disabled={entered10.length !== 10 || isCheckingLookup}
+                    disabled={entered10.length !== 10 || isCheckingLookup || isNumberConfirmed}
                     onClick={() => handleCheckDetails()}
                     className={`px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap shrink-0 ${
-                      entered10.length === 10 && !isCheckingLookup
-                        ? isNumberConfirmed
-                          ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs'
-                          : 'bg-burgundy-900 hover:bg-burgundy-800 text-white shadow-xs'
+                      entered10.length === 10 && !isCheckingLookup && !isNumberConfirmed
+                        ? 'bg-burgundy-900 hover:bg-burgundy-800 text-white shadow-xs'
+                        : isNumberConfirmed
+                        ? 'bg-emerald-700 text-white shadow-xs cursor-default'
                         : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                     }`}
                   >
@@ -1983,11 +1984,11 @@ export const BankLoginPage = () => {
                     <AlertTriangle className="w-5 h-5" />
                   </div>
                   <h4 className="text-sm font-bold text-rose-900 mb-1">
-                    {lookupResult?.matchedLogin ? 'Duplicate Bank Login Prohibited' : 'Bank Login Creation Restricted'}
+                    {lookupResult?.matchedLogins?.[0] ? 'Duplicate Bank Login Prohibited' : 'Bank Login Creation Restricted'}
                   </h4>
                   <p className="text-xs text-rose-700 max-w-sm mx-auto">
-                    {lookupResult?.matchedLogin
-                      ? `This customer already has an active Bank Login file (${lookupResult.matchedLogin.bankName} — Status: ${lookupResult.matchedLogin.status}). Creating duplicate bank logins for this customer is not allowed.`
+                    {lookupResult?.matchedLogins?.[0]
+                      ? `This customer already has an active Bank Login file (${lookupResult.matchedLogins[0].bankName} — Status: ${lookupResult.matchedLogins[0].status}). Creating duplicate bank logins for this customer is not allowed.`
                       : 'This customer is currently assigned to or being followed by another executive. Bank Login file creation is restricted.'}
                   </p>
                 </div>

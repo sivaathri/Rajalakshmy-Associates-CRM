@@ -1,5 +1,5 @@
 const { query } = require('../config/db');
-const { getNextSequentialId, clean10Digits } = require('../utils/idGenerator');
+const { getNextSequentialId, clean10Digits, withIdLock } = require('../utils/idGenerator');
 
 const toISTDateStr = (val) => {
   if (!val) return '';
@@ -37,9 +37,6 @@ const callModel = {
   },
 
   async create(call) {
-    // Always generate sequential CALL-1, CALL-2, ... starting from 1
-    const id = await getNextSequentialId('calls', 'CALL');
-
     // Resolve databaseId and official customerId:
     // customerId MUST remain NULL unless the contact has already logged in (isCustomer & RA-CUST-*)!
     let resolvedDatabaseId = call.databaseId || null;
@@ -73,8 +70,11 @@ const callModel = {
     if (!resolvedCustomerId && call.mobile) {
       const mob10 = clean10Digits(call.mobile);
       if (mob10 && mob10.length === 10) {
-        const allCust = await query(`SELECT id, customerId, databaseId FROM customers WHERE isCustomer = 1`).catch(() => []);
-        const matched = allCust.find(c => clean10Digits(c.mobile) === mob10);
+        const matchedRows = await query(
+          `SELECT id, customerId, databaseId, mobile FROM customers WHERE isCustomer = 1 AND mobile10 = ? LIMIT 1`,
+          [mob10]
+        ).catch(() => []);
+        const matched = matchedRows[0];
         if (matched) {
           resolvedCustomerId = matched.customerId || matched.id;
           resolvedDatabaseId = resolvedDatabaseId || matched.databaseId || null;
@@ -82,28 +82,32 @@ const callModel = {
       }
     }
 
-    await query(
-      `INSERT INTO calls (id, databaseId, customerId, customerName, mobile, mobile10, type, outcome, remarks, reminderDate, reminderTime, reminderRemark, duration, calledAt, callerId, callerName)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        resolvedDatabaseId || null,
-        resolvedCustomerId || null,
-        call.customerName || null,
-        call.mobile || null,
-        clean10Digits(call.mobile) || null,
-        call.type || 'Outgoing',
-        call.outcome || null,
-        call.remarks || null,
-        call.reminderDate || null,
-        call.reminderTime || null,
-        call.reminderRemark || null,
-        call.duration || '00:00',
-        call.calledAt || new Date().toISOString(),
-        call.callerId || null,
-        call.callerName || null
-      ]
-    );
+    const id = await withIdLock('CALL', async () => {
+      const nextCallId = await getNextSequentialId('calls', 'CALL');
+      await query(
+        `INSERT INTO calls (id, databaseId, customerId, customerName, mobile, mobile10, type, outcome, remarks, reminderDate, reminderTime, reminderRemark, duration, calledAt, callerId, callerName)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          nextCallId,
+          resolvedDatabaseId || null,
+          resolvedCustomerId || null,
+          call.customerName || null,
+          call.mobile || null,
+          clean10Digits(call.mobile) || null,
+          call.type || 'Outgoing',
+          call.outcome || null,
+          call.remarks || null,
+          call.reminderDate || null,
+          call.reminderTime || null,
+          call.reminderRemark || null,
+          call.duration || '00:00',
+          call.calledAt || new Date().toISOString(),
+          call.callerId || null,
+          call.callerName || null
+        ]
+      );
+      return nextCallId;
+    });
 
     // Update callingStatus / reminders / caller attribution on old_database (and customers if already logged in)
     if (call.outcome && (resolvedDatabaseId || resolvedCustomerId)) {

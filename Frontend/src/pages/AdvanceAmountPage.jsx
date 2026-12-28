@@ -283,10 +283,13 @@ export const AdvanceAmountPage = () => {
       showToast?.('Please enter a valid rejection reason (must include letters).', 'error');
       return;
     }
-    await updateAdvanceStatus(rejectingItem.id, 'Rejected', rejectReason.trim());
-    setRejectingItem(null);
-    setRejectReason('');
-    if (showToast) showToast(`Advance request ${rejectingItem.id} rejected.`, 'info');
+    const targetId = rejectingItem.id;
+    const res = await updateAdvanceStatus(targetId, 'Rejected', rejectReason.trim());
+    if (res) {
+      setRejectingItem(null);
+      setRejectReason('');
+      if (showToast) showToast(`Advance request ${targetId} rejected.`, 'info');
+    }
   };
 
   return (
@@ -603,9 +606,8 @@ export const AdvanceAmountPage = () => {
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Required Advance Amount (₹) *</label>
                 <input
-                  type="number"
-                  min="1"
-                  max="10000000"
+                  type="text"
+                  inputMode="decimal"
                   required
                   placeholder="e.g. 25000"
                   value={requestedAmount}

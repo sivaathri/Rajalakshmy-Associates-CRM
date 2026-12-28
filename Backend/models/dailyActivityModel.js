@@ -85,76 +85,82 @@ const dailyActivityModel = {
   async createBulk(items = [], defaults = {}) {
     if (!Array.isArray(items) || items.length === 0) return [];
 
-    // Fetch existing 10-digit mobiles across all tables so duplicates are skipped atomically
-    const [newMobs, oldMobs, custMobs] = await Promise.all([
-      query(`SELECT mobile10 FROM new_database WHERE mobile10 IS NOT NULL`).catch(() => []),
-      query(`SELECT mobile10 FROM old_database WHERE mobile10 IS NOT NULL`).catch(() => []),
-      query(`SELECT mobile10 FROM customers WHERE mobile10 IS NOT NULL`).catch(() => [])
-    ]);
-    const existingMobiles = new Set();
-    [...newMobs, ...oldMobs, ...custMobs].forEach((r) => {
-      if (r.mobile10) existingMobiles.add(String(r.mobile10));
-    });
+    const insertedIds = await withIdLock('DB', async () => {
+      // Fetch existing 10-digit mobiles across all tables so duplicates are skipped atomically
+      const [newMobs, oldMobs, custMobs] = await Promise.all([
+        query(`SELECT mobile10 FROM new_database WHERE mobile10 IS NOT NULL`).catch(() => []),
+        query(`SELECT mobile10 FROM old_database WHERE mobile10 IS NOT NULL`).catch(() => []),
+        query(`SELECT mobile10 FROM customers WHERE mobile10 IS NOT NULL`).catch(() => [])
+      ]);
+      const existingMobiles = new Set();
+      [...newMobs, ...oldMobs, ...custMobs].forEach((r) => {
+        if (r.mobile10) existingMobiles.add(String(r.mobile10));
+      });
 
-    const firstId = await getNextDatabaseId();
-    let nextNum = Number(String(firstId).split('-').pop()) || 1;
+      const firstId = await getNextDatabaseId();
+      let nextNum = Number(String(firstId).split('-').pop()) || 1;
 
-    const now = new Date();
-    const w = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-    const defaultDate = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
-    const defaultTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      const now = new Date();
+      const w = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+      const defaultDate = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+      const defaultTime = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
-    const rowsToInsert = [];
-    const insertedIds = [];
+      const rowsToInsert = [];
+      const ids = [];
 
-    for (const act of items) {
-      const m10 = clean10Digits(act.mobile);
-      if (m10 && m10.length === 10) {
-        if (existingMobiles.has(m10)) continue;
-        existingMobiles.add(m10);
+      for (const act of items) {
+        const m10 = clean10Digits(act.mobile);
+        if (m10 && m10.length === 10) {
+          if (existingMobiles.has(m10)) continue;
+          existingMobiles.add(m10);
+        }
+
+        const id = `DB-${nextNum++}`;
+        ids.push(id);
+
+        const custType = (act.customerType === 'unknown') ? 'unknown' : 'known';
+        const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
+        const customerName = act.customerName || act.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer');
+
+        rowsToInsert.push([
+          id,
+          customerName,
+          act.mobile || '',
+          m10 || null,
+          act.business || null,
+          custType,
+          contactTypeLabel,
+          act.source || 'Open Source',
+          act.referenceFrom || null,
+          act.location || act.city || null,
+          act.submittedBy || defaults.submittedBy || 'admin',
+          act.submittedByName || defaults.submittedByName || 'Admin',
+          act.submissionDate || act.date || defaultDate,
+          act.submissionTime || act.submittedAt || defaultTime
+        ]);
       }
 
-      const id = `DB-${nextNum++}`;
-      insertedIds.push(id);
+      if (rowsToInsert.length === 0) return [];
 
-      const custType = (act.customerType === 'unknown') ? 'unknown' : 'known';
-      const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
-      const customerName = act.customerName || act.name || (custType === 'unknown' ? 'Unknown / Lead' : 'Customer');
+      const chunkSize = 250;
+      for (let i = 0; i < rowsToInsert.length; i += chunkSize) {
+        const chunk = rowsToInsert.slice(i, i + chunkSize);
+        const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+        const flatParams = chunk.flat();
+        await query(
+          `INSERT INTO new_database (
+            id, name, mobile, mobile10, business, customerType, contactType,
+            source, referenceFrom, location,
+            submittedBy, submittedByName, submissionDate, submissionTime
+          ) VALUES ${placeholders}`,
+          flatParams
+        );
+      }
 
-      rowsToInsert.push([
-        id,
-        customerName,
-        act.mobile || '',
-        m10 || null,
-        act.business || null,
-        custType,
-        contactTypeLabel,
-        act.source || 'Open Source',
-        act.referenceFrom || null,
-        act.location || act.city || null,
-        act.submittedBy || defaults.submittedBy || 'admin',
-        act.submittedByName || defaults.submittedByName || 'Admin',
-        act.submissionDate || act.date || defaultDate,
-        act.submissionTime || act.submittedAt || defaultTime
-      ]);
-    }
+      return ids;
+    });
 
-    if (rowsToInsert.length === 0) return [];
-
-    const chunkSize = 250;
-    for (let i = 0; i < rowsToInsert.length; i += chunkSize) {
-      const chunk = rowsToInsert.slice(i, i + chunkSize);
-      const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
-      const flatParams = chunk.flat();
-      await query(
-        `INSERT INTO new_database (
-          id, name, mobile, mobile10, business, customerType, contactType,
-          source, referenceFrom, location,
-          submittedBy, submittedByName, submissionDate, submissionTime
-        ) VALUES ${placeholders}`,
-        flatParams
-      );
-    }
+    if (!insertedIds || insertedIds.length === 0) return [];
 
     const idPlaceholders = insertedIds.map(() => '?').join(', ');
     return query(

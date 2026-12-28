@@ -121,9 +121,10 @@ async function ensureSchemaUpgrades() {
     await ensureColumn(dbName, 'assign_leads', 'docCollectedAt', 'VARCHAR(50) NULL');
     await ensureColumn(dbName, 'assign_leads', 'docCollectionCompletionNote', 'TEXT NULL');
 
-    // 3b. Ensure users table has dob and address columns for Settings profile persistence
+    // 3b. Ensure users table has dob, address, and resignationDate columns
     await ensureColumn(dbName, 'users', 'dob', 'VARCHAR(50) NULL');
     await ensureColumn(dbName, 'users', 'address', 'TEXT NULL');
+    await ensureColumn(dbName, 'users', 'resignationDate', 'VARCHAR(50) NULL AFTER status');
 
     // 3c. Ensure customers & old_database persist actionedBy / lastActionedBy call attribution
     for (const tbl of ['customers', 'old_database']) {

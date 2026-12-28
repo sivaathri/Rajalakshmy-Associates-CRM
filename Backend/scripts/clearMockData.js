@@ -11,6 +11,9 @@ const DB_PASSWORD = process.env.DB_PASSWORD || '';
 const DB_PORT = parseInt(process.env.DB_PORT || '3306', 10);
 
 async function clearMockData() {
+  if (process.env.NODE_ENV === 'production' && !process.argv.includes('--confirm-clear')) {
+    throw new Error('Refusing to clear data in production without --confirm-clear flag.');
+  }
   console.log(`\n========================================================`);
   console.log(`  REMOVING ALL MOCK DATA FROM MYSQL DATABASE "${DB_NAME}"`);
   console.log(`========================================================\n`);
@@ -24,47 +27,47 @@ async function clearMockData() {
     dateStrings: true
   });
 
+  const conn = await pool.getConnection();
   try {
-    // Disable foreign key checks if any
-    await pool.query('SET FOREIGN_KEY_CHECKS = 0;');
+    await conn.query('SET FOREIGN_KEY_CHECKS = 0;');
 
-    // Truncate all mock data tables
     const tablesToClear = [
       'customers',
+      'new_database',
+      'old_database',
       'customer_documents',
       'customer_services',
       'bank_logins',
       'assign_leads',
       'calls',
-      'daily_activities',
       'attendance',
       'leaves',
       'attendance_regularizations',
       'advance_amounts',
       'resignations',
       'performance_cases',
-      'holidays'
+      'holidays',
+      'notifications',
+      'user_documents'
     ];
 
     for (const table of tablesToClear) {
-      await pool.query(`TRUNCATE TABLE \`${table}\`;`);
+      await conn.query(`TRUNCATE TABLE \`${table}\`;`);
       console.log(`   ✓ Cleared table: ${table} (0 records)`);
     }
 
-    // Keep only core system login accounts, remove all mock/fake employees
-    await pool.query(`DELETE FROM users WHERE id NOT IN ('EMP001', 'EMP002', 'EMP003', 'EMP004', 'EMP005');`);
-    console.log(`   ✓ Cleaned users table: kept only 5 core role accounts (EMP001 Admin, EMP002 Manager, EMP003 Ops, EMP004 RM, EMP005 Sales Manager)`);
-
-    await pool.query('SET FOREIGN_KEY_CHECKS = 1;');
+    await conn.query(`DELETE FROM users WHERE id NOT IN ('admin', 'EMP001', 'EMP002', 'EMP003', 'EMP004', 'EMP005');`);
+    console.log(`   ✓ Cleaned users table: kept root admin and core role accounts`);
 
     console.log(`\n========================================================`);
     console.log(`  ALL MOCK DATA HAS BEEN REMOVED FROM MYSQL SUCCESSFULLY!`);
-    console.log(`  Your database is now clean and ready for real data.`);
     console.log(`========================================================\n`);
   } catch (err) {
     console.error('Error clearing mock data:', err);
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
+    await conn.query('SET FOREIGN_KEY_CHECKS = 1;').catch(() => {});
+    conn.release();
     await pool.end();
   }
 }

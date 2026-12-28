@@ -63,9 +63,7 @@ async function exportSchemaSql(outputPath = path.join(__dirname, '../schema.sql'
 
   const footer = [
     ``,
-    `-- Default Admin Account (no mock data)`,
-    `INSERT IGNORE INTO \`users\` (\`id\`, \`name\`, \`role\`, \`title\`, \`department\`, \`email\`, \`mobile\`, \`location\`, \`status\`, \`password\`)`,
-    `VALUES ('admin', 'Admin', 'Admin', 'System Administrator', 'Administration', 'admin@rajalakshmy.com', '+91 9840111001', '', 'Active', 'admin123');`,
+    `-- Default Admin Account is seeded at runtime via userModel.ensureDefaultAdmin() using DEFAULT_ADMIN_PASSWORD.`,
     ``,
     `SET FOREIGN_KEY_CHECKS = 1;`,
     ``

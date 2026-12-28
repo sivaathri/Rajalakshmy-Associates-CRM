@@ -9,6 +9,7 @@ export const useServerPagination = (
   const [rows, setRows] = useState([]);
   const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
   const [liveRevision, setLiveRevision] = useState(0);
 
   const paramsKey = JSON.stringify(params || {});
@@ -16,8 +17,21 @@ export const useServerPagination = (
   const prevParamsKeyRef = useRef(paramsKey);
   const skipPageFetchRef = useRef(null);
   const requestSeqRef = useRef(0);
+  const retryTimerRef = useRef(null);
+  const mountedRef = useRef(true);
   const fetchFnRef = useRef(fetchFn);
   const transformRef = useRef(transform);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+  }, []);
 
   fetchFnRef.current = fetchFn;
   transformRef.current = transform;
@@ -46,6 +60,11 @@ export const useServerPagination = (
     if (!enabled || typeof fn !== 'function') return;
     const seq = ++requestSeqRef.current;
     if (!silent) setLoading(true);
+    setError(null);
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
     try {
       const parsedParams = JSON.parse(paramsKey);
       const res = await fn({
@@ -82,14 +101,15 @@ export const useServerPagination = (
         const msg = String(err?.message || '').toLowerCase();
         const isAuthErr = msg.includes('401') || msg.includes('403') || msg.includes('forbidden') || msg.includes('session') || msg.includes('unauthorized');
         if (retryCount < 1 && !isAuthErr) {
-          setTimeout(() => {
-            if (seq === requestSeqRef.current) {
+          retryTimerRef.current = setTimeout(() => {
+            if (mountedRef.current && seq === requestSeqRef.current) {
               loadPage(targetPage, { silent: true, retryCount: retryCount + 1 });
             }
           }, 900);
           return;
         }
         console.warn('[Pagination API]', err?.message || err);
+        setError(err?.message || 'Failed to load data');
         setLoading(false);
       }
     }
@@ -123,6 +143,7 @@ export const useServerPagination = (
     setCurrentPage,
     itemsPerPage: pageSize,
     loading,
+    error,
     reload: () => loadPage(currentPage)
   };
 };

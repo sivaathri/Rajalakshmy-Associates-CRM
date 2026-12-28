@@ -260,6 +260,11 @@ export const DailyActivityForm = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (customerType === 'known' && !customerName.trim()) {
+      showToast('Please enter Customer Name for Known Customer entry', 'error');
+      return;
+    }
+
     if (!mobile.trim() || cleanEnteredMobile.length < 10) {
       showToast('Please enter a valid 10-digit mobile number', 'error');
       return;

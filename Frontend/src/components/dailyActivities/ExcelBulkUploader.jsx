@@ -77,16 +77,28 @@ export const ExcelBulkUploader = () => {
   const handleFileUpload = (e) => {
     const uploadedFile = e.target.files[0];
     if (!uploadedFile) return;
+    if (uploadedFile.size > 15 * 1024 * 1024) {
+      showToast('Excel file exceeds 15 MB limit.', 'error');
+      return;
+    }
 
     setFile(uploadedFile);
     setParsing(true);
     setImportSuccess(false);
 
     const reader = new FileReader();
+    reader.onerror = () => {
+      showToast('Failed to read Excel file from disk.', 'error');
+      setParsing(false);
+    };
     reader.onload = (evt) => {
       try {
         const bstr = evt.target.result;
         const wb = XLSX.read(bstr, { type: 'binary' });
+        if (!wb.SheetNames || wb.SheetNames.length === 0) {
+          showToast('Uploaded workbook has no sheets.', 'error');
+          return;
+        }
         const wsname = wb.SheetNames[0];
         const ws = wb.Sheets[wsname];
         const data = XLSX.utils.sheet_to_json(ws);
@@ -103,10 +115,12 @@ export const ExcelBulkUploader = () => {
     reader.readAsBinaryString(uploadedFile);
   };
 
-  const handleCommit = () => {
+  const handleCommit = async () => {
     if (importResult && importResult.commitImport) {
-      importResult.commitImport();
-      setImportSuccess(true);
+      const res = await importResult.commitImport();
+      if (res !== false) {
+        setImportSuccess(true);
+      }
     }
   };
 

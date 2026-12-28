@@ -31,13 +31,14 @@ const paginateRows = (rows = [], pagination = null) => {
 const matchesTextQuery = (item, search, fields = []) => {
   if (!search || !String(search).trim()) return true;
   const q = String(search).trim().toLowerCase();
-  const qDigits = q.replace(/\D/g, '');
+  const isPhoneLike = !/[a-z]/i.test(q);
+  const qDigits = isPhoneLike ? q.replace(/\D/g, '') : '';
   return fields.some((field) => {
     const val = item?.[field];
     if (val === null || val === undefined) return false;
     const str = String(val).toLowerCase();
     if (str.includes(q)) return true;
-    if (qDigits && (field === 'mobile' || field === 'altMobile')) {
+    if (qDigits.length >= 4 && (field === 'mobile' || field === 'altMobile' || field === 'customerMobile')) {
       return String(val).replace(/\D/g, '').includes(qDigits);
     }
     return false;

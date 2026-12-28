@@ -37,6 +37,7 @@ export const AddDatabaseRecordModal = ({
   const [state, setState] = useState('');
   const [remoteMatch, setRemoteMatch] = useState(null);
   const [isCheckingMobile, setIsCheckingMobile] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState({});
 
   const clearFieldError = (field) => {
@@ -120,6 +121,7 @@ export const AddDatabaseRecordModal = ({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting || isCheckingMobile) return;
     const errors = {};
 
     if (customerType === 'known') {
@@ -160,7 +162,8 @@ export const AddDatabaseRecordModal = ({
     }
 
     if (existingRecord) {
-      showToast(`Telephone number ${formatMobileNumber(existingRecord.mobile)} already exists in ${existingRecord.databaseType?.toUpperCase()} Database (${existingRecord.name || 'Unknown'})!`, 'error');
+      const dbLoc = existingRecord.location || (existingRecord.databaseType ? `${existingRecord.databaseType.toUpperCase()} Database` : 'Master Database');
+      showToast(`Telephone number ${formatMobileNumber(existingRecord.mobile)} already exists in ${dbLoc} (${existingRecord.name || 'Unknown'})!`, 'error');
       return;
     }
 
@@ -168,29 +171,34 @@ export const AddDatabaseRecordModal = ({
 
     const formattedMobile = `+91 ${cleanEnteredMobile}`;
 
-    const saved = await addCustomer({
-      name: customerType === 'known' ? (name.trim() || 'Contact Lead') : 'Unknown / Lead',
-      mobile: formattedMobile,
-      business: business.trim() || 'General Business',
-      city: source === 'Activities' ? city.trim() : '',
-      location: source === 'Activities' ? city.trim() : '',
-      databaseType,
-      customerType,
-      source,
-      referenceFrom: (source === 'Reference' || source === 'Bills') ? referenceFrom.trim() : '',
-      isCustomer: false, // Explicitly not a verified customer profile (database lead only)
-      submittedBy: currentUser?.id,
-      submittedByName: currentUser?.name,
-      assignedTo: currentUser?.role === 'RM' ? currentUser.id : '',
-      assignedName: currentUser?.role === 'RM' ? currentUser.name : '',
-      documents: [],
-      services: []
-    });
+    setIsSubmitting(true);
+    try {
+      const saved = await addCustomer({
+        name: customerType === 'known' ? (name.trim() || 'Contact Lead') : 'Unknown / Lead',
+        mobile: formattedMobile,
+        business: business.trim() || 'General Business',
+        city: source === 'Activities' ? city.trim() : '',
+        location: source === 'Activities' ? city.trim() : '',
+        databaseType,
+        customerType,
+        source,
+        referenceFrom: (source === 'Reference' || source === 'Bills') ? referenceFrom.trim() : '',
+        isCustomer: false, // Explicitly not a verified customer profile (database lead only)
+        submittedBy: currentUser?.id,
+        submittedByName: currentUser?.name,
+        assignedTo: currentUser?.role === 'RM' ? currentUser.id : '',
+        assignedName: currentUser?.role === 'RM' ? currentUser.name : '',
+        documents: [],
+        services: []
+      });
 
-    if (!saved) return;
+      if (!saved) return;
 
-    // Reset & close (CRMContext.addCustomer already displays confirmation toast)
-    handleClose();
+      // Reset & close (CRMContext.addCustomer already displays confirmation toast)
+      handleClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return createPortal(
@@ -330,7 +338,7 @@ export const AddDatabaseRecordModal = ({
               {existingRecord && (
                 <div className="flex items-center gap-1.5 text-[11px] text-rose-700 font-semibold mt-1">
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  <span>Number already exists in {existingRecord.databaseType?.toUpperCase()} Database ({existingRecord.name})</span>
+                  <span>Number already exists in {existingRecord.location || (existingRecord.databaseType ? `${existingRecord.databaseType.toUpperCase()} Database` : 'Master Database')} ({existingRecord.name || 'Unknown'})</span>
                 </div>
               )}
             </div>
@@ -473,10 +481,10 @@ export const AddDatabaseRecordModal = ({
             </button>
             <button
               type="submit"
-              disabled={!!existingRecord}
+              disabled={!!existingRecord || isCheckingMobile || isSubmitting}
               className="px-5 py-2 text-xs font-bold text-white bg-burgundy-900 hover:bg-burgundy-800 rounded-xl shadow-md transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Save Database Record
+              {isSubmitting ? 'Saving...' : 'Save Database Record'}
             </button>
           </div>
         </form>

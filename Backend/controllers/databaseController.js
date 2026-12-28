@@ -1,7 +1,7 @@
 const { query } = require('../config/db');
 const customerModel = require('../models/customerModel');
 const { getNextDatabaseId, clean10Digits, withIdLock } = require('../utils/idGenerator');
-const { emitEvent } = require('../socket/socketHandler');
+const { emitScoped } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const filterDatabaseRows = (rows, { customerType, search, startDate, endDate, state, callingStatus, source } = {}) => {
@@ -43,7 +43,8 @@ const databaseController = {
       let records;
       if (user && !['admin', 'ops', 'operations', 'manager'].includes(String(user.role || '').toLowerCase().trim())) {
         records = await query(
-          `SELECT n.*, n.id AS databaseId, c.customerId AS customerId, IF(c.id IS NOT NULL, TRUE, FALSE) AS isCustomer
+          `SELECT n.*, n.id AS databaseId, c.customerId AS customerId,
+                  IF(c.id IS NOT NULL AND c.isCustomer = 1 AND c.customerId LIKE 'RA-CUST-%', TRUE, FALSE) AS isCustomer
            FROM new_database n
            LEFT JOIN customers c ON c.databaseId = n.id
            WHERE n.submittedBy = ?
@@ -52,7 +53,8 @@ const databaseController = {
         );
       } else {
         records = await query(
-          `SELECT n.*, n.id AS databaseId, c.customerId AS customerId, IF(c.id IS NOT NULL, TRUE, FALSE) AS isCustomer
+          `SELECT n.*, n.id AS databaseId, c.customerId AS customerId,
+                  IF(c.id IS NOT NULL AND c.isCustomer = 1 AND c.customerId LIKE 'RA-CUST-%', TRUE, FALSE) AS isCustomer
            FROM new_database n
            LEFT JOIN customers c ON c.databaseId = n.id
            ORDER BY n.createdAt DESC`
@@ -132,7 +134,22 @@ const databaseController = {
       const custType = (data.customerType === 'unknown') ? 'unknown' : 'known';
       const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
 
+      const mob10 = clean10Digits(data.mobile);
+      if (!/^[6-9]\d{9}$/.test(mob10)) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit Indian mobile number (starting with 6-9).' });
+      }
+
       const id = await withIdLock('DB', async () => {
+        const [dupNew, dupOld, dupCust] = await Promise.all([
+          query(`SELECT id FROM new_database WHERE mobile10 = ? LIMIT 1`, [mob10]),
+          query(`SELECT id FROM old_database WHERE mobile10 = ? LIMIT 1`, [mob10]),
+          query(`SELECT id FROM customers WHERE mobile10 = ? LIMIT 1`, [mob10])
+        ]);
+        if (dupNew.length > 0 || dupOld.length > 0 || dupCust.length > 0) {
+          const err = new Error('Mobile number already exists in the database.');
+          err.statusCode = 409;
+          throw err;
+        }
         const nextId = await getNextDatabaseId();
         await query(
           `INSERT INTO new_database (
@@ -161,7 +178,7 @@ const databaseController = {
       });
 
       const rows = await query(`SELECT *, id AS databaseId, NULL AS customerId, FALSE AS isCustomer FROM new_database WHERE id = ?`, [id]);
-      emitEvent('database:new_created', rows[0]);
+      emitScoped({ roles: ['admin', 'ops', 'operations', 'manager'], userIds: [req.user?.id].filter(Boolean) }, 'database:new_created', rows[0]);
       return res.status(201).json({ success: true, message: 'Saved to New Database', data: rows[0] });
     } catch (error) {
       console.error('[Create New Database Error]', error);
@@ -184,7 +201,24 @@ const databaseController = {
       const custType = (data.customerType === 'unknown') ? 'unknown' : 'known';
       const contactTypeLabel = custType === 'unknown' ? 'Unknown Contact' : 'Known Contact';
 
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
+      const mob10 = clean10Digits(data.mobile);
+      if (!/^[6-9]\d{9}$/.test(mob10)) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit Indian mobile number (starting with 6-9).' });
+      }
+
       const id = await withIdLock('DB', async () => {
+        const [dupNew, dupOld, dupCust] = await Promise.all([
+          query(`SELECT id FROM new_database WHERE mobile10 = ? LIMIT 1`, [mob10]),
+          query(`SELECT id FROM old_database WHERE mobile10 = ? LIMIT 1`, [mob10]),
+          query(`SELECT id FROM customers WHERE mobile10 = ? LIMIT 1`, [mob10])
+        ]);
+        if (dupNew.length > 0 || dupOld.length > 0 || dupCust.length > 0) {
+          const err = new Error('Mobile number already exists in the database.');
+          err.statusCode = 409;
+          throw err;
+        }
         const nextId = await getNextDatabaseId();
         await query(
           `INSERT INTO old_database (
@@ -215,22 +249,22 @@ const databaseController = {
             req.user?.name || null,
             dateStr,
             timeStr,
-            data.assignedTo || null,
-            data.assignedName || null,
-            data.callingStatus || 'Pending',
-            data.lastCallDate || null,
-            data.nextCallDate || null,
+            isGlobalRole ? (data.assignedTo || null) : null,
+            isGlobalRole ? (data.assignedName || null) : null,
+            isGlobalRole ? (data.callingStatus || 'Pending') : 'Pending',
+            isGlobalRole ? (data.lastCallDate || null) : null,
+            isGlobalRole ? (data.nextCallDate || null) : null,
             data.remarks || null,
-            data.reminderRemark || null,
-            data.reminderDate || null,
-            data.reminderTime || null
+            isGlobalRole ? (data.reminderRemark || null) : null,
+            isGlobalRole ? (data.reminderDate || null) : null,
+            isGlobalRole ? (data.reminderTime || null) : null
           ]
         );
         return nextId;
       });
 
       const rows = await query(`SELECT *, id AS databaseId FROM old_database WHERE id = ?`, [id]);
-      emitEvent('database:old_created', rows[0]);
+      emitScoped({ roles: ['admin', 'ops', 'operations', 'manager'], userIds: [req.user?.id].filter(Boolean) }, 'database:old_created', rows[0]);
       return res.status(201).json({ success: true, message: 'Saved to Old Database', data: rows[0] });
     } catch (error) {
       console.error('[Create Old Database Error]', error);

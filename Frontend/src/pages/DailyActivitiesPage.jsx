@@ -79,10 +79,12 @@ export const DailyActivitiesPage = () => {
     });
   }, [activities, currentUser]);
 
-  // Total contacts added strictly by the current user
-  const myTotalContactsCount = useMemo(() => {
+  // Total contacts count: own contacts for Sales Manager, all scoped contacts for Admin/Manager
+  const isPrivilegedRole = !isSalesManager;
+  const tabActivitiesCount = useMemo(() => {
+    if (isPrivilegedRole) return unifiedActivities.length;
     return activities.filter(a => a.submittedBy === currentUser?.id || a.submittedByName === currentUser?.name).length;
-  }, [activities, currentUser]);
+  }, [activities, unifiedActivities, isPrivilegedRole, currentUser]);
 
   // Filtered Activities based on UI filters
   const filteredActivities = useMemo(() => {
@@ -108,13 +110,14 @@ export const DailyActivitiesPage = () => {
       }
 
       // Date filter mode
+      const subDateIso = String(act.submissionDate || act.createdAt || '').slice(0, 10);
       if (dateFilterMode === 'today') {
-        if (act.submissionDate !== todayStr) return false;
+        if (subDateIso !== todayStr) return false;
       } else if (dateFilterMode === 'month') {
-        if (!act.submissionDate?.startsWith(currentMonth)) return false;
+        if (!subDateIso.startsWith(currentMonth)) return false;
       } else if (dateFilterMode === 'range') {
-        if (startDate && act.submissionDate < startDate) return false;
-        if (endDate && act.submissionDate > endDate) return false;
+        if (startDate && (!subDateIso || subDateIso < startDate)) return false;
+        if (endDate && (!subDateIso || subDateIso > endDate)) return false;
       }
 
       return true;
@@ -154,6 +157,7 @@ export const DailyActivitiesPage = () => {
 
   const handleResetFilters = () => {
     setDateFilterMode('all');
+    setSelectedEmp('All');
     setSelectedSource('All');
     setSelectedType('All');
     setStartDate('');
@@ -186,7 +190,7 @@ export const DailyActivitiesPage = () => {
           }`}
         >
           <BarChart2 className="w-4 h-4 text-blue-600" />
-          <span>Activity Reports &amp; Logs ({myTotalContactsCount})</span>
+          <span>Activity Reports &amp; Logs ({tabActivitiesCount})</span>
         </button>
 
         <div className="ml-auto my-1.5 flex items-center gap-2">

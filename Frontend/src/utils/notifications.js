@@ -287,10 +287,13 @@ export const getNotificationNavLink = (item, currentUser) => {
   const roleLower = String(currentUser?.role || '').toLowerCase().trim();
   const isStrictAdmin = roleLower === 'admin' || roleLower.includes('admin');
   const isOps = roleLower === 'ops' || roleLower === 'operations';
+  if (rawLink === '/performance') {
+    return '/dashboard';
+  }
   if (isStrictAdmin && rawLink === '/attendance') {
     return '/approve-leaves';
   }
-  if (isOps && rawLink === '/assigned-leads') {
+  if ((isOps || isStrictAdmin) && rawLink === '/assigned-leads') {
     return '/ok-field-visits';
   }
   if (isStrictAdmin && rawLink === '/bank-logins') {

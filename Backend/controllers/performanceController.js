@@ -1,7 +1,7 @@
 const performanceModel = require('../models/performanceModel');
 const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent } = require('../socket/socketHandler');
+const { emitScoped } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const performanceController = {
@@ -20,7 +20,7 @@ const performanceController = {
         cases = cases.filter(p => p.status === status);
       }
       if (search) {
-        cases = cases.filter(p => matchesTextQuery(p, search, ['id', 'customerName', 'mobile', 'submittedByName', 'employeeName', 'caseType', 'status']));
+        cases = cases.filter(p => matchesTextQuery(p, search, ['id', 'customerName', 'customerMobile', 'employeeName', 'caseType', 'status']));
       }
       return res.json(paginateRows(cases, parsePagination(req)));
     } catch (error) {
@@ -33,20 +33,25 @@ const performanceController = {
       if (!req.user?.id) {
         return res.status(401).json({ success: false, message: 'Authentication required' });
       }
+      const rawAmt = Number(req.body?.caseAmount);
+      if (!Number.isFinite(rawAmt) || rawAmt <= 0) {
+        return res.status(400).json({ success: false, message: 'Case amount must be a positive number.' });
+      }
       const item = await performanceModel.create({
         ...req.body,
+        caseAmount: Math.round(rawAmt * 100) / 100,
         employeeId: req.user.id,
         employeeName: req.user.name,
         employeeRole: req.user.role
       });
-      emitEvent('performance:created', item);
+      emitScoped({ roles: ['admin', 'manager', 'ops', 'operations'], userIds: [item.employeeId] }, 'performance:created', item);
       await notificationModel.createForRoles(['admin'], {
         notifKey: `notif-case-${item.id}`,
         type: 'approval',
         category: 'Case Approval',
         title: `Case Approval: ${item.customerName || 'Client'}`,
         message: `₹${Number(item.caseAmount || 0).toLocaleString('en-IN')} submitted by ${item.submittedByName || item.employeeName || 'RM'}`,
-        link: '/performance',
+        link: '/dashboard',
         priority: 'medium',
         entityType: 'performance',
         entityId: item.id,
@@ -81,7 +86,7 @@ const performanceController = {
         approvalDate,
         remarks
       });
-      emitEvent('performance:status_updated', item);
+      emitScoped({ roles: ['admin', 'manager', 'ops', 'operations'], userIds: [item.employeeId] }, 'performance:status_updated', item);
       await notificationModel.deleteByKey(`notif-case-${item.id}`);
       const isAppr = status === 'Approved';
       await notificationModel.upsertForUser(item.employeeId, {
@@ -92,7 +97,7 @@ const performanceController = {
         message: isAppr
           ? `Your proposal for ₹${Number(item.caseAmount || 0).toLocaleString('en-IN')} was approved!`
           : `Your case proposal was declined.${remarks ? ` Feedback: ${remarks}` : ''}`,
-        link: '/performance',
+        link: '/dashboard',
         priority: isAppr ? 'low' : 'high',
         entityType: 'performance',
         entityId: item.id,
@@ -106,8 +111,11 @@ const performanceController = {
 
   async delete(req, res) {
     try {
-      await performanceModel.delete(req.params.id);
-      emitEvent('performance:deleted', { id: req.params.id });
+      const deleted = await performanceModel.delete(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ success: false, message: 'Performance case not found' });
+      }
+      emitScoped({ roles: ['admin', 'manager', 'ops', 'operations'] }, 'performance:deleted', { id: req.params.id });
       await notificationModel.deleteByEntity('performance', req.params.id);
       return res.json({ success: true, message: 'Proposal record removed' });
     } catch (error) {

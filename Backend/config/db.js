@@ -16,7 +16,10 @@ const dbConfig = {
   enableKeepAlive: true,
   keepAliveInitialDelay: 10000,
   dateStrings: true,
-  decimalNumbers: true
+  decimalNumbers: true,
+  ...(process.env.DB_SSL === 'true'
+    ? { ssl: { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' } }
+    : {})
 };
 
 const pool = mysql.createPool(dbConfig);
@@ -27,27 +30,31 @@ const query = async (sql, params = []) => {
 };
 
 const testConnection = async () => {
+  let connection;
+  let destroyed = false;
   try {
-    const connection = await pool.getConnection();
+    connection = await pool.getConnection();
     try {
       const [packetRows] = await connection.query(`SELECT @@max_allowed_packet AS maxPacket`);
       const maxPacket = Number(packetRows?.[0]?.maxPacket || 0);
       if (maxPacket > 0 && maxPacket < 33554432) {
-        await connection.query(`SET GLOBAL max_allowed_packet = 67108864`).catch(() => {});
-        // Destroy old socket so subsequent pool connections inherit the updated global packet size
+        await connection.query(`SET GLOBAL max_allowed_packet = 67108864`);
+        // Destroy old socket only when SET GLOBAL succeeded so subsequent pool connections inherit it
         connection.destroy();
-        console.log(`[Database] MySQL connected successfully to database "${dbConfig.database}" on ${dbConfig.host}:${dbConfig.port}`);
-        return true;
+        destroyed = true;
       }
-    } catch (pktErr) {
+    } catch {
       // Ignore privilege errors on managed hosts
     }
     console.log(`[Database] MySQL connected successfully to database "${dbConfig.database}" on ${dbConfig.host}:${dbConfig.port}`);
-    connection.release();
     return true;
   } catch (error) {
     console.error(`[Database] MySQL Connection Failed: ${error.message}`);
     return false;
+  } finally {
+    if (connection && !destroyed) {
+      connection.release();
+    }
   }
 };
 

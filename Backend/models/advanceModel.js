@@ -1,5 +1,10 @@
 const { query } = require('../config/db');
-const { getNextSequentialId } = require('../utils/idGenerator');
+const { getNextSequentialId, withIdLock } = require('../utils/idGenerator');
+
+const getISTToday = () => {
+  const w = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  return `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+};
 
 const advanceModel = {
   async getAll() {
@@ -12,21 +17,24 @@ const advanceModel = {
   },
 
   async create(item) {
-    const id = await getNextSequentialId('advance_amounts', 'ADV');
-    await query(
-      `INSERT INTO advance_amounts (id, employeeId, employeeName, employeeRole, requestedAmount, reason, neededByDate, status, requestDate)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending Approval', ?)`,
-      [
-        id,
-        item.employeeId,
-        item.employeeName,
-        item.employeeRole || null,
-        item.requestedAmount,
-        item.reason || null,
-        item.neededByDate || null,
-        item.requestDate || new Date().toISOString().split('T')[0]
-      ]
-    );
+    const id = await withIdLock('ADV', async () => {
+      const nextId = await getNextSequentialId('advance_amounts', 'ADV');
+      await query(
+        `INSERT INTO advance_amounts (id, employeeId, employeeName, employeeRole, requestedAmount, reason, neededByDate, status, requestDate)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending Approval', ?)`,
+        [
+          nextId,
+          item.employeeId,
+          item.employeeName,
+          item.employeeRole || null,
+          item.requestedAmount,
+          item.reason || null,
+          item.neededByDate || null,
+          item.requestDate || getISTToday()
+        ]
+      );
+      return nextId;
+    });
     return this.getById(id);
   },
 
@@ -48,11 +56,24 @@ const advanceModel = {
       throw err;
     }
     const reqAmt = Number(existing.requestedAmount || 0);
-    let finalType = approvalType || 'Full';
+    let finalType = approvalType;
     let finalApprovedAmt = reqAmt;
     let finalPayStatus = 'Pending Payout';
 
     if (status === 'Approved') {
+      if (finalType === undefined || finalType === null || finalType === '') {
+        if (approvedAmount !== undefined && approvedAmount !== null && approvedAmount !== '' && Number(approvedAmount) !== reqAmt) {
+          const err = new Error('approvalType is required when approvedAmount differs from requestedAmount.');
+          err.statusCode = 400;
+          throw err;
+        }
+        finalType = 'Full';
+      }
+      if (!['Full', 'Partial'].includes(finalType)) {
+        const err = new Error("approvalType must be 'Full' or 'Partial'.");
+        err.statusCode = 400;
+        throw err;
+      }
       if (finalType === 'Partial') {
         const parsed = Number(approvedAmount);
         if (!Number.isFinite(parsed) || parsed <= 0) {
@@ -72,6 +93,11 @@ const advanceModel = {
         }
         finalApprovedAmt = Math.round(parsed * 100) / 100;
       } else {
+        if (approvedAmount !== undefined && approvedAmount !== null && approvedAmount !== '' && Number(approvedAmount) !== reqAmt) {
+          const err = new Error(`Full approval cannot have a different approvedAmount (expected ₹${reqAmt}). Use Partial approval instead.`);
+          err.statusCode = 400;
+          throw err;
+        }
         finalType = 'Full';
         finalApprovedAmt = reqAmt;
       }

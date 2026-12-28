@@ -52,8 +52,9 @@ export const DocumentPreviewModal = ({ previewDoc, loading = false, onClose, onD
   const fileName = previewDoc?.name || 'Document Preview';
   const ext = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() || '' : '';
 
-  const isImage = mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'ico', 'avif', 'jfif'].includes(ext);
-  const isPdf = mime.includes('pdf') || ext === 'pdf';
+  const isDangerousMime = mime.includes('html') || mime.includes('svg') || mime.includes('xml') || mime.includes('javascript');
+  const isImage = !isDangerousMime && (mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'avif', 'jfif'].includes(ext));
+  const isPdf = !isDangerousMime && (mime === 'application/pdf' || (ext === 'pdf' && (!mime || mime === 'application/octet-stream')));
   const isDocx = ext === 'docx' || mime.includes('wordprocessingml.document');
   const isSpreadsheet =
     ['xlsx', 'xls', 'xlsm', 'ods', 'csv'].includes(ext) ||
@@ -91,10 +92,15 @@ export const DocumentPreviewModal = ({ previewDoc, loading = false, onClose, onD
         } else if (isSpreadsheet) {
           const arrayBuffer = await res.arrayBuffer();
           const wb = XLSX.read(arrayBuffer, { type: 'array' });
-          const parsedSheets = (wb.SheetNames || []).map((name) => ({
-            name,
-            rows: XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' })
-          }));
+          const MAX_PREVIEW_ROWS = 500;
+          const parsedSheets = (wb.SheetNames || []).map((name) => {
+            const allRows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
+            return {
+              name,
+              totalRowCount: allRows.length,
+              rows: allRows.slice(0, MAX_PREVIEW_ROWS)
+            };
+          });
           if (!cancelled) setSheets(parsedSheets);
         } else if (isText) {
           const txt = await res.text();
@@ -232,6 +238,13 @@ export const DocumentPreviewModal = ({ previewDoc, loading = false, onClose, onD
                           ))}
                         </tr>
                       ))}
+                      {currentSheet.totalRowCount > currentSheet.rows.length && (
+                        <tr>
+                          <td colSpan={99} className="px-3 py-2 text-center text-[11px] font-semibold text-amber-800 bg-amber-50 border-t border-amber-200">
+                            Showing first {currentSheet.rows.length} of {currentSheet.totalRowCount} rows. Download file to view all rows.
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                   </table>
                 )}

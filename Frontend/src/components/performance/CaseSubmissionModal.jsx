@@ -36,8 +36,11 @@ export const CaseSubmissionModal = ({ isOpen, onClose }) => {
     }
   };
 
-  const handleSubmit = (e) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!customerName.trim() || !mobile || !caseAmount) {
       showToast('Please fill all required fields', 'error');
       return;
@@ -57,15 +60,21 @@ export const CaseSubmissionModal = ({ isOpen, onClose }) => {
       return;
     }
 
-    submitPerformanceCase({
-      customerName,
-      mobile: formatMobileNumber(mobile),
-      caseAmount,
-      caseDate,
-      details
-    });
-
-    onClose();
+    setIsSubmitting(true);
+    try {
+      const res = await submitPerformanceCase({
+        customerName,
+        mobile: formatMobileNumber(mobile),
+        caseAmount,
+        caseDate,
+        details
+      });
+      if (res) {
+        onClose();
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return createPortal(

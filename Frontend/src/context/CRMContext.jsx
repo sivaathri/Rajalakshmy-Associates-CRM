@@ -215,7 +215,7 @@ export const CRMProvider = ({ children }) => {
 
   const recordLifecycleEvent = (eventData = {}) => {
     const now = new Date();
-    const dateStr = eventData.date || now.toISOString().split('T')[0];
+    const dateStr = eventData.date || getISTDateISO(now.getTime());
     const timeStr = eventData.time || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     const entry = {
       id: `AUD-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1134,13 +1134,18 @@ export const CRMProvider = ({ children }) => {
       });
       socket.on('user:updated', (item) => {
         if (!item || !item.id) return;
-        setEmployees(prev => (prev || []).map(e => (e && e.id === item.id) ? item : e));
-        if (currentUser?.id && item.id === currentUser.id && item.status === 'Inactive') {
-          const reason = 'Account is Inactive. Please contact Admin.';
-          try {
-            sessionStorage.setItem('rajalakshmy_logout_reason', reason);
-          } catch {}
-          window.dispatchEvent(new CustomEvent('auth:session-expired', { detail: reason }));
+        const normalizedUser = normalizeRecordContacts(item);
+        setEmployees(prev => (prev || []).map(e => (e && e.id === item.id) ? { ...e, ...normalizedUser } : e));
+        if (currentUser?.id && String(item.id).toLowerCase() === String(currentUser.id).toLowerCase()) {
+          if (item.status === 'Inactive') {
+            const reason = 'Account is Inactive. Please contact Admin.';
+            try {
+              sessionStorage.setItem('rajalakshmy_logout_reason', reason);
+            } catch {}
+            window.dispatchEvent(new CustomEvent('auth:session-expired', { detail: reason }));
+          } else {
+            updateCurrentUser(normalizedUser, { skipApiSync: true });
+          }
         }
       });
       socket.on('user:deleted', (data) => {
@@ -1398,7 +1403,7 @@ export const CRMProvider = ({ children }) => {
       lastCallDate: '',
       reminderDate: '',
       reminderRemark: '',
-      createdAt: new Date().toISOString().split('T')[0],
+      createdAt: getISTDateISO(),
       documents: (customerData.documents || []).map(({ fileData, ...meta }) => meta),
       services: customerData.services || []
     });
@@ -1447,7 +1452,7 @@ export const CRMProvider = ({ children }) => {
     // Also record into activities log if not already initiated from an activity
     if (!customerData._fromActivity) {
       const now = new Date();
-      const dateStr = now.toISOString().split('T')[0];
+      const dateStr = getISTDateISO(now.getTime());
       const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
       const isKnown = (customerData.customerType || 'known') === 'known';
       const classification = `New Database - ${isKnown ? 'Known' : 'Unknown'}`;
@@ -1544,7 +1549,7 @@ export const CRMProvider = ({ children }) => {
         : (docMeta.size || '—'),
       mimeType: uploadFile?.type || docMeta.mimeType || '',
       hasFile: Boolean(uploadFile || fileData),
-      uploadDate: docMeta.uploadDate || new Date().toISOString().split('T')[0],
+      uploadDate: docMeta.uploadDate || getISTDateISO(),
       url: docMeta.url || ''
     };
 
@@ -1614,7 +1619,7 @@ export const CRMProvider = ({ children }) => {
     const newServiceItem = {
       id: tempId,
       serviceName: service.serviceName,
-      requestDate: service.requestDate || new Date().toISOString().split('T')[0],
+      requestDate: service.requestDate || getISTDateISO(),
       details: service.details || '',
       status: service.status || 'In Review',
       remarks: service.remarks || ''
@@ -1746,6 +1751,7 @@ export const CRMProvider = ({ children }) => {
       location: (employeeData.location || '').trim(),
       password: employeeData.password || '',
       status: employeeData.status || 'Active',
+      resignationDate: employeeData.status === 'Inactive' ? (employeeData.resignationDate || null) : null,
       createdAt: new Date().toISOString()
     };
 
@@ -1787,7 +1793,13 @@ export const CRMProvider = ({ children }) => {
         throw new Error(res.message || 'Failed to update user profile');
       }
       if (res && res.data) {
-        setEmployees(prev => prev.map(e => e.id === id ? { ...e, ...normalizeRecordContacts(res.data) } : e));
+        const synced = normalizeRecordContacts(res.data);
+        setEmployees(prev => prev.map(e => e.id === id ? { ...e, ...synced } : e));
+        if (isOwnProfile) {
+          updateCurrentUser(synced, { skipApiSync: true });
+        }
+      } else if (isOwnProfile) {
+        updateCurrentUser(normalizedFields, { skipApiSync: true });
       }
       showToast(`User ${id} profile updated`, 'success');
       return true;
@@ -1867,7 +1879,7 @@ export const CRMProvider = ({ children }) => {
     silent = false
   }) => {
     const customer = customers.find(c => c.id === customerId || c.databaseId === customerId || c.customerId === customerId);
-    if (!customer) return;
+    if (!customer) return false;
 
     const now = new Date();
     const callDate = getISTDateISO(now.getTime());
@@ -2024,7 +2036,7 @@ export const CRMProvider = ({ children }) => {
       if (!silent) {
         showToast(err?.message || 'Failed to persist telecalling action to database', 'error');
       }
-      return;
+      return false;
     }
 
     // Save to assign_leads table ONLY when user explicitly selects "Assign Case to User" (or doc collection)
@@ -2102,7 +2114,7 @@ export const CRMProvider = ({ children }) => {
             setLeads(prevLeads => prevLeads.map(l => l.id === existingLead.id ? prevLeadSnapshot : l));
             console.warn('[CRM Context] Failed to update assigned lead in MySQL:', err.message);
             if (!silent) showToast(err?.message || 'Failed to save lead assignment to database', 'error');
-            return;
+            return false;
           }
         } else {
           const isUnknown = customer.customerType === 'unknown' || customer.name === 'Unknown / Lead';
@@ -2140,7 +2152,7 @@ export const CRMProvider = ({ children }) => {
             setLeads(prevLeads => prevLeads.filter(l => l.id !== tempLeadId));
             console.warn('[CRM Context] Failed to persist assigned lead to MySQL:', err.message);
             if (!silent) showToast(err?.message || 'Failed to save lead assignment to database', 'error');
-            return;
+            return false;
           }
         }
 
@@ -2208,6 +2220,7 @@ export const CRMProvider = ({ children }) => {
     } else {
       if (!silent) showToast(`Response saved! Number now follows you (${currentUser?.name || 'RM'})`, 'success');
     }
+    return true;
   };
 
   // ----------------------------------------------------
@@ -2475,7 +2488,7 @@ export const CRMProvider = ({ children }) => {
 
   const submitPerformanceCase = async (data) => {
     const tempId = `CASE-${Date.now().toString().slice(-4)}`;
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getISTDateISO();
     const empId = data.submittedBy || data.employeeId || currentUser?.id || '';
     const empName = data.submittedByName || data.employeeName || currentUser?.name || 'Staff';
     const newCase = normalizePerformanceCase({
@@ -2525,7 +2538,7 @@ export const CRMProvider = ({ children }) => {
   };
 
   const approvePerformanceCase = async (caseId) => {
-    const now = new Date().toISOString().split('T')[0];
+    const now = getISTDateISO();
     const approverName = currentUser?.name ? `${currentUser.name} (${currentUser.role})` : 'Admin';
 
     setPerformanceCases(prev => (prev || []).map(c => {
@@ -2559,7 +2572,7 @@ export const CRMProvider = ({ children }) => {
   };
 
   const rejectPerformanceCase = async (caseId, remarks) => {
-    const now = new Date().toISOString().split('T')[0];
+    const now = getISTDateISO();
     const approverName = currentUser?.name ? `${currentUser.name} (${currentUser.role})` : 'Admin';
     const finalRemarks = remarks || 'Does not meet credit norms';
 
@@ -2599,7 +2612,7 @@ export const CRMProvider = ({ children }) => {
   // ----------------------------------------------------
   const submitResignation = async (data) => {
     if (!currentUser) return null;
-    const todayStr = data.resignationDate || new Date().toISOString().split('T')[0];
+    const todayStr = data.resignationDate || getISTDateISO();
     const tempId = `RES-TMP-${Date.now().toString().slice(-4)}`;
     const lastWorking = data.expectedLastWorkingDate || data.lastWorkingDate || '';
     const newRes = {
@@ -2678,7 +2691,7 @@ export const CRMProvider = ({ children }) => {
 
   const submitAdvance = async (data) => {
     if (!currentUser) return null;
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getISTDateISO();
     const tempId = `ADV-TMP-${Date.now().toString().slice(-4)}`;
     const newAdv = {
       id: tempId,
@@ -2722,6 +2735,7 @@ export const CRMProvider = ({ children }) => {
   const updateAdvanceStatus = async (id, status, remarks = '', { approvalType = 'Full', approvedAmount = null } = {}) => {
     const actor = `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`;
     const nowIso = new Date().toISOString();
+    const prevAdvances = advanceAmounts;
     const targetAdv = (advanceAmounts || []).find(a => a.id === id);
     const reqAmt = Number(targetAdv?.requestedAmount || 0);
     const finalApprovedAmt = status === 'Approved'
@@ -2738,7 +2752,7 @@ export const CRMProvider = ({ children }) => {
       actionedAt: nowIso,
       actionRemarks: remarks || a.actionRemarks || '',
       reviewedBy: actor,
-      reviewDate: nowIso.split('T')[0]
+      reviewDate: getISTDateISO()
     } : a));
 
     try {
@@ -2755,6 +2769,7 @@ export const CRMProvider = ({ children }) => {
       showToast(`Advance request ${status}`, 'info');
       return res?.data || true;
     } catch (err) {
+      setAdvanceAmounts(prevAdvances);
       showToast(err?.message || 'Failed to update advance status in database.', 'error');
       return null;
     }
@@ -3175,7 +3190,7 @@ export const CRMProvider = ({ children }) => {
     const targetReg = regularizations.find(r => r.id === regId);
     if (!targetReg) return;
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getISTDateISO();
     const targetDate = targetReg.formattedDate || formatDateDDMMYYYY(targetReg.missedDate);
     const actor = `${currentUser?.name || 'Admin'} (${currentUser?.role || 'Admin'})`;
     const finalRemarks = adminRemarks || 'Attendance regularized and approved';
@@ -3360,7 +3375,7 @@ export const CRMProvider = ({ children }) => {
       assignedToName: leadData.assignedToName || currentUser?.name || 'Admin',
       assignedBy: currentUser?.id || 'admin',
       assignedByName: currentUser?.name || 'Admin',
-      assignedAt: new Date().toISOString().split('T')[0],
+      assignedAt: getISTDateISO(),
       remarks: leadData.remarks || 'New lead registered'
     });
 
@@ -3398,7 +3413,7 @@ export const CRMProvider = ({ children }) => {
   // Assign Lead (Req 7: RM can assign to himself or assign person of the Sales Manager role)
   const assignLead = (leadId, assigneeId, assigneeName, assigneeRole) => {
     const existingLead = leads.find(l => l.id === leadId);
-    const assignedAt = new Date().toISOString().split('T')[0];
+    const assignedAt = getISTDateISO();
     const nextRemarks = existingLead
       ? `${existingLead.remarks ? existingLead.remarks + ' | ' : ''}Assigned to ${assigneeName} (${assigneeRole}) by ${currentUser?.name || 'RM'}`
       : '';
@@ -3775,7 +3790,7 @@ export const CRMProvider = ({ children }) => {
       bankName: loginData.bankName,
       loanType: loginData.loanType || lead.requiredService,
       loanAmount: loginData.loanAmount || lead.estimatedAmount,
-      loginDate: loginData.loginDate || new Date().toISOString().split('T')[0],
+      loginDate: loginData.loginDate || getISTDateISO(),
       assignedRMId: targetAssigneeId,
       assignedRMName: targetAssigneeName,
       assignedToRole: targetAssigneeRole,
@@ -3832,7 +3847,7 @@ export const CRMProvider = ({ children }) => {
     const existingLead = leads.find(l => l.id === leadId);
     if (!existingLead) return;
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getISTDateISO();
     const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     const ownerId = existingLead.customerId || existingLead.databaseId || existingLead.sourceCustomerId;
     let savedDoc = null;

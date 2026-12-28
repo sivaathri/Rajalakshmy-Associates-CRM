@@ -1,6 +1,6 @@
 const dailyActivityModel = require('../models/dailyActivityModel');
 const { query } = require('../config/db');
-const { emitEvent } = require('../socket/socketHandler');
+const { emitScoped } = require('../socket/socketHandler');
 const { parsePagination, paginateRows } = require('../utils/pagination');
 
 const dailyActivityController = {
@@ -62,7 +62,7 @@ const dailyActivityController = {
         submittedByName: req.user?.name || req.body.submittedByName || 'Staff'
       };
       const activity = await dailyActivityModel.create(payload);
-      emitEvent('activity:created', activity);
+      emitScoped({ roles: ['admin', 'manager'], userIds: [payload.submittedBy] }, 'activity:created', activity);
       return res.status(201).json({ success: true, message: 'Daily activity submitted successfully', data: activity });
     } catch (error) {
       return res.status(error.statusCode || error.status || 500).json({ success: false, message: error.message });
@@ -79,7 +79,7 @@ const dailyActivityController = {
         submittedBy: req.user?.id || 'admin',
         submittedByName: req.user?.name || 'Admin'
       });
-      emitEvent('activities:bulk_created', { bulkCount: inserted.length });
+      emitScoped({ roles: ['admin', 'manager'], userIds: [req.user?.id] }, 'activities:bulk_created', { bulkCount: inserted.length });
       return res.status(201).json({
         success: true,
         message: `Saved ${inserted.length} records to New Database`,

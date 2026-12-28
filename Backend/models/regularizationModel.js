@@ -1,6 +1,6 @@
 const { query, pool } = require('../config/db');
 const attendanceModel = require('./attendanceModel');
-const { getNextSequentialId } = require('../utils/idGenerator');
+const { getNextSequentialId, withIdLock } = require('../utils/idGenerator');
 
 const regularizationModel = {
   async getAll() {
@@ -13,22 +13,25 @@ const regularizationModel = {
   },
 
   async create(item) {
-    const id = await getNextSequentialId('attendance_regularizations', 'REG');
-    await query(
-      `INSERT INTO attendance_regularizations (id, employeeId, employeeName, employeeRole, missedDate, formattedDate, reason, remarks, status, requestedAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending Approval', ?)`,
-      [
-        id,
-        item.employeeId,
-        item.employeeName,
-        item.employeeRole || null,
-        item.missedDate,
-        item.formattedDate || item.missedDate,
-        item.reason,
-        item.remarks || null,
-        item.requestedAt || new Date().toISOString()
-      ]
-    );
+    const id = await withIdLock('REG', async () => {
+      const nextId = await getNextSequentialId('attendance_regularizations', 'REG');
+      await query(
+        `INSERT INTO attendance_regularizations (id, employeeId, employeeName, employeeRole, missedDate, formattedDate, reason, remarks, status, requestedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending Approval', ?)`,
+        [
+          nextId,
+          item.employeeId,
+          item.employeeName,
+          item.employeeRole || null,
+          item.missedDate,
+          item.formattedDate || item.missedDate,
+          item.reason,
+          item.remarks || null,
+          item.requestedAt || new Date().toISOString()
+        ]
+      );
+      return nextId;
+    });
     return this.getById(id);
   },
 

@@ -243,9 +243,31 @@ const emitToUser = (userId, eventName, data) => {
   }
 };
 
-const emitToRole = (role, eventName, data) => {
-  if (io && role) {
-    io.to(`role_${String(role).toLowerCase()}`).emit(eventName, data);
+const emitToRole = (roles, eventName, data) => {
+  if (!io) return;
+  const list = Array.isArray(roles) ? roles : [roles];
+  const rooms = list
+    .map(r => String(r || '').trim().toLowerCase())
+    .filter(Boolean)
+    .map(r => `role_${r}`);
+  if (rooms.length > 0) {
+    io.to(rooms).emit(eventName, data);
+  }
+};
+
+const emitScoped = ({ roles = [], userIds = [] }, eventName, data) => {
+  if (!io) return;
+  const rooms = new Set();
+  (Array.isArray(roles) ? roles : [roles]).forEach(r => {
+    const norm = String(r || '').trim().toLowerCase();
+    if (norm) rooms.add(`role_${norm}`);
+  });
+  (Array.isArray(userIds) ? userIds : [userIds]).forEach(id => {
+    const clean = String(id || '').trim();
+    if (clean) rooms.add(`user_${clean}`);
+  });
+  if (rooms.size > 0) {
+    io.to([...rooms]).emit(eventName, data);
   }
 };
 
@@ -254,5 +276,6 @@ module.exports = {
   getIO,
   emitEvent,
   emitToUser,
-  emitToRole
+  emitToRole,
+  emitScoped
 };

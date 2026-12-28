@@ -1,17 +1,25 @@
 const bcrypt = require('bcryptjs');
 const { query } = require('../config/db');
-const { getNextSequentialId } = require('../utils/idGenerator');
+const { getNextSequentialId, withIdLock } = require('../utils/idGenerator');
 
 let userDocsTableReady = false;
-let usersResignationColReady = false;
+let usersResignationColPromise = null;
 
 const ensureUsersResignationColumn = async () => {
-  if (usersResignationColReady) return;
-  const cols = await query(`SHOW COLUMNS FROM users LIKE 'resignationDate'`);
-  if (!cols || cols.length === 0) {
-    await query(`ALTER TABLE users ADD COLUMN resignationDate VARCHAR(50) NULL AFTER status`);
+  if (!usersResignationColPromise) {
+    usersResignationColPromise = (async () => {
+      const cols = await query(`SHOW COLUMNS FROM users LIKE 'resignationDate'`);
+      if (!cols || cols.length === 0) {
+        await query(`ALTER TABLE users ADD COLUMN resignationDate VARCHAR(50) NULL AFTER status`).catch((err) => {
+          if (err?.code !== 'ER_DUP_FIELDNAME') throw err;
+        });
+      }
+    })().catch((err) => {
+      usersResignationColPromise = null;
+      throw err;
+    });
   }
-  usersResignationColReady = true;
+  return usersResignationColPromise;
 };
 
 const ensureUserDocsTable = async () => {
@@ -243,7 +251,6 @@ const userModel = {
 
   async addDocument(userId, meta = {}, file = null) {
     await ensureUserDocsTable();
-    const docId = await getNextSequentialId('user_documents', 'UDOC');
     const now = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
     const uploadDate = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(now.getUTCDate()).padStart(2, '0')}`;
     const bytes = file?.size || (file?.buffer ? file.buffer.length : 0);
@@ -251,22 +258,26 @@ const userModel = {
       ? `${(bytes / (1024 * 1024)).toFixed(2)} MB`
       : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
-    await query(
-      `INSERT INTO user_documents (id, userId, docName, fileName, size, mimeType, uploadDate, uploadedBy, uploadedByName, fileData)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        docId,
-        userId,
-        String(meta.docName || file?.originalname || 'Document').trim(),
-        String(file?.originalname || meta.fileName || 'document').trim(),
-        sizeLabel,
-        file?.mimetype || 'application/octet-stream',
-        uploadDate,
-        meta.uploadedBy || null,
-        meta.uploadedByName || null,
-        file?.buffer || null
-      ]
-    );
+    const docId = await withIdLock('user_documents', async () => {
+      const nextId = await getNextSequentialId('user_documents', 'UDOC');
+      await query(
+        `INSERT INTO user_documents (id, userId, docName, fileName, size, mimeType, uploadDate, uploadedBy, uploadedByName, fileData)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          nextId,
+          userId,
+          String(meta.docName || file?.originalname || 'Document').trim(),
+          String(file?.originalname || meta.fileName || 'document').trim(),
+          sizeLabel,
+          meta.mimeType || file?.mimetype || 'application/octet-stream',
+          uploadDate,
+          meta.uploadedBy || null,
+          meta.uploadedByName || null,
+          file?.buffer || null
+        ]
+      );
+      return nextId;
+    });
 
     const rows = await query(
       `SELECT id, userId, docName, fileName, size, mimeType, uploadDate, uploadedBy, uploadedByName, createdAt,

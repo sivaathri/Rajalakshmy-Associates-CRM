@@ -7,10 +7,10 @@ const path = require('path');
 
 dotenv.config({ path: path.join(__dirname, '.env') });
 
-const { testConnection } = require('./config/db');
+const { testConnection, pool } = require('./config/db');
 const { getJwtSecret } = require('./config/jwt');
 const { corsOptions } = require('./config/cors');
-const { initSocket } = require('./socket/socketHandler');
+const { initSocket, getIO } = require('./socket/socketHandler');
 const userModel = require('./models/userModel');
 const { ensureSchemaUpgrades } = require('./utils/schemaUpgrade');
 
@@ -54,6 +54,11 @@ app.use((req, res, next) => {
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
     res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
   }
+  next();
+});
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
   next();
 });
 app.use(cors(corsOptions));
@@ -153,7 +158,6 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'OK',
     server: 'Rajalakshmy Associates CRM Backend',
-    database: process.env.DB_NAME || 'rajalakshmy_crm',
     socket: 'Active',
     timestamp: new Date().toISOString()
   });
@@ -178,6 +182,21 @@ app.use('/api/users', userRoutes);
 app.use('/api/database', databaseRoutes);
 app.use('/api/notifications', notificationRoutes);
 
+// Optional static SPA hosting fallback when SERVE_FRONTEND=true
+if (process.env.SERVE_FRONTEND === 'true') {
+  const fs = require('fs');
+  const distDir = path.join(__dirname, '../../Frontend/dist');
+  if (fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
+        return next();
+      }
+      return res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+}
+
 // 404 Handler
 app.use((req, res) => {
   res.status(404).json({ success: false, message: `Route not found: ${req.method} ${req.originalUrl}` });
@@ -201,7 +220,11 @@ app.use((err, req, res, next) => {
 // Start Server
 const startServer = async () => {
   getJwtSecret();
-  await testConnection();
+  const dbOk = await testConnection();
+  if (!dbOk) {
+    console.error('[Server] Exiting because initial MySQL connection failed.');
+    process.exit(1);
+  }
   await ensureSchemaUpgrades();
   await userModel.ensureDefaultAdmin();
   server.listen(PORT, HOST, () => {
@@ -227,12 +250,34 @@ const startServer = async () => {
   });
 };
 
+const gracefulShutdown = (signal) => {
+  console.log(`\n[Server] Received ${signal}, shutting down gracefully...`);
+  try {
+    const io = getIO();
+    io?.close();
+  } catch {
+    // ignore if socket not initialized
+  }
+  server.close(async () => {
+    try {
+      await pool.end();
+    } catch {
+      // ignore pool end errors
+    }
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10000).unref();
+};
+
 if (require.main === module) {
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
   process.on('unhandledRejection', (reason) => {
     console.error('[Server] Unhandled Promise Rejection:', reason);
   });
   process.on('uncaughtException', (err) => {
     console.error('[Server] Uncaught Exception:', err);
+    gracefulShutdown('uncaughtException');
   });
   startServer();
 }

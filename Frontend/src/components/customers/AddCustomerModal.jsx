@@ -161,11 +161,17 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     return !customers.some(c => c.id?.toLowerCase() === customerId.trim().toLowerCase());
   }, [customerId, customers]);
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   if (!isOpen) return null;
 
-  // Add next row with auto-incremented KYC category (KYC 1 -> KYC 2 -> KYC 3 -> KYC 4...)
+  // Add next row with lowest unused KYC category (KYC 1 -> KYC 2 -> KYC 3 -> KYC 4...)
   const handleAddRow = () => {
-    const nextIndex = docRows.length + 1;
+    const usedCats = new Set(docRows.map(r => r.category));
+    let nextIndex = 1;
+    while (usedCats.has(`KYC ${nextIndex}`)) {
+      nextIndex += 1;
+    }
     const nextCategory = `KYC ${nextIndex}`;
     const usedNames = new Set(docRows.map(r => r.docName));
     const defaultCandidate = getDefaultDocNameForIndex(nextIndex);
@@ -247,7 +253,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
   };
 
   const handleAddBankEntry = () => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getISTDateISO();
     setBankEntries(prev => [
       ...prev,
       {
@@ -280,6 +286,7 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     const errors = {};
     const mobileDigits = sanitizeMobileInput(mobile);
     const todayIso = getISTDateISO();
@@ -397,107 +404,112 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
       showToast(msg, 'error');
       return;
     }
+    setIsSubmitting(true);
     try {
-      const remoteDup = await api.customers.checkMobile(mobileDigits);
-      if (remoteDup?.exists) {
-        const msg = `Mobile number already exists in ${remoteDup.location || 'database'} (${remoteDup.name || remoteDup.id})`;
-        setFormErrors({ mobile: msg });
-        showToast(msg, 'error');
+      try {
+        const remoteDup = await api.customers.checkMobile(mobileDigits);
+        if (remoteDup?.exists) {
+          const msg = `Mobile number already exists in ${remoteDup.location || 'database'} (${remoteDup.name || remoteDup.id})`;
+          setFormErrors({ mobile: msg });
+          showToast(msg, 'error');
+          return;
+        }
+      } catch {
+        // Proceed if check-mobile network request is unavailable
+      }
+
+      setFormErrors({});
+
+      // Process documents from rows (including reading real binary file payloads for DB LONGBLOB storage)
+      let processedDocuments = [];
+      try {
+        processedDocuments = await Promise.all(
+          docRows.map(async (r, idx) => {
+            const resolvedDocName = r.docName === 'Others'
+              ? r.customDocName.trim()
+              : r.docName;
+
+            const binaryPayload = r.file ? await readFileAsDataUrl(r.file) : null;
+            const name = binaryPayload?.name || r.fileName || `${resolvedDocName.replace(/[^\w.-]/g, '_')}.pdf`;
+            const size = binaryPayload?.size || r.fileSize || '—';
+
+            return {
+              id: `DOC-${Date.now().toString().slice(-4)}-${idx + 1}`,
+              category: r.category,
+              name,
+              docTitle: resolvedDocName,
+              size,
+              mimeType: binaryPayload?.mimeType || '',
+              fileData: binaryPayload?.fileData || '',
+              hasFile: Boolean(binaryPayload),
+              uploadDate: getISTDateISO()
+            };
+          })
+        );
+      } catch (fileErr) {
+        showToast(fileErr?.message || 'Failed to read attached document file.', 'error');
         return;
       }
-    } catch {
-      // Proceed if check-mobile network request is unavailable
-    }
 
-    setFormErrors({});
+      const digits = mobile.replace(/\D/g, '').slice(-10);
+      const formattedMobile = `+91 ${digits}`;
 
-    // Process documents from rows (including reading real binary file payloads for DB LONGBLOB storage)
-    let processedDocuments = [];
-    try {
-      processedDocuments = await Promise.all(
-        docRows.map(async (r, idx) => {
-          const resolvedDocName = r.docName === 'Others'
-            ? r.customDocName.trim()
-            : r.docName;
+      const finalId = (customerId && customerId.trim()) ? customerId.trim().toUpperCase() : nextCustomerId;
+      if (customers.some(c => c.id?.toLowerCase() === finalId.toLowerCase() || c.customerId?.toLowerCase() === finalId.toLowerCase())) {
+        showToast(`Customer ID "${finalId}" is already taken. Please choose a unique ID.`, 'error');
+        return;
+      }
 
-          const binaryPayload = r.file ? await readFileAsDataUrl(r.file) : null;
-          const name = binaryPayload?.name || r.fileName || `${resolvedDocName.replace(/[^\w.-]/g, '_')}.pdf`;
-          const size = binaryPayload?.size || r.fileSize || '—';
-
-          return {
-            id: `DOC-${Date.now().toString().slice(-4)}-${idx + 1}`,
-            category: r.category,
-            name,
-            docTitle: resolvedDocName,
-            size,
-            mimeType: binaryPayload?.mimeType || '',
-            fileData: binaryPayload?.fileData || '',
-            hasFile: Boolean(binaryPayload),
-            uploadDate: new Date().toISOString().split('T')[0]
-          };
-        })
-      );
-    } catch (fileErr) {
-      showToast(fileErr?.message || 'Failed to read attached document file.', 'error');
-      return;
-    }
-
-    const digits = mobile.replace(/\D/g, '').slice(-10);
-    const formattedMobile = `+91 ${digits}`;
-
-    const finalId = (customerId && customerId.trim()) ? customerId.trim().toUpperCase() : nextCustomerId;
-    if (customers.some(c => c.id?.toLowerCase() === finalId.toLowerCase() || c.customerId?.toLowerCase() === finalId.toLowerCase())) {
-      showToast(`Customer ID "${finalId}" is already taken. Please choose a unique ID.`, 'error');
-      return;
-    }
-
-    const createdCust = await addCustomer({
-      id: finalId,
-      customerId: finalId,
-      isCustomer: true,
-      name: customerType === 'known' ? name : 'Unknown / Lead',
-      mobile: formattedMobile,
-      business,
-      address,
-      state,
-      city,
-      panNumber: cleanedPan,
-      databaseType,
-      customerType,
-      source: 'Direct',
-      referenceFrom: '',
-      documents: processedDocuments,
-      services: []
-    });
-    if (!createdCust) return;
-
-    for (const b of bankEntries) {
-      const resolvedLoanType = b.loanType === 'Other' ? b.customLoanType.trim() : b.loanType;
-      const parsedAmt = Number(String(b.loanAmount || '').replace(/[^\d.]/g, ''));
-      await addBankLogin?.({
-        customerId: createdCust?.customerId || finalId,
-        databaseId: createdCust?.databaseId,
-        sourceCustomerId: createdCust?.id || finalId,
-        customerName: customerType === 'known' ? name : 'Unknown / Lead',
+      const createdCust = await addCustomer({
+        id: finalId,
+        customerId: finalId,
+        isCustomer: true,
+        name: customerType === 'known' ? name : 'Unknown / Lead',
         mobile: formattedMobile,
         business,
-        city,
-        state,
         address,
-        bankName: b.bankName.trim(),
-        bankId: b.bankId.trim(),
-        loanType: resolvedLoanType,
-        loanAmount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : b.loanAmount,
-        interestRate: b.interestRate.trim(),
-        loginDate: b.loginDate || new Date().toISOString().split('T')[0],
-        status: b.status || 'Disbursed',
-        notes: b.remarks.trim(),
-        remarks: b.remarks.trim(),
-        _skipCustomerUpsert: true
+        state,
+        city,
+        panNumber: cleanedPan,
+        databaseType,
+        customerType,
+        source: 'Direct',
+        referenceFrom: '',
+        documents: processedDocuments,
+        services: []
       });
-    }
+      if (!createdCust) return;
 
-    handleClose();
+      for (const b of bankEntries) {
+        const resolvedLoanType = b.loanType === 'Other' ? b.customLoanType.trim() : b.loanType;
+        const parsedAmt = Number(String(b.loanAmount || '').replace(/[^\d.]/g, ''));
+        await addBankLogin?.({
+          customerId: createdCust?.customerId || finalId,
+          databaseId: createdCust?.databaseId,
+          sourceCustomerId: createdCust?.id || finalId,
+          customerName: customerType === 'known' ? name : 'Unknown / Lead',
+          mobile: formattedMobile,
+          business,
+          city,
+          state,
+          address,
+          bankName: b.bankName.trim(),
+          bankId: b.bankId.trim(),
+          loanType: resolvedLoanType,
+          loanAmount: Number.isFinite(parsedAmt) && parsedAmt > 0 ? parsedAmt : b.loanAmount,
+          interestRate: b.interestRate.trim(),
+          loginDate: b.loginDate || getISTDateISO(),
+          status: b.status || 'Disbursed',
+          notes: b.remarks.trim(),
+          remarks: b.remarks.trim(),
+          _skipCustomerUpsert: true
+        });
+      }
+
+      handleClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return createPortal(
@@ -1204,9 +1216,10 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-burgundy-900 hover:bg-burgundy-800 px-6 py-2.5 text-xs font-bold text-white shadow-md transition"
+              disabled={isSubmitting}
+              className="rounded-xl bg-burgundy-900 hover:bg-burgundy-800 px-6 py-2.5 text-xs font-bold text-white shadow-md transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              Save Customer Record
+              {isSubmitting ? 'Saving...' : 'Save Customer Record'}
             </button>
           </div>
         </form>

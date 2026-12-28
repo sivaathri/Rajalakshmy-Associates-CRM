@@ -89,6 +89,7 @@ export const UserManagementPage = () => {
   const [registerDocName, setRegisterDocName] = useState('');
   const [registerDocFile, setRegisterDocFile] = useState(null);
   const [registerDocDrafts, setRegisterDocDrafts] = useState([]);
+  const registerDocFileInputRef = React.useRef(null);
 
   const handleAddRegisterDoc = async () => {
     const trimmedName = registerDocName.trim();
@@ -111,6 +112,7 @@ export const UserManagementPage = () => {
           setUserDocs(prev => [res.data, ...(prev || [])]);
           setRegisterDocName('');
           setRegisterDocFile(null);
+          if (registerDocFileInputRef.current) registerDocFileInputRef.current.value = '';
           showToast('Document saved to database', 'success');
         }
       } catch (err) {
@@ -126,6 +128,7 @@ export const UserManagementPage = () => {
     ]);
     setRegisterDocName('');
     setRegisterDocFile(null);
+    if (registerDocFileInputRef.current) registerDocFileInputRef.current.value = '';
   };
 
   const handleOpenDocsModal = async (emp) => {
@@ -1710,7 +1713,14 @@ export const UserManagementPage = () => {
                               {isAdmin ? (
                                 <button
                                   type="button"
-                                  onClick={() => toggleEmployeeStatus(emp.id)}
+                                  onClick={() => {
+                                    if (emp.status !== 'Inactive') {
+                                      handleOpenEditModal(emp);
+                                      setFormData(prev => ({ ...prev, status: 'Inactive' }));
+                                    } else {
+                                      toggleEmployeeStatus(emp.id);
+                                    }
+                                  }}
                                   className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold transition cursor-pointer ${
                                     emp.status === 'Active'
                                       ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
@@ -2043,7 +2053,6 @@ export const UserManagementPage = () => {
                       )}
                     </div>
                   )}
-                  {formErrors.status && <p className="text-[11px] font-medium text-rose-600 mt-1">{formErrors.status}</p>}
                 </div>
 
                 {/* Login Password */}
@@ -2103,6 +2112,7 @@ export const UserManagementPage = () => {
                       Upload File
                     </label>
                     <input
+                      ref={registerDocFileInputRef}
                       type="file"
                       accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv"
                       onChange={(e) => setRegisterDocFile(e.target.files?.[0] || null)}

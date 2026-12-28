@@ -360,6 +360,7 @@ const extractPdfStructured = async (arrayBuffer, password = '') => {
   });
 
   const pdfDoc = await loadingTask.promise;
+  try {
   const rawLines = [];
   let page1HeaderBlock = {
     bankName: '',
@@ -627,6 +628,9 @@ const extractPdfStructured = async (arrayBuffer, password = '') => {
     columns,
     tableRows: mergedRows
   };
+  } finally {
+    await pdfDoc.destroy?.().catch(() => {});
+  }
 };
 
 /**
@@ -703,18 +707,23 @@ const extractSpreadsheetStructured = async (arrayBuffer) => {
         }
       }
 
-      if (!columns && activeColIndices.length > 0) {
-        columns = activeColIndices.map((entry, idx) => ({
-          key: `col_${idx}`,
-          label: entry.lbl,
-          origIdx: entry.colIdx,
-          isNumeric: isNumericColumnHeader(entry.lbl),
-          isWideText: isWideTextColumnHeader(entry.lbl),
-          isDate: /\bdate\b/i.test(entry.lbl)
-        }));
+      const sheetColumns = activeColIndices.length > 0
+        ? activeColIndices.map((entry, idx) => ({
+            key: `col_${idx}`,
+            label: entry.lbl,
+            origIdx: entry.colIdx,
+            isNumeric: isNumericColumnHeader(entry.lbl),
+            isWideText: isWideTextColumnHeader(entry.lbl),
+            isDate: /\bdate\b/i.test(entry.lbl)
+          }))
+        : null;
+
+      if (!columns && sheetColumns) {
+        columns = sheetColumns;
       }
 
-      if (columns) {
+      const activeSheetCols = sheetColumns || columns;
+      if (activeSheetCols) {
         if (workbook.SheetNames.length > 1 && sheetIdx > 0) {
           tableRows.push({
             pageNum: sheetIdx + 1,
@@ -726,12 +735,12 @@ const extractSpreadsheetStructured = async (arrayBuffer) => {
         }
         rows.slice(headerRowIdx + 1).forEach(r => {
           if (!Array.isArray(r)) return;
-          const cells = columns.map(col => String(r[col.origIdx] ?? '').trim());
+          const cells = activeSheetCols.map(col => String(r[col.origIdx] ?? '').trim());
           // Also capture any trailing cell beyond header columns if present
           const anyCell = r.some(v => String(v ?? '').trim());
           if (!anyCell) return;
-          const primaryCsvDateIdx = columns.findIndex(c => c.isDate && !/\bvalue\b|\bval\b/i.test(c.label));
-          const dateColIdx = primaryCsvDateIdx >= 0 ? primaryCsvDateIdx : columns.findIndex(c => c.isDate);
+          const primaryCsvDateIdx = activeSheetCols.findIndex(c => c.isDate && !/\bvalue\b|\bval\b/i.test(c.label));
+          const dateColIdx = primaryCsvDateIdx >= 0 ? primaryCsvDateIdx : activeSheetCols.findIndex(c => c.isDate);
           const joined = (cells.some(Boolean) ? cells : r.map(v => String(v ?? '').trim())).filter(Boolean).join(' ');
           const dateCellVal = dateColIdx >= 0 ? (cells[dateColIdx] || '') : joined;
           const rowDates = extractDatesFromLine(dateCellVal);
@@ -1056,8 +1065,8 @@ export const analyzeStatementData = ({ rawLines = [], accountHeader = null, colu
       if (statementDebitTotal === null && statementCreditTotal === null && /\btransaction\s*total\b/i.test(l.text)) {
         const nums = l.text.replace(/,/g, '').match(/-?\d+(?:\.\d+)?/g);
         if (nums && nums.length >= 2) {
-          statementDebitTotal = parseFloat(nums[nums.length - 2]) || 0;
-          statementCreditTotal = parseFloat(nums[nums.length - 1]) || 0;
+          statementDebitTotal = Math.abs(parseFloat(nums[nums.length - 2]) || 0);
+          statementCreditTotal = Math.abs(parseFloat(nums[nums.length - 1]) || 0);
         }
       }
     });

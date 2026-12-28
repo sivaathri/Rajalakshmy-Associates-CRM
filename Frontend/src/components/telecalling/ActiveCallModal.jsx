@@ -36,6 +36,7 @@ export const ActiveCallModal = () => {
   const [assignOption, setAssignOption] = useState('none');
   const [assigneeId, setAssigneeId] = useState('');
   const [docCollectionNote, setDocCollectionNote] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   const activeEmployeesByRole = React.useMemo(() => {
     const groups = {};
@@ -60,7 +61,7 @@ export const ActiveCallModal = () => {
           : 'OK'
       );
       setRemarks(activeCallContact.reminderRemark || '');
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = getISTDateISO();
       const existingRem = activeCallContact.reminderDate ? String(activeCallContact.reminderDate).slice(0, 10) : '';
       setReminderDate(existingRem && existingRem >= todayStr ? existingRem : '');
       setAssignOption('none');
@@ -71,7 +72,8 @@ export const ActiveCallModal = () => {
 
   if (!isCallingModalOpen || !activeCallContact) return null;
 
-  const handleSaveResponse = () => {
+  const handleSaveResponse = async () => {
+    if (isSaving) return;
     if (!selectedOutcome) {
       showToast('Please select a Call Outcome (OK, Not Attend, No Need, Reminder, or Field Visit)', 'error');
       return;
@@ -97,19 +99,25 @@ export const ActiveCallModal = () => {
       return;
     }
 
-    logCall({
-      customerId: activeCallContact.id,
-      outcome: selectedOutcome,
-      duration: 'Manual Call',
-      remarks: remarks.trim() || `Customer call response: ${selectedOutcome}`,
-      reminderDate: (selectedOutcome === 'Reminder' || selectedOutcome === 'Field Visit') ? reminderDate : '',
-      assignmentType: isPositive ? assignOption : 'none',
-      assigneeId: isPositive && assignOption !== 'none' ? assigneeId : '',
-      docCollectionNote: isPositive && assignOption === 'collect_docs' ? docCollectionNote.trim() : ''
-    });
-
-    setIsCallingModalOpen(false);
-    setActiveCallContact(null);
+    setIsSaving(true);
+    try {
+      const ok = await logCall({
+        customerId: activeCallContact.id,
+        outcome: selectedOutcome,
+        duration: 'Manual Call',
+        remarks: remarks.trim() || `Customer call response: ${selectedOutcome}`,
+        reminderDate: (selectedOutcome === 'Reminder' || selectedOutcome === 'Field Visit') ? reminderDate : '',
+        assignmentType: isPositive ? assignOption : 'none',
+        assigneeId: isPositive && assignOption !== 'none' ? assigneeId : '',
+        docCollectionNote: isPositive && assignOption === 'collect_docs' ? docCollectionNote.trim() : ''
+      });
+      if (ok) {
+        setIsCallingModalOpen(false);
+        setActiveCallContact(null);
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // Find customer's previous call history
@@ -452,11 +460,12 @@ export const ActiveCallModal = () => {
             </button>
             <button
               type="button"
+              disabled={isSaving}
               onClick={handleSaveResponse}
-              className="flex items-center gap-2 rounded-xl bg-burgundy-900 px-5 py-2.5 text-xs font-bold text-white shadow-lg hover:bg-burgundy-800 transition"
+              className="flex items-center gap-2 rounded-xl bg-burgundy-900 px-5 py-2.5 text-xs font-bold text-white shadow-lg hover:bg-burgundy-800 transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>Save Response</span>
+              <span>{isSaving ? 'Saving...' : 'Save Response'}</span>
             </button>
           </div>
         </div>

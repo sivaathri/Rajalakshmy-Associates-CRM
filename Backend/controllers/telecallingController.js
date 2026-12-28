@@ -1,6 +1,10 @@
 const callModel = require('../models/callModel');
-const { emitEvent } = require('../socket/socketHandler');
+const customerModel = require('../models/customerModel');
+const customerController = require('./customerController');
+const { emitScoped } = require('../socket/socketHandler');
 const { parsePagination, paginateRows } = require('../utils/pagination');
+
+const ALLOWED_CALL_OUTCOMES = new Set(['OK', 'Field Visit', 'Reminder', 'Not Attend', 'No Need']);
 
 const telecallingController = {
   async getAllCalls(req, res) {
@@ -39,12 +43,36 @@ const telecallingController = {
       if (!req.user?.id) {
         return res.status(401).json({ success: false, message: 'Authentication required' });
       }
+      const { outcome, databaseId, customerId } = req.body || {};
+      if (outcome !== undefined && outcome !== null && String(outcome).trim() !== '') {
+        if (!ALLOWED_CALL_OUTCOMES.has(String(outcome).trim())) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid call outcome. Must be OK, Field Visit, Reminder, Not Attend, or No Need.'
+          });
+        }
+      }
+      const callerRole = String(req.user?.role || '').trim().toLowerCase();
+      const isGlobalRole = ['admin', 'manager'].includes(callerRole);
+      const targetLookupId = databaseId || customerId;
+      if (!isGlobalRole && targetLookupId) {
+        const existingTarget = await customerModel.getById(targetLookupId);
+        if (existingTarget) {
+          const allowed = await customerController.canAccessCustomerRecord(req.user, existingTarget);
+          if (!allowed) {
+            return res.status(403).json({
+              success: false,
+              message: 'Forbidden: you do not have permission to log calls on this customer record.'
+            });
+          }
+        }
+      }
       const call = await callModel.create({
         ...req.body,
         callerId: req.user.id,
         callerName: req.user.name
       });
-      emitEvent('call:logged', call);
+      emitScoped({ roles: ['admin', 'manager'], userIds: [req.user.id] }, 'call:logged', call);
       return res.status(201).json({ success: true, message: 'Call logged successfully', data: call });
     } catch (error) {
       return res.status(500).json({ success: false, message: error.message });

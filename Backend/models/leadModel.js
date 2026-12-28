@@ -82,7 +82,7 @@ const leadModel = {
         item.assignedToRole || null,
         item.assignedById || item.assignedBy || null,
         item.assignedByName || null,
-        item.assignedAt || new Date().toISOString().split('T')[0],
+        item.assignedAt || (() => { const w = new Date(Date.now() + 5.5 * 60 * 60 * 1000); return `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`; })(),
         item.originalRmId || null,
         item.originalRmName || null,
         item.originalRmRole || null,

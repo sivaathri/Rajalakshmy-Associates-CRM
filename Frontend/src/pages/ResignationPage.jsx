@@ -32,6 +32,9 @@ export const ResignationPage = () => {
     [resignations, currentUser?.id]
   );
 
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+
   // Approvers (Admin, Manager) see all employee resignation notices; staff & Ops see only their own
   const displayedResignations = canReview
     ? resignations
@@ -47,7 +50,11 @@ export const ResignationPage = () => {
     reload
   } = useServerPagination(api.resignations.getAll, {
     pageSize: 15,
-    params: canReview ? {} : { employeeId: currentUser?.id },
+    params: {
+      ...(canReview ? {} : { employeeId: currentUser?.id }),
+      search: searchTerm.trim() || undefined,
+      status: statusFilter !== 'All' ? statusFilter : undefined
+    },
     syncKey: `${resignations.length}:${canReview}:${currentUser?.id || ''}`,
     domains: ['resignations']
   });
@@ -165,13 +172,31 @@ export const ResignationPage = () => {
 
       {/* Resignation Table */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-        <div className="px-6 py-3.5 bg-[#FAF6EF] border-b border-slate-200 text-xs font-bold text-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-6 py-3.5 bg-[#FAF6EF] border-b border-slate-200 text-xs font-bold text-slate-800 flex flex-wrap items-center justify-between gap-3">
           <span>
             {canReview
-              ? `Employee Resignation Notices (${displayedResignations.length})`
-              : `Personal Resignation Records (${displayedResignations.length})`}
+              ? `Employee Resignation Notices (${serverTotalResignations || displayedResignations.length})`
+              : `Personal Resignation Records (${serverTotalResignations || displayedResignations.length})`}
           </span>
-        
+          <div className="flex items-center gap-2 flex-wrap">
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+              placeholder="Search name, ID, reason..."
+              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:border-burgundy-800"
+            />
+            <select
+              value={statusFilter}
+              onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-burgundy-800 cursor-pointer"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Pending Approval">Pending Approval</option>
+              <option value="Approved">Approved</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-700 min-w-[700px]">
@@ -188,7 +213,7 @@ export const ResignationPage = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {displayedResignations.length === 0 ? (
+              {paginatedResignations.length === 0 ? (
                 <tr>
                   <td colSpan={canReview ? 8 : 7} className="px-4 py-12 text-center text-slate-500">
                     <AlertCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
@@ -211,9 +236,9 @@ export const ResignationPage = () => {
                       <span className="text-[10px] text-slate-400 font-mono block">{r.employeeId}</span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="font-semibold text-slate-800">{r.employeeRole || r.role || currentUser?.role || '-'}</span>
-                      {(r.department || currentUser?.department) && (
-                        <span className="text-[10px] text-slate-500 block">{r.department || currentUser?.department}</span>
+                      <span className="font-semibold text-slate-800">{r.employeeRole || r.role || '-'}</span>
+                      {r.department && (
+                        <span className="text-[10px] text-slate-500 block">{r.department}</span>
                       )}
                     </td>
                     <td className="px-4 py-3 font-medium">{formatDate(r.resignationDate)}</td>

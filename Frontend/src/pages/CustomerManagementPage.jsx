@@ -217,7 +217,7 @@ export const CustomerManagementPage = () => {
       docTitle: resolvedDocName,
       size: sizeStr,
       file: editDocFile || null,
-      uploadDate: new Date().toISOString().split('T')[0]
+      uploadDate: getISTDateISO()
     });
 
     setEditDocName('Aadhaar Card');

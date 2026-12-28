@@ -147,7 +147,7 @@ export const AssignLeadsPage = () => {
   const docCount = assignedToMeLeads.filter(l => l.assignmentType === 'collect_docs').length;
   const caseCount = assignedToMeLeads.filter(l => l.assignmentType === 'transfer_case').length;
   const rejectedCount = assignedToMeLeads.filter(
-    l => l.status === 'Rejected' || l.linkedLogins?.[0]?.status === 'Rejected'
+    l => l.assignmentType !== 'collect_docs' && (l.status === 'Rejected' || l.linkedLogins?.[0]?.status === 'Rejected')
   ).length;
 
   const handleCopyNumber = async (lead, afterCopyToast) => {
@@ -254,7 +254,8 @@ export const AssignLeadsPage = () => {
             <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
             <select
               aria-label="Filter by workflow status"
-              value={workflowStatusFilter}
+              disabled={filterMode === 'rejected'}
+              value={filterMode === 'rejected' ? 'Rejected' : workflowStatusFilter}
               onChange={(e) => {
                 setWorkflowStatusFilter(e.target.value);
                 setCurrentPage(1);

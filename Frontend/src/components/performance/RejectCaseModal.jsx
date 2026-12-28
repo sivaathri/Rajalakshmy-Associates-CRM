@@ -8,17 +8,30 @@ export const RejectCaseModal = ({ caseItem, onClose }) => {
   const { rejectPerformanceCase } = useCRM();
   const { showToast } = useAuth();
   const [remarks, setRemarks] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  React.useEffect(() => {
+    setRemarks('');
+  }, [caseItem?.id]);
 
   if (!caseItem) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!remarks.trim()) {
       showToast('Please enter reason for case rejection', 'error');
       return;
     }
-    rejectPerformanceCase(caseItem.id, remarks);
-    onClose();
+    setIsSubmitting(true);
+    try {
+      const ok = await rejectPerformanceCase(caseItem.id, remarks);
+      if (ok !== false) {
+        onClose();
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return createPortal(
@@ -36,7 +49,7 @@ export const RejectCaseModal = ({ caseItem, onClose }) => {
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="text-xs text-slate-600 bg-rose-50 p-3 rounded-xl border border-rose-200">
-            Rejecting submission for <span className="font-bold text-slate-900">{caseItem.customerName}</span> (₹{caseItem.caseAmount.toLocaleString('en-IN')}) submitted by <span className="font-semibold">{caseItem.submittedByName}</span>.
+            Rejecting submission for <span className="font-bold text-slate-900">{caseItem.customerName || 'Client'}</span> (₹{Number(caseItem.caseAmount || 0).toLocaleString('en-IN')}) submitted by <span className="font-semibold">{caseItem.submittedByName || 'Staff'}</span>.
           </div>
 
           <div>

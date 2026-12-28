@@ -133,7 +133,8 @@ export const DashboardPage = () => {
 
   const getDisbursedAmount = (b) => {
     const raw = b?.disbursementDetails?.loanAmount ?? b?.disbursedAmount ?? b?.loanAmount ?? 0;
-    return typeof raw === 'number' ? raw : Number(String(raw).replace(/[^\d.-]/g, '')) || 0;
+    const num = typeof raw === 'number' ? raw : Number(String(raw).replace(/[^\d.-]/g, ''));
+    return Number.isFinite(num) ? Math.max(0, num) : 0;
   };
 
   const totalBankLogins = filteredBankLogins.length;
@@ -325,10 +326,10 @@ export const DashboardPage = () => {
     return true;
   });
   const totalCases = scopedCases.length;
-  const approvedCases = scopedCases.filter(c => c.status === 'Approved').length;
+  const approvedCases = scopedCases.filter(c => c.status === 'Approved' && (dateFilter === 'all' || isDateInRange(c.submissionDate || c.date || c.createdAt))).length;
   const approvedVolume = scopedCases
-    .filter(c => c.status === 'Approved')
-    .reduce((sum, c) => sum + (Number(c.caseAmount) || 0), 0);
+    .filter(c => c.status === 'Approved' && (dateFilter === 'all' || isDateInRange(c.submissionDate || c.date || c.createdAt)))
+    .reduce((sum, c) => sum + Math.max(0, Number(c.caseAmount) || 0), 0);
 
   // Daily Call Activity Bar Chart Data (last 7 real calendar days in IST)
   const callActivityData = Array.from({ length: 7 }, (_, idx) => {
@@ -548,13 +549,20 @@ export const DashboardPage = () => {
   const actualMonthlyOrgData = activeMonthKeys.map(mKey => {
     const [, monthNum] = mKey.split('-').map(Number);
     const monthLabel = monthNames[monthNum - 1] || mKey;
-    const loggedInMonth = (bankLogins || []).filter(b => getRecordMonthKey(b.loginDate || b.createdAt) === mKey);
-    const disbursedInMonth = (bankLogins || []).filter(
-      b => b.status === 'Disbursed' && getRecordMonthKey(b.disbursementDetails?.disbursementDate || b.lastUpdateDate || b.loginDate || b.createdAt) === mKey
-    );
-    const casesInMonth = scopedCases.filter(
-      c => !/\(from Login #/i.test(c.details || '') && getRecordMonthKey(c.submissionDate || c.date || c.createdAt) === mKey
-    );
+    const loggedInMonth = (bankLogins || []).filter(b => {
+      const d = b.loginDate || b.createdAt;
+      return getRecordMonthKey(d) === mKey && (dateFilter === 'all' || isDateInRange(d));
+    });
+    const disbursedInMonth = (bankLogins || []).filter(b => {
+      if (b.status !== 'Disbursed') return false;
+      const d = b.disbursementDetails?.disbursementDate || b.lastUpdateDate || b.loginDate || b.createdAt;
+      return getRecordMonthKey(d) === mKey && (dateFilter === 'all' || isDateInRange(d));
+    });
+    const casesInMonth = scopedCases.filter(c => {
+      if (/\(from Login #/i.test(c.details || '')) return false;
+      const d = c.submissionDate || c.date || c.createdAt;
+      return getRecordMonthKey(d) === mKey && (dateFilter === 'all' || isDateInRange(d));
+    });
     const approvedInMonth = casesInMonth.filter(c => c.status === 'Approved');
     const vol =
       disbursedInMonth.reduce((sum, b) => sum + getDisbursedAmount(b), 0) +
@@ -648,7 +656,7 @@ export const DashboardPage = () => {
           state: { routineTab: 'all', statusFilter: 'All', dateRangeType: dateFilter, customStartDate, customEndDate }
         },
         {
-          title: 'Total Disbursed ("Dispossement")',
+          title: 'Total Disbursed',
           value: totalDisbursedCount,
           sub: `${totalDisbursedCount} file(s) funded successfully`,
           icon: <CheckCircle className="w-5 h-5 text-emerald-800" />,
@@ -692,7 +700,7 @@ export const DashboardPage = () => {
           state: { routineTab: 'all', statusFilter: 'All', dateRangeType: dateFilter, customStartDate, customEndDate }
         },
         {
-          title: 'Total Disbursed ("Dispossement")',
+          title: 'Total Disbursed',
           value: totalDisbursedCount,
           sub: `${totalDisbursedCount} file(s) funded successfully`,
           icon: <CheckCircle className="w-5 h-5 text-emerald-800" />,
@@ -1116,7 +1124,7 @@ export const DashboardPage = () => {
                   : isRM
                   ? 'Monthly Calls & Disbursements'
                   : isOps
-                  ? 'Monthly Total Customers & Disbursements'
+                  ? 'Monthly Bank Logins & Disbursements'
                   : 'Daily Telecalling Volume & Conversions'}
               </h4>
             
@@ -1125,7 +1133,7 @@ export const DashboardPage = () => {
               <div className="flex items-center gap-3 text-xs">
                 <span className="flex items-center gap-1.5 font-medium text-slate-600">
                   <span className="h-2.5 w-2.5 rounded-full bg-burgundy-800"></span>
-                  {isSalesManager ? 'Contacts Added' : isOps ? 'Total Customers' : 'Total Calls'}
+                  {isSalesManager ? 'Contacts Added' : isOps ? 'Bank Logins' : 'Total Calls'}
                 </span>
                 <span className="flex items-center gap-1.5 font-medium text-slate-600">
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
@@ -1154,8 +1162,8 @@ export const DashboardPage = () => {
                   contentStyle={{ backgroundColor: '#FFFFFF', borderRadius: '12px', border: '1px solid #E2E8F0', fontSize: '12px' }}
                 />
                 <Bar
-                  dataKey={isSalesManager ? 'contactsAdded' : isOps ? 'totalCustomers' : 'calls'}
-                  name={isSalesManager ? 'Contacts Added' : isOps ? 'Total Customers' : 'Total Calls'}
+                  dataKey={isSalesManager ? 'contactsAdded' : isOps ? 'bankLogins' : 'calls'}
+                  name={isSalesManager ? 'Contacts Added' : isOps ? 'Bank Logins' : 'Total Calls'}
                   fill="#79091D"
                   radius={[6, 6, 0, 0]}
                   barSize={22}

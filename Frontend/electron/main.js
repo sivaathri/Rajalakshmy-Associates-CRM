@@ -4,13 +4,13 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 
-// Suppress Electron Dev CSP warning in dev mode (Electron notes it won't show in packaged app anyway)
-process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true';
-
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
+if (isDev) {
+  process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true';
+}
 
 let mainWindow = null;
 
@@ -40,7 +40,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false
+      sandbox: true
     }
   });
 
@@ -56,36 +56,57 @@ function createWindow() {
     console.warn('Failed to set window icon:', err);
   }
 
-  // Developer Shortcuts: Press F12 or Ctrl+Shift+I to toggle Developer Tools anytime
-  mainWindow.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown') {
-      // Toggle DevTools with F12 or Ctrl + Shift + I (or Cmd + Option + I on macOS)
-      if (
-        input.key === 'F12' ||
-        ((input.control || input.meta) && input.shift && input.key.toLowerCase() === 'i')
-      ) {
-        mainWindow.webContents.toggleDevTools();
-        event.preventDefault();
-      }
+  // Developer Shortcuts: Only in dev mode
+  if (isDev) {
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+      if (input.type === 'keyDown') {
+        if (
+          input.key === 'F12' ||
+          ((input.control || input.meta) && input.shift && input.key.toLowerCase() === 'i')
+        ) {
+          mainWindow.webContents.toggleDevTools();
+          event.preventDefault();
+        }
 
-      // Quick Reload with F5 or Ctrl + R
-      if (
-        input.key === 'F5' ||
-        ((input.control || input.meta) && input.key.toLowerCase() === 'r')
-      ) {
-        mainWindow.reload();
-        event.preventDefault();
+        if (
+          input.key === 'F5' ||
+          ((input.control || input.meta) && input.key.toLowerCase() === 'r')
+        ) {
+          mainWindow.reload();
+          event.preventDefault();
+        }
       }
+    });
+  }
+
+  // Prevent unexpected navigation to external origins
+  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+    try {
+      const parsed = new URL(targetUrl);
+      const isAllowedDev = isDev && parsed.origin === 'http://localhost:5173';
+      const isLocalFile = parsed.protocol === 'file:';
+      if (!isAllowedDev && !isLocalFile) {
+        event.preventDefault();
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          shell.openExternal(targetUrl);
+        }
+      }
+    } catch {
+      event.preventDefault();
     }
   });
 
-  // Make external links open in default web browser
+  // Make external HTTP(S) links open in default web browser; deny everything else
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('http:') || url.startsWith('https:')) {
-      shell.openExternal(url);
-      return { action: 'deny' };
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        shell.openExternal(url);
+      }
+    } catch {
+      // ignore invalid URL
     }
-    return { action: 'allow' };
+    return { action: 'deny' };
   });
 
   if (isDev) {
@@ -117,7 +138,7 @@ app.whenReady().then(() => {
       autoUpdater.autoInstallOnAppQuit = true;
 
       autoUpdater.on('update-available', (info) => {
-        if (mainWindow) {
+        if (mainWindow && !mainWindow.isDestroyed()) {
           dialog.showMessageBox(mainWindow, {
             type: 'info',
             title: 'New Update Available',
@@ -128,7 +149,7 @@ app.whenReady().then(() => {
       });
 
       autoUpdater.on('update-downloaded', (info) => {
-        if (mainWindow) {
+        if (mainWindow && !mainWindow.isDestroyed()) {
           dialog.showMessageBox(mainWindow, {
             type: 'question',
             title: 'Update Ready to Install',

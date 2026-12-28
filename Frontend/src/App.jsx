@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense, lazy } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CRMProvider, useCRM } from './context/CRMContext';
@@ -8,24 +8,32 @@ import { FollowUpReminderModal } from './components/common/FollowUpReminderModal
 import { LogoutConfirmModal } from './components/common/LogoutConfirmModal';
 import { ActiveCallModal } from './components/telecalling/ActiveCallModal';
 import { Toast } from './components/common/Toast';
+import { FadeArc } from './components/common/FadeArc';
 
-// Pages
+// Pages (LoginPage eager for instant first paint; heavy routes code-split)
 import { LoginPage } from './pages/LoginPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { CustomerManagementPage } from './pages/CustomerManagementPage';
-import { CustomerDatabasePage } from './pages/CustomerDatabasePage';
-import { TelecallingPage } from './pages/TelecallingPage';
-import { OkFieldVisitsPage } from './pages/OkFieldVisitsPage';
-import { DailyActivitiesPage } from './pages/DailyActivitiesPage';
-import { ResignationPage } from './pages/ResignationPage';
-import { AdvanceAmountPage } from './pages/AdvanceAmountPage';
-import { AttendancePage } from './pages/AttendancePage';
-import { BankLoginPage } from './pages/BankLoginPage';
-import { AssignLeadsPage } from './pages/AssignLeadsPage';
-import { StatementPage } from './pages/StatementPage';
-import { UserManagementPage } from './pages/UserManagementPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { NotificationsPage } from './pages/NotificationsPage';
+const lazyNamed = (loader, name) => lazy(() => loader().then(m => ({ default: m[name] })));
+const DashboardPage = lazyNamed(() => import('./pages/DashboardPage'), 'DashboardPage');
+const CustomerManagementPage = lazyNamed(() => import('./pages/CustomerManagementPage'), 'CustomerManagementPage');
+const CustomerDatabasePage = lazyNamed(() => import('./pages/CustomerDatabasePage'), 'CustomerDatabasePage');
+const TelecallingPage = lazyNamed(() => import('./pages/TelecallingPage'), 'TelecallingPage');
+const OkFieldVisitsPage = lazyNamed(() => import('./pages/OkFieldVisitsPage'), 'OkFieldVisitsPage');
+const DailyActivitiesPage = lazyNamed(() => import('./pages/DailyActivitiesPage'), 'DailyActivitiesPage');
+const ResignationPage = lazyNamed(() => import('./pages/ResignationPage'), 'ResignationPage');
+const AdvanceAmountPage = lazyNamed(() => import('./pages/AdvanceAmountPage'), 'AdvanceAmountPage');
+const AttendancePage = lazyNamed(() => import('./pages/AttendancePage'), 'AttendancePage');
+const BankLoginPage = lazyNamed(() => import('./pages/BankLoginPage'), 'BankLoginPage');
+const AssignLeadsPage = lazyNamed(() => import('./pages/AssignLeadsPage'), 'AssignLeadsPage');
+const StatementPage = lazyNamed(() => import('./pages/StatementPage'), 'StatementPage');
+const UserManagementPage = lazyNamed(() => import('./pages/UserManagementPage'), 'UserManagementPage');
+const SettingsPage = lazyNamed(() => import('./pages/SettingsPage'), 'SettingsPage');
+const NotificationsPage = lazyNamed(() => import('./pages/NotificationsPage'), 'NotificationsPage');
+
+const PageLoader = () => (
+  <div className="min-h-[60vh] flex items-center justify-center">
+    <FadeArc className="w-8 h-8 text-burgundy-900" />
+  </div>
+);
 
 // Protected Route Guard with Role Verification
 const ProtectedLayout = ({ children, requiredRoute }) => {
@@ -120,7 +128,8 @@ export function App() {
     <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthProvider>
         <CRMProvider>
-          <Routes>
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
             <Route path="/login" element={<LoginPage />} />
 
             <Route
@@ -313,7 +322,8 @@ export function App() {
 
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
+            </Routes>
+          </Suspense>
         </CRMProvider>
       </AuthProvider>
     </Router>

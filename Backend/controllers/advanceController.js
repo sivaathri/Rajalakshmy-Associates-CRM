@@ -1,7 +1,7 @@
 const advanceModel = require('../models/advanceModel');
 const notificationModel = require('../models/notificationModel');
 const { query } = require('../config/db');
-const { emitEvent } = require('../socket/socketHandler');
+const { emitScoped } = require('../socket/socketHandler');
 const { parsePagination, paginateRows, matchesTextQuery } = require('../utils/pagination');
 
 const advanceController = {
@@ -60,6 +60,22 @@ const advanceController = {
       if (!req.user?.id) {
         return res.status(401).json({ success: false, message: 'Authentication required' });
       }
+      const reasonTrimmed = String(req.body?.reason || '').trim();
+      if (!reasonTrimmed) {
+        return res.status(400).json({ success: false, message: 'Reason for advance request is required.' });
+      }
+      const isValidYmd = (s) => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+        if (!m) return false;
+        const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+        return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+      };
+      if (req.body?.neededByDate && !isValidYmd(String(req.body.neededByDate).slice(0, 10))) {
+        return res.status(400).json({ success: false, message: 'neededByDate must be a valid YYYY-MM-DD date.' });
+      }
+      if (req.body?.requestDate && !isValidYmd(String(req.body.requestDate).slice(0, 10))) {
+        return res.status(400).json({ success: false, message: 'requestDate must be a valid YYYY-MM-DD date.' });
+      }
       const amt = Number(req.body?.requestedAmount);
       if (!Number.isFinite(amt) || amt <= 0 || amt > 10000000) {
         return res.status(400).json({ success: false, message: 'Advance amount must be between ₹1 and ₹1,00,00,000.' });
@@ -78,7 +94,7 @@ const advanceController = {
         employeeName: req.user.name,
         employeeRole: req.user.role
       });
-      emitEvent('advance:requested', item);
+      emitScoped({ roles: ['admin', 'manager'], userIds: [item.employeeId] }, 'advance:requested', item);
       await notificationModel.createForRoles(['admin', 'manager'], {
         notifKey: `notif-adv-${item.id}`,
         type: 'approval',
@@ -137,7 +153,14 @@ const advanceController = {
         approvalType,
         approvedAmount
       });
-      emitEvent('advance:status_updated', item);
+      emitScoped(
+        {
+          roles: status === 'Approved' ? ['admin', 'manager', 'ops', 'operations'] : ['admin', 'manager'],
+          userIds: [item.employeeId]
+        },
+        'advance:status_updated',
+        item
+      );
       await notificationModel.deleteByKey(`notif-adv-${item.id}`);
       const isAppr = status === 'Approved';
       const approvedAmt = Number(item.approvedAmount ?? item.requestedAmount ?? 0);
@@ -210,7 +233,7 @@ const advanceController = {
         paymentRemarks,
         paidBy
       });
-      emitEvent('advance:status_updated', item);
+      emitScoped({ roles: ['admin', 'manager', 'ops', 'operations'], userIds: [item.employeeId] }, 'advance:status_updated', item);
       await notificationModel.deleteByKey(`notif-adv-payout-${item.id}`);
 
       const paidAmt = Number(item.approvedAmount ?? item.requestedAmount ?? 0);
@@ -252,7 +275,7 @@ const advanceController = {
   async delete(req, res) {
     try {
       await advanceModel.delete(req.params.id);
-      emitEvent('advance:deleted', { id: req.params.id });
+      emitScoped({ roles: ['admin', 'manager', 'ops', 'operations'] }, 'advance:deleted', { id: req.params.id });
       await notificationModel.deleteByEntity('advance', req.params.id);
       await notificationModel.deleteByEntity('advance_payout', req.params.id);
       return res.json({ success: true, message: 'Advance request removed' });

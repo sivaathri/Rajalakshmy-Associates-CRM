@@ -31,15 +31,14 @@ export const compressUploadFile = async (file) => {
     return file;
   }
 
+  const objUrl = URL.createObjectURL(file);
   try {
-    const objUrl = URL.createObjectURL(file);
     const img = await new Promise((resolve, reject) => {
       const imageEl = new Image();
       imageEl.onload = () => resolve(imageEl);
       imageEl.onerror = reject;
       imageEl.src = objUrl;
     });
-    URL.revokeObjectURL(objUrl);
 
     const maxDim = 2000;
     let width = img.naturalWidth || img.width;
@@ -70,6 +69,8 @@ export const compressUploadFile = async (file) => {
     return new File([blob], nextName, { type: 'image/jpeg', lastModified: Date.now() });
   } catch {
     return file;
+  } finally {
+    URL.revokeObjectURL(objUrl);
   }
 };
 
@@ -133,7 +134,18 @@ export const openOrDownloadDocument = async ({ customerId, doc, download = false
         doc
       });
     } else {
-      window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      const mimeLower = String(blob.type || doc?.mimeType || '').toLowerCase();
+      const isDangerous = mimeLower.includes('html') || mimeLower.includes('svg') || mimeLower.includes('xml') || mimeLower.includes('javascript');
+      if (isDangerous) {
+        const a = document.createElement('a');
+        a.href = objectUrl;
+        a.download = doc?.name || 'document';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      } else {
+        window.open(objectUrl, '_blank', 'noopener,noreferrer');
+      }
       setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
     }
   } catch (err) {
@@ -278,28 +290,32 @@ export const fetchDocumentPagesForPdf = async ({ customerId, doc }) => {
     if (isPdf) {
       const buffer = await blob.arrayBuffer();
       const pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
-      const totalPages = Math.min(pdfDoc.numPages || 0, 20);
-      const rendered = [];
-      for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-        const page = await pdfDoc.getPage(pageNum);
-        const viewport = page.getViewport({ scale: 1.5 });
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(viewport.width);
-        canvas.height = Math.round(viewport.height);
-        const ctx = canvas.getContext('2d');
-        if (!ctx) continue;
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        await page.render({ canvasContext: ctx, viewport }).promise;
-        rendered.push({
-          dataUrl: canvas.toDataURL('image/jpeg', 0.85),
-          format: 'JPEG',
-          width: canvas.width,
-          height: canvas.height,
-          pageLabel: totalPages > 1 ? `Page ${pageNum} of ${totalPages}` : ''
-        });
+      try {
+        const totalPages = Math.min(pdfDoc.numPages || 0, 20);
+        const rendered = [];
+        for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+          const page = await pdfDoc.getPage(pageNum);
+          const viewport = page.getViewport({ scale: 1.5 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(viewport.width);
+          canvas.height = Math.round(viewport.height);
+          const ctx = canvas.getContext('2d');
+          if (!ctx) continue;
+          ctx.fillStyle = '#FFFFFF';
+          canvas.height && ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          rendered.push({
+            dataUrl: canvas.toDataURL('image/jpeg', 0.85),
+            format: 'JPEG',
+            width: canvas.width,
+            height: canvas.height,
+            pageLabel: totalPages > 1 ? `Page ${pageNum} of ${totalPages}` : ''
+          });
+        }
+        return rendered;
+      } finally {
+        await pdfDoc.destroy?.().catch(() => {});
       }
-      return rendered;
     }
 
     return [];

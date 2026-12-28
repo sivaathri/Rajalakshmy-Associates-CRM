@@ -35,6 +35,7 @@ const initController = {
       const isOps = roleLower === 'ops' || roleLower === 'operations';
       const isAdminOrManager = roleLower === 'admin' || roleLower === 'manager';
 
+      const INIT_ROW_LIMIT = Number(process.env.INIT_ROW_LIMIT || 5000);
       const [
         employees,
         customers,
@@ -67,11 +68,10 @@ const initController = {
                         status: u.status
                       }
                 ))
-          ))
-          .catch(() => []),
-        customerModel.getAll(user?.id, user?.role, user?.name).catch(() => []),
+          )),
+        customerModel.getAll(user?.id, user?.role, user?.name),
         (user && !isBankGlobal
-          ? query(`SELECT * FROM bank_logins WHERE assignedRMId = ? OR createdBy = ? OR submittedBy = ? ORDER BY createdAt DESC`, [user.id, user.id, user.id])
+          ? query(`SELECT * FROM bank_logins WHERE assignedRMId = ? OR createdBy = ? OR submittedBy = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, user.id, user.id, INIT_ROW_LIMIT])
               .then(rows => rows.map(row => ({
                 ...row,
                 loginId: row.id,
@@ -80,40 +80,40 @@ const initController = {
                 disbursementDetails: parseJsonSafe(row.disbursementDetails, null)
               })))
           : bankLoginModel.getAll()
-        ).catch(() => []),
+        ),
         (user && !isGlobalOrManager
-          ? query(`SELECT * FROM assign_leads WHERE assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? OR originalRmId = ? ORDER BY createdAt DESC`, [user.id, user.id, user.id, user.id])
+          ? query(`SELECT * FROM assign_leads WHERE assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? OR originalRmId = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, user.id, user.id, user.id, INIT_ROW_LIMIT])
           : leadModel.getAll()
-        ).catch(() => []),
-        callModel.getAll(user?.id, user?.role).catch(() => []),
+        ),
+        callModel.getAll(user?.id, user?.role),
         (isOps
           ? Promise.resolve([])
           : (user && !isAdminOrManager
-              ? query(`SELECT *, name AS customerName, CONCAT('New Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo FROM new_database WHERE submittedBy = ? ORDER BY createdAt DESC`, [user.id])
+              ? query(`SELECT *, name AS customerName, CONCAT('Master Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo FROM new_database WHERE submittedBy = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, INIT_ROW_LIMIT])
               : dailyActivityModel.getAll()
             )
-        ).catch(() => []),
-        (user && !isGlobalOrManager ? attendanceModel.getByEmployee(user.id) : attendanceModel.getAll()).catch(() => []),
+        ),
+        (user && !isGlobalOrManager ? attendanceModel.getByEmployee(user.id) : attendanceModel.getAll()),
         (user && !isAdminOrManager
-          ? query(`SELECT * FROM leaves WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id])
+          ? query(`SELECT * FROM leaves WHERE employeeId = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, INIT_ROW_LIMIT])
           : leaveModel.getAll()
-        ).catch(() => []),
+        ),
         (user && !isAdminOrManager
-          ? query(`SELECT * FROM attendance_regularizations WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id])
+          ? query(`SELECT * FROM attendance_regularizations WHERE employeeId = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, INIT_ROW_LIMIT])
           : regularizationModel.getAll()
-        ).catch(() => []),
+        ),
         (user && !isAdminOrManager && !isOps
-          ? query(`SELECT * FROM advance_amounts WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id])
+          ? query(`SELECT * FROM advance_amounts WHERE employeeId = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, INIT_ROW_LIMIT])
           : user && isOps
-          ? query(`SELECT * FROM advance_amounts WHERE employeeId = ? OR status = 'Approved' ORDER BY createdAt DESC`, [user.id])
+          ? query(`SELECT * FROM advance_amounts WHERE employeeId = ? OR status = 'Approved' ORDER BY createdAt DESC LIMIT ?`, [user.id, INIT_ROW_LIMIT])
           : advanceModel.getAll()
-        ).catch(() => []),
-        (user && !isAdminOrManager ? resignationModel.getByEmployee(user.id) : resignationModel.getAll()).catch(() => []),
+        ),
+        (user && !isAdminOrManager ? resignationModel.getByEmployee(user.id) : resignationModel.getAll()),
         (user && !isAdminOrOps && !isAdminOrManager
-          ? query(`SELECT * FROM performance_cases WHERE employeeId = ? ORDER BY createdAt DESC`, [user.id])
+          ? query(`SELECT * FROM performance_cases WHERE employeeId = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, INIT_ROW_LIMIT])
           : performanceModel.getAll()
-        ).catch(() => []),
-        holidayModel.getAll().catch(() => []),
+        ),
+        holidayModel.getAll(),
         (user?.id ? notificationModel.syncForUser(user) : Promise.resolve([])).catch(() => [])
       ]);
 
@@ -138,7 +138,10 @@ const initController = {
       });
     } catch (error) {
       console.error('[Init State Error]', error);
-      return res.status(500).json({ success: false, message: error.message });
+      return res.status(503).json({
+        success: false,
+        message: 'Service temporarily unavailable while loading workspace data. Please retry.'
+      });
     }
   }
 };

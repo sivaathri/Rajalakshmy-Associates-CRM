@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import { ErrorBoundary } from './components/common/ErrorBoundary.jsx'
 import './index.css'
 
 // Purge all cached CRM keys from localStorage so business/UI data never persists in localStorage
@@ -18,5 +19,7 @@ try {
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(
-  <App />
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>
 )
