@@ -26,7 +26,7 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
-import { formatDate, exportToCSV } from '../utils/formatters';
+import { formatDate, exportToCSV, getISTDateISO } from '../utils/formatters';
 
 const formatStatementCurrency = (amount) => {
   if (amount === undefined || amount === null || isNaN(amount)) return '₹0.00';
