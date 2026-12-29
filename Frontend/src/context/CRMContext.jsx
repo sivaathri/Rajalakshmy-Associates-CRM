@@ -157,7 +157,7 @@ export const ensureUniqueCustomerIds = (customerList) => {
 };
 
 export const CRMProvider = ({ children }) => {
-  const { currentUser, showToast } = useAuth();
+  const { currentUser, showToast, updateCurrentUser } = useAuth();
 
   // Guard: Only Admin and Ops roles are allowed to edit or delete records across all menus
   const checkCanEditOrDelete = (actionLabel = 'perform this action') => {

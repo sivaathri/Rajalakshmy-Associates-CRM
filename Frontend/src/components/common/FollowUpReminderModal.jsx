@@ -67,6 +67,9 @@ export const FollowUpReminderModal = () => {
 
   // Live clock + exact IST midnight (12:00 AM IST / 24h cycle) trigger
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [savingCallId, setSavingCallId] = useState(null);
+  const [savingLoginId, setSavingLoginId] = useState(null);
+  const [isPunchingIn, setIsPunchingIn] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -245,10 +248,6 @@ export const FollowUpReminderModal = () => {
       return copy;
     });
   };
-
-  const [savingCallId, setSavingCallId] = useState(null);
-  const [savingLoginId, setSavingLoginId] = useState(null);
-  const [isPunchingIn, setIsPunchingIn] = useState(false);
 
   const handleSaveDisposition = async (customerId) => {
     if (savingCallId === customerId) return;

@@ -14,6 +14,7 @@ export const CaseSubmissionModal = ({ isOpen, onClose }) => {
   const [caseAmount, setCaseAmount] = useState('');
   const [caseDate, setCaseDate] = useState(() => getISTDateISO());
   const [details, setDetails] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -35,8 +36,6 @@ export const CaseSubmissionModal = ({ isOpen, onClose }) => {
       setMobile(sanitizeMobileInput(found.mobile));
     }
   };
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
