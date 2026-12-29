@@ -1066,14 +1066,25 @@ export const DashboardPage = () => {
                       card.onClick || card.link ? 'cursor-pointer hover:-translate-y-0.5' : ''
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1.5 mb-1.5">
-                      <span className="text-[11px] font-bold text-slate-600 truncate">{card.title}</span>
+                    <div className="flex items-center justify-between gap-1.5 mb-1.5 min-w-0">
+                      <span className="text-[11px] font-bold text-slate-700 truncate">{card.title}</span>
                       <div className={`p-1 rounded-lg ${card.iconBg} shrink-0`}>{card.icon}</div>
                     </div>
-                    <div className="flex items-baseline justify-between gap-1">
-                      <div className="text-2xl font-black text-slate-900 tracking-tight tabular-nums">{card.value}</div>
+                    <div className="flex items-baseline justify-between gap-1 min-w-0">
+                      <div
+                        className="text-xl xl:text-2xl font-black text-slate-900 tracking-tight tabular-nums truncate"
+                        title={String(card.value)}
+                      >
+                        {typeof card.value === 'number' && card.value >= 10000000
+                          ? `${(card.value / 10000000).toFixed(2).replace(/\.00$/, '')}Cr`
+                          : typeof card.value === 'number' && card.value >= 100000
+                          ? `${(card.value / 100000).toFixed(2).replace(/\.00$/, '')}L`
+                          : typeof card.value === 'number' && card.value >= 10000
+                          ? `${(card.value / 1000).toFixed(1).replace(/\.0$/, '')}K`
+                          : card.value}
+                      </div>
                       {(card.onClick || card.link) && (
-                        <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-burgundy-800 transition shrink-0" />
+                        <ArrowUpRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-burgundy-800 transition shrink-0" />
                       )}
                     </div>
                   </div>

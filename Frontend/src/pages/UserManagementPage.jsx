@@ -90,6 +90,7 @@ export const UserManagementPage = () => {
   const [registerDocFile, setRegisterDocFile] = useState(null);
   const [registerDocDrafts, setRegisterDocDrafts] = useState([]);
   const registerDocFileInputRef = React.useRef(null);
+  const editDocFileInputRef = React.useRef(null);
 
   const handleAddRegisterDoc = async () => {
     const trimmedName = registerDocName.trim();
@@ -177,6 +178,7 @@ export const UserManagementPage = () => {
         setUserDocs(prev => [res.data, ...(prev || [])]);
         setDocNameInput('');
         setDocFileInput(null);
+        if (editDocFileInputRef.current) editDocFileInputRef.current.value = '';
         e.target.reset();
         showToast('Document saved to database', 'success');
       }
@@ -1300,8 +1302,10 @@ export const UserManagementPage = () => {
 
                   {/* Category Filter */}
                   <div className="sm:col-span-3">
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Activity Type</label>
+                    <label htmlFor="user-mgmt-category-filter" className="block text-[10px] font-bold text-slate-600 uppercase mb-1">Activity Type</label>
                     <select
+                      id="user-mgmt-category-filter"
+                      aria-label="Filter by activity type"
                       value={categoryFilter}
                       onChange={(e) => setCategoryFilter(e.target.value)}
                       className="w-full text-xs rounded-xl border border-slate-300 py-2 px-3 focus:outline-none focus:border-burgundy-800 font-medium text-slate-800"
@@ -1613,6 +1617,7 @@ export const UserManagementPage = () => {
               <div className="flex items-center gap-2">
                 <Filter className="w-4 h-4 text-slate-400 shrink-0" />
                 <select
+                  aria-label="Filter employees by role"
                   value={selectedRoleFilter}
                   onChange={(e) => setSelectedRoleFilter(e.target.value)}
                   className="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-burgundy-800 font-medium"
@@ -1628,6 +1633,7 @@ export const UserManagementPage = () => {
 
               {/* Status Filter */}
               <select
+                aria-label="Filter employees by account status"
                 value={selectedStatusFilter}
                 onChange={(e) => setSelectedStatusFilter(e.target.value)}
                 className="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-burgundy-800 font-medium"
@@ -2275,6 +2281,7 @@ export const UserManagementPage = () => {
                       Select File <span className="text-rose-500">*</span>
                     </label>
                     <input
+                      ref={editDocFileInputRef}
                       type="file"
                       required
                       accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv"

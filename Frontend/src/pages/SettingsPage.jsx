@@ -380,10 +380,11 @@ export const SettingsPage = () => {
         {/* Profile Form Fields Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="settings-name" className="block text-xs font-semibold text-slate-700 mb-1">
               Name <span className="text-rose-500">*</span>
             </label>
             <input
+              id="settings-name"
               type="text"
               required
               readOnly={!isEditing}
@@ -409,10 +410,11 @@ export const SettingsPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="settings-emp-id" className="block text-xs font-semibold text-slate-700 mb-1">
               Emp ID
             </label>
             <input
+              id="settings-emp-id"
               type="text"
               readOnly
               disabled
@@ -422,10 +424,11 @@ export const SettingsPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="settings-role" className="block text-xs font-semibold text-slate-700 mb-1">
               Role
             </label>
             <input
+              id="settings-role"
               type="text"
               readOnly
               disabled
@@ -435,10 +438,11 @@ export const SettingsPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="settings-mobile" className="block text-xs font-semibold text-slate-700 mb-1">
               Mobile Number <span className="text-rose-500">*</span>
             </label>
             <input
+              id="settings-mobile"
               type="tel"
               inputMode="numeric"
               required
@@ -464,11 +468,12 @@ export const SettingsPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+            <label htmlFor="settings-dob" className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+              <Calendar className="w-3.5 h-3.5 text-slate-500" />
               <span>Date of Birth (DOB)</span>
             </label>
             <input
+              id="settings-dob"
               type="date"
               max={getISTDateISO()}
               readOnly={!isEditing}
@@ -491,11 +496,12 @@ export const SettingsPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
+            <label htmlFor="settings-doj" className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+              <Calendar className="w-3.5 h-3.5 text-slate-500" />
               <span>Date of Joining</span>
             </label>
             <input
+              id="settings-doj"
               type="date"
               readOnly
               disabled
@@ -505,11 +511,12 @@ export const SettingsPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+            <label htmlFor="settings-target" className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
               <Target className="w-3.5 h-3.5 text-burgundy-700" />
               <span>Target</span>
             </label>
             <input
+              id="settings-target"
               type="text"
               readOnly
               disabled
@@ -520,12 +527,13 @@ export const SettingsPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
-              <Lock className="w-3.5 h-3.5 text-slate-400" />
+            <label htmlFor="settings-password" className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+              <Lock className="w-3.5 h-3.5 text-slate-500" />
               <span>Password</span>
             </label>
             <div className="relative">
               <input
+                id="settings-password"
                 type={showPassword ? 'text' : 'password'}
                 readOnly={!isEditing}
                 disabled={!isEditing}
@@ -558,11 +566,12 @@ export const SettingsPage = () => {
           </div>
 
           <div className="sm:col-span-2 lg:col-span-4">
-            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 text-slate-400" />
+            <label htmlFor="settings-address" className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-slate-500" />
               <span>Address</span>
             </label>
             <textarea
+              id="settings-address"
               rows={2}
               readOnly={!isEditing}
               disabled={!isEditing}

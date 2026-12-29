@@ -457,7 +457,7 @@ export const LeadsPage = () => {
       name: fileName,
       size: fileSize,
       file: editDocFileObj || null,
-      uploadDate: new Date().toISOString().split('T')[0]
+      uploadDate: getISTDateISO()
     };
 
     setEditLeadDocuments(prev => [...prev, newDoc]);
@@ -469,11 +469,11 @@ export const LeadsPage = () => {
     setEditLeadDocuments(prev => prev.filter(d => d.id !== docId));
   };
 
-  const handleSaveEditLead = (e) => {
+  const handleSaveEditLead = async (e) => {
     e.preventDefault();
     if (!viewingLead) return;
 
-    updateLead(viewingLead.id, {
+    const ok = await updateLead(viewingLead.id, {
       customerName: editLeadName.trim() || viewingLead.customerName,
       mobile: editLeadMobile.trim() ? formatMobileNumber(editLeadMobile.trim()) : formatMobileNumber(viewingLead.mobile),
       altMobile: editLeadAltMobile.trim() ? formatMobileNumber(editLeadAltMobile.trim()) : '',
@@ -488,7 +488,9 @@ export const LeadsPage = () => {
       documents: editLeadDocuments
     });
 
-    setIsLeadEditMode(false);
+    if (ok !== false) {
+      setIsLeadEditMode(false);
+    }
   };
 
   const handleResetFilters = () => {

@@ -37,12 +37,19 @@ function createWindow() {
     backgroundColor: '#FAF6EF',
     autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true
     }
   });
+
+  // Protect sensitive KYC documents from OS screenshots / screen recording (Windows WDA_EXCLUDEFROMCAPTURE)
+  try {
+    mainWindow.setContentProtection(true);
+  } catch (err) {
+    console.warn('Failed to enable content protection:', err);
+  }
 
   mainWindow.once('ready-to-show', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {

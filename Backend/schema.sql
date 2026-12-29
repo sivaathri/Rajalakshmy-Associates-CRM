@@ -525,8 +525,6 @@ CREATE TABLE IF NOT EXISTS `user_documents` (
   KEY `idx_user_docs` (`userId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Default Admin Account (no mock data)
-INSERT IGNORE INTO `users` (`id`, `name`, `role`, `title`, `department`, `email`, `mobile`, `location`, `status`, `password`)
-VALUES ('admin', 'Admin', 'Admin', 'System Administrator', 'Administration', 'admin@rajalakshmy.com', '+91 9840111001', '', 'Active', 'admin123');
+-- Default Admin Account is seeded at runtime via userModel.ensureDefaultAdmin() using DEFAULT_ADMIN_PASSWORD.
 
 SET FOREIGN_KEY_CHECKS = 1;

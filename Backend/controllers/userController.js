@@ -394,6 +394,18 @@ const userController = {
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
       res.setHeader('Cache-Control', 'private, no-store');
+      const actionLabel = req.query.download === '1' ? 'DOWNLOAD' : 'VIEW';
+      console.info(JSON.stringify({
+        audit: 'DOCUMENT_ACCESS',
+        scope: 'employee',
+        action: actionLabel,
+        userId: req.user?.id || null,
+        role: req.user?.role || null,
+        targetUserId: req.params.id,
+        documentId: req.params.docId,
+        fileName: safeName,
+        timestamp: new Date().toISOString()
+      }));
       res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
       return res.send(doc.fileData);
     } catch (error) {

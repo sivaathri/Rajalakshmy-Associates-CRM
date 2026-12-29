@@ -48,7 +48,6 @@ import {
 } from '../utils/formatters';
 import { Pagination } from '../components/common/Pagination';
 import { api } from '../services/api';
-import { useServerPagination } from '../hooks/useServerPagination';
 
 export const AttendancePage = ({ initialTab }) => {
   const location = useLocation();

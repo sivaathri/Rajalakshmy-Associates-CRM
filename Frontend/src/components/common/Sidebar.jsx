@@ -166,8 +166,11 @@ const NavContent = ({
               {isExpanded && <span>Notifications</span>}
             </div>
             {isExpanded && unreadNotificationsCount > 0 && (
-              <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-extrabold text-white shadow-sm">
-                {unreadNotificationsCount}
+              <span
+                className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-extrabold text-white shadow-sm"
+                title={`${unreadNotificationsCount} unread notification${unreadNotificationsCount !== 1 ? 's' : ''}`}
+              >
+                {unreadNotificationsCount > 999 ? '999+' : unreadNotificationsCount}
               </span>
             )}
           </NavLink>
@@ -493,7 +496,7 @@ const NavContent = ({
             }
           >
             <Settings className="w-4 h-4 shrink-0 text-slate-300" />
-            {isExpanded && <span>Setting</span>}
+            {isExpanded && <span>Settings</span>}
           </NavLink>
         )}
       </div>

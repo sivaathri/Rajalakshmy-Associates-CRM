@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import * as XLSX from 'xlsx';
 import mammoth from 'mammoth';
 import { X, Download, FileText, Loader2 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 const buildDocxSrcDoc = (bodyHtml) => `<!doctype html>
 <html>
@@ -32,6 +33,7 @@ const buildDocxSrcDoc = (bodyHtml) => `<!doctype html>
 </html>`;
 
 export const DocumentPreviewModal = ({ previewDoc, loading = false, onClose, onDownload }) => {
+  const { currentUser } = useAuth() || {};
   const [parsing, setParsing] = useState(false);
   const [parseError, setParseError] = useState('');
   const [docxHtml, setDocxHtml] = useState('');
@@ -124,15 +126,22 @@ export const DocumentPreviewModal = ({ previewDoc, loading = false, onClose, onD
   if (!previewDoc && !loading) return null;
 
   const currentSheet = sheets[activeSheet] || { name: '', rows: [] };
+  const watermarkText = currentUser
+    ? `${currentUser.id || 'USER'} • ${currentUser.name || 'Staff'} • ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true })}`
+    : `CONFIDENTIAL • ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true })}`;
+  const pdfPreviewUrl = isPdf && previewDoc?.objectUrl
+    ? `${previewDoc.objectUrl}#toolbar=0&navpanes=0`
+    : previewDoc?.objectUrl;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-6 animate-fade-in"
+      className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-6 animate-fade-in print:hidden"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-4xl max-h-[92vh] rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
+        className="relative w-full max-w-4xl max-h-[92vh] rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col select-none"
         onClick={(e) => e.stopPropagation()}
+        onContextMenu={(e) => e.preventDefault()}
       >
         {/* Header */}
         <div className="bg-gradient-to-r from-burgundy-950 via-burgundy-900 to-burgundy-800 px-4 sm:px-5 py-3 text-white flex items-center justify-between gap-3 shrink-0">
@@ -172,7 +181,25 @@ export const DocumentPreviewModal = ({ previewDoc, loading = false, onClose, onD
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-auto bg-slate-100 p-3 sm:p-4 flex items-center justify-center min-h-[320px]">
+        <div
+          className="relative flex-1 overflow-auto bg-slate-100 p-3 sm:p-4 flex items-center justify-center min-h-[320px] select-none"
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          {!loading && !parsing && previewDoc && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed inset-0 z-20 flex flex-wrap items-center justify-center gap-16 overflow-hidden opacity-[0.09] select-none"
+            >
+              {Array.from({ length: 12 }).map((_, i) => (
+                <span
+                  key={i}
+                  className="-rotate-24 whitespace-nowrap text-sm font-black tracking-wider text-slate-900 uppercase"
+                >
+                  {watermarkText}
+                </span>
+              ))}
+            </div>
+          )}
           {loading || parsing ? (
             <div className="flex flex-col items-center gap-2 text-slate-500 py-16">
               <Loader2 className="w-7 h-7 animate-spin text-burgundy-800" />
@@ -182,11 +209,13 @@ export const DocumentPreviewModal = ({ previewDoc, loading = false, onClose, onD
             <img
               src={previewDoc.objectUrl}
               alt={fileName}
-              className="max-w-full max-h-[75vh] object-contain rounded-lg shadow-md bg-white"
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+              className="max-w-full max-h-[75vh] object-contain rounded-lg shadow-md bg-white select-none"
             />
           ) : isPdf ? (
             <iframe
-              src={previewDoc.objectUrl}
+              src={pdfPreviewUrl}
               title={fileName}
               className="w-full h-[75vh] rounded-lg border border-slate-200 bg-white"
             />

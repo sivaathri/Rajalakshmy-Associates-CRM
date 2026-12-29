@@ -328,15 +328,22 @@ const customerController = {
 
   async create(req, res) {
     try {
-      const pan = req.body?.panNumber ? String(req.body.panNumber).trim().toUpperCase() : '';
+      const body = req.body || {};
+      const customerType = String(body.customerType || 'known').toLowerCase();
+      const rawName = String(body.name || '').trim();
+      const rawMobile = String(body.mobile || '').trim();
+      const m10 = rawMobile.replace(/\D/g, '').slice(-10);
+
+      if (customerType !== 'unknown' && !rawName) {
+        return res.status(400).json({ success: false, message: 'Customer name is required.' });
+      }
+      if (!rawMobile || !/^[6-9]\d{9}$/.test(m10)) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit Indian mobile number (starting with 6-9).' });
+      }
+
+      const pan = body.panNumber ? String(body.panNumber).trim().toUpperCase() : '';
       if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
         return res.status(400).json({ success: false, message: 'Invalid PAN Card Number format (expected e.g. ABCDE1234F).' });
-      }
-      if (req.body?.mobile !== undefined && String(req.body.mobile).trim() !== '') {
-        const m10 = String(req.body.mobile).replace(/\D/g, '').slice(-10);
-        if (!/^[6-9]\d{9}$/.test(m10)) {
-          return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit Indian mobile number (starting with 6-9).' });
-        }
       }
       const callerRole = String(req.user?.role || '').trim().toLowerCase();
       const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
@@ -518,7 +525,19 @@ const customerController = {
       res.setHeader('Content-Type', servedMime);
       res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"`);
       res.setHeader('Content-Length', doc.fileData.length);
-      res.setHeader('Cache-Control', 'private, max-age=300');
+      const actionLabel = req.query.download === '1' ? 'DOWNLOAD' : 'VIEW';
+      console.info(JSON.stringify({
+        audit: 'DOCUMENT_ACCESS',
+        scope: 'customer',
+        action: actionLabel,
+        userId: req.user?.id || null,
+        role: req.user?.role || null,
+        customerId: req.params.id,
+        documentId: req.params.docId,
+        fileName: safeName,
+        timestamp: new Date().toISOString()
+      }));
+      res.setHeader('Cache-Control', 'private, no-store');
       return res.send(doc.fileData);
     } catch (error) {
       return res.status(error.status || 500).json({ success: false, message: error.message });
