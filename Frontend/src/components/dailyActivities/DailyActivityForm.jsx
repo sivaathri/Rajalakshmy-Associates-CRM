@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
-import { formatMobileNumber, extractMobileFromRow } from '../../utils/formatters';
+import { formatMobileNumber, extractMobileFromRow, extractIndianMobile10, parseExcelWorkbookAllSheets } from '../../utils/formatters';
 import { PlusCircle, Building2, User, Phone, MapPin, Tag, Share2, UploadCloud, FileSpreadsheet, Download, CheckCircle, AlertTriangle, Trash2 } from 'lucide-react';
 
 const getClean10Digits = (num) => String(num || '').replace(/\D/g, '').slice(-10);
@@ -111,9 +111,7 @@ export const DailyActivityForm = () => {
       try {
         const bstr = evt.target.result;
         const wb = XLSX.read(bstr, { type: 'binary' });
-        const wsname = wb.SheetNames[0];
-        const ws = wb.Sheets[wsname];
-        const rawData = XLSX.utils.sheet_to_json(ws);
+        const { rows: rawData, sheetsWithData } = parseExcelWorkbookAllSheets(wb, XLSX);
 
         // Guarantee all imported records are tagged as Open Source, Reference Name, and selected Known/Unknown classification
         const resolvedType = openSourceType || (customerType === 'unknown' ? 'unknown' : 'known');
@@ -127,7 +125,7 @@ export const DailyActivityForm = () => {
 
         // Check live MySQL database (new_database, old_database, customers) for existing mobile numbers
         const allMobiles10 = mappedData
-          .map(r => getClean10Digits(extractMobileFromRow(r)))
+          .map(r => extractIndianMobile10(extractMobileFromRow(r)) || getClean10Digits(extractMobileFromRow(r)))
           .filter(m => m.length === 10);
 
         let dbDuplicateMobiles = [];
@@ -143,14 +141,18 @@ export const DailyActivityForm = () => {
         }
 
         const result = processBulkExcelImport(mappedData, dbDuplicateMobiles);
-        setBulkResult(result);
+        setBulkResult({
+          ...result,
+          sheetsWithData
+        });
+        const sheetLabel = sheetsWithData.length > 1 ? ` across ${sheetsWithData.length} sheets` : '';
         if (result?.importedCount > 0) {
-          showToast(`Extracted ${result.importedCount} valid record(s). Click Save to save into database.`, 'info');
+          showToast(`Extracted ${result.importedCount} valid record(s)${sheetLabel}. Click Save to save into database.`, 'info');
         } else {
           showToast(
             result?.duplicateCount > 0
-              ? `All ${result.duplicateCount} number(s) already exist in the database.`
-              : 'No valid 10-digit mobile numbers found in the uploaded file.',
+              ? `All ${result.duplicateCount} number(s)${sheetLabel} already exist in the database.`
+              : `No valid 10-digit mobile numbers found${sheetLabel}.`,
             'info'
           );
         }
@@ -696,19 +698,26 @@ export const DailyActivityForm = () => {
               const allRows = Array.isArray(bulkResult.previewList) ? bulkResult.previewList : [];
               const toSaveRows = allRows.filter(r => r.status === 'valid');
               const skippedRows = allRows.filter(r => r.status !== 'valid');
+              const sheetNamesList = Array.isArray(bulkResult.sheetsWithData) ? bulkResult.sheetsWithData : [];
+              const showSheetCol = sheetNamesList.length > 1;
               const showNameCol = openSourceType !== 'unknown' && allRows.some(r => String(r.name || '').trim());
               const showBusinessCol = allRows.some(r => String(r.business || '').trim());
 
               return (
                 <div className="p-3.5 bg-white rounded-xl border border-blue-200 text-xs space-y-3 animate-fade-in">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className={`flex items-center gap-2 font-bold ${isBulkSaved ? 'text-emerald-800' : 'text-blue-900'}`}>
+                    <div className={`flex flex-wrap items-center gap-2 font-bold ${isBulkSaved ? 'text-emerald-800' : 'text-blue-900'}`}>
                       <CheckCircle className={`w-4 h-4 ${isBulkSaved ? 'text-emerald-600' : 'text-blue-600'}`} />
                       <span>
                         {isBulkSaved
                           ? `Saved ${toSaveRows.length} lead(s) to Database!`
                           : `${toSaveRows.length} record(s) ready to save • ${skippedRows.length} skipped`}
                       </span>
+                      {sheetNamesList.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                          {sheetNamesList.length} sheet{sheetNamesList.length > 1 ? 's' : ''}: {sheetNamesList.join(', ')}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -729,6 +738,9 @@ export const DailyActivityForm = () => {
                           <thead className="bg-emerald-50 text-[10px] font-bold uppercase text-emerald-900 border-b border-emerald-200 sticky top-0">
                             <tr>
                               <th className="px-3 py-2">Sl. No.</th>
+                              {showSheetCol && (
+                                <th className="px-3 py-2">Sheet</th>
+                              )}
                               {showNameCol && (
                                 <th className="px-3 py-2">Customer / Proprietor Name</th>
                               )}
@@ -744,6 +756,9 @@ export const DailyActivityForm = () => {
                             {toSaveRows.map((row, idx) => (
                               <tr key={row.id || idx} className="hover:bg-emerald-50/40">
                                 <td className="px-3 py-1.5 font-mono text-slate-500">{idx + 1}</td>
+                                {showSheetCol && (
+                                  <td className="px-3 py-1.5 text-[10px] font-semibold text-blue-700 whitespace-nowrap">{row.sheetName || '-'}</td>
+                                )}
                                 {showNameCol && (
                                   <td className="px-3 py-1.5 font-semibold text-slate-800">{row.name || '-'}</td>
                                 )}
@@ -779,6 +794,9 @@ export const DailyActivityForm = () => {
                           <thead className="bg-amber-50 text-[10px] font-bold uppercase text-amber-900 border-b border-amber-200 sticky top-0">
                             <tr>
                               <th className="px-3 py-2">Sl. No.</th>
+                              {showSheetCol && (
+                                <th className="px-3 py-2">Sheet</th>
+                              )}
                               {showNameCol && (
                                 <th className="px-3 py-2">Customer / Proprietor Name</th>
                               )}
@@ -793,6 +811,9 @@ export const DailyActivityForm = () => {
                             {skippedRows.map((row, idx) => (
                               <tr key={row.id || idx} className="hover:bg-amber-50/40">
                                 <td className="px-3 py-1.5 font-mono text-slate-500">{idx + 1}</td>
+                                {showSheetCol && (
+                                  <td className="px-3 py-1.5 text-[10px] font-semibold text-blue-700 whitespace-nowrap">{row.sheetName || '-'}</td>
+                                )}
                                 {showNameCol && (
                                   <td className="px-3 py-1.5 font-semibold text-slate-800">{row.name || '-'}</td>
                                 )}

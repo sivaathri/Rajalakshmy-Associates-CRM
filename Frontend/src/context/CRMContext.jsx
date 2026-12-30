@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth, isOpsOrAdmin } from './AuthContext';
-import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate, getISTDateDDMMYYYY, getISTDateISO, formatISTTime, extractMobileFromRow } from '../utils/formatters';
+import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate, getISTDateDDMMYYYY, getISTDateISO, formatISTTime, extractMobileFromRow, extractIndianMobile10 } from '../utils/formatters';
 import { compressUploadFile, formatDocBytes } from '../utils/documentUtils';
 import { api } from '../services/api';
 import { initSocketClient, getSocket } from '../services/socket';
@@ -2347,9 +2347,7 @@ export const CRMProvider = ({ children }) => {
       // Find mobile column regardless of header case, spacing, or suffix (e.g. "MOBILE NO", "Mobile No.", "Phone Number")
       const mobileRaw = extractMobileFromRow(row);
 
-      const digits = mobileRaw.replace(/\D/g, '');
-      const tenDigit = digits.slice(-10);
-
+      const tenDigit = extractIndianMobile10(mobileRaw);
       const isValidMobile = tenDigit.length === 10;
       const isDuplicate = isValidMobile && existingMobiles.has(tenDigit);
 
@@ -2401,6 +2399,7 @@ export const CRMProvider = ({ children }) => {
         type,
         source,
         referenceFrom,
+        sheetName: row.SheetName || '',
         status
       });
     });

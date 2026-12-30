@@ -185,7 +185,6 @@ export const toIsoDateString = (dateInput) => {
   }
   return '';
 };
-
 // Check if a date is a declared company holiday
 export const getHolidayForDate = (dateInput, holidays = []) => {
   if (!dateInput || !Array.isArray(holidays) || holidays.length === 0) return null;
@@ -383,4 +382,233 @@ export const extractMobileFromRow = (row) => {
     }
   }
   return '';
+};
+
+const HEADER_KEYWORDS = new Set([
+  'name', 'customer', 'proprietor', 'person', 'party', 'client', 'lead', 'owner',
+  'mobile', 'mob', 'phone', 'contact', 'cell', 'whatsapp', 'telephone', 'tel', 'number', 'no',
+  'business', 'occupation', 'company', 'firm', 'shop', 'trade', 'category',
+  'state', 'city', 'location', 'district', 'area', 'place', 'address',
+  'sl', 'sno', 'serial', 'id', 'email', 'reference', 'ref', 'source', 'remarks', 'status'
+]);
+
+const NAME_HEADER_EXACT = new Set([
+  'name', 'customer name', 'customer proprietor name', 'proprietor name', 'party name',
+  'contact name', 'person name', 'client name', 'lead name', 'owner name', 'full name',
+  'company name', 'firm name', 'shop name'
+]);
+
+const BUSINESS_HEADER_EXACT = new Set([
+  'business', 'occupation', 'business occupation', 'company', 'trade', 'nature of business',
+  'business name', 'business type', 'profession', 'category', 'sector', 'industry'
+]);
+
+const STATE_HEADER_EXACT = new Set(['state', 'region', 'province']);
+
+// Extract a valid 10-digit Indian mobile (6-9 prefix) from raw cell text/number.
+// Handles plain "9443454029", "+91 9443454029", or mixed text like "044 98402 89584 and 31172623".
+// Rejects landlines like "0413 2340347" and short numbers like "225768".
+export const extractIndianMobile10 = (raw) => {
+  if (raw === undefined || raw === null) return '';
+  const str = String(raw).trim();
+  if (!str) return '';
+
+  // Pure digit-ish string check first (handles "+91 9443454029", "91-9443454029", "09443454029", "94434 54029")
+  if (/^[\d+\-\s().]+$/.test(str)) {
+    const digits = str.replace(/\D/g, '');
+    if (digits.length === 10 && /^[6-9]/.test(digits)) return digits;
+    if (digits.length === 11 && digits.startsWith('0') && /^[6-9]/.test(digits.slice(1))) return digits.slice(1);
+    if (digits.length === 12 && digits.startsWith('91') && /^[6-9]/.test(digits.slice(2))) return digits.slice(2);
+    // Reject landlines (e.g. 04132340347) or short numbers
+    if (digits.length !== 10) {
+      // Fall through in case it contains "044 98402 89584" style prefix
+    }
+  }
+
+  // Collapse single spaces/hyphens inside numeric chunks, then look for a standalone 10-digit Indian mobile
+  const parts = str.split(/[\n,;\/|]|(?:\band\b)|&/i);
+  for (const part of parts) {
+    const d = part.replace(/\D/g, '');
+    if (d.length === 10 && /^[6-9]/.test(d)) return d;
+    if (d.length === 11 && d.startsWith('0') && /^[6-9]/.test(d.slice(1))) return d.slice(1);
+    if (d.length === 12 && d.startsWith('91') && /^[6-9]/.test(d.slice(2))) return d.slice(2);
+    // Handle STD prefix stuck before a 10-digit mobile like "044 98402 89584" -> "0449840289584"
+    if (d.length >= 12 && d.length <= 14 && d.startsWith('0')) {
+      const tail10 = d.slice(-10);
+      if (/^[6-9]/.test(tail10)) return tail10;
+    }
+  }
+
+  return '';
+};
+
+const isLikelyHeaderRow = (cells = []) => {
+  let score = 0;
+  let nonEmpty = 0;
+  for (const cell of cells) {
+    const text = String(cell ?? '').trim();
+    if (!text) continue;
+    nonEmpty++;
+    // Pure phone numbers or numbers cannot be a header row
+    if (/^[\d+\-\s().]+$/.test(text)) continue;
+    const norm = normalizeExcelHeader(text);
+    const tokens = norm.split(' ').filter(Boolean);
+    if (MOBILE_HEADER_EXACT.has(norm) || NAME_HEADER_EXACT.has(norm) || BUSINESS_HEADER_EXACT.has(norm)) {
+      return true;
+    }
+    if (tokens.some(t => HEADER_KEYWORDS.has(t))) {
+      score++;
+    }
+  }
+  return nonEmpty > 0 && score >= Math.min(2, nonEmpty);
+};
+
+// Parse EVERY sheet in an XLSX workbook (supports headered & headerless sheets, any sheet count/names)
+export const parseExcelWorkbookAllSheets = (wb, XLSX) => {
+  const sheetNames = Array.isArray(wb?.SheetNames) ? wb.SheetNames : [];
+  const rows = [];
+  const sheetsWithData = [];
+
+  for (const sheetName of sheetNames) {
+    const ws = wb.Sheets?.[sheetName];
+    if (!ws) continue;
+
+    const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    if (!Array.isArray(matrix) || matrix.length === 0) continue;
+
+    const nonEmptyRows = matrix.filter(
+      r => Array.isArray(r) && r.some(cell => String(cell ?? '').trim() !== '')
+    );
+    if (nonEmptyRows.length === 0) continue;
+
+    sheetsWithData.push(sheetName);
+    // Scan up to first 10 non-empty rows to find header row (handles title/banner rows above headers)
+    const headerScanLimit = Math.min(10, nonEmptyRows.length);
+    let headerRowIdx = -1;
+    for (let h = 0; h < headerScanLimit; h++) {
+      if (isLikelyHeaderRow(nonEmptyRows[h])) {
+        headerRowIdx = h;
+        break;
+      }
+    }
+
+    if (headerRowIdx !== -1) {
+      const headerRow = nonEmptyRows[headerRowIdx];
+      const normHeaders = headerRow.map(h => normalizeExcelHeader(h));
+      const mobileCols = [];
+      normHeaders.forEach((h, i) => {
+        if (MOBILE_HEADER_EXACT.has(h)) mobileCols.push(i);
+      });
+      normHeaders.forEach((h, i) => {
+        if (
+          !mobileCols.includes(i) &&
+          (h.includes('mobile') || h.includes('phone') || h.includes('contact') || h.includes('whatsapp') || /\bmob\b/.test(h))
+        ) {
+          mobileCols.push(i);
+        }
+      });
+      const mobileIdx = mobileCols.length > 0 ? mobileCols[0] : -1;
+      let nameIdx = normHeaders.findIndex(h => NAME_HEADER_EXACT.has(h));
+      if (nameIdx === -1) {
+        nameIdx = normHeaders.findIndex(
+          (h, i) => !mobileCols.includes(i) && (h.includes('name') || h.includes('proprietor') || h.includes('customer') || h.includes('party'))
+        );
+      }
+      let bizIdx = normHeaders.findIndex(h => BUSINESS_HEADER_EXACT.has(h));
+      if (bizIdx === -1) {
+        bizIdx = normHeaders.findIndex(
+          (h, i) => !mobileCols.includes(i) && i !== nameIdx && (h.includes('business') || h.includes('occupation') || h.includes('trade'))
+        );
+      }
+      const stateIdx = normHeaders.findIndex(h => STATE_HEADER_EXACT.has(h));
+
+      for (let i = headerRowIdx + 1; i < nonEmptyRows.length; i++) {
+        const r = nonEmptyRows[i];
+        let rawMobileStr = '';
+        for (const c of mobileCols) {
+          const candidate = String(r[c] ?? '').trim();
+          if (candidate && extractIndianMobile10(candidate)) {
+            rawMobileStr = candidate;
+            break;
+          }
+          if (!rawMobileStr && candidate) rawMobileStr = candidate;
+        }
+        if (!rawMobileStr && mobileIdx === -1) {
+          // Header existed without a clear mobile column name — scan row for a valid Indian mobile
+          for (let c = 0; c < r.length; c++) {
+            const candidate = String(r[c] ?? '').trim();
+            if (candidate && extractIndianMobile10(candidate)) {
+              rawMobileStr = candidate;
+              break;
+            }
+          }
+        }
+        const nameVal = nameIdx !== -1 ? String(r[nameIdx] ?? '').trim() : '';
+        const bizVal = bizIdx !== -1 ? String(r[bizIdx] ?? '').trim() : '';
+        const stateVal = stateIdx !== -1 ? String(r[stateIdx] ?? '').trim() : '';
+        if (!rawMobileStr && !nameVal && !bizVal) continue;
+        rows.push({
+          Name: nameVal,
+          Mobile: rawMobileStr,
+          Business: bizVal,
+          State: stateVal,
+          SheetName: sheetName
+        });
+      }
+    } else {
+      // Headerless sheet (e.g. Row 1 is real data like ["B.Karthik", "9443454029"])
+      const sampleRows = nonEmptyRows.slice(0, 50);
+      const maxCols = sampleRows.reduce((m, r) => Math.max(m, r.length), 0);
+
+      // Score each column for likelihood of containing phone/mobile numbers vs names
+      const mobileScores = new Array(maxCols).fill(0);
+      const textScores = new Array(maxCols).fill(0);
+      for (const r of sampleRows) {
+        for (let c = 0; c < maxCols; c++) {
+          const val = String(r[c] ?? '').trim();
+          if (!val) continue;
+          if (extractIndianMobile10(val)) {
+            mobileScores[c] += 2;
+          } else if (/^[\d+\-\s().]{6,}$/.test(val)) {
+            mobileScores[c] += 1;
+          } else if (/[a-zA-Z]{2,}/.test(val) && !/^\d+$/.test(val)) {
+            textScores[c] += 1;
+          }
+        }
+      }
+
+      let mobileIdx = -1;
+      let bestMobScore = 0;
+      mobileScores.forEach((sc, c) => {
+        if (sc > bestMobScore) {
+          bestMobScore = sc;
+          mobileIdx = c;
+        }
+      });
+
+      let nameIdx = -1;
+      let bestTextScore = 0;
+      textScores.forEach((sc, c) => {
+        if (c !== mobileIdx && sc > bestTextScore) {
+          bestTextScore = sc;
+          nameIdx = c;
+        }
+      });
+
+      for (const r of nonEmptyRows) {
+        const mobileVal = mobileIdx !== -1 ? String(r[mobileIdx] ?? '').trim() : '';
+        const nameVal = nameIdx !== -1 ? String(r[nameIdx] ?? '').trim() : '';
+        if (!mobileVal && !nameVal) continue;
+        rows.push({
+          Name: nameVal,
+          Mobile: mobileVal,
+          Business: '',
+          State: '',
+          SheetName: sheetName
+        });
+      }
+    }
+  }
+
+  return { rows, sheetNames, sheetsWithData };
 };
