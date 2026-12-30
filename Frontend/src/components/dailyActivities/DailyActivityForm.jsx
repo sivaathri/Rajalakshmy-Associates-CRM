@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import { useCRM } from '../../context/CRMContext';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
-import { formatMobileNumber } from '../../utils/formatters';
+import { formatMobileNumber, extractMobileFromRow } from '../../utils/formatters';
 import { PlusCircle, Building2, User, Phone, MapPin, Tag, Share2, UploadCloud, FileSpreadsheet, Download, CheckCircle, AlertTriangle, Trash2 } from 'lucide-react';
 
 const getClean10Digits = (num) => String(num || '').replace(/\D/g, '').slice(-10);
@@ -127,7 +127,7 @@ export const DailyActivityForm = () => {
 
         // Check live MySQL database (new_database, old_database, customers) for existing mobile numbers
         const allMobiles10 = mappedData
-          .map(r => getClean10Digits(r.Mobile || r.mobile || r['Mobile Number'] || r['Phone'] || r['Contact'] || ''))
+          .map(r => getClean10Digits(extractMobileFromRow(r)))
           .filter(m => m.length === 10);
 
         let dbDuplicateMobiles = [];
@@ -696,6 +696,8 @@ export const DailyActivityForm = () => {
               const allRows = Array.isArray(bulkResult.previewList) ? bulkResult.previewList : [];
               const toSaveRows = allRows.filter(r => r.status === 'valid');
               const skippedRows = allRows.filter(r => r.status !== 'valid');
+              const showNameCol = openSourceType !== 'unknown' && allRows.some(r => String(r.name || '').trim());
+              const showBusinessCol = allRows.some(r => String(r.business || '').trim());
 
               return (
                 <div className="p-3.5 bg-white rounded-xl border border-blue-200 text-xs space-y-3 animate-fade-in">
@@ -727,11 +729,13 @@ export const DailyActivityForm = () => {
                           <thead className="bg-emerald-50 text-[10px] font-bold uppercase text-emerald-900 border-b border-emerald-200 sticky top-0">
                             <tr>
                               <th className="px-3 py-2">Sl. No.</th>
-                              {openSourceType !== 'unknown' && (
+                              {showNameCol && (
                                 <th className="px-3 py-2">Customer / Proprietor Name</th>
                               )}
                               <th className="px-3 py-2">Mobile Number</th>
-                              <th className="px-3 py-2">Business / Occupation</th>
+                              {showBusinessCol && (
+                                <th className="px-3 py-2">Business / Occupation</th>
+                              )}
                               <th className="px-3 py-2">Reference Name</th>
                               <th className="px-3 py-2">Status</th>
                             </tr>
@@ -740,11 +744,13 @@ export const DailyActivityForm = () => {
                             {toSaveRows.map((row, idx) => (
                               <tr key={row.id || idx} className="hover:bg-emerald-50/40">
                                 <td className="px-3 py-1.5 font-mono text-slate-500">{idx + 1}</td>
-                                {openSourceType !== 'unknown' && (
-                                  <td className="px-3 py-1.5 font-semibold text-slate-800">{row.name}</td>
+                                {showNameCol && (
+                                  <td className="px-3 py-1.5 font-semibold text-slate-800">{row.name || '-'}</td>
                                 )}
                                 <td className="px-3 py-1.5 font-mono">{row.mobileFormatted || row.rawMobile}</td>
-                                <td className="px-3 py-1.5">{row.business}</td>
+                                {showBusinessCol && (
+                                  <td className="px-3 py-1.5">{row.business || '-'}</td>
+                                )}
                                 <td className="px-3 py-1.5 font-medium text-amber-900">
                                   {openSourceReference.trim() || row.referenceFrom || '-'}
                                 </td>
@@ -773,11 +779,13 @@ export const DailyActivityForm = () => {
                           <thead className="bg-amber-50 text-[10px] font-bold uppercase text-amber-900 border-b border-amber-200 sticky top-0">
                             <tr>
                               <th className="px-3 py-2">Sl. No.</th>
-                              {openSourceType !== 'unknown' && (
+                              {showNameCol && (
                                 <th className="px-3 py-2">Customer / Proprietor Name</th>
                               )}
                               <th className="px-3 py-2">Mobile Number</th>
-                              <th className="px-3 py-2">Business / Occupation</th>
+                              {showBusinessCol && (
+                                <th className="px-3 py-2">Business / Occupation</th>
+                              )}
                               <th className="px-3 py-2">Reason</th>
                             </tr>
                           </thead>
@@ -785,11 +793,13 @@ export const DailyActivityForm = () => {
                             {skippedRows.map((row, idx) => (
                               <tr key={row.id || idx} className="hover:bg-amber-50/40">
                                 <td className="px-3 py-1.5 font-mono text-slate-500">{idx + 1}</td>
-                                {openSourceType !== 'unknown' && (
-                                  <td className="px-3 py-1.5 font-semibold text-slate-800">{row.name}</td>
+                                {showNameCol && (
+                                  <td className="px-3 py-1.5 font-semibold text-slate-800">{row.name || '-'}</td>
                                 )}
                                 <td className="px-3 py-1.5 font-mono">{row.mobileFormatted || row.rawMobile}</td>
-                                <td className="px-3 py-1.5">{row.business}</td>
+                                {showBusinessCol && (
+                                  <td className="px-3 py-1.5">{row.business || '-'}</td>
+                                )}
                                 <td className="px-3 py-1.5">
                                   <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
                                     row.status === 'duplicate'

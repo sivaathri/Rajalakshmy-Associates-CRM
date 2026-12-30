@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useAuth, isOpsOrAdmin } from './AuthContext';
-import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate, getISTDateDDMMYYYY, getISTDateISO, formatISTTime } from '../utils/formatters';
+import { formatDateDDMMYYYY, formatMobileNumber, isSundayDate, isHolidayDate, getHolidayForDate, getISTDateDDMMYYYY, getISTDateISO, formatISTTime, extractMobileFromRow } from '../utils/formatters';
 import { compressUploadFile, formatDocBytes } from '../utils/documentUtils';
 import { api } from '../services/api';
 import { initSocketClient, getSocket } from '../services/socket';
@@ -2344,10 +2344,8 @@ export const CRMProvider = ({ children }) => {
     const previewList = [];
 
     rawRows.forEach((row, idx) => {
-      // Find mobile column regardless of header case
-      const mobileRaw = String(
-        row.Mobile || row.mobile || row['Mobile Number'] || row['Phone'] || row['Contact'] || ''
-      ).trim();
+      // Find mobile column regardless of header case, spacing, or suffix (e.g. "MOBILE NO", "Mobile No.", "Phone Number")
+      const mobileRaw = extractMobileFromRow(row);
 
       const digits = mobileRaw.replace(/\D/g, '');
       const tenDigit = digits.slice(-10);
@@ -2355,12 +2353,17 @@ export const CRMProvider = ({ children }) => {
       const isValidMobile = tenDigit.length === 10;
       const isDuplicate = isValidMobile && existingMobiles.has(tenDigit);
 
-      const name = row['Customer / Proprietor Name'] || row['Customer Name'] || row['Proprietor Name'] || row.Name || row.name || (row.Type === 'unknown' ? 'Unknown / Lead' : `Customer ${idx + 1}`);
-      const business = row['Business / Occupation'] || row.Business || row.business || row['Occupation'] || 'Commercial Trader';
-      const state = row.State || row.state || 'Tamil Nadu';
+      const rawName = String(
+        row['Customer / Proprietor Name'] || row['Customer Name'] || row['Proprietor Name'] || row.Name || row.name || ''
+      ).trim();
+      const name = rawName;
+      const business = String(
+        row['Business / Occupation'] || row.Business || row.business || row['Occupation'] || ''
+      ).trim();
+      const state = String(row.State || row.state || '').trim();
       const source = row.Source || row.source || 'Bills';
       const referenceFrom = String(row.Reference || row.reference || row.referenceFrom || row['Reference Name'] || '').trim();
-      const type = (row.Type || row.type || (name.toLowerCase().includes('unknown') ? 'unknown' : 'known')).toLowerCase();
+      const type = (row.Type || row.type || (rawName.toLowerCase().includes('unknown') ? 'unknown' : 'known')).toLowerCase();
 
       let status = 'valid';
       if (!isValidMobile) {

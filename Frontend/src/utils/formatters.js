@@ -317,3 +317,70 @@ export const findLocalCustomerByMobile = (customers = [], mobileDigits = '', exc
 };
 
 export const isValidPanNumber = (val = '') => /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(String(val).trim().toUpperCase());
+
+const MOBILE_HEADER_EXACT = new Set([
+  'mobile',
+  'mobile no',
+  'mobile number',
+  'mobile num',
+  'mob',
+  'mob no',
+  'mob number',
+  'phone',
+  'phone no',
+  'phone number',
+  'contact',
+  'contact no',
+  'contact number',
+  'cell',
+  'cell no',
+  'cell number',
+  'whatsapp',
+  'whatsapp no',
+  'whatsapp number',
+  'telephone',
+  'tel',
+  'tel no',
+  'number'
+]);
+
+const normalizeExcelHeader = (key = '') =>
+  String(key).trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// Extract mobile value from an Excel/CSV row regardless of header casing, spacing, or "No." suffix
+export const extractMobileFromRow = (row) => {
+  if (!row || typeof row !== 'object') return '';
+  const direct = row.Mobile ?? row.mobile ?? row['Mobile Number'] ?? row['MOBILE NO'] ?? row['Mobile No'] ?? row['Phone'] ?? row['Contact'];
+  if (direct !== undefined && direct !== null && String(direct).trim() !== '') {
+    return String(direct).trim();
+  }
+  const entries = Object.entries(row);
+  let matchedKey = false;
+  for (const [k, v] of entries) {
+    const norm = normalizeExcelHeader(k);
+    if (MOBILE_HEADER_EXACT.has(norm)) {
+      matchedKey = true;
+      if (v !== undefined && v !== null && String(v).trim() !== '') {
+        return String(v).trim();
+      }
+    }
+  }
+  if (!matchedKey) {
+    for (const [k, v] of entries) {
+      const norm = normalizeExcelHeader(k);
+      if (norm.includes('alt') || norm.includes('secondary') || norm.includes('emergency')) continue;
+      if (
+        norm.includes('mobile') ||
+        norm.includes('phone') ||
+        norm.includes('contact') ||
+        norm.includes('whatsapp') ||
+        /\bmob\b/.test(norm)
+      ) {
+        if (v !== undefined && v !== null && String(v).trim() !== '') {
+          return String(v).trim();
+        }
+      }
+    }
+  }
+  return '';
+};
