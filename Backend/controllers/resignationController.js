@@ -100,16 +100,44 @@ const resignationController = {
       if (existing.status !== 'Pending Approval') {
         return res.status(409).json({ success: false, message: `Resignation notice has already been ${existing.status || 'processed'}.` });
       }
-      const { status, actionRemarks } = req.body || {};
+      const { status } = req.body || {};
+      const actionRemarks = String(req.body?.actionRemarks ?? req.body?.remarks ?? '').trim();
       if (!['Approved', 'Rejected'].includes(status)) {
         return res.status(400).json({ success: false, message: 'Status must be Approved or Rejected.' });
+      }
+      if (status === 'Rejected' && !actionRemarks) {
+        return res.status(400).json({ success: false, message: 'Rejection remarks are required when rejecting a resignation notice.' });
       }
       const actorName = req.user?.name || req.user?.id || 'Admin';
       const item = await resignationModel.updateStatus(req.params.id, {
         status,
         actionedBy: actorName,
-        actionRemarks
+        actionRemarks: actionRemarks || null
       });
+      // When Approved and lastWorkingDate <= today (IST), deactivate employee account & revoke active session
+      if (status === 'Approved' && item?.employeeId) {
+        const w = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+        const todayIso = `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+        const lwdIso = String(item.lastWorkingDate || item.expectedLastWorkingDate || '').slice(0, 10);
+        if (lwdIso && lwdIso <= todayIso) {
+          await query(
+            `UPDATE users SET status = 'Inactive', resignationDate = ?, active_session_id = NULL WHERE id = ?`,
+            [lwdIso, item.employeeId]
+          );
+          const uRows = await query(
+            `SELECT id, name, role, title, department, email, mobile, location, dob, address, status, resignationDate, createdAt, updatedAt
+             FROM users WHERE id = ? LIMIT 1`,
+            [item.employeeId]
+          );
+          if (uRows?.[0]) {
+            emitScoped(
+              { roles: ['admin', 'manager', 'ops', 'operations', 'rm', 'sales manager'], userIds: [item.employeeId] },
+              'user:updated',
+              uRows[0]
+            );
+          }
+        }
+      }
       emitScoped({ roles: ['admin', 'manager'], userIds: [item.employeeId] }, 'resignation:status_updated', item);
       await notificationModel.deleteByKey(`notif-res-${item.id}`);
       const isAppr = status === 'Approved';

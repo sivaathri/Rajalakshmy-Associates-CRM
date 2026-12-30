@@ -317,6 +317,26 @@ const userController = {
       if (String(target.role || '').trim().toLowerCase() === 'admin') {
         return res.status(403).json({ success: false, message: 'Admin accounts cannot be deleted.' });
       }
+      // Block deletion if employee still owns linked records
+      const { query } = require('../config/db');
+      const [custRows, blRows, leadRows] = await Promise.all([
+        query(`SELECT COUNT(*) AS cnt FROM customers WHERE assignedTo = ?`, [target.id]).catch(() => [{ cnt: 0 }]),
+        query(`SELECT COUNT(*) AS cnt FROM bank_logins WHERE assignedRMId = ?`, [target.id]).catch(() => [{ cnt: 0 }]),
+        query(`SELECT COUNT(*) AS cnt FROM assign_leads WHERE assignedToId = ? OR docCollectionAssigneeId = ?`, [target.id, target.id]).catch(() => [{ cnt: 0 }])
+      ]);
+      const custCnt = Number(custRows?.[0]?.cnt || 0);
+      const blCnt = Number(blRows?.[0]?.cnt || 0);
+      const leadCnt = Number(leadRows?.[0]?.cnt || 0);
+      if (custCnt > 0 || blCnt > 0 || leadCnt > 0) {
+        const parts = [];
+        if (custCnt > 0) parts.push(`${custCnt} customer(s)`);
+        if (blCnt > 0) parts.push(`${blCnt} bank login(s)`);
+        if (leadCnt > 0) parts.push(`${leadCnt} assigned lead(s)`);
+        return res.status(409).json({
+          success: false,
+          message: `Cannot delete ${target.name} (${target.id}) because they still own ${parts.join(', ')}. Reassign active records or set the user to Inactive instead.`
+        });
+      }
       await userModel.delete(req.params.id);
       emitScoped(
         { roles: ['admin', 'manager', 'ops', 'operations', 'rm', 'sales manager'] },

@@ -243,6 +243,15 @@ const bankLoginController = {
 
       const callerRole = String(req.user?.role || '').trim().toLowerCase();
       const isGlobalRole = ['admin', 'ops', 'operations', 'manager', 'managing director'].includes(callerRole);
+      if (isGlobalRole && body.assignedRMId) {
+        const rmRows = await query(`SELECT status, name FROM users WHERE id = ? LIMIT 1`, [String(body.assignedRMId).trim()]);
+        if (rmRows?.[0] && String(rmRows[0].status || 'Active').trim().toLowerCase() === 'inactive') {
+          return res.status(400).json({
+            success: false,
+            message: `Cannot assign bank login to Inactive employee ${rmRows[0].name || body.assignedRMId}.`
+          });
+        }
+      }
       if (!isGlobalRole && normalizedStatus !== 'In Progress') {
         return res.status(403).json({
           success: false,
@@ -365,6 +374,15 @@ const bankLoginController = {
       }
 
       const sanitizedUpdates = { ...body };
+      if (isGlobalRole && body.assignedRMId) {
+        const rmRows = await query(`SELECT status, name FROM users WHERE id = ? LIMIT 1`, [String(body.assignedRMId).trim()]);
+        if (rmRows?.[0] && String(rmRows[0].status || 'Active').trim().toLowerCase() === 'inactive') {
+          return res.status(400).json({
+            success: false,
+            message: `Cannot assign bank login to Inactive employee ${rmRows[0].name || body.assignedRMId}.`
+          });
+        }
+      }
       if (!isGlobalRole) {
         delete sanitizedUpdates.assignedRMId;
         delete sanitizedUpdates.assignedRMName;
@@ -379,6 +397,23 @@ const bankLoginController = {
             success: false,
             message: 'Status must be In Progress, Disbursed, or Rejected.'
           });
+        }
+        // Prevent non-Admin roles from reversing an already-Disbursed loan back to Rejected
+        if (existing.status === 'Disbursed' && nextStatus === 'Rejected' && callerRole !== 'admin') {
+          return res.status(403).json({
+            success: false,
+            message: 'Forbidden: only Admin can reverse a Disbursed bank login to Rejected.'
+          });
+        }
+        if (nextStatus === 'Rejected') {
+          const rejRemarks = String(body.rejectionRemarks ?? existing.rejectionRemarks ?? '').trim();
+          if (!rejRemarks) {
+            return res.status(400).json({
+              success: false,
+              message: 'Rejection remarks are required when marking a bank login as Rejected.'
+            });
+          }
+          sanitizedUpdates.rejectionRemarks = rejRemarks;
         }
         sanitizedUpdates.status = nextStatus;
         if (nextStatus === 'In Progress' || nextStatus === 'Disbursed') {
@@ -399,13 +434,23 @@ const bankLoginController = {
         sanitizedUpdates.loanAmount = amtCheck.value;
       }
 
+      const isBecomingDisbursed = sanitizedUpdates.status === 'Disbursed';
+      const wIst = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+      const todayIstStr = `${wIst.getUTCFullYear()}-${String(wIst.getUTCMonth() + 1).padStart(2, '0')}-${String(wIst.getUTCDate()).padStart(2, '0')}`;
+      const isValidYmd = (s) => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+        if (!m) return false;
+        const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+        return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+      };
+
       if (body.disbursementDetails !== undefined) {
         const disbParse = parseDisbursementDetails(body.disbursementDetails);
         if (!disbParse.ok) {
           return res.status(400).json({ success: false, message: disbParse.message });
         }
         if (disbParse.value) {
-          if (disbParse.value.loanAmount !== undefined || sanitizedUpdates.status === 'Disbursed') {
+          if (disbParse.value.loanAmount !== undefined || isBecomingDisbursed) {
             const disbAmtCheck = validateLoanAmount(disbParse.value.loanAmount, 'Disbursed Loan Amount');
             if (!disbAmtCheck.ok) {
               return res.status(400).json({ success: false, message: disbAmtCheck.message });
@@ -414,23 +459,54 @@ const bankLoginController = {
           } else {
             sanitizedUpdates.disbursementDetails = disbParse.value;
           }
+          if (isBecomingDisbursed || disbParse.value.disbursementDate !== undefined) {
+            const dDate = String(disbParse.value.disbursementDate || '').trim().slice(0, 10);
+            if (!dDate || !isValidYmd(dDate)) {
+              return res.status(400).json({
+                success: false,
+                message: 'A valid disbursementDate (YYYY-MM-DD) is required in disbursementDetails.'
+              });
+            }
+            if (dDate > todayIstStr) {
+              return res.status(400).json({
+                success: false,
+                message: 'Disbursement date cannot be in the future.'
+              });
+            }
+          }
         } else {
-          if (sanitizedUpdates.status === 'Disbursed') {
+          if (isBecomingDisbursed) {
             return res.status(400).json({
               success: false,
-              message: 'Disbursed Loan Amount in disbursementDetails is required when status is Disbursed.'
+              message: 'Disbursement details (loanAmount and disbursementDate) are required when status is Disbursed.'
             });
           }
           sanitizedUpdates.disbursementDetails = null;
         }
-      } else if (sanitizedUpdates.status === 'Disbursed') {
-        const existingDisbAmt =
-          existing.disbursementDetails?.loanAmount ??
-          sanitizedUpdates.loanAmount ??
-          existing.loanAmount;
-        const disbAmtCheck = validateLoanAmount(existingDisbAmt, 'Disbursed Loan Amount');
+      } else if (isBecomingDisbursed) {
+        const existingDetails = existing.disbursementDetails;
+        if (!existingDetails || typeof existingDetails !== 'object') {
+          return res.status(400).json({
+            success: false,
+            message: 'Disbursement details (loanAmount and disbursementDate) are required when status is Disbursed.'
+          });
+        }
+        const disbAmtCheck = validateLoanAmount(existingDetails.loanAmount, 'Disbursed Loan Amount');
         if (!disbAmtCheck.ok) {
           return res.status(400).json({ success: false, message: disbAmtCheck.message });
+        }
+        const dDate = String(existingDetails.disbursementDate || '').trim().slice(0, 10);
+        if (!dDate || !isValidYmd(dDate)) {
+          return res.status(400).json({
+            success: false,
+            message: 'A valid disbursementDate (YYYY-MM-DD) is required when status is Disbursed.'
+          });
+        }
+        if (dDate > todayIstStr) {
+          return res.status(400).json({
+            success: false,
+            message: 'Disbursement date cannot be in the future.'
+          });
         }
       }
 

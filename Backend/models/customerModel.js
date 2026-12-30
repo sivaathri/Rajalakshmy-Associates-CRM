@@ -557,7 +557,7 @@ const customerModel = {
         clean10Digits(resolvedMobile) || null,
         data.altMobile || dbRec?.altMobile || null,
         data.dob || dbRec?.dob || null,
-        data.panNumber || dbRec?.panNumber || null,
+        data.panNumber || data.pan || dbRec?.panNumber || null,
         resolvedBusiness,
         resolvedCity,
         data.state || dbRec?.state || 'Tamil Nadu',
@@ -735,7 +735,7 @@ const customerModel = {
           clean10Digits(c.mobile) || null,
           c.altMobile || null,
           c.dob || null,
-          c.panNumber || null,
+          c.panNumber || c.pan || null,
           c.business || null,
           c.city || null,
           c.state || 'Tamil Nadu',
@@ -775,9 +775,18 @@ const customerModel = {
 
   async update(id, fields = {}) {
     const normalizedFields = { ...fields };
+    if (fields.pan !== undefined && fields.panNumber === undefined) {
+      normalizedFields.panNumber = fields.pan;
+    }
     if (fields.mobile !== undefined) {
       normalizedFields.mobile10 = clean10Digits(fields.mobile) || null;
     }
+
+    const existingRows = await query(
+      `SELECT id, customerId, databaseId, assignedTo, assignedName, name, mobile, mobile10 FROM customers WHERE id = ? OR customerId = ? OR databaseId = ? LIMIT 1`,
+      [id, id, id]
+    ).catch(() => []);
+    const existingCust = existingRows?.[0] || null;
 
     const allowed = [
       'name', 'mobile', 'mobile10', 'altMobile', 'dob', 'panNumber', 'business', 'city', 'state',
@@ -845,6 +854,62 @@ const customerModel = {
         [...newValues, newDbTargetId]
       );
     }
+
+    // Sync denormalized owner/contact updates to linked bank_logins and assign_leads
+    const linkCustId = existingCust?.customerId || (String(id || '').startsWith('RA-CUST-') ? id : null);
+    const linkDbId = existingCust?.databaseId || (!String(id || '').startsWith('RA-CUST-') ? id : null);
+    const blUpdates = [];
+    const blValues = [];
+    if (normalizedFields.name !== undefined) {
+      blUpdates.push('customerName = ?');
+      blValues.push(normalizedFields.name);
+    }
+    if (normalizedFields.mobile !== undefined) {
+      blUpdates.push('mobile = ?', 'mobile10 = ?');
+      blValues.push(normalizedFields.mobile, normalizedFields.mobile10);
+    }
+    if (normalizedFields.assignedTo !== undefined) {
+      blUpdates.push('assignedRMId = ?');
+      blValues.push(normalizedFields.assignedTo || null);
+    }
+    if (normalizedFields.assignedName !== undefined) {
+      blUpdates.push('assignedRMName = ?');
+      blValues.push(normalizedFields.assignedName || null);
+    }
+    if (blUpdates.length > 0 && (linkCustId || linkDbId || id)) {
+      const clauses = [];
+      const whereParams = [];
+      if (linkCustId) { clauses.push('customerId = ?'); whereParams.push(linkCustId); }
+      if (linkDbId) { clauses.push('databaseId = ?'); whereParams.push(linkDbId); }
+      if (clauses.length === 0) { clauses.push('customerId = ?'); whereParams.push(id); }
+      await query(
+        `UPDATE bank_logins SET ${blUpdates.join(', ')} WHERE ${clauses.join(' OR ')}`,
+        [...blValues, ...whereParams]
+      ).catch(() => {});
+    }
+
+    const leadUpdates = [];
+    const leadValues = [];
+    if (normalizedFields.name !== undefined) {
+      leadUpdates.push('customerName = ?');
+      leadValues.push(normalizedFields.name);
+    }
+    if (normalizedFields.mobile !== undefined) {
+      leadUpdates.push('mobile = ?', 'mobile10 = ?');
+      leadValues.push(normalizedFields.mobile, normalizedFields.mobile10);
+    }
+    if (leadUpdates.length > 0 && (linkCustId || linkDbId || id)) {
+      const clauses = [];
+      const whereParams = [];
+      if (linkCustId) { clauses.push('customerId = ?'); whereParams.push(linkCustId); }
+      if (linkDbId) { clauses.push('databaseId = ?'); whereParams.push(linkDbId); }
+      if (clauses.length === 0) { clauses.push('customerId = ?'); whereParams.push(id); }
+      await query(
+        `UPDATE assign_leads SET ${leadUpdates.join(', ')} WHERE ${clauses.join(' OR ')}`,
+        [...leadValues, ...whereParams]
+      ).catch(() => {});
+    }
+
     return this.getById(id);
   },
 
@@ -855,6 +920,25 @@ const customerModel = {
     );
     const linkedDbId = custRows[0]?.databaseId || null;
     const linkedCustId = custRows[0]?.customerId || null;
+
+    // Block deletion if linked bank logins exist so financial records are never orphaned
+    const blCheckClauses = [];
+    const blCheckParams = [];
+    if (linkedCustId) { blCheckClauses.push('customerId = ?'); blCheckParams.push(linkedCustId); }
+    if (linkedDbId) { blCheckClauses.push('databaseId = ?'); blCheckParams.push(linkedDbId); }
+    if (id) { blCheckClauses.push('customerId = ?', 'databaseId = ?'); blCheckParams.push(id, id); }
+    if (blCheckClauses.length > 0) {
+      const blRows = await query(
+        `SELECT COUNT(*) AS cnt FROM bank_logins WHERE ${blCheckClauses.join(' OR ')}`,
+        blCheckParams
+      );
+      const blCnt = Number(blRows?.[0]?.cnt || 0);
+      if (blCnt > 0) {
+        const err = new Error(`Cannot delete customer because ${blCnt} linked Bank Login record(s) exist. Delete or unlink the Bank Logins first.`);
+        err.status = 409;
+        throw err;
+      }
+    }
 
     await query(`DELETE FROM customer_documents WHERE customerId = ? OR databaseId = ?`, [id, linkedDbId || id]);
     await query(`DELETE FROM customer_services WHERE customerId = ? OR databaseId = ?`, [id, linkedDbId || id]);

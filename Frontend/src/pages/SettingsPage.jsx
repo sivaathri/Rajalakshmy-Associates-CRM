@@ -554,7 +554,7 @@ export const SettingsPage = () => {
               <button
                 type="button"
                 onClick={() => setShowPassword(prev => !prev)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-700 p-0.5"
                 title={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -649,7 +649,7 @@ export const SettingsPage = () => {
         {loadingMyDocs ? (
           <div className="py-6 text-center text-xs text-slate-500">Loading your documents...</div>
         ) : myDocs.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 italic">
+          <div className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-600 italic">
             No documents have been uploaded to your profile yet.
           </div>
         ) : (

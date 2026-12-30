@@ -150,18 +150,31 @@ export const AddCustomerModal = ({ isOpen, onClose, defaultDatabase = 'new', def
     }
   }, [nextCustomerId, isOpen]);
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const handleClose = () => {
     resetForm();
     onClose();
   };
+
+  // Allow closing Add Customer modal with Escape key when not submitting
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        resetForm();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isSubmitting, resetForm, onClose]);
 
   // Check if current entered customerId is unique
   const isIdUnique = React.useMemo(() => {
     if (!customerId || !customerId.trim()) return false;
     return !customers.some(c => c.id?.toLowerCase() === customerId.trim().toLowerCase());
   }, [customerId, customers]);
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 

@@ -341,20 +341,33 @@ const customerController = {
         return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit Indian mobile number (starting with 6-9).' });
       }
 
-      const pan = body.panNumber ? String(body.panNumber).trim().toUpperCase() : '';
+      const rawPan = body.panNumber ?? body.pan;
+      const pan = rawPan !== undefined && rawPan !== null ? String(rawPan).trim().toUpperCase() : '';
       if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
         return res.status(400).json({ success: false, message: 'Invalid PAN Card Number format (expected e.g. ABCDE1234F).' });
       }
       const callerRole = String(req.user?.role || '').trim().toLowerCase();
       const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
+      if (body.assignedTo) {
+        const { query } = require('../config/db');
+        const uRows = await query(`SELECT status, name FROM users WHERE id = ? LIMIT 1`, [String(body.assignedTo).trim()]);
+        if (uRows?.[0] && String(uRows[0].status || 'Active').trim().toLowerCase() === 'inactive') {
+          return res.status(400).json({
+            success: false,
+            message: `Cannot assign customer to Inactive employee ${uRows[0].name || body.assignedTo}.`
+          });
+        }
+      }
       const customerPayload = isGlobalRole
         ? {
             ...(req.body || {}),
+            ...(rawPan !== undefined ? { panNumber: pan || null } : {}),
             submittedBy: req.body?.submittedBy || req.user?.id || '',
             submittedByName: req.body?.submittedByName || req.user?.name || ''
           }
         : {
             ...(req.body || {}),
+            ...(rawPan !== undefined ? { panNumber: pan || null } : {}),
             submittedBy: req.user?.id || '',
             submittedByName: req.user?.name || '',
             createdBy: req.user?.id || '',
@@ -436,11 +449,23 @@ const customerController = {
         }
       }
 
-      const pan = body.panNumber !== undefined ? String(body.panNumber).trim().toUpperCase() : '';
+      const rawPan = body.panNumber ?? body.pan;
+      const pan = rawPan !== undefined && rawPan !== null ? String(rawPan).trim().toUpperCase() : '';
       if (pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) {
         return res.status(400).json({ success: false, message: 'Invalid PAN Card Number format (expected e.g. ABCDE1234F).' });
       }
-      const customer = await customerModel.update(req.params.id, req.body);
+      if (isEditorRole && body.assignedTo) {
+        const { query } = require('../config/db');
+        const uRows = await query(`SELECT status, name FROM users WHERE id = ? LIMIT 1`, [String(body.assignedTo).trim()]);
+        if (uRows?.[0] && String(uRows[0].status || 'Active').trim().toLowerCase() === 'inactive') {
+          return res.status(400).json({
+            success: false,
+            message: `Cannot assign customer to Inactive employee ${uRows[0].name || body.assignedTo}.`
+          });
+        }
+      }
+      const updatePayload = rawPan !== undefined ? { ...body, panNumber: pan || null } : body;
+      const customer = await customerModel.update(req.params.id, updatePayload);
       if (!customer) {
         return res.status(404).json({ success: false, message: 'Customer not found' });
       }

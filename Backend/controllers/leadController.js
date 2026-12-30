@@ -142,6 +142,20 @@ const leadController = {
       const callerRole = String(req.user?.role || '').trim().toLowerCase();
       const isGlobalRole = ['admin', 'ops', 'operations', 'manager'].includes(callerRole);
       const body = req.body || {};
+      // Block assigning leads to Inactive employees
+      const { query } = require('../config/db');
+      for (const field of ['assignedToId', 'docCollectionAssigneeId']) {
+        const assigneeId = String(body[field] || '').trim();
+        if (assigneeId) {
+          const uRows = await query(`SELECT status, name FROM users WHERE id = ? LIMIT 1`, [assigneeId]);
+          if (uRows?.[0] && String(uRows[0].status || 'Active').trim().toLowerCase() === 'inactive') {
+            return res.status(400).json({
+              success: false,
+              message: `Cannot assign lead to Inactive employee ${uRows[0].name || assigneeId}.`
+            });
+          }
+        }
+      }
       const leadPayload = isGlobalRole
         ? {
             ...body,
@@ -211,6 +225,20 @@ const leadController = {
         }
       }
       const sanitizedBody = { ...(req.body || {}) };
+      // Block reassigning leads to Inactive employees
+      const { query } = require('../config/db');
+      for (const field of ['assignedToId', 'docCollectionAssigneeId']) {
+        const assigneeId = String(sanitizedBody[field] || '').trim();
+        if (assigneeId) {
+          const uRows = await query(`SELECT status, name FROM users WHERE id = ? LIMIT 1`, [assigneeId]);
+          if (uRows?.[0] && String(uRows[0].status || 'Active').trim().toLowerCase() === 'inactive') {
+            return res.status(400).json({
+              success: false,
+              message: `Cannot assign lead to Inactive employee ${uRows[0].name || assigneeId}.`
+            });
+          }
+        }
+      }
       if (!isGlobalRole) {
         delete sanitizedBody.assignedBy;
         delete sanitizedBody.assignedById;

@@ -1022,7 +1022,7 @@ export const UserManagementPage = () => {
 
                 {/* Big Search Input */}
                 <div className="relative">
-                  <Search className="absolute left-3.5 top-3 w-5 h-5 text-slate-400" />
+                  <Search className="absolute left-3.5 top-3 w-5 h-5 text-slate-600" />
                   <input
                     type="text"
                     placeholder="Search by User Name, Employee ID (e.g. EMP004), Mobile (+91...), or Email..."
@@ -1035,7 +1035,7 @@ export const UserManagementPage = () => {
                     <button
                       type="button"
                       onClick={() => setDossierSearch('')}
-                      className="absolute right-3.5 top-3 text-slate-400 hover:text-slate-600"
+                      className="absolute right-3.5 top-3 text-slate-600 hover:text-slate-600"
                     >
                       <X className="w-5 h-5" />
                     </button>
@@ -1045,7 +1045,7 @@ export const UserManagementPage = () => {
                 {/* Role Filter Pills */}
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   <span className="text-xs font-bold text-slate-500 mr-1 flex items-center gap-1">
-                    <Filter className="w-3.5 h-3.5 text-slate-400" /> Role:
+                    <Filter className="w-3.5 h-3.5 text-slate-600" /> Role:
                   </span>
                   {['ALL', 'RM', 'Sales Manager', 'Ops'].map(role => (
                     <button
@@ -1070,7 +1070,7 @@ export const UserManagementPage = () => {
                   <div className="col-span-full rounded-2xl border border-slate-200 bg-white p-12 text-center text-slate-500">
                     <Users className="w-12 h-12 text-slate-300 mx-auto mb-2" />
                     <p className="text-sm font-bold text-slate-800">No matching employees found</p>
-                    <p className="text-xs text-slate-400 mt-1">Try refining your search keyword or selecting a different role filter.</p>
+                    <p className="text-xs text-slate-600 mt-1">Try refining your search keyword or selecting a different role filter.</p>
                   </div>
                 ) : (
                   matchingDossierEmployees.map(emp => {
@@ -1120,15 +1120,15 @@ export const UserManagementPage = () => {
 
                           <div className="mt-4 space-y-1.5 text-xs text-slate-600">
                             <div className="flex items-center gap-2">
-                              <Briefcase className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <Briefcase className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                               <span className="truncate">{emp.title || 'Staff Specialist'}</span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <Phone className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                               <span className="font-mono font-semibold text-slate-800">{formatMobileNumber(emp.mobile)}</span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <Mail className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                               <span className="truncate text-slate-500">{emp.email}</span>
                             </div>
                           </div>
@@ -1323,7 +1323,7 @@ export const UserManagementPage = () => {
                   <div className="sm:col-span-3">
                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Keyword Search</label>
                     <div className="relative">
-                      <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                      <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-600" />
                       <input
                         type="text"
                         placeholder="Customer, mobile, notes..."
@@ -1343,7 +1343,7 @@ export const UserManagementPage = () => {
                     /* RM Call Outcomes & Total Calls Breakdown */
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                       <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm text-center">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Calls</span>
+                        <span className="text-[10px] uppercase font-bold text-slate-600 block">Total Calls</span>
                         <span className="text-xl font-black text-slate-900">{employeePeriodSummary.totalCalls}</span>
                         <span className="text-[10px] text-slate-500 block">All telecalling</span>
                       </div>
@@ -1382,7 +1382,7 @@ export const UserManagementPage = () => {
                     /* Field Sales Manager Daily Activities (Total, Known & Unknown) */
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm text-center">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Daily Activities</span>
+                        <span className="text-[10px] uppercase font-bold text-slate-600 block">Total Daily Activities</span>
                         <span className="text-xl font-black text-slate-900">{employeePeriodSummary.totalDailyActivities}</span>
                         <span className="text-[10px] text-slate-500 block">Field visits &amp; entries</span>
                       </div>
@@ -1441,7 +1441,7 @@ export const UserManagementPage = () => {
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                   <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm text-center">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Work Actions</span>
+                    <span className="text-[10px] uppercase font-bold text-slate-600 block">Total Work Actions</span>
                     <span className="text-xl font-black text-slate-900">{filteredEmployeeActions.length}</span>
                     <span className="text-[10px] text-slate-500 block">In selected period</span>
                   </div>
@@ -1498,7 +1498,7 @@ export const UserManagementPage = () => {
                   <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-slate-500">
                     <Activity className="w-12 h-12 text-slate-300 mx-auto mb-2" />
                     <p className="text-sm font-bold text-slate-800">No activities recorded for this date range</p>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-xs text-slate-600 mt-1">
                       No calls, visits, file logins, or attendance records found matching current criteria.
                     </p>
                   </div>
@@ -1566,7 +1566,7 @@ export const UserManagementPage = () => {
                                     )}
                                   </div>
                                 ) : (
-                                  <span className="text-slate-400">—</span>
+                                  <span className="text-slate-600">—</span>
                                 )}
                               </td>
                               <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -1603,7 +1603,7 @@ export const UserManagementPage = () => {
             <div className="flex flex-1 flex-col sm:flex-row sm:items-center gap-3">
               {/* Search */}
               <div className="relative flex-1">
-                <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-600" />
                 <input
                   type="text"
                   placeholder={canInspectDossier ? 'Search staff by Name, ID, Mobile, Email...' : 'Search staff by Name, ID, Role, Department...'}
@@ -1615,7 +1615,7 @@ export const UserManagementPage = () => {
 
               {/* Role Filter */}
               <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+                <Filter className="w-4 h-4 text-slate-600 shrink-0" />
                 <select
                   aria-label="Filter employees by role"
                   value={selectedRoleFilter}
@@ -1662,7 +1662,7 @@ export const UserManagementPage = () => {
                 <tbody className="divide-y divide-slate-100">
                   {paginatedEmployees.length === 0 ? (
                     <tr>
-                      <td colSpan={canInspectDossier ? 6 : 4} className="px-4 py-12 text-center text-slate-400">
+                      <td colSpan={canInspectDossier ? 6 : 4} className="px-4 py-12 text-center text-slate-600">
                         <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                         <span className="text-xs">No employees found matching criteria</span>
                       </td>
@@ -1685,7 +1685,7 @@ export const UserManagementPage = () => {
                                     <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded font-bold">You</span>
                                   )}
                                 </span>
-                                <span className="text-[10px] font-mono text-slate-400">{emp.id}</span>
+                                <span className="text-[10px] font-mono text-slate-600">{emp.id}</span>
                               </div>
                             </div>
                           </td>
@@ -1708,7 +1708,7 @@ export const UserManagementPage = () => {
                             <td className="px-4 py-3">
                               <div className="space-y-0.5 font-mono text-[11px]">
                                 <div className="text-slate-800 font-semibold">{formatMobileNumber(emp.mobile)}</div>
-                                <div className="text-slate-400 text-[10px] truncate max-w-[170px]">{emp.email}</div>
+                                <div className="text-slate-600 text-[10px] truncate max-w-[170px]">{emp.email}</div>
                               </div>
                             </td>
                           )}
@@ -2067,7 +2067,7 @@ export const UserManagementPage = () => {
                     {editingUserId ? 'Reset Password (leave blank to keep current)' : <>Login Password <span className="text-rose-500">*</span></>}
                   </label>
                   <div className="relative">
-                    <Key className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                    <Key className="w-3.5 h-3.5 text-slate-600 absolute left-3 top-2.5" />
                     <input
                       type="text"
                       required={!editingUserId}
@@ -2163,7 +2163,7 @@ export const UserManagementPage = () => {
                   loadingUserDocs ? (
                     <div className="py-3 text-center text-xs text-slate-500">Loading saved documents...</div>
                   ) : userDocs.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-300 py-3 text-center text-[11px] text-slate-400 italic">
+                    <div className="rounded-xl border border-dashed border-slate-300 py-3 text-center text-[11px] text-slate-600 italic">
                       No documents uploaded for this employee yet.
                     </div>
                   ) : (
@@ -2311,7 +2311,7 @@ export const UserManagementPage = () => {
                 {loadingUserDocs ? (
                   <div className="py-8 text-center text-slate-500">Loading saved documents...</div>
                 ) : userDocs.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-300 py-8 text-center text-slate-400 italic">
+                  <div className="rounded-xl border border-dashed border-slate-300 py-8 text-center text-slate-600 italic">
                     No documents uploaded for this employee yet.
                   </div>
                 ) : (

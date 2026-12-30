@@ -43,12 +43,24 @@ const telecallingController = {
       if (!req.user?.id) {
         return res.status(401).json({ success: false, message: 'Authentication required' });
       }
-      const { outcome, databaseId, customerId } = req.body || {};
+      const { outcome, databaseId, customerId, reminderDate } = req.body || {};
       if (outcome !== undefined && outcome !== null && String(outcome).trim() !== '') {
         if (!ALLOWED_CALL_OUTCOMES.has(String(outcome).trim())) {
           return res.status(400).json({
             success: false,
             message: 'Invalid call outcome. Must be OK, Field Visit, Reminder, Not Attend, or No Need.'
+          });
+        }
+      }
+      const normOutcome = String(outcome || '').trim();
+      if (normOutcome === 'Reminder' || normOutcome === 'Follow Up') {
+        const rd = String(reminderDate || '').trim().slice(0, 10);
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rd);
+        const dt = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+        if (!m || !dt || dt.getUTCFullYear() !== +m[1] || dt.getUTCMonth() !== +m[2] - 1 || dt.getUTCDate() !== +m[3]) {
+          return res.status(400).json({
+            success: false,
+            message: 'A valid reminderDate (YYYY-MM-DD) is required when outcome is Reminder.'
           });
         }
       }

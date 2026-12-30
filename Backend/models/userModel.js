@@ -228,7 +228,22 @@ const userModel = {
       values.push(id);
       await query(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, values);
     }
-    return this.getById(id);
+    const updatedUser = await this.getById(id);
+    // Propagate employee display name changes to denormalized owner columns
+    if (fields.name !== undefined && updatedUser?.name) {
+      const newName = String(updatedUser.name).trim();
+      const targetId = updatedUser.id || id;
+      if (newName) {
+        await Promise.all([
+          query(`UPDATE customers SET assignedName = ? WHERE assignedTo = ?`, [newName, targetId]).catch(() => {}),
+          query(`UPDATE old_database SET assignedName = ? WHERE assignedTo = ?`, [newName, targetId]).catch(() => {}),
+          query(`UPDATE bank_logins SET assignedRMName = ? WHERE assignedRMId = ?`, [newName, targetId]).catch(() => {}),
+          query(`UPDATE assign_leads SET assignedToName = ? WHERE assignedToId = ?`, [newName, targetId]).catch(() => {}),
+          query(`UPDATE assign_leads SET docCollectionAssigneeName = ? WHERE docCollectionAssigneeId = ?`, [newName, targetId]).catch(() => {})
+        ]);
+      }
+    }
+    return updatedUser;
   },
 
   async delete(id) {

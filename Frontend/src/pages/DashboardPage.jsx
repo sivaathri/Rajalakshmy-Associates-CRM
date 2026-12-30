@@ -44,7 +44,7 @@ import { CustomerDetailModal } from '../components/customers/CustomerDetailModal
 import { FadeArc } from '../components/common/FadeArc';
 
 export const DashboardPage = () => {
-  const { customers, calls, activities, performanceCases, bankLogins = [], refreshMenuData } = useCRM();
+  const { customers, calls, activities, performanceCases, bankLogins = [], refreshMenuData, isInitialLoadDone } = useCRM();
   const { currentUser, setShowFollowUpModal, showToast } = useAuth();
   const navigate = useNavigate();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -858,8 +858,8 @@ export const DashboardPage = () => {
                 sub: 'All bank file logins submitted',
                 icon: <Layers className="w-5 h-5 text-blue-700" />,
                 color: 'bg-blue-50/50 border-blue-200',
-                link: '/customers',
-                state: { statusFilter: 'All' }
+                link: '/bank-logins',
+                state: { routineTab: 'all', statusFilter: 'All', dateRangeType: dateFilter, customStartDate, customEndDate }
               }
             ]
           : []),
@@ -869,7 +869,7 @@ export const DashboardPage = () => {
           sub: isAdmin ? 'Disbursed bank files' : 'Sanctioned advisory portfolio',
           icon: <CheckCircle className="w-5 h-5 text-emerald-700" />,
           color: 'bg-emerald-50/50 border-emerald-300',
-          ...(isAdmin ? { link: '/customers', state: { statusFilter: 'Disbursed' } } : {})
+          ...(isAdmin ? { link: '/bank-logins', state: { routineTab: 'disbursed', statusFilter: 'Disbursed', dateRangeType: dateFilter, customStartDate, customEndDate } } : {})
         },
         ...(isAdmin
           ? [
@@ -879,8 +879,8 @@ export const DashboardPage = () => {
                 sub: 'In-progress / pending bank files',
                 icon: <Clock className="w-5 h-5 text-amber-700" />,
                 color: 'bg-amber-50/50 border-amber-200',
-                link: '/customers',
-                state: { statusFilter: 'Bank Login (In Progress)' }
+                link: '/bank-logins',
+                state: { routineTab: 'all', statusFilter: 'In Progress', dateRangeType: dateFilter, customStartDate, customEndDate }
               },
               {
                 title: 'Bank Login Rejected',
@@ -888,8 +888,8 @@ export const DashboardPage = () => {
                 sub: 'Declined bank file submissions',
                 icon: <XCircle className="w-5 h-5 text-rose-700" />,
                 color: 'bg-rose-50/50 border-rose-200',
-                link: '/customers',
-                state: { statusFilter: 'Rejected' }
+                link: '/bank-logins',
+                state: { routineTab: 'rejected', statusFilter: 'Rejected', dateRangeType: dateFilter, customStartDate, customEndDate }
               }
             ]
           : [])
@@ -1015,7 +1015,36 @@ export const DashboardPage = () => {
       </div>
 
       {/* Dashboard KPI Cards */}
-      {isAdmin ? (
+      {!isInitialLoadDone ? (
+        <div className="space-y-6 animate-pulse" aria-label="Loading dashboard data">
+          <div className={`grid grid-cols-1 ${isAdmin ? 'xl:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-4`}>
+            {Array.from({ length: isAdmin ? 3 : 4 }).map((_, gi) => (
+              <div key={gi} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="h-3 w-36 bg-slate-200 rounded mb-4" />
+                {isAdmin ? (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {Array.from({ length: 4 }).map((__, ci) => (
+                      <div key={ci} className="rounded-xl bg-slate-100 p-3 space-y-2.5 h-20">
+                        <div className="h-3 w-20 bg-slate-200 rounded" />
+                        <div className="h-6 w-12 bg-slate-200 rounded" />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="h-7 w-16 bg-slate-200 rounded" />
+                    <div className="h-2.5 w-28 bg-slate-100 rounded" />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7 h-72 rounded-2xl border border-slate-200 bg-white p-5" />
+            <div className="lg:col-span-5 h-72 rounded-2xl border border-slate-200 bg-white p-5" />
+          </div>
+        </div>
+      ) : isAdmin ? (
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
           {[
             {
@@ -1066,8 +1095,8 @@ export const DashboardPage = () => {
                       card.onClick || card.link ? 'cursor-pointer hover:-translate-y-0.5' : ''
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1.5 mb-1.5 min-w-0">
-                      <span className="text-[11px] font-bold text-slate-700 truncate">{card.title}</span>
+                    <div className="flex items-start justify-between gap-1.5 mb-1.5 min-w-0">
+                      <span className="text-[11px] font-bold leading-tight text-slate-700 break-words">{card.title}</span>
                       <div className={`p-1 rounded-lg ${card.iconBg} shrink-0`}>{card.icon}</div>
                     </div>
                     <div className="flex items-baseline justify-between gap-1 min-w-0">
@@ -1124,6 +1153,7 @@ export const DashboardPage = () => {
       )}
 
       {/* Charts Section: 3 Comprehensive Visualizations */}
+      {isInitialLoadDone && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Monthly Call Activity & Disbursements Bar Chart (7 cols) */}
         <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1416,9 +1446,10 @@ export const DashboardPage = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* Tables Section: Recent Activities & Pending Follow-ups (Hidden for RM, Sales Manager, Ops, and Admin) */}
-      {!isRM && !isSalesManager && !isOps && !isAdmin && (
+      {isInitialLoadDone && !isRM && !isSalesManager && !isOps && !isAdmin && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Pending Follow-ups Action List (6 cols) */}
           <div className="lg:col-span-6 rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">

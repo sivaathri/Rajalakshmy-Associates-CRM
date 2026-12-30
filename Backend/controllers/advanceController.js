@@ -125,9 +125,22 @@ const advanceController = {
       if (existing.status !== 'Pending Approval') {
         return res.status(409).json({ success: false, message: `Advance request has already been ${existing.status || 'processed'}.` });
       }
-      const { status, actionRemarks, approvalType, approvedAmount } = req.body || {};
+      const { status, approvalType, approvedAmount } = req.body || {};
+      const actionRemarks = String(req.body?.actionRemarks ?? req.body?.remarks ?? '').trim();
       if (!['Approved', 'Rejected'].includes(status)) {
         return res.status(400).json({ success: false, message: 'Status must be Approved or Rejected.' });
+      }
+      if (status === 'Rejected' && !actionRemarks) {
+        return res.status(400).json({ success: false, message: 'Rejection remarks are required when rejecting an advance request.' });
+      }
+      if (status === 'Approved') {
+        const empRows = await query(`SELECT status, name FROM users WHERE id = ? LIMIT 1`, [existing.employeeId]);
+        if (empRows?.[0] && String(empRows[0].status || 'Active').trim().toLowerCase() === 'inactive') {
+          return res.status(409).json({
+            success: false,
+            message: `Cannot approve advance request because employee ${empRows[0].name || existing.employeeId} is Inactive.`
+          });
+        }
       }
       const actorName = req.user?.name || req.user?.id || 'Admin';
       if (status === 'Approved' && approvalType === 'Partial') {
@@ -149,7 +162,7 @@ const advanceController = {
       const item = await advanceModel.updateStatus(req.params.id, {
         status,
         actionedBy: actorName,
-        actionRemarks,
+        actionRemarks: actionRemarks || null,
         approvalType,
         approvedAmount
       });
