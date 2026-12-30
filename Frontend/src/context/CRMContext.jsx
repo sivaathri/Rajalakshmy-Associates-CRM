@@ -2345,26 +2345,35 @@ export const CRMProvider = ({ children }) => {
 
     rawRows.forEach((row, idx) => {
       // Find mobile column regardless of header case, spacing, or suffix (e.g. "MOBILE NO", "Mobile No.", "Phone Number")
-      const mobileRaw = extractMobileFromRow(row);
+      // Strip Excel XML control escape artifacts like _x001A_ / _x0005_
+      const cleanExcelText = (val) =>
+        String(val ?? '').replace(/_x[0-9a-fA-F]{4}_/g, '').replace(/\s+/g, ' ').trim();
+
+      const mobileRaw = cleanExcelText(extractMobileFromRow(row));
+      const allDigits = mobileRaw.replace(/\D/g, '');
+      const hasAnyNumber = allDigits.length > 0;
 
       const tenDigit = extractIndianMobile10(mobileRaw);
-      const isValidMobile = tenDigit.length === 10;
-      const isDuplicate = isValidMobile && existingMobiles.has(tenDigit);
+      const isValidIndian = tenDigit.length === 10;
+      const dedupeKey = isValidIndian ? tenDigit : (allDigits.length >= 6 ? `raw:${allDigits}` : '');
+      const isDuplicate = Boolean(dedupeKey && existingMobiles.has(dedupeKey));
 
-      const rawName = String(
+      const rawName = cleanExcelText(
         row['Customer / Proprietor Name'] || row['Customer Name'] || row['Proprietor Name'] || row.Name || row.name || ''
-      ).trim();
+      );
       const name = rawName;
-      const business = String(
+      const business = cleanExcelText(
         row['Business / Occupation'] || row.Business || row.business || row['Occupation'] || ''
-      ).trim();
-      const state = String(row.State || row.state || '').trim();
+      );
+      const state = cleanExcelText(row.State || row.state || '');
       const source = row.Source || row.source || 'Bills';
-      const referenceFrom = String(row.Reference || row.reference || row.referenceFrom || row['Reference Name'] || '').trim();
+      const referenceFrom = cleanExcelText(row.Reference || row.reference || row.referenceFrom || row['Reference Name'] || '');
       const type = (row.Type || row.type || (rawName.toLowerCase().includes('unknown') ? 'unknown' : 'known')).toLowerCase();
 
+      const formattedMobile = isValidIndian ? `+91 ${tenDigit}` : mobileRaw;
+
       let status = 'valid';
-      if (!isValidMobile) {
+      if (!hasAnyNumber) {
         status = 'invalid';
         invalidCount++;
       } else if (isDuplicate) {
@@ -2373,11 +2382,11 @@ export const CRMProvider = ({ children }) => {
       } else {
         status = 'valid';
         importedCount++;
-        existingMobiles.add(tenDigit); // prevent within-file duplicate
+        if (dedupeKey) existingMobiles.add(dedupeKey); // prevent within-file duplicate
 
         newCustomersToAdd.push({
           name: type === 'unknown' ? 'Unknown / Lead' : name,
-          mobile: `+91 ${tenDigit}`,
+          mobile: formattedMobile,
           business,
           state,
           databaseType: 'new',
@@ -2393,7 +2402,7 @@ export const CRMProvider = ({ children }) => {
         id: idx + 1,
         name,
         rawMobile: mobileRaw,
-        mobileFormatted: isValidMobile ? `+91 ${tenDigit}` : mobileRaw,
+        mobileFormatted: formattedMobile,
         business,
         state,
         type,

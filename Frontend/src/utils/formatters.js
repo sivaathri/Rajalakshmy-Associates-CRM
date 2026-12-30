@@ -413,30 +413,44 @@ export const extractIndianMobile10 = (raw) => {
   const str = String(raw).trim();
   if (!str) return '';
 
-  // Pure digit-ish string check first (handles "+91 9443454029", "91-9443454029", "09443454029", "94434 54029")
-  if (/^[\d+\-\s().]+$/.test(str)) {
-    const digits = str.replace(/\D/g, '');
+  const toValid10 = (digits) => {
     if (digits.length === 10 && /^[6-9]/.test(digits)) return digits;
     if (digits.length === 11 && digits.startsWith('0') && /^[6-9]/.test(digits.slice(1))) return digits.slice(1);
     if (digits.length === 12 && digits.startsWith('91') && /^[6-9]/.test(digits.slice(2))) return digits.slice(2);
-    // Reject landlines (e.g. 04132340347) or short numbers
-    if (digits.length !== 10) {
-      // Fall through in case it contains "044 98402 89584" style prefix
-    }
+    return '';
+  };
+
+  // 1) Pure single number check (handles "+91 9443454029", "91-9443454029", "09443454029", "94434 54029", "98424-83738")
+  if (/^[\d+\-\s().]+$/.test(str)) {
+    const valid = toValid10(str.replace(/\D/g, ''));
+    if (valid) return valid;
   }
 
-  // Collapse single spaces/hyphens inside numeric chunks, then look for a standalone 10-digit Indian mobile
-  const parts = str.split(/[\n,;\/|]|(?:\band\b)|&/i);
+  // 2) Split by common multi-number delimiters (newline, comma, semicolon, slash, pipe, "and", "&", underscore)
+  const parts = str.split(/[\n,;\/|_]|(?:\band\b)|&/i);
   for (const part of parts) {
-    const d = part.replace(/\D/g, '');
-    if (d.length === 10 && /^[6-9]/.test(d)) return d;
-    if (d.length === 11 && d.startsWith('0') && /^[6-9]/.test(d.slice(1))) return d.slice(1);
-    if (d.length === 12 && d.startsWith('91') && /^[6-9]/.test(d.slice(2))) return d.slice(2);
-    // Handle STD prefix stuck before a 10-digit mobile like "044 98402 89584" -> "0449840289584"
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const d = trimmed.replace(/\D/g, '');
+    const valid = toValid10(d);
+    if (valid) return valid;
+
+    // 4) Check space-separated tokens inside the part (e.g. "09442253790 09363108931", "98424-83738 98424-21933")
+    const spaceTokens = trimmed.split(/\s+/).filter(Boolean);
+    for (const tok of spaceTokens) {
+      const td = tok.replace(/\D/g, '');
+      const tokValid = toValid10(td);
+      if (tokValid) return tokValid;
+    }
+
+    // 5) Handle Indian STD/country prefix before a 10-digit mobile (e.g. "044 98402 89584", "413-9843837360", "9143-9443092900")
+    // while strictly rejecting foreign country codes like "44-7935209335" (UK) or "234-7027707518" (Nigeria)
     if (d.length >= 12 && d.length <= 14 && d.startsWith('0')) {
       const tail10 = d.slice(-10);
       if (/^[6-9]/.test(tail10)) return tail10;
     }
+    const stdMobileMatch = trimmed.match(/^(?:\+?91|0\d{2,4}|413|9143)[\s\-)]+([6-9]\d{9})$/);
+    if (stdMobileMatch) return stdMobileMatch[1];
   }
 
   return '';
