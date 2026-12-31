@@ -35,7 +35,7 @@ const initController = {
       const isOps = roleLower === 'ops' || roleLower === 'operations';
       const isAdminOrManager = roleLower === 'admin' || roleLower === 'manager';
 
-      const INIT_ROW_LIMIT = Number(process.env.INIT_ROW_LIMIT || 5000);
+      const INIT_ROW_LIMIT = Math.max(1, Math.min(50000, parseInt(process.env.INIT_ROW_LIMIT || '5000', 10) || 5000));
       const [
         employees,
         customers,
@@ -71,7 +71,7 @@ const initController = {
           )),
         customerModel.getAll(user?.id, user?.role, user?.name),
         (user && !isBankGlobal
-          ? query(`SELECT * FROM bank_logins WHERE assignedRMId = ? OR createdBy = ? OR submittedBy = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, user.id, user.id, INIT_ROW_LIMIT])
+          ? query(`SELECT * FROM bank_logins WHERE assignedRMId = ? OR createdBy = ? OR submittedBy = ? ORDER BY createdAt DESC LIMIT ${INIT_ROW_LIMIT}`, [user.id, user.id, user.id])
               .then(rows => rows.map(row => ({
                 ...row,
                 loginId: row.id,
@@ -82,35 +82,35 @@ const initController = {
           : bankLoginModel.getAll()
         ),
         (user && !isGlobalOrManager
-          ? query(`SELECT * FROM assign_leads WHERE assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? OR originalRmId = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, user.id, user.id, user.id, INIT_ROW_LIMIT])
+          ? query(`SELECT * FROM assign_leads WHERE assignedToId = ? OR docCollectionAssigneeId = ? OR assignedById = ? OR originalRmId = ? ORDER BY createdAt DESC LIMIT ${INIT_ROW_LIMIT}`, [user.id, user.id, user.id, user.id])
           : leadModel.getAll()
         ),
         callModel.getAll(user?.id, user?.role),
         (isOps
           ? Promise.resolve([])
           : (user && !isAdminOrManager
-              ? query(`SELECT *, name AS customerName, CONCAT('Master Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo FROM new_database WHERE submittedBy = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, INIT_ROW_LIMIT])
+              ? query(`SELECT *, name AS customerName, CONCAT('Master Database - ', IF(customerType = 'unknown', 'Unknown', 'Known')) AS classifiedTo FROM new_database WHERE submittedBy = ? ORDER BY createdAt DESC LIMIT ${INIT_ROW_LIMIT}`, [user.id])
               : dailyActivityModel.getAll()
             )
         ),
         (user && !isGlobalOrManager ? attendanceModel.getByEmployee(user.id) : attendanceModel.getAll()),
         (user && !isAdminOrManager
-          ? query(`SELECT * FROM leaves WHERE employeeId = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, INIT_ROW_LIMIT])
+          ? query(`SELECT * FROM leaves WHERE employeeId = ? ORDER BY createdAt DESC LIMIT ${INIT_ROW_LIMIT}`, [user.id])
           : leaveModel.getAll()
         ),
         (user && !isAdminOrManager
-          ? query(`SELECT * FROM attendance_regularizations WHERE employeeId = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, INIT_ROW_LIMIT])
+          ? query(`SELECT * FROM attendance_regularizations WHERE employeeId = ? ORDER BY createdAt DESC LIMIT ${INIT_ROW_LIMIT}`, [user.id])
           : regularizationModel.getAll()
         ),
         (user && !isAdminOrManager && !isOps
-          ? query(`SELECT * FROM advance_amounts WHERE employeeId = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, INIT_ROW_LIMIT])
+          ? query(`SELECT * FROM advance_amounts WHERE employeeId = ? ORDER BY createdAt DESC LIMIT ${INIT_ROW_LIMIT}`, [user.id])
           : user && isOps
-          ? query(`SELECT * FROM advance_amounts WHERE employeeId = ? OR status = 'Approved' ORDER BY createdAt DESC LIMIT ?`, [user.id, INIT_ROW_LIMIT])
+          ? query(`SELECT * FROM advance_amounts WHERE employeeId = ? OR status = 'Approved' ORDER BY createdAt DESC LIMIT ${INIT_ROW_LIMIT}`, [user.id])
           : advanceModel.getAll()
         ),
         (user && !isAdminOrManager ? resignationModel.getByEmployee(user.id) : resignationModel.getAll()),
         (user && !isAdminOrOps && !isAdminOrManager
-          ? query(`SELECT * FROM performance_cases WHERE employeeId = ? ORDER BY createdAt DESC LIMIT ?`, [user.id, INIT_ROW_LIMIT])
+          ? query(`SELECT * FROM performance_cases WHERE employeeId = ? ORDER BY createdAt DESC LIMIT ${INIT_ROW_LIMIT}`, [user.id])
           : performanceModel.getAll()
         ),
         holidayModel.getAll(),

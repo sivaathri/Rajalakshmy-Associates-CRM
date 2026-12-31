@@ -1016,33 +1016,13 @@ export const DashboardPage = () => {
 
       {/* Dashboard KPI Cards */}
       {!isInitialLoadDone ? (
-        <div className="space-y-6 animate-pulse" aria-label="Loading dashboard data">
-          <div className={`grid grid-cols-1 ${isAdmin ? 'xl:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-4`}>
-            {Array.from({ length: isAdmin ? 3 : 4 }).map((_, gi) => (
-              <div key={gi} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="h-3 w-36 bg-slate-200 rounded mb-4" />
-                {isAdmin ? (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {Array.from({ length: 4 }).map((__, ci) => (
-                      <div key={ci} className="rounded-xl bg-slate-100 p-3 space-y-2.5 h-20">
-                        <div className="h-3 w-20 bg-slate-200 rounded" />
-                        <div className="h-6 w-12 bg-slate-200 rounded" />
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    <div className="h-7 w-16 bg-slate-200 rounded" />
-                    <div className="h-2.5 w-28 bg-slate-100 rounded" />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7 h-72 rounded-2xl border border-slate-200 bg-white p-5" />
-            <div className="lg:col-span-5 h-72 rounded-2xl border border-slate-200 bg-white p-5" />
-          </div>
+        <div
+          className="rounded-2xl border border-slate-200 bg-white py-16 px-6 shadow-sm flex flex-col items-center justify-center gap-3 text-center"
+          aria-label="Loading dashboard data"
+        >
+          <FadeArc className="w-8 h-8 text-burgundy-900" />
+          <p className="text-sm font-bold text-slate-800">Loading dashboard data...</p>
+          <p className="text-xs text-slate-500">Fetching your latest live metrics and charts</p>
         </div>
       ) : isAdmin ? (
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
